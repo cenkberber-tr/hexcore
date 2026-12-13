@@ -18,6 +18,7 @@ export const CHANGELOG: Release[] = [
     version: "0.1.0",
     notes: [
       tk("First release of Hexcore."),
+      tk("A sign-in screen in the style of the old client, with animated skins and all your saved accounts."),
       tk("The client's layout: the top bar, sub-tabs and the social column with friends, chat and missions."),
       tk("Profile overview, match history and ranked pages built from the client's data."),
       tk("Champion select tools, lobby helpers and Quick Sign-in for your saved accounts."),

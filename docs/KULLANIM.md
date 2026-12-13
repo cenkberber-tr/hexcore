@@ -1,6 +1,6 @@
 # Hexcore — Kullanım Kılavuzu
 
-Hexcore, League of Legends istemcisinin yanında çalışan bir yardımcı uygulamadır. Profilini özelleştirmeni, lobi ve arkadaşlarını yönetmeni, maçlarına ve ganimetine bakmanı sağlar. Yalnızca istemcinin kendi yerel API'sini (LCU) kullanır; oyun belleğine dokunmaz, kod enjekte etmez ve Vanguard ile etkileşime girmez.
+Hexcore, League of Legends istemcisinin yanında çalışan bir yardımcı uygulamadır. Profilini özelleştirmeni, lobi ve arkadaşlarını yönetmeni, maçlarına ve ganimetine bakmanı sağlar. İstemcinin bu bilgisayardaki kendi API'siyle, Riot Client'la, Riot'un bölgesel maç geçmişi servisiyle ve OP.GG ile U.GG ile konuşur (ayrıntılar `docs/SECURITY.md`'de); oyun belleğini ya da ağ trafiğini okumaz, kod enjekte etmez ve Vanguard ile etkileşime girmez.
 
 ## Kurulum
 
@@ -10,9 +10,9 @@ Windows 10 veya 11 ve Microsoft Edge WebView2 gerekir (Windows 11'de hazır geli
 
 ## İlk açılış
 
-1. League of Legends'ı başlat ve giriş yap.
-2. Hexcore'u aç. İstemciyi kendiliğinden bulur; üst çubukta **Bağlı** yazısı görünür.
-3. İstemci kapalıysa uygulama bekler ve istemci açılınca otomatik bağlanır.
+1. Hexcore'u aç. İstemci kapalıysa eski istemcinin giriş ekranına benzeyen bir ekran açılır: arkada güncel kostümlerin hareketli videoları döner, solda giriş paneli durur.
+2. Panelden kullanıcı adı ve şifreyle giriş yapabilir (**Beni hatırla** hesabı kaydeder), kayıtlı bir hesaba **Hızlı giriş** ile tek tıkla girebilir ya da **Diğer hesaplar** ile tüm hesaplarını açabilirsin.
+3. İstemci zaten açıksa Hexcore onu kendiliğinden bulur. İstemci giriş yapıp yüklenince ekran kalkar ve sayfalar dolar.
 
 Dil **Ayarlar → Dil** bölümünden değiştirilir. "Sistem varsayılanı" Windows dilini izler.
 
@@ -26,7 +26,16 @@ Uygulama tek kopya çalışır: tekrar açmaya çalışırsan mevcut pencere ön
 
 ## Modüller
 
-Sol menü bölümlere ayrılmıştır: **Genel** (Ana Sayfa, Hesaplar), **Koleksiyon** (Profil Stüdyosu, Ganimet Yöneticisi, Mağaza), **Oyna** (Lobi Kur, Şampiyon Seçimi, Arkadaşlar, Rün Sayfaları) ve **İstatistikler** (Maç Geçmişi, Profil Özeti, Şampiyon Bilgileri); en altta Discord, Gelişmiş ve Ayarlar. Sıralamayı **Ayarlar → Menü düzeni**'nden değiştirebilir, sayfaları başka bölüme taşıyabilir veya gizleyebilirsin.
+Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada:
+- **Oyna:** Lobi Kur ve Şampiyon Seçimi.
+- **LoL:** Genel Bakış, istemcinin etkinlik sayfaları ve Yama Notları.
+- **Araçlar:** Senaryo Oluşturucu, Discord durumu, Şampiyon Bilgileri ve Gelişmiş.
+- Sağdaki simge sekmeleri: **Oyuncu Arama**, **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Üretim, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel**.
+- **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Maç Geçmişi, Dereceli ve Özelleştir.
+- Sağ sütunda arkadaşlar ve sohbet; altta görevler, Discord ve sürüm.
+- Sağ üstteki hesap düğmesi **Hesaplar** penceresini, çark **Ayarlar**'ı açar.
+
+Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Maç Geçmişi Profil › Maç Geçmişi, Profil Özeti Oyuncu Arama).
 
 ### Ana Sayfa
 Profil arka planın, simgen, seviyen, dereceli derecelerin, son maçların ve istemci durumu.
@@ -57,7 +66,7 @@ Soldaki **profil kartı** yaptığın her seçimi canlı gösterir: simge, çer�
 ### Lobi Kur
 Lobi oluştur, oyuncuları ve pozisyonları gör, çevrimiçi arkadaşlarını tek tek veya **Hepsini davet et** ile davet et, sıraya gir veya sıradan çık.
 - **Özel oyun:** istemcinin sunduğu her özel modu (Sihirdar Vadisi kapalı/sıralı seçim, hepsi rastgele, turnuva çekilişi, ARAM ve diğerleri, Antrenman Modu) lobi adı, şifre, takım boyutu ve izleyici ayarıyla kur. Lobide mavi ve kırmızı takımı görür, bot ekleyip çıkarabilir ve **Oyunu başlat** ile başlatabilirsin. Takım değiştirmek veya izleyici olmak için istemciyi kullan; istemci bunu başka uygulamalardan kabul etmiyor.
-- Şampiyon seçimindeyken **Ayrıl** düğmesi şampiyon seçimini bozar. Riot'un olağan cezası uygulanır (sıra kilidi, derecelide LP kaybı); uygulama bunu söyleyip onay ister. İstemcinin çıkışa izin vermediği modlarda (örneğin ARAM) League kapatılır ve seçim bitince yeniden açılabilir.
+- Şampiyon seçimindeyken **Ayrıl** düğmesi şampiyon seçimini bozar. Riot'un olağan cezası uygulanır (sıra kilidi, derecelide LP kaybı); uygulama bunu söyleyip onay ister. İstemcinin çıkışa izin vermediği modlarda (örneğin ARAM: Kargaşa) istemci, oturum kapatılarak düzgünce kapatılır (bu şampiyon seçimini bitirir) ve yeniden açılır.
 
 ### Şampiyon Seçimi
 Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür; OP.GG ve U.GG bağlantıları içerir. **Şampiyon seçimini boz** onay ister.
@@ -122,28 +131,13 @@ Hazır ayarlar, favoriler, profil geçmişi, ayarlar ve kayıtlı hesaplar yaln�
 
 | Sorun | Çözüm |
 |---|---|
-| "League istemcisi algılanmadı" | İstemcinin açık ve giriş yapılmış olduğundan emin ol, sonra **Şimdi dene**. |
+| İstemci algılanmadı | İstemcinin açık olduğundan emin ol; Hexcore onu birkaç saniye içinde kendiliğinden bulur. Ayarlar'da otomatik algılama kapalıysa aç. |
 | Görseller yüklenmiyor | İnternet bağlantını kontrol et; görseller CommunityDragon ve Data Dragon'dan gelir. |
 | Bir değişiklik uygulanmadı | Bildirim merkezindeki hata mesajına bak. İstemci bazı değişiklikleri reddedebilir (ör. sahip olunmayan simge). |
 | Bir modül hata verdi | Diğer modüller etkilenmez; **Modülü yeniden yükle**'ye bas. |
 
 Hexcore, Riot Games tarafından onaylanmamıştır ve Riot Games'in ya da League of Legends'ın üretiminde veya yönetiminde resmi olarak yer alan kişilerin görüşlerini yansıtmaz.
 
-## 1.2.0 ile gelenler
+## Sürüm notları
 
-- **Mağaza:** İstemcinin mağazası, ağır mağaza penceresi açılmadan: kategoriler, indirimler (yüzdesiyle), İhtişamlı Mağaza, arama, sıralama ve birden fazla ürünü tek seferde alan sepet. Mavi Öz Yardımcısı artık Mağaza'nın içinde ve şampiyonları toplu açabiliyor.
-- **Şampiyon seçimi:** Otomatik yasaklama ve seçme düzeltildi ve her ayar değişikliğine anında tepki veriyor; seçimin, seçim belirleme aşamasında takıma gösteriliyor. Yeni: ilk tercihin yasaklanırsa şampiyon seçimini boz, şampiyon seçimi sohbetine otomatik mesaj. **Şampiyon seçimini boz** her modda çalışır; istemcinin izin vermediği modlarda (örneğin ARAM) League kapatılır ve seçim bitince yeniden açılabilir.
-- **"Classic" içerikler** (Classic Vadi şampiyonları ve kostümleri) hiçbir yerde gösterilmez.
-- **Profil:** Sahip olmadığın unvan ve iddia simgelerini sohbet ve profil kartında gösterebilirsin.
-- **Arkadaşlar:** Gelen oyun davetlerini otomatik kabul et veya reddet.
-- **Hesaplar:** Göz düğmesiyle hesap bilgilerini gizle; bir hesabın İhtişamlı mağazasını tek tıkla Mağaza'da aç.
-- **Menü:** Yeni düzen; **Ayarlar → Menü düzeni**'nden sürükleyip bırakarak değiştirilebilir. Kostüm Koleksiyonu artık Ganimet Yöneticisi'nde, Eğitim bölümleri Lobi Kur → Alıştırma'da.
-
-## 1.1.0 ile gelenler
-
-- **Güncellemeler:** Uygulama açılırken yeni sürüm olup olmadığına bakar (Ayarlar › Uygulama'dan kapatılabilir). Yeni sürüm varsa başlık çubuğunda bir düğme çıkar; kurmak her zaman onay ister, güncellemenin imzası doğrulanır.
-- **Hesaplar:** **Hesap ekle** ile hesaplarını takma ad (isteğe bağlı), giriş adı, şifre ve isteğe bağlı Riot ID ile teker teker ekle. **Giriş yap** dediğinde Riot Client ve League kapanır, Riot Client arka planda kendi giriş formunu doldurarak giriş yapar ve League açılır. Şifreler Windows ile şifrelenir; yalnızca bu bilgisayardaki Windows kullanıcın okuyabilir. Riot doğrulama kodu ya da captcha isterse Riot Client penceresi açılır, onu sen tamamlarsın. İlk girişten sonra hesabın Riot ID'si, derecesi, bakiyesi, şampiyon ve kostümleri ve İhtişamlı mağazası kartında görünür. Kartları soldaki tutamaktan sürükleyerek sıralayabilirsin. **Dışa aktar** hesapları senin belirlediğin bir şifreyle şifrelenmiş bir dosyaya yazar, **İçe aktar** bu dosyayı geri yükler. **Tüm içerikleri yenile** kayıtlı hesapların derecesini, bakiyesini, koleksiyonunu, ganimetini ve İhtişamlı mağazasını istemciyi açmadan doğrudan Riot'tan okur; hesap başına 10–20 saniye sürer. Şifresi kayıtlı olmayan hesaplar atlanır.
-- **Oyuncu arama:** Yazmaya başladığında arkadaşların, son aramaların, kayıtlı hesapların ve yazdığın adı taşıyan tüm Riot ID'ler önerilir; Tab ile tamamlanır.
-- **Özel oyun:** Lobi Kur sayfasında ayrı **Özel Oyun Kur** başlığı altında. Önce harita, sonra mod seçilir; Antrenman Modu her zaman listededir.
-- **Geri gitme:** Başlık çubuğundaki geri düğmesi, farenin geri tuşu veya Alt+← ile önceki sayfaya ya da açtığın maça/oyuncuya dönebilirsin.
-- **Şampiyon seçimi:** Kendi şampiyonun için ipuçları ve rakipte seçilen şampiyonlara karşı Riot'un ipuçları gösterilir.
+Her sürümün yenilikleri uygulamada, sosyal sütunun altındaki sürüm numarasına tıklayınca açılan pencerede yazar. Uygulama açılırken yeni sürüm olup olmadığına bakar (Ayarlar'dan kapatılabilir); yeni sürüm varsa kurmadan önce onayını ister ve güncellemenin imzası doğrulanır.

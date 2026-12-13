@@ -83,8 +83,9 @@ the current state and what comes next.
 1. **Branding** (2026-12-13): the Hexcore mark is a hextech core of our own (gold-framed blue
    facets round a glowing hexagon; no Riot runes or logos): `src/assets/logo.svg` (app icon, Play
    button, client-closed screen) and `logo-glow.svg` (with its halo, for the splash). The icon set
-   is `pnpm tauri icon src-tauri/icons/source.png` from logo.svg rendered at 1024 px (delete the
-   android/ios folders it adds).
+   is `pnpm tauri icon src-tauri/icons/source.svg`: logo.svg framed tighter (viewBox
+   72 72 368 368) so the mark fills the taskbar and tray icons (delete the android/ios folders
+   it adds). `build.rs` re-embeds the icons in the exe whenever that folder changes.
 2. **Top icons**: the client's first two icon tabs are Events (cards) and Clash (laurel with a
    sword); lucide stand-ins for now, left for later by the maintainer.
 3. **Updates**: code and releases live in one public repo, `cenkberber-tr/hexcore`; the updater

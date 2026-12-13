@@ -439,7 +439,7 @@ function AboutTab() {
         </div>
         <div className="lol-divider !my-4 opacity-40" />
         <p className="text-[12px] leading-relaxed text-grey-faint">
-          {t("Hexcore uses only the client's local API and public game-asset mirrors. It never reads or modifies game memory, injects code, or interacts with Vanguard. It is not endorsed by Riot Games.")}
+          {t("Hexcore talks only to the client and the Riot Client on this computer, Riot's match history service, OP.GG, U.GG and public game-asset mirrors. It never reads or modifies game memory or network traffic, injects code, or interacts with Vanguard. It is not endorsed by Riot Games.")}
         </p>
       </Panel>
       <LicensesPanel />
