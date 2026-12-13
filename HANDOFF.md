@@ -8,8 +8,8 @@ is the current state and what comes next; everything below it is the record of e
 ### Git
 - Work is on branch **`lobby-leftovers`** (cut from `main` at 901657b): the "Game over" strip
   removed, the end-of-game screen, and this file. Not merged into `main`.
-- `main` is 7 commits ahead of `origin/main`. Nothing since 0.1.0 has been pushed: the work exists
-  only on this computer until the maintainer says to push.
+- `main` and `lobby-leftovers` were both pushed to `origin` on 2026-12-13. No release was made: the
+  published version is still 0.1.0.
 - Commit, merge, push and publish only when the maintainer asks, each time. The repo is public.
 - `C:\Users\Cenk\Desktop\Hexcore-pengu` is an unused folder; leave it alone.
 
