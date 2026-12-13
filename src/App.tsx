@@ -177,11 +177,12 @@ export default function App() {
 
   useEffect(() => {
     // Ctrl+R (and F5): window back to its default size and centered, then the UI is reloaded.
+    // Inside the client only the UI there reloads: Hexcore's own window stays in the tray.
     const onKey = (e: KeyboardEvent) => {
       const reload = (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") || e.key === "F5";
       if (!reload) return;
       e.preventDefault();
-      if (isTauri()) void invoke("window_reset").catch(() => window.location.reload());
+      if (isTauri() && !CLIENT_HOST) void invoke("window_reset").catch(() => window.location.reload());
       else window.location.reload();
     };
     window.addEventListener("keydown", onKey, true);

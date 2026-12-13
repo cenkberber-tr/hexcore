@@ -340,6 +340,10 @@ pub fn window_sizes(app: tauri::AppHandle) -> Vec<WindowSizeOption> {
 /// when a resolution or DPI change left the window off-screen or half-drawn.
 #[tauri::command]
 pub fn window_reset(app: tauri::AppHandle) -> AppResult<()> {
+    // Hexcore is shown inside the client: its own window stays put away.
+    if crate::bridge::in_client() {
+        return Ok(());
+    }
     let w = app.get_webview_window("main").ok_or_else(|| AppError::InvalidRequest("no main window".into()))?;
     let _ = w.unminimize();
     let _ = w.show();
