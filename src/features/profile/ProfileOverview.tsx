@@ -673,13 +673,14 @@ function BottomRow({ p }: { p: PlayerData }) {
         {top && <span className="relative -top-[30px]"><MasteryIcon m={top} primary /></span>}
       </Stat>
       <Stat index={3} label={t("Trophy")}>
-        <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="h-[141px] max-w-none object-contain" />
+        {/* The client shows the empty art see-through, so the backdrop's blue tints it. */}
+        <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="h-[141px] max-w-none object-contain opacity-50" />
       </Stat>
       <Stat index={4} label={t("Banner")} onClick={mine ? () => customize("identity") : undefined}>
         {flag ? (
           <img src={flag} alt="" draggable={false} className="max-h-[130px] max-w-[130px] object-contain" />
         ) : (
-          <img src={`${PROFILES}/banner_empty.png`} alt="" draggable={false} className="h-[141px] max-w-none object-contain" />
+          <img src={`${PROFILES}/banner_empty.png`} alt="" draggable={false} className="h-[141px] max-w-none object-contain opacity-50" />
         )}
       </Stat>
     </div>

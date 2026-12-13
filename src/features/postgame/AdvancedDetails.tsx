@@ -1,18 +1,18 @@
 // The end-of-game screen's advanced details, as in the client: Stats (every player's numbers in
-// sections that fold) and Graphs (bars for the stats ticked on the left).
+// sections that fold), Graphs (bars for the stats ticked on the left) and Runes (RunesTab.tsx).
 //
 // Motion: the rail slides between the tabs, sections fold open and closed, and the bars grow and
 // move to the ticked stats.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 import { Collapse, DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { RoundChampionIcon } from "@/components/league";
 import { Checkbox } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { availableGroups, axisTicks, GRAPH_GROUPS, STAT_GROUPS, type PostGame, type PostPlayer, type StatGroup } from "@/lib/postGame";
 import { t } from "@/i18n";
+import { hasRunes, RunesTab } from "./RunesTab";
 
 const CYAN = "#0a96aa";
 const RED = "#be1e37";
@@ -41,7 +41,8 @@ function StatsTab({ game }: { game: PostGame }) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const pitch = cols.length > 1 ? (LAST - FIRST) / (cols.length - 1) : 0;
   const x = (i: number) => FIRST + i * pitch;
-  const icon = Math.min(32, pitch - 4 || 32);
+  // One column has no pitch: give it the full icon size.
+  const icon = cols.length > 1 ? Math.max(12, Math.min(32, pitch - 4)) : 32;
   const value = (p: PostPlayer, key: string) =>
     key === "kda" ? `${p.stats.kills ?? 0}/${p.stats.deaths ?? 0}/${p.stats.assists ?? 0}` : formatNumber(p.stats[key] ?? 0);
   const toggle = (label: string) =>
@@ -79,9 +80,9 @@ function StatsTab({ game }: { game: PostGame }) {
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(g.label)}
-                className="mt-[4px] flex h-[24px] w-full items-center gap-[8px] bg-[#1e2328]/80 px-[8px] text-left font-display text-[12px] font-bold uppercase tracking-[0.075em] text-[#f0e6d2] transition-colors duration-150 hover:bg-[#1e2328]"
+                className="mt-[4px] flex h-[24px] w-full items-center gap-[10px] bg-[#1e2328]/80 px-[12px] text-left font-display text-[12px] font-bold uppercase tracking-[0.075em] text-[#cdbe91] transition-colors duration-150 hover:bg-[#1e2328]"
               >
-                <ChevronDown size={12} className={`shrink-0 text-[#c8aa6e] transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+                <span aria-hidden className={`h-0 w-0 shrink-0 border-x-[3.5px] border-t-[5px] border-x-transparent border-t-[#a09b8c] transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
                 {t(g.label)}
               </button>
               <Collapse open={open}>
@@ -118,7 +119,7 @@ const BLUES = ["#1ba9bd", "#098c9e", "#06535d", "#04434a"];
 const REDS = ["#ec2040", "#be1e37", "#8c1728", "#721220"];
 const PLOT_W = 630;
 const TEAM_GAP = 16;
-const AXIS_LEFT = 50;
+const AXIS_LEFT = 42;
 
 /** You first, then your team, then the others: the client's order in the graph. */
 const graphOrder = (cols: Column[]) => [...cols].sort((a, b) => rankOf(a) - rankOf(b));
@@ -197,15 +198,16 @@ function GraphsTab({ game }: { game: PostGame }) {
   const labels = useMemo(() => new Map(groups.flatMap((g) => g.rows.map((r) => [r.key, r.label] as const))), [groups]);
   const [picked, setPicked] = useState<string[]>(() => (groups[0] ? [groups[0].rows[0]!.key] : []));
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : p.length < MAX_PICKED ? [...p, key] : p));
-  // A group's own box ticks that group alone, or clears it.
-  const toggleGroup = (g: StatGroup, on: boolean) => setPicked(on ? g.rows.slice(0, MAX_PICKED).map((r) => r.key) : []);
+  // A group's own box ticks that group alone, or clears the group's rows.
+  const toggleGroup = (g: StatGroup, on: boolean) =>
+    setPicked((p) => (on ? g.rows.slice(0, MAX_PICKED).map((r) => r.key) : p.filter((k) => !g.rows.some((r) => r.key === k))));
   return (
     <div className="flex h-full">
-      <div className="ml-[42px] w-[256px] shrink-0 overflow-y-auto pb-[16px]" style={{ scrollbarGutter: "stable" }}>
+      <div className="ml-[29px] w-[236px] shrink-0 overflow-y-auto pb-[16px] tracking-[0.04em]" style={{ scrollbarGutter: "stable" }}>
         {groups.map((g) => (
-          <div key={g.label} className="mb-[10px]">
-            <div className="flex min-h-[27px] items-center font-bold uppercase [&_label]:text-[#f0e6d2]">
-              <Checkbox checked={g.rows.slice(0, MAX_PICKED).every((r) => picked.includes(r.key))} onChange={(on) => toggleGroup(g, on)} label={t(g.label)} />
+          <div key={g.label} className="mb-[2px]">
+            <div className="flex min-h-[27px] items-center [&_label]:text-[#cdbe91]">
+              <Checkbox checked={g.rows.some((r) => picked.includes(r.key))} onChange={(on) => toggleGroup(g, on)} label={t(g.label)} />
             </div>
             {g.rows.map((r) => {
               const full = picked.length >= MAX_PICKED && !picked.includes(r.key);
@@ -228,7 +230,7 @@ function GraphsTab({ game }: { game: PostGame }) {
 // ---------------------------------------------------------------------------
 
 export function AdvancedDetails({ game }: { game: PostGame }) {
-  const [tab, setTab] = useState<"stats" | "graphs">("stats");
+  const [tab, setTab] = useState<"stats" | "graphs" | "runes">("stats");
   const slide = useTransition(0.28);
   // The rail is measured, not a shared layoutId: with Reduce motion on, a view holding one was
   // seen to stay mounted (and invisible) after its exit.
@@ -241,10 +243,11 @@ export function AdvancedDetails({ game }: { game: PostGame }) {
   const tabs = [
     { id: "stats" as const, label: t("Stats") },
     { id: "graphs" as const, label: t("Graphs") },
+    ...(hasRunes(game) ? [{ id: "runes" as const, label: t("Runes") }] : []),
   ];
   return (
     <div className="flex h-full flex-col">
-      <div ref={list} className="relative ml-[48px] flex h-[52px] shrink-0 items-center gap-[24px] pt-[8px]" role="tablist">
+      <div ref={list} className="relative ml-[44px] flex h-[52px] shrink-0 items-center gap-[24px] pt-[8px]" role="tablist">
         {tabs.map((x) => (
           <button
             key={x.id}
@@ -252,17 +255,17 @@ export function AdvancedDetails({ game }: { game: PostGame }) {
             role="tab"
             aria-selected={tab === x.id}
             onClick={() => setTab(x.id)}
-            className={`h-[28px] font-display text-[13px] font-bold uppercase tracking-[0.075em] transition-colors duration-150 ${tab === x.id ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
+            className={`h-[28px] font-display text-[12px] font-bold tracking-[0.025em] transition-colors duration-150 ${tab === x.id ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
           >
             {x.label}
           </button>
         ))}
-        {rail && <motion.span aria-hidden initial={false} animate={rail} transition={slide} className="absolute left-0 top-[42px] h-[2px] bg-[#c8aa6e]" />}
+        {rail && <motion.span aria-hidden initial={false} animate={rail} transition={slide} className="absolute left-0 top-[42px] h-px bg-[linear-gradient(90deg,transparent,#c8aa6e_15%,#c8aa6e_85%,transparent)]" />}
       </div>
       {/* Clipped: the new tab's short rise never makes a scrollbar. */}
       <div className="min-h-0 flex-1 overflow-clip">
         <FadeSwitch id={tab} className="h-full">
-          {tab === "stats" ? <StatsTab game={game} /> : <GraphsTab game={game} />}
+          {tab === "stats" ? <StatsTab game={game} /> : tab === "graphs" ? <GraphsTab game={game} /> : <RunesTab game={game} />}
         </FadeSwitch>
       </div>
     </div>

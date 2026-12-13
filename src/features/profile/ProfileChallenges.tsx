@@ -242,10 +242,10 @@ function GroupRow({
     <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={rise} className="border border-[#3c3c41] bg-[#0a1428]/70">
       <div className="relative flex h-[162px] items-center">
         <Points c={group} />
-        <span className="flex w-[190px] shrink-0 justify-center">
+        <span className="flex w-[169px] shrink-0 justify-center">
           <Token c={group} size={136} plain />
         </span>
-        <div className="min-w-0 flex-1 pr-[24px]">
+        <div className="min-w-0 flex-1 pr-[22px]">
           <div className="flex items-center gap-[8px]">
             <img src={challengeArtUrl(`${SHARED}/icon-capstone-light.svg`)} alt="" className="h-[17px] w-[15px]" />
             <span className="truncate font-display text-[19px] font-bold text-[#f0e6d2]">{names(group).name}</span>
@@ -297,7 +297,7 @@ function Ring({ summary, crystal }: { summary?: ChallengeSummary; crystal?: Chal
   const r = size / 2 - 6;
   const len = 2 * Math.PI * r;
   return (
-    <div className="relative mx-auto flex items-center justify-center rounded-full bg-[#010a13] shadow-[0_0_0_2px_#3c3c41,0_0_24px_#000]" style={{ width: size, height: size }} title={to ? `${formatNumber(score)} / ${formatNumber(to)}` : undefined}>
+    <div className="relative ml-[47px] flex items-center justify-center rounded-full bg-[#010a13] shadow-[0_0_0_2px_#3c3c41,0_0_24px_#000]" style={{ width: size, height: size }} title={to ? `${formatNumber(score)} / ${formatNumber(to)}` : undefined}>
       <svg className="absolute inset-0 rotate-90" width={size} height={size}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#1e2328" strokeWidth={6} />
         <motion.circle
@@ -315,13 +315,13 @@ function Ring({ summary, crystal }: { summary?: ChallengeSummary; crystal?: Chal
       </svg>
       <div className="relative flex flex-col items-center">
         {/* Until the client answers, and for players with no level yet, no crystal and no "NONE". */}
-        {level !== "NONE" ? <img src={crystalUrl(level)} alt="" draggable={false} className="h-[46px] w-[46px] object-contain" /> : <span className="h-[46px] w-[46px]" />}
+        {level !== "NONE" ? <img src={crystalUrl(level)} alt="" draggable={false} className="h-[56px] w-[56px] object-contain" /> : <span className="h-[56px] w-[56px]" />}
         {/* Hidden until the client answers, then faded in: no "0" flashing on every visit. */}
         <motion.span
           initial={false}
           animate={{ opacity: loaded ? 1 : 0, y: loaded ? 0 : 4 }}
           transition={{ duration: DURATION.fade, ease: EASE }}
-          className="mt-[4px] font-display text-[24px] font-bold leading-none tracking-[0.04em] text-[#f0e6d2]"
+          className="mt-[2px] font-display text-[24px] font-bold leading-none tracking-[0.04em] text-[#c8aa6e]"
         >
           {loaded ? formatNumber(score) : "\u00a0"}
         </motion.span>
@@ -329,7 +329,7 @@ function Ring({ summary, crystal }: { summary?: ChallengeSummary; crystal?: Chal
           initial={false}
           animate={{ opacity: loaded ? 1 : 0 }}
           transition={{ duration: DURATION.fade, ease: EASE, delay: 0.05 }}
-          className="mt-[4px] h-[16px] text-[12px] font-bold text-[#a09b8c]"
+          className="mt-[4px] h-[16px] text-[12px] font-bold text-[#f0e6d2]"
         >
           {level !== "NONE" ? tierName(level) : loaded ? t("Unranked") : ""}
         </motion.span>
@@ -340,16 +340,16 @@ function Ring({ summary, crystal }: { summary?: ChallengeSummary; crystal?: Chal
 
 function CategoryNav({ value, onChange }: { value: CategoryKey; onChange: (k: CategoryKey) => void }) {
   return (
-    <nav className="mt-[44px] flex flex-col">
+    <nav className="mt-[18px] mr-[28px] flex flex-col">
       {CATEGORIES.map((c) => {
         const active = c.key === value;
         return (
           <div key={c.key}>
-            {c.key === "LEGACY" && <div className="my-[12px] h-px bg-[#3c3c41]" />}
+            {c.key === "LEGACY" && <div className="mb-[8px] mt-[11px] h-px bg-[#3c3c41]" />}
             <button
               type="button"
               onClick={() => onChange(c.key)}
-              className={`relative flex h-[47px] w-full items-center gap-[12px] pl-[24px] text-left text-[13px] transition-colors ${active ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
+              className={`relative flex h-[47px] w-full items-center gap-[11px] pl-[19px] text-left text-[13px] transition-colors ${active ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
             >
               {active && (
                 <motion.span
@@ -492,6 +492,14 @@ function Challenges() {
     bodyKey = `groups-${category}`;
     body = (
       <div className="flex flex-col gap-[8px]">
+        {groups.length > 0 && (
+          // The client's heading over a category's capstone groups.
+          <h3 className="flex h-[40px] items-center gap-[8px] font-display text-[22px] font-bold text-[#f0e6d2]">
+            <img src={challengeArtUrl(`${SHARED}/icon-capstone-light.svg`)} alt="" className="h-[22px] w-[20px]" />
+            {t("Capstones")}
+            <span aria-hidden className="ml-[8px] h-px flex-1 bg-[#3c3c41]" />
+          </h3>
+        )}
         {groups.map((g, i) => (
           <GroupRow key={g.id} group={g} index={i} byId={byId} titles={titles} names={names} onOpen={setOpenGroup} />
         ))}
@@ -502,21 +510,21 @@ function Challenges() {
 
   return (
     <div className="relative -mx-6 -my-5 flex h-[calc(100vh-118px)] min-h-[560px] overflow-hidden">
-      <aside className="w-[236px] shrink-0 pt-[30px]">
+      <aside className="w-[236px] shrink-0 pt-[18px]">
         <Ring summary={summary} crystal={categories?.["0"]} />
         <CategoryNav value={category} onChange={pickCategory} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col pl-[21px] pr-[22px]">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.header key={category} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="pt-[22px]">
+          <motion.header key={category} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="pt-[16px]">
             <h2 className="flex items-center gap-[8px] font-display text-[24px] font-bold leading-[30px] text-[#f0e6d2]">
               <img src={challengeArtUrl(`${SHARED}/icon_category_${meta.icon}.svg`)} alt="" className="h-[22px] w-[22px]" />
               {t(meta.label)}
             </h2>
-            <p className="mt-[2px] text-[13px] text-[#a09b8c]">
+            <p className="-mt-[1px] text-[12px] text-[#a09b8c]">
               {category === "LEGACY" ? t("Challenges from past seasons and events.") : t("Progress in the {category} capstone challenges.", { category: t(meta.label) })}
             </p>
-            {progress && <Bar value={progress.currentValue} max={progress.nextThreshold} className="mt-[10px] h-[24px]" />}
+            {progress && <Bar value={progress.currentValue} max={progress.nextThreshold} className="mt-[9px] h-[24px]" />}
           </motion.header>
         </AnimatePresence>
         <div className="mt-[14px] flex items-center gap-[14px] border-b border-[#3c3c41] pb-[10px]">

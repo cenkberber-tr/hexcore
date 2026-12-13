@@ -89,6 +89,8 @@ export function levelFrameTheme(level: number): number {
 export const levelFrameUrl = (level: number) =>
   `${STATIC}/images/uikit/themed-borders/theme-${levelFrameTheme(level)}-border.png`;
 export const LEVEL_FRAME = { hole: 0.371, centerY: 0.466 } as const;
+/** A level frame by its theme number (regalia's selectedPrestigeCrest). */
+export const levelFrameThemeUrl = (theme: number) => `${STATIC}/images/uikit/themed-borders/theme-${Math.max(1, Math.min(21, theme))}-border.png`;
 
 export const rankEmblemUrl = (tier: string) =>
   `${STATIC}/images/ranked-emblem/emblem-${tier.toLowerCase()}.png`;

@@ -8,6 +8,8 @@
 // they change; hovering the player card opens a profile card.
 
 import { CLIENT_HOST } from "@/host/clientHost";
+import { inGameModeOf } from "@/lib/inGame";
+import { useInGame } from "@/stores/inGame";
 import { usePostGame } from "@/stores/postGame";
 import { useSettings, WINDOW_SIZES, type WindowSize } from "@/stores/settings";
 import { invoke } from "@tauri-apps/api/core";
@@ -21,7 +23,6 @@ import { DURATION, EASE, Pop, useReduceMotion, useTransition } from "@/component
 import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
-import { formatNumber } from "@/lib/format";
 import { lcu, subscribe, isTauri } from "@/lib/lcu";
 import type { CurrentSummoner } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
@@ -78,11 +79,15 @@ function PlayButton() {
   const active = useSection() === "play";
   const { phase } = useGameflow();
   const connected = useConnection((s) => s.status.state === "connected");
-  const inGame = phase === "InProgress" || phase === "Reconnect" || phase === "WaitingForStats";
-  const enabled = connected && !inGame;
+  const inGameDismissed = useInGame((s) => s.dismissed);
+  const inGameSample = useInGame((s) => import.meta.env.DEV && !!s.sample);
+  const inGamePhase = phase !== undefined && inGameModeOf(phase) !== null;
+  const canRestoreInGame = inGameDismissed && (inGamePhase || inGameSample);
+  const enabled = (connected && !inGamePhase) || canRestoreInGame;
   // On the Play pages the button rests greyed out (after its click burst), as in the client;
-  // leaving them brings it back to life with the light-up.
-  const live = enabled && !active;
+  // leaving them brings it back to life with the light-up. If the in-game screen was tucked away,
+  // Play stays lit so clicking it returns to the match.
+  const live = enabled && (!active || canRestoreInGame);
   const reduceMotion = useReduceMotion();
   const [hover, setHover] = useState(false);
   const [video, setVideo] = useState<PlayVideo | null>(null);
@@ -95,7 +100,7 @@ function PlayButton() {
   function ended(name: PlayVideo) {
     setVideo((cur) => {
       if (cur !== name) return cur;
-      if (name === "release" && active) return null;
+      if (name === "release" && active && !canRestoreInGame) return null;
       if (name === "release") return hovering.current ? "hoverLoop" : "hoverOutro";
       if (name === "intro") return hovering.current ? "hoverLoop" : null;
       return null;
@@ -105,14 +110,23 @@ function PlayButton() {
   function press() {
     if (!live) return;
     if (!reduceMotion) setVideo("release");
+    if (canRestoreInGame) {
+      useInGame.getState().setDismissed(false);
+      return;
+    }
     useNav.getState().go(phase === "ChampSelect" ? "champselect" : "lobby");
   }
 
   const bursting = video === "release";
-  const grey = !enabled || (active && !bursting);
+  const grey = !enabled || (active && !canRestoreInGame && !bursting);
   // On the Play pages the picture under the click burst is already the greyed one: the burst
   // ends on that same shape, so nothing of the lit arrow shows while it fades out.
-  const picture = grey || (active && enabled) ? "play-button-disabled" : hover ? "play-button-hover" : "play-button-default";
+  const picture = grey || (active && !canRestoreInGame && enabled) ? "play-button-disabled" : hover ? "play-button-hover" : "play-button-default";
+  const buttonLabel = canRestoreInGame
+    ? phase === "Reconnect" || phase === "FailedToLaunch"
+      ? t("Reconnect")
+      : t("In Game")
+    : t("Play");
   return (
     <div className="flex h-full items-center pl-[40px]">
       <div
@@ -181,10 +195,10 @@ function PlayButton() {
             className={`flex h-full w-[calc(100%-16px)] items-center justify-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] transition-colors ${
               // On the Play pages the text dims with the click burst (its light is gone in about
               // half a second), not after it.
-              grey || (active && enabled) ? "text-[#3c3c41] duration-500" : "text-[#f0e6d2] duration-200"
+              grey || (active && !canRestoreInGame && enabled) ? "text-[#3c3c41] duration-500" : "text-[#f0e6d2] duration-200"
             }`}
           >
-            {t("Play")}
+            {buttonLabel}
           </span>
         </button>
       </div>
@@ -268,7 +282,8 @@ const WALLET = '/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence"]
 /** A number that rolls in when it changes. */
 function Amount({ value }: { value: number | undefined }) {
   const roll = useTransition(DURATION.fade);
-  const text = value === undefined ? "–" : formatNumber(value);
+  // The client writes wallet amounts without grouping ("1401").
+  const text = value === undefined ? "–" : String(value);
   return (
     <span className="relative inline-flex overflow-hidden">
       <AnimatePresence initial={false} mode="popLayout">
@@ -511,9 +526,10 @@ function PlayerCard() {
         )}
       </AnimatePresence>
       {ready && (
-        <Pop show={hover} className="pointer-events-none absolute right-[calc(100%+10px)] top-[6px] z-[150]">
+        <Pop show={hover} className="pointer-events-none absolute right-[calc(100%+10px)] top-[34px] z-[150]">
+          {/* Measured on the client: the card's top a little under the icon's middle, the pointer near its top. */}
           <PlayerHoverCard
-            notch={30}
+            notch={14}
             p={{ ...(chat ?? {}), puuid: me.puuid, gameName: me.gameName, gameTag: me.tagLine, icon: chat?.icon || me.profileIconId, availability: chat?.availability ?? "chat", lol: chat?.lol, mine: true }}
           />
         </Pop>
@@ -586,10 +602,12 @@ export function TopNav() {
   const full = useSettings((s) => s.windowSize === "full") && !CLIENT_HOST;
   const drag = full ? {} : { "data-tauri-drag-region": true };
   const postGame = usePostGame((s) => s.open);
+  const inGame = useInGame((s) => s.open);
+  const bare = postGame || inGame;
   const leftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (leftRef.current) leftRef.current.inert = postGame;
-  }, [postGame]);
+    if (leftRef.current) leftRef.current.inert = bare;
+  }, [bare]);
   // Any empty spot in the bar's top half moves the window too (the drag region attribute only
   // covers the element it sits on, not the gaps around the tabs, wallet and player card).
   const dragFromGap = (e: ReactMouseEvent<HTMLElement>) => {
@@ -602,9 +620,9 @@ export function TopNav() {
     void getCurrentWindow().startDragging();
   };
   return (
-    // Over the end-of-game screen only the player card stays, as in the client.
-    <header {...drag} onMouseDown={dragFromGap} className={`top-nav relative z-30 flex shrink-0 items-stretch justify-end ${postGame ? "top-nav-bare" : ""}`} style={{ height: TOP_H }}>
-      <div ref={leftRef} className={`flex min-w-0 flex-1 items-stretch transition-opacity duration-300 ${postGame ? "opacity-0" : ""}`}>
+    // Over the end-of-game and in-game screens only the player card stays, as in the client.
+    <header {...drag} onMouseDown={dragFromGap} className={`top-nav relative z-30 flex shrink-0 items-stretch justify-end ${bare ? "top-nav-bare" : ""}`} style={{ height: TOP_H }}>
+      <div ref={leftRef} className={`flex min-w-0 flex-1 items-stretch transition-opacity duration-300 ${bare ? "opacity-0" : ""}`}>
       <PlayButton />
       <div className="ml-[36px] flex items-stretch gap-[24px]">
         <TextTab id="home" />

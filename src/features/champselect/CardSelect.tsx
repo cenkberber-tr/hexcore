@@ -1,0 +1,122 @@
+// ARAM: Mayhem's champion cards, as the client deals them: "Pick your champion" over two cards
+// (three when a Blessing pulls an extra one, the third marked with the Blessing badge), each the
+// champion's splash in a gold frame with its class and name. The cards rise in one after
+// another, grow on hover, and a click locks that champion in (the client's own call: the
+// pick action completed with it). Bravery (-3) is the client's random-champion card.
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { EASE } from "@/components/motion";
+import { errorMessage } from "@/lib/format";
+import { skinSplashUrl } from "@/lib/assets";
+import type { ChampionSummary } from "@/lib/types";
+import { notify } from "@/stores/notifications";
+import { t } from "@/i18n";
+import type { ChampSelectCalls, DraftView } from "./model";
+
+const CS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-champ-select/global/default";
+const CARD = `${CS}/images/card-select`;
+export const BRAVERY_ID = -3;
+
+/** The client puts a Bravery card last (subset-champion-list handler). */
+export function orderCards(ids: number[]): number[] {
+  const i = ids.indexOf(BRAVERY_ID);
+  if (i < 0 || i === ids.length - 1) return ids;
+  const out = ids.slice();
+  out.splice(i, 1);
+  out.push(BRAVERY_ID);
+  return out;
+}
+
+export function CardSelect({ ids, view, champs, calls }: { ids: number[]; view: DraftView; champs: Map<number, ChampionSummary> | null; calls: ChampSelectCalls }) {
+  const cards = orderCards(ids);
+  const lucky = cards.length === 3;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const pick = async (id: number) => {
+    const action = view.myPick;
+    if (chosen !== null || !action) return;
+    setChosen(id);
+    try {
+      await calls.lock(action, id);
+    } catch (e) {
+      setChosen(null);
+      notify.error(t("Could not lock in"), errorMessage(e));
+    }
+  };
+  return (
+    // Measured on the client at 1280 x 720: the header's middle at 123, the cards from 179.
+    <div className="absolute inset-y-0 left-[304px] right-[304px]">
+      <motion.div
+        initial={{ opacity: 0, y: -6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE }}
+        className="absolute inset-x-0 top-[107px] text-center font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-[#f0e6d2]"
+      >
+        {t("Pick your champion")}
+      </motion.div>
+      <div className="absolute inset-x-0 top-[179px] flex justify-center gap-[29px]">
+        {cards.map((id, i) => (
+          <Card
+            key={id}
+            id={id}
+            index={i}
+            lucky={lucky && i === 2}
+            champ={id > 0 ? champs?.get(id) : undefined}
+            state={chosen === null ? "open" : chosen === id ? "chosen" : "gone"}
+            disabled={!view.myPick}
+            onPick={() => void pick(id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number; index: number; lucky: boolean; champ?: ChampionSummary; state: "open" | "chosen" | "gone"; disabled: boolean; onPick: () => void }) {
+  const [hover, setHover] = useState(false);
+  const bravery = id === BRAVERY_ID;
+  const name = bravery ? t("Bravery") : (champ?.name ?? "");
+  const role = champ?.roles?.[0];
+  const splash = bravery ? `${CS}/images/background/bravery-splash-background.png` : skinSplashUrl(id * 1000);
+  const live = state === "open" && !disabled;
+  const lift = hover && live;
+  return (
+    <motion.div
+      // A short rise in, one after another; the chosen card stays, the others fade.
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: state === "gone" ? 0 : 1, y: 0, scale: lift ? 1.05 : 1 }}
+      transition={{
+        opacity: { duration: 0.2, delay: state === "open" ? index * 0.06 : 0 },
+        y: { duration: 0.25, ease: EASE, delay: index * 0.06 },
+        scale: { duration: 0.167, ease: [0.17, 0.17, 0, 1] },
+      }}
+      className={`relative h-[299px] w-[186px] ${live ? "cursor-pointer" : "pointer-events-none"}`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={live ? onPick : undefined}
+      role="button"
+      aria-label={name}
+    >
+      {/* The frame: gold edge, a lighter one on hover; the Blessing card gets a brighter gold. */}
+      <div
+        className={`absolute inset-0 overflow-hidden rounded-[4px] border-[3px] bg-[#010a13] transition-[border-color,box-shadow] duration-150 ${
+          lift ? "border-[#f0e6d2] shadow-[0_0_18px_rgba(240,230,210,0.35)]" : lucky ? "border-[#c8aa6e] shadow-[0_0_12px_rgba(200,170,110,0.3)]" : "border-[#a09b8c]"
+        }`}
+        style={{ backgroundImage: `url(${splash})`, backgroundSize: bravery ? "cover" : "auto 100%", backgroundPosition: "center" }}
+      >
+        <span aria-hidden className="absolute inset-[2px] rounded-[2px] border border-[#010a13]/80" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[150px] bg-gradient-to-t from-[#010a13] via-[#010a13]/70 to-transparent" />
+      </div>
+      {lucky && (
+        <span
+          title={`${t("Blessing")}: ${t("You pulled an extra champion!")}`}
+          className="absolute left-[10px] top-[10px] h-[28px] w-[28px] bg-contain bg-no-repeat"
+          style={{ backgroundImage: `url(${CARD}/${lift ? "card-blessing-icon-hover.svg" : "card-blessing-icon.svg"})` }}
+        />
+      )}
+      <div className="absolute inset-x-[12px] bottom-[41px] flex flex-col items-center">
+        {role && <img src={`${CARD}/class-icon-${role}.png`} alt="" draggable={false} className="mb-[6px] h-[40px] w-[40px] object-contain" />}
+        <span className="text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{name}</span>
+      </div>
+    </motion.div>
+  );
+}

@@ -17,6 +17,7 @@ export function Header({
   enemyBans,
   banSlots,
   firstPickMine,
+  benchTop = false,
 }: {
   message: string;
   mine: boolean;
@@ -29,17 +30,22 @@ export function Header({
   /** Bans each team has, for the empty slots. */
   banSlots: number;
   firstPickMine: boolean | null;
+  /** Modes with a bench (ARAM): the bench takes the title's place and the timer sits under it. */
+  benchTop?: boolean;
 }) {
   const bar = tone === "red" ? "from-[#5c0b18] via-[#be1e37] to-[#e84057]" : "from-[#0a323c] via-[#0596aa] to-[#0acbe6]";
   return (
     <>
       {/* The gold metalwork under the title. */}
-      <svg aria-hidden className="pointer-events-none absolute left-[256px] top-[30px]" width="768" height="44" viewBox="0 0 768 44" fill="none">
+      {!benchTop && <svg aria-hidden className="pointer-events-none absolute left-[256px] top-[30px]" width="768" height="44" viewBox="0 0 768 44" fill="none">
         <path d="M8 6 H64 L88 30 H272 M760 6 H704 L680 30 H496" stroke="#785a28" strokeWidth="2" />
         <path d="M2 6 H8 M766 6 H760" stroke="#c8aa6e" strokeWidth="2" />
         <path d="M88 30 L100 42 M680 30 L668 42" stroke="#463714" strokeWidth="2" />
-      </svg>
+      </svg>}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center">
+        {benchTop ? (
+          <div className="h-[58px]" />
+        ) : (
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={message}
@@ -54,6 +60,7 @@ export function Header({
             {message}
           </motion.div>
         </AnimatePresence>
+        )}
         <div className="mt-[2px] flex h-[42px] w-[578px] items-center">
           <Burn done={done} className={bar} side="left" />
           <span className="w-[88px] text-center font-display text-[40px] font-bold leading-[42px] tracking-[0.05em] text-[#f0e6d2] tabular-nums [text-shadow:0_0_5px_rgba(1,10,19,.8)]">{left ?? ""}</span>

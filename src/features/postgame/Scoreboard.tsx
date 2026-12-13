@@ -121,7 +121,7 @@ function ChallengeCell({ gameId, puuid }: { gameId: number; puuid: string }) {
       <GameImage src={src} alt={top!.name} className="h-full w-full object-contain" />
     </span>
   ) : (
-    <span className="block h-[28px] w-[28px] rounded-full border border-[#1e2328] bg-[#010a13]/50" />
+    <span className="block h-[28px] w-[28px] rounded-full border border-[#1e2328] bg-[#0f1417]" />
   );
 }
 
@@ -212,18 +212,18 @@ function Row({
         <div className="relative h-full shrink-0 overflow-hidden" style={{ width: withAugments ? 265 : 336 }}>
           <span
             aria-hidden
-            className={`absolute -left-[15px] top-0 h-full w-[247px] bg-cover bg-[center_22%] transition-[filter] duration-200 group-hover:brightness-125 ${player.leaver ? "saturate-[.25]" : ""}`}
-            style={{ backgroundImage: `url("${art}")`, WebkitMaskImage: "linear-gradient(90deg,rgba(0,0,0,.26) 8%,rgba(0,0,0,.9) 34%,transparent 75%)" }}
+            className={`absolute left-[10px] top-0 h-full w-[200px] bg-cover bg-[center_22%] transition-[filter] duration-200 group-hover:brightness-125 ${player.leaver ? "saturate-[.25]" : ""}`}
+            style={{ backgroundImage: `url("${art}")`, WebkitMaskImage: "linear-gradient(90deg,rgba(0,0,0,.35) 0%,#000 30%,#000 52%,transparent 66%)" }}
           />
-          <span aria-hidden className="absolute inset-y-0 left-0 w-[207px] bg-[linear-gradient(90deg,#010a13,rgba(1,10,19,0)_37%)] transition-opacity duration-200 group-hover:opacity-0" />
+          <span aria-hidden className="absolute inset-y-0 left-0 w-[207px] bg-[linear-gradient(90deg,#010a13,rgba(1,10,19,0)_30%)] transition-opacity duration-200 group-hover:opacity-0" />
           <div className="relative flex h-full items-center">
             <span className="w-[36px] shrink-0 text-center font-display text-[17px] font-bold tabular-nums text-[#f0e6d2]">{player.level || ""}</span>
-            <span className="w-[81px] shrink-0" />
+            <span className="w-[108px] shrink-0" />
             <span className="min-w-0 flex-1 pr-[4px]">
-              <span className={`block truncate font-display text-[12.5px] font-bold leading-[16px] ${player.local ? "text-[#fabe0a]" : "text-[#f0e6d2]"}`} title={player.tag ? `${player.name}#${player.tag}` : player.name}>
+              <span className={`block truncate font-display text-[13px] font-bold leading-[18px] ${player.local ? "text-[#fabe0a]" : "text-[#f0e6d2]"}`} title={player.tag ? `${player.name}#${player.tag}` : player.name}>
                 {player.name}
               </span>
-              <span className="block truncate text-[11.5px] leading-[15px] text-[#a09b8c]">{player.leaver ? t("Left the game") : (champs?.get(player.championId)?.name ?? "")}</span>
+              <span className="block truncate text-[12px] leading-[17px] text-[#cdbe91]/80">{player.leaver ? t("Left the game") : (champs?.get(player.championId)?.name ?? "")}</span>
             </span>
             {!player.local && !player.bot ? (
               <button type="button" onClick={openMenu} aria-label={t("Options for {name}", { name: player.name })} className="relative h-[24px] w-[24px] shrink-0">

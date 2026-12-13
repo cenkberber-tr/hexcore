@@ -68,10 +68,11 @@ function actionOf(link: HomeLink, skin: HomeSkin | undefined): (() => void) | nu
 function TimeLeft({ iso }: { iso: string | undefined }) {
   const left = timeLeftParts(iso);
   if (!left) return null;
-  const text = left.days > 0 ? (left.hours > 0 && left.days < 7 ? `${t("{n} d.", { n: left.days })} ${t("{n} h.", { n: left.hours })}` : t("{n} d.", { n: left.days })) : t("{n} h.", { n: Math.max(1, left.hours) });
+  // Written as the client writes it on these pages: "1g. 22sa.", no space before the unit.
+  const text = left.days > 0 ? (left.hours > 0 && left.days < 7 ? `${t("{n}d.", { n: left.days })} ${t("{n}h.", { n: left.hours })}` : t("{n}d.", { n: left.days })) : t("{n}h.", { n: Math.max(1, left.hours) });
   return (
-    <span className="inline-flex items-center gap-[5px] rounded-full bg-[#010a13]/70 px-[9px] py-[2px] text-[11px] font-bold text-[#f0e6d2]">
-      <Clock size={11} /> {text}
+    <span className="inline-flex items-center gap-[6px] px-[2px] text-[12px] font-bold text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
+      <Clock size={13} /> {text}
     </span>
   );
 }
@@ -115,17 +116,17 @@ export default function HomeEventPage() {
     <div className="relative flex h-full min-h-[460px] flex-col overflow-hidden">
       <h1 className="sr-only">{item.title}</h1>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={item.navigationItemID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="flex min-h-0 flex-1 flex-col px-[30px] pb-[22px] pt-[28px]">
+        <motion.div key={item.navigationItemID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="flex min-h-0 flex-1 flex-col px-[30px] pb-[31px] pt-[28px]">
           {(page.supertitle || title) && (
-            <div className="max-w-[420px]">
+            <div className="max-w-[325px]">
               {(page.supertitle || item.endsAt) && (
                 <div className="mb-[6px] flex items-center gap-[10px] text-[13px] font-bold text-[#cdbe91]">
                   {page.supertitle && <span>{page.supertitle}</span>}
                   <TimeLeft iso={item.endsAt} />
                 </div>
               )}
-              {title && <h2 className="font-display text-[30px] font-bold leading-[34px] text-[#f0e6d2] [text-shadow:0_2px_10px_rgba(0,0,0,0.8)]">{title}</h2>}
-              {page.description && <p className="mt-[10px] text-[13px] leading-[20px] text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{page.description}</p>}
+              {title && <h2 className="font-display text-[30px] font-bold leading-[35px] tracking-[0.02em] text-[#f0e6d2] [text-shadow:0_2px_10px_rgba(0,0,0,0.8)]">{title}</h2>}
+              {page.description && <p className="mt-[6px] text-[14px] leading-[24px] tracking-[0.01em] text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{page.description}</p>}
             </div>
           )}
           <div className="flex-1" />
@@ -142,7 +143,7 @@ export default function HomeEventPage() {
               )}
               <div className="flex gap-[10px]">
                 {buttons.map(({ b, run }) => (
-                  <button key={b.title} type="button" className="lol-btn normal-case tracking-[0.02em]" onClick={run!}>
+                  <button key={b.title} type="button" className="lol-btn h-[32px] px-[18px] text-[14px] normal-case tracking-[0.02em]" onClick={run!}>
                     {b.title}
                   </button>
                 ))}

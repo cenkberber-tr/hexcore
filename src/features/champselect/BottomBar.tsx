@@ -270,6 +270,8 @@ export function RoomChat({
   pick,
   className,
   placeholder,
+  prompt,
+  lead,
   notes = [],
 }: {
   sample?: boolean;
@@ -278,6 +280,10 @@ export function RoomChat({
   className: string;
   /** The box's prompt, shown even before the room is found (the lobby's "Type here..."). */
   placeholder?: string;
+  /** Drawn in place of the placeholder while the box is empty and not focused (rich prompts). */
+  prompt?: ReactNode;
+  /** Shown before the box (the end-of-game screen's chat icon). */
+  lead?: ReactNode;
   /** Lines the app adds under the messages (the end-of-game screen's grades). */
   notes?: string[];
 }) {
@@ -289,6 +295,7 @@ export function RoomChat({
   const lines = (messages ?? []).filter((m) => m.type === "groupchat" || m.type === "chat").slice(-7);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [focused, setFocused] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
@@ -328,15 +335,25 @@ export function RoomChat({
           ))}
         </AnimatePresence>
       </div>
-      <label className="flex h-[34px] items-center border border-[#463714] bg-[#010a13]/85 px-[10px] focus-within:border-[#785a28]">
-        <input
-          value={text}
-          disabled={!path}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void send()}
-          placeholder={placeholder ?? (path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : "")}
-          className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#5b5a56]"
-        />
+      <label className={`relative flex h-[34px] items-center border bg-[#010a13]/85 px-[10px] ${lead ? "border-[#785a28]/70 focus-within:border-[#c8aa6e]" : "border-[#463714] focus-within:border-[#785a28]"}`}>
+        {lead}
+        <span className="relative flex h-full min-w-0 flex-1 items-center">
+          {prompt && !text && (
+            <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 flex items-center transition-opacity duration-150 ${focused ? "opacity-0" : "opacity-100"}`}>
+              {prompt}
+            </span>
+          )}
+          <input
+            value={text}
+            disabled={!path}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && void send()}
+            placeholder={prompt ? undefined : (placeholder ?? (path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : ""))}
+            className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#5b5a56]"
+          />
+        </span>
         {text.trim() && (
           <button type="button" onClick={() => void send()} aria-label={t("Send")} className="text-[#c8aa6e] hover:text-[#f0e6d2]">
             {sending ? <Spinner size={11} /> : <Send size={13} />}

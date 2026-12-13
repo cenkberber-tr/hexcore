@@ -108,13 +108,16 @@ export function useClock(timer: ChampSelectSession["timer"]): { left: number | n
 
 interface SampleStore {
   on: boolean;
-  start(): void;
+  /** "draft": a ranked draft; "mayhem": ARAM: Mayhem's champion cards and bench. */
+  mode: "draft" | "mayhem";
+  start(mode?: "draft" | "mayhem"): void;
   stop(): void;
 }
-/** Whether the dev app is showing the sample draft (opened from the Champion Select page). */
+/** Whether the dev app is showing a sample champion select (opened from the Champion Select page). */
 export const useSampleChampSelect = create<SampleStore>((set) => ({
   on: false,
-  start: () => set({ on: true }),
+  mode: "draft",
+  start: (mode = "draft") => set({ on: true, mode }),
   stop: () => set({ on: false }),
 }));
 
@@ -212,6 +215,72 @@ export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSel
       setMine((m) => ({ ...m, spells: [p.spell1Id ?? m.spells[0], p.spell2Id ?? m.spells[1]], skin: p.selectedSkinId ?? m.skin }));
     },
     async swapBench() {},
+    async reroll() {},
+  };
+  return { session, calls };
+}
+
+// ---------------------------------------------------------------------------
+// The dev app's sample ARAM: Mayhem: three champion cards (the third from a Blessing), then the
+// bench and your loadout once one is chosen.
+
+const MAYHEM_TEAM = [55, 0, 99, 236, 89];
+const MAYHEM_ENEMIES = [86, 25, 22, 54, 63];
+export const MAYHEM_CARDS = [157, 103, 222];
+const MAYHEM_BENCH = [7, 91, 498, 145];
+
+export function useSampleMayhem(): { session: ChampSelectSession; calls: ChampSelectCalls } {
+  const [since, setSince] = useState(() => Date.now());
+  const [mine, setMine] = useState({ pick: 0, done: false, spells: [32, 4] as [number, number], skin: 0, bench: MAYHEM_BENCH });
+  const stage = mine.done ? "FINALIZATION" : "BAN_PICK";
+  useEffect(() => {
+    const id = window.setTimeout(() => setSince(Date.now()), Math.max(0, 30_000 - (Date.now() - since)));
+    return () => window.clearTimeout(id);
+  }, [since]);
+  const session = useMemo<ChampSelectSession>(() => {
+    const local = 1;
+    const myTeam: ChampSelectPlayer[] = MAYHEM_TEAM.map((c, i) => ({
+      cellId: i,
+      championId: i === local ? (mine.done ? mine.pick : 0) : c,
+      assignedPosition: "",
+      spell1Id: i === local ? mine.spells[0] : 32,
+      spell2Id: i === local ? mine.spells[1] : 4,
+      selectedSkinId: i === local ? mine.skin : 0,
+      gameName: i === local ? "Hexcore" : "",
+      tagLine: i === local ? "DEV" : "",
+      team: 1,
+    }));
+    const theirTeam: ChampSelectPlayer[] = MAYHEM_ENEMIES.map((c, i) => ({ cellId: 5 + i, championId: c, assignedPosition: "", team: 2 }));
+    return {
+      localPlayerCellId: local,
+      myTeam,
+      theirTeam,
+      actions: [[{ id: 1, actorCellId: local, championId: mine.pick, type: "pick", completed: mine.done, isInProgress: !mine.done }]],
+      bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 },
+      timer: { phase: stage, adjustedTimeLeftInPhase: Math.max(0, 30_000 - (Date.now() - since)), internalNowInEpochMs: since, totalTimeInPhase: 30_000 },
+      isCustomGame: false,
+      showQuitButton: false,
+      benchEnabled: true,
+      benchChampions: mine.done ? mine.bench.map((championId) => ({ championId })) : [],
+      allowRerolling: false,
+      allowSubsetChampionPicks: true,
+      queueId: 2400,
+    };
+  }, [mine, since, stage]);
+  const calls: ChampSelectCalls = {
+    async hover(_a, id) {
+      setMine((m) => ({ ...m, pick: id }));
+    },
+    async lock(_a, id) {
+      setMine((m) => ({ ...m, pick: id, done: true, skin: id * 1000 }));
+      setSince(Date.now());
+    },
+    async selection(p) {
+      setMine((m) => ({ ...m, spells: [p.spell1Id ?? m.spells[0], p.spell2Id ?? m.spells[1]], skin: p.selectedSkinId ?? m.skin }));
+    },
+    async swapBench(id) {
+      setMine((m) => ({ ...m, pick: id, skin: id * 1000, bench: [...m.bench.filter((b) => b !== id), m.pick] }));
+    },
     async reroll() {},
   };
   return { session, calls };

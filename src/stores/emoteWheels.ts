@@ -15,6 +15,9 @@ export interface EmoteWheel {
 interface EmoteWheelStore {
   wheels: EmoteWheel[];
   save: (name: string, slots: Record<string, number>) => void;
+  /** Puts the given slots under an existing wheel (the wheel as it is now). */
+  update: (id: string, slots: Record<string, number>) => void;
+  rename: (id: string, name: string) => void;
   remove: (id: string) => void;
 }
 
@@ -31,6 +34,8 @@ export const useEmoteWheels = create<EmoteWheelStore>()(
           if (existing) return { wheels: s.wheels.map((w) => (w.id === existing.id ? { ...w, slots } : w)) };
           return { wheels: [...s.wheels, { id: newId(), name, slots, createdAt: Date.now() }] };
         }),
+      update: (id, slots) => set((s) => ({ wheels: s.wheels.map((w) => (w.id === id ? { ...w, slots } : w)) })),
+      rename: (id, name) => set((s) => ({ wheels: s.wheels.map((w) => (w.id === id ? { ...w, name } : w)) })),
       remove: (id) => set((s) => ({ wheels: s.wheels.filter((w) => w.id !== id) })),
     }),
     { name: "hexcore.emote-wheels", version: 1 },

@@ -5,11 +5,11 @@
 // Emotes add the emote wheel, which can be changed here
 // (PATCH /lol-loadouts/v4/loadouts/{id}, account scope); Spells shows the
 // summoner spells. Runes and Items are pages of their own.
-import { useMemo, useState, type ReactNode } from "react";
-import { RotateCcw, Save, Search, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Pencil, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { RequiresClient } from "@/components/league";
-import { GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
+import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import { useAllSkins } from "@/components/pickers";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl, profileIconUrl } from "@/lib/assets";
@@ -83,12 +83,12 @@ function CountButton({ icon, value, title, active, onClick }: { icon: string; va
       type="button"
       onClick={onClick}
       title={title}
-      className={`flex flex-col items-center gap-[5px] px-[3px] py-[3px] transition-colors duration-150 ${
+      className={`flex flex-col items-center gap-[9px] px-[3px] py-[3px] transition-colors duration-150 ${
         active ? "bg-gold-6/40 outline outline-1 outline-gold-3" : onClick ? "hover:bg-hex-raised/50" : "cursor-default"
       }`}
     >
-      <GameImage src={icon} alt="" className="h-[16px] w-[16px] object-contain" />
-      <span className={`text-[11px] leading-none ${active ? "text-gold-1" : "text-grey-1"}`}>{value}</span>
+      <GameImage src={icon} alt="" className="h-[19px] w-[19px] object-contain" />
+      <span className={`text-[12px] leading-none ${active ? "text-gold-1" : "text-grey-1"}`}>{value}</span>
     </button>
   );
 }
@@ -99,18 +99,21 @@ function CountButton({ icon, value, title, active, onClick }: { icon: string; va
  */
 function TotalPanel({ value, label, children }: { value: number | string; label: string; children?: ReactNode }) {
   return (
-    <div className="relative border border-[#785a28] bg-[#010a13]/60 px-[14px] pb-[14px] pt-[18px] shadow-[inset_0_0_24px_rgba(0,0,0,0.5)]">
-      <span className="absolute left-1/2 top-[-5px] h-[9px] w-[9px] -translate-x-1/2 rotate-45 border border-[#785a28] bg-[#010a13]" />
-      <div className="mx-auto flex h-[128px] w-[128px] flex-col items-center justify-center rounded-full border-2 border-[#785a28] bg-[#010a13]/80 shadow-[inset_0_0_24px_rgba(200,155,60,0.12)]">
-        <div className="font-display text-[34px] font-bold leading-none text-[#c8aa6e]">{typeof value === "number" ? formatNumber(value) : value}</div>
-        <div className="mt-[6px] max-w-[96px] text-center font-display text-[10px] font-bold uppercase leading-tight tracking-[0.06em] text-[#a09b8c]">{label}</div>
+    // Measured on the client: a 138 ring whose middle sits on the frame's top edge, counts under it.
+    <div className={`relative -mt-[3px] ${children ? "pb-[8px]" : "pb-[20px]"}`}>
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 top-[69px] border border-[#785a28] bg-[#010a13]/60 shadow-[inset_0_0_24px_rgba(0,0,0,0.5)]">
+        <span className="absolute inset-[4px] border border-[#785a28]/50" />
+      </span>
+      <div className="relative mx-auto flex h-[138px] w-[138px] flex-col items-center justify-center rounded-full border-2 border-[#785a28] bg-[#010a13] shadow-[inset_0_0_24px_rgba(200,155,60,0.12)]">
+        <div className="font-display text-[36px] font-bold leading-none text-[#c8aa6e]">{typeof value === "number" ? formatNumber(value) : value}</div>
+        <div className="mt-[6px] max-w-[100px] text-center text-[13px] leading-[16px] text-[#a09b8c]">{label}</div>
       </div>
-      {children}
+      <div className="relative px-[14px]">{children}</div>
     </div>
   );
 }
 
-/** Search, then (pushed to the bottom like the client's) "My collection / All" and the sort. */
+/** Search, then (where the client has them, under a gap) "My collection / All" and the sort. */
 function Controls({
   query,
   onQuery,
@@ -137,7 +140,7 @@ function Controls({
         <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
         <input className="lol-input h-[30px] border-gold-5 pl-[26px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => onQuery(e.target.value)} />
       </div>
-      <div className="mt-auto flex flex-col gap-[10px] pt-[16px]">
+      <div className="mt-[72px] flex flex-col gap-[14px]">
         {extra}
         <Select
           size="sm"
@@ -182,14 +185,20 @@ export interface TileSize {
   cover?: boolean;
   /** Tiles per row, as in the client; tiles stretch to fill the row keeping w:h. */
   cols: number;
+  /** Gaps between tiles and the grid's left inset, where measured on the client. */
+  gx?: number;
+  gy?: number;
+  inset?: number;
+  /** The client's plain square (emotes): a thin grey frame, no diamond. */
+  plain?: boolean;
 }
 const TILE = {
-  skin: { w: 129, h: 190, cover: true, cols: 5 },
+  skin: { w: 129, h: 193, cover: true, cols: 5, gx: 24, gy: 31, inset: 17 },
   icon: { w: 91, h: 91, cols: 7 },
   ward: { w: 120, h: 120, cols: 6 },
   chroma: { w: 164, h: 165, cover: true, cols: 4 },
   finisher: { w: 157, h: 157, cover: true, cols: 4 },
-  emote: { w: 76, h: 76, cols: 4 },
+  emote: { w: 73, h: 73, cols: 4, gx: 12, gy: 12, plain: true },
 } satisfies Record<string, TileSize>;
 
 /** Groups for the purchase-date sort: "Purchase date 2026", …, then what isn't owned. */
@@ -217,10 +226,10 @@ function Tile({ item, size, index, selected, onSelect }: { item: Collectible; si
       onClick={() => onSelect?.(item)}
       style={{ aspectRatio: `${size.w} / ${size.h}` }}
       className={`group relative w-full border bg-[#010a13] transition-[border-color,box-shadow] duration-150 ${
-        selected ? "border-gold-1 shadow-[0_0_10px_rgba(200,170,110,0.45)]" : "border-[#785a28]/80 hover:border-gold-2"
+        selected ? "border-gold-1 shadow-[0_0_10px_rgba(200,170,110,0.45)]" : size.plain ? "border-[#3c3c41] hover:border-gold-3" : "border-[#785a28]/80 hover:border-gold-2"
       } ${onSelect ? "" : "cursor-default"}`}
     >
-      <span className="pointer-events-none absolute left-1/2 top-[-4px] z-10 h-[7px] w-[7px] -translate-x-1/2 rotate-45 border border-[#785a28] bg-[#010a13] transition-colors duration-150 group-hover:border-gold-2" />
+      <span className={`${size.plain ? "hidden" : ""} pointer-events-none absolute left-1/2 top-[-4px] z-10 h-[7px] w-[7px] -translate-x-1/2 rotate-45 border border-[#785a28] bg-[#010a13] transition-colors duration-150 group-hover:border-gold-2`} />
       <div className="h-full w-full overflow-hidden">
         <GameImage
           src={item.image}
@@ -228,7 +237,8 @@ function Tile({ item, size, index, selected, onSelect }: { item: Collectible; si
           className={`h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.04] ${size.cover ? "object-cover object-[center_20%]" : "object-contain p-[6px]"} ${item.owned ? "" : "opacity-40 grayscale"}`}
         />
       </div>
-      {item.gem && <GameImage src={item.gem} alt="" className="absolute bottom-[-8px] left-1/2 z-10 h-[16px] w-[16px] -translate-x-1/2 object-contain" />}
+      {size.cover && <span aria-hidden className="pointer-events-none absolute inset-[2px] border border-[#c8aa6e]/25" />}
+      {item.gem && <GameImage src={item.gem} alt="" className="absolute bottom-[-11px] left-1/2 z-10 h-[22px] w-[22px] -translate-x-1/2 object-contain" />}
     </motion.button>
   );
 }
@@ -256,8 +266,21 @@ function Grid({
     <div className="flex flex-col gap-[18px] pb-[12px]">
       {groups.map((g) => (
         <section key={g.title || "all"} className="flex flex-col gap-[14px]">
-          {g.title && <h3 className="font-display text-[15px] font-bold uppercase tracking-[0.04em] text-[#f0e6d2]">{g.title}</h3>}
-          <div className="grid gap-x-[18px] gap-y-[22px] pt-[4px]" style={{ gridTemplateColumns: `repeat(${size.cols}, minmax(0, ${size.w}px))` }}>
+          {g.title && (
+            <h3 className="font-display text-[15px] font-bold uppercase tracking-[0.04em] text-[#f0e6d2]" style={{ paddingLeft: size.inset ? size.inset - 3 : 0 }}>
+              {g.title}
+            </h3>
+          )}
+          <div
+            className="grid"
+            style={{
+              gridTemplateColumns: `repeat(${size.cols}, minmax(0, ${size.w}px))`,
+              columnGap: size.gx ?? 18,
+              rowGap: size.gy ?? 22,
+              paddingTop: size.inset ? 11 : 4,
+              paddingLeft: size.inset ?? 0,
+            }}
+          >
             {g.items.map((i) => (
               <Tile key={i.id} item={i} size={size} index={n++} selected={selected === i.id} onSelect={onSelect} />
             ))}
@@ -278,8 +301,9 @@ function Grid({
 /** The control column on the left (192px, like the client's) and the grid on the right. */
 function CollectionLayout({ side, children }: { side: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex h-[calc(100vh-168px)] min-h-[470px] gap-[44px]">
-      <aside className="flex w-[192px] shrink-0 flex-col gap-[14px] overflow-y-auto pb-[4px] pt-[6px]">{side}</aside>
+    // Measured on the client at 1280 x 720: the side column 190 wide from x 9, the grid 35 after it.
+    <div className="flex h-[calc(100vh-168px)] min-h-[470px] gap-[35px]">
+      <aside className="ml-[9px] flex w-[190px] shrink-0 flex-col gap-[14px] overflow-y-auto pb-[4px] pt-[6px]">{side}</aside>
       <div data-keep-scroll="collection" className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-[10px] pt-[6px]">
         {children}
       </div>
@@ -345,8 +369,6 @@ function SimpleTab({
 /* Tabs                                                              */
 /* ---------------------------------------------------------------- */
 
-const SHARED = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default";
-const masteryCrestUrl = (level: number) => `${SHARED}/mastery-${Math.max(1, Math.min(10, level))}.png`;
 const ROLES = ["assassin", "fighter", "mage", "marksman", "support", "tank"] as const;
 const ROLE_LABEL: Record<(typeof ROLES)[number], string> = {
   assassin: tk("Assassins"),
@@ -365,7 +387,11 @@ interface ChampionCard {
   roles: string[];
   art: string | null;
   mastery: number;
+  /** Eternals milestones passed (the number beside the Eternals icon). */
+  milestones: number;
 }
+
+const ITEM_ART = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images/item-element";
 
 /**
  * Champions as the client shows them: tall cards with the champion's loading
@@ -375,6 +401,7 @@ interface ChampionCard {
 function ChampionsTab() {
   const q = useLcuQuery<{ id: number; name: string; ownership: { owned: boolean; rental?: { purchaseDate?: number } } }[]>("/lol-champions/v1/owned-champions-minimal");
   const masteryQ = useLcuQuery<{ championId: number; championLevel: number }[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
+  const eternalsQ = useLcuQuery<{ championId: number; milestonesPassed: number }[]>("/lol-statstones/v2/player-summary-self");
   const { data: summary } = useGameData<{ id: number; roles?: string[] }[]>("champion-summary.json");
   const { data: skins } = useGameData<Record<string, { loadScreenPath?: string }>>("skins.json");
   const f = useTabFilters("champions", "alpha");
@@ -384,6 +411,7 @@ function ChampionsTab() {
     if (!q.data) return null;
     const roles = new Map((summary ?? []).map((c) => [c.id, c.roles ?? []]));
     const mastery = new Map((masteryQ.data ?? []).map((m) => [m.championId, m.championLevel]));
+    const eternals = new Map((Array.isArray(eternalsQ.data) ? eternalsQ.data : []).map((e) => [e.championId, e.milestonesPassed ?? 0]));
     return q.data
       .filter((c) => c.id > 0 && c.id < 1000)
       .map((c) => ({
@@ -394,8 +422,9 @@ function ChampionsTab() {
         roles: roles.get(c.id) ?? [],
         art: lcuAssetUrl(skins?.[String(c.id * 1000)]?.loadScreenPath),
         mastery: mastery.get(c.id) ?? 0,
+        milestones: eternals.get(c.id) ?? 0,
       }));
-  }, [q.data, summary, masteryQ.data, skins]);
+  }, [q.data, summary, masteryQ.data, eternalsQ.data, skins]);
 
   const list = useMemo(() => {
     if (!cards) return null;
@@ -410,27 +439,30 @@ function ChampionsTab() {
 
   if (!cards || !list) return <Loading error={q.error} />;
   const totalMastery = (masteryQ.data ?? []).reduce((s, m) => s + m.championLevel, 0);
+  const totalMilestones = cards.reduce((s, c) => s + c.milestones, 0);
   const sortLabel: Record<Sort, string> = { alpha: t("Alphabetical ▲"), purchase: t("Purchase date ▼"), rarity: t("Mastery ▼") };
   return (
     <CollectionLayout
       side={
         <>
-          <div className="relative border border-[#785a28] bg-[#010a13]/60 px-[14px] py-[18px] text-center shadow-[inset_0_0_24px_rgba(0,0,0,0.5)]">
-            <span className="absolute left-1/2 top-[-5px] h-[9px] w-[9px] -translate-x-1/2 rotate-45 border border-[#785a28] bg-[#010a13]" />
-            <div className="font-display text-[34px] font-bold leading-none text-[#c8aa6e]">{formatNumber(totalMastery)}</div>
-            <div className="mt-[6px] font-display text-[10px] font-bold uppercase tracking-[0.07em] text-[#f0e6d2]">{t("Total mastery level")}</div>
-            <div className="mx-auto my-[14px] h-px w-[60%] bg-[#785a28]/60" />
-            <div className="font-display text-[28px] font-bold leading-none text-[#c8aa6e]">{formatNumber(cards.filter((c) => c.owned).length)}</div>
-            <div className="mt-[6px] font-display text-[10px] font-bold uppercase tracking-[0.07em] text-[#f0e6d2]">{t("total owned champions")}</div>
-          </div>
-          <div className="relative">
-            <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
-            <input className="lol-input h-[30px] border-gold-5 pl-[26px] text-[12px]" placeholder={t("Search")} value={f.query} onChange={(e) => f.setQuery(e.target.value)} />
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-[12px] text-grey-1">
-            <input type="checkbox" checked={f.showUnowned} onChange={(e) => f.setShowUnowned(e.target.checked)} />
-            {t("Show unowned")}
-          </label>
+          {/* The client's box: a double gold frame, total mastery level and Eternals milestones. */}
+          <div className="-mt-[4px] flex flex-col">
+            <div className="relative h-[178px] border border-[#785a28] bg-[#010a13]/60 pt-[20px] text-center">
+              <span aria-hidden className="pointer-events-none absolute inset-[4px] border border-[#785a28]/70" />
+              <div className="font-display text-[36px] font-bold leading-[36px] text-[#c8aa6e]">{formatNumber(totalMastery)}</div>
+              <div className="mx-auto mt-[3px] max-w-[150px] font-display text-[12px] font-bold uppercase leading-[15px] tracking-[0.075em] text-[#f0e6d2]">{t("Total mastery level")}</div>
+              <div className="mt-[14px] font-display text-[36px] font-bold leading-[36px] text-[#c8aa6e]">{formatNumber(totalMilestones)}</div>
+              <div className="mx-auto mt-[6px] max-w-[160px] font-display text-[12px] font-bold uppercase leading-[15px] tracking-[0.075em] text-[#f0e6d2]">{t("Eternals Milestones")}</div>
+            </div>
+            <div className="relative mt-[21px]">
+              <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-[#cdbe91]" />
+              <input className="lol-input h-[28px] border-gold-5 pl-[28px] text-[12px]" placeholder={t("Search")} value={f.query} onChange={(e) => f.setQuery(e.target.value)} />
+            </div>
+            <label className="mt-[12px] flex h-[16px] cursor-pointer items-center gap-2 text-[12px] tracking-[0.03em] text-[#a09b8c]">
+              <input type="checkbox" checked={f.showUnowned} onChange={(e) => f.setShowUnowned(e.target.checked)} />
+              {t("Show unowned")}
+            </label>
+            <div className="mt-[13px] flex flex-col gap-[14px]">
           <Select
             size="sm"
             className="w-full"
@@ -447,6 +479,8 @@ function ChampionsTab() {
             onChange={(v) => f.setSort(v as Sort)}
             options={(["alpha", "purchase", "rarity"] as Sort[]).map((s) => ({ value: s, label: sortLabel[s] }))}
           />
+            </div>
+          </div>
         </>
       }
     >
@@ -454,7 +488,7 @@ function ChampionsTab() {
         <div className="p-6 text-[13px] text-grey-2">{t("Nothing to show.")}</div>
       ) : (
         <div className="flex flex-col pb-[12px]">
-          <div className="grid grid-cols-[repeat(5,minmax(0,135px))] gap-x-[18px] gap-y-[14px]">
+          <div className="grid grid-cols-[repeat(5,minmax(0,135px))] gap-x-[18px] gap-y-[17px]">
             {list.slice(0, shown).map((c, n) => (
               <ChampionTile key={c.id} card={c} index={n} />
             ))}
@@ -482,22 +516,29 @@ function ChampionTile({ card, index }: { card: ChampionCard; index: number }) {
       animate={{ opacity: 1, y: 0 }}
       transition={enter}
       onClick={() => openChampion(card.id)}
-      className="group flex min-w-0 flex-col items-center gap-[7px]"
+      className="group flex min-w-0 flex-col items-center gap-[14px]"
     >
+      <div className="relative w-full">
       <div className="relative aspect-[135/200] w-full overflow-hidden border border-[#3c3c41] bg-[#010a13] transition-colors duration-150 group-hover:border-gold-3">
         <GameImage
           src={card.art}
           alt={card.name}
           className={`h-[83%] w-full object-cover object-top transition-transform duration-300 ease-out group-hover:scale-[1.04] ${card.owned ? "" : "opacity-40 grayscale"}`}
         />
-        <div className="absolute inset-x-0 bottom-0 flex h-[34px] border-t border-[#1e2328] bg-[#010a13]/95">
-          <div className="flex w-1/2 items-center justify-center border-r border-[#1e2328] bg-[#1e2328]/60">
-            {card.mastery > 0 ? <GameImage src={masteryCrestUrl(card.mastery)} alt="" className="h-[26px] w-[26px] object-contain" /> : <span className="text-[11px] text-grey-faint">–</span>}
-          </div>
-          <div className="flex w-1/2 items-center justify-center font-display text-[12px] font-bold text-grey-1" title={t("Mastery level")}>
-            {card.mastery}
+        {/* The client's footer: the Eternals milestones on the right; the mastery banner is drawn over it. */}
+        <div className="absolute inset-x-0 bottom-0 flex h-[35px] bg-[#010a13]/90 pl-[50px]">
+          <div className="flex flex-1 items-center justify-center" title={t("Eternals Milestones")}>
+            <img src={`${ITEM_ART}/${card.milestones > 0 ? "eternal-icon-grey.png" : "eternal-icon-dark-grey.png"}`} alt="" className="mr-[9px] h-[15px] w-[11px] object-contain" />
+            <span className={`relative top-[1px] text-[12px] ${card.milestones > 0 ? "text-[#a09b8c] group-hover:text-[#cdbe91]" : "text-[#3c3c41]"}`}>{card.milestones}</span>
           </div>
         </div>
+      </div>
+      {/* The mastery banner hangs from the footer past the card's bottom edge (a grey crest with no mastery). */}
+      <img
+        src={`${ITEM_ART}/crest-and-banner-mastery-${Math.min(10, Math.max(0, card.mastery))}.png`}
+        alt=""
+        className={`pointer-events-none absolute object-contain ${card.mastery > 0 ? "-left-[7px] top-[calc(100%-40px)] h-[62px] w-[65px] object-center" : "left-[1px] top-[calc(100%-35px)] h-[34px] w-[46px] object-left-top"}`}
+      />
       </div>
       <span className={`max-w-full truncate text-[13px] ${card.owned ? "text-[#f0e6d2]" : "text-grey-2"}`}>{card.name}</span>
     </motion.button>
@@ -599,7 +640,7 @@ function SkinsTab({ onOpenChromas }: { onOpenChromas: () => void }) {
                 />
               ))}
             </div>
-            <div className="mt-[12px] flex justify-center gap-[26px] border-t border-[#3c3c41] pt-[12px]">
+            <div className="mt-[20px] flex justify-center gap-[26px] border-t border-[#3c3c41] pt-[13px]">
               <CountButton icon={LEGACY_ICON} value={summary.legacy} title={t("Show only: {kind}", { kind: t("Legacy") })} active={only === "legacy"} onClick={() => toggle("legacy")} />
               <CountButton icon={CHROMA_ICON} value={summary.chromas} title={t("Show the chromas")} onClick={onOpenChromas} />
             </div>
@@ -652,7 +693,20 @@ function EmotesTab() {
   const [query, setQuery] = useSessionState("collection.emotes.query", "");
   const [sort, setSort] = useSessionState<Sort>("collection.emotes.sort", "purchase");
   const [showUnowned, setShowUnowned] = useSessionState("collection.emotes.unowned", false);
+  // Either order works: an emote then a place on the wheel, or a place then an emote.
   const [picked, setPicked] = useState<number | null>(null);
+  const [pickedSlot, setPickedSlot] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  useEffect(() => {
+    if (picked === null && pickedSlot === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPicked(null);
+      setPickedSlot(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked, pickedSlot]);
   const [saving, setSaving] = useState<string | null>(null);
   const [view, setView] = useSessionState<"wheel" | "reactions">("collection.emotes.view", "wheel");
   const swap = useTransition(DURATION.fade);
@@ -682,32 +736,36 @@ function EmotesTab() {
   }, [loadout]);
 
   /** Put a saved wheel on, all nine slots in one change. */
-  async function applyWheel(slots: Record<string, number>) {
-    if (!loadout) return;
+  async function applyWheel(slots: Record<string, number>): Promise<boolean> {
+    if (!loadout) return false;
     setSaving("all");
     try {
       const changes = Object.fromEntries(Object.entries(slots).map(([slot, itemId]) => [slot, { inventoryType: "EMOTE", itemId, contentId: "" }]));
       await lcu.patch(`/lol-loadouts/v4/loadouts/${loadout.id}`, { id: loadout.id, loadout: changes });
       await loadoutQ.refetch();
       notify.success(t("Emote wheel changed"));
+      return true;
     } catch (e) {
       notify.error(t("Could not change the emote wheel"), errorMessage(e));
+      return false;
     } finally {
       setSaving(null);
     }
   }
 
-  /** Put the picked emote in a wheel slot (click an owned emote, then a slot). */
-  async function place(slot: string) {
-    if (!loadout || picked === null) return;
+  /** Put an emote in a wheel slot. */
+  async function place(slot: string, emote: number) {
+    if (!loadout) return;
+    setPicked(null);
+    setPickedSlot(null);
+    if (current[slot] === emote) return;
     setSaving(slot);
     try {
       await lcu.patch(`/lol-loadouts/v4/loadouts/${loadout.id}`, {
         id: loadout.id,
-        loadout: { [slot]: { inventoryType: "EMOTE", itemId: picked, contentId: "" } },
+        loadout: { [slot]: { inventoryType: "EMOTE", itemId: emote, contentId: "" } },
       });
       await loadoutQ.refetch();
-      setPicked(null);
     } catch (e) {
       notify.error(t("Could not change the emote wheel"), errorMessage(e));
     } finally {
@@ -717,69 +775,123 @@ function EmotesTab() {
 
   if (!items || !list) return <Loading error={owned.error} />;
   const ownedCount = items.filter((i) => i.owned).length;
-  const R = 155;
+  const R = 148;
+  const pickedEmote = picked !== null ? byId.get(picked) : undefined;
   const slot = (s: string, x: number, y: number, size: number) => {
     const e = slotEmote(s);
+    // With an emote picked, hovering a place previews it there.
+    const preview = pickedEmote && hovered === s;
+    const ring =
+      pickedSlot === s
+        ? "shadow-[0_0_0_3px_#f0e6d2,0_0_14px_rgba(200,170,110,0.6)]"
+        : picked !== null
+          ? "shadow-[0_0_0_2px_rgba(200,170,110,0.7)] hover:shadow-[0_0_0_3px_#f0e6d2]"
+          : "hover:shadow-[0_0_0_2px_rgba(200,170,110,0.5)]";
     return (
       <button
         key={s}
-        onClick={() => void place(s)}
-        disabled={picked === null || !!saving}
+        type="button"
+        onClick={() => (picked !== null ? void place(s, picked) : setPickedSlot(pickedSlot === s ? null : s))}
+        onMouseEnter={() => setHovered(s)}
+        onMouseLeave={() => setHovered((h) => (h === s ? null : h))}
+        disabled={!!saving}
         title={picked !== null ? t("Put it here") : e?.name}
-        className={`absolute flex items-center justify-center rounded-full transition-[box-shadow] ${picked !== null ? "shadow-[0_0_0_2px_rgba(200,170,110,0.7)] hover:shadow-[0_0_0_3px_#f0e6d2]" : ""}`}
+        className={`absolute flex items-center justify-center rounded-full transition-[box-shadow] duration-150 ${ring}`}
         style={{ width: size, height: size, left: `calc(50% + ${x}px - ${size / 2}px)`, top: `calc(50% + ${y}px - ${size / 2}px)` }}
       >
-        {saving === s ? <Spinner size={16} /> : e ? <GameImage src={e.image} alt={e.name} className="h-full w-full object-contain" /> : null}
+        {saving === s ? (
+          <Spinner size={16} />
+        ) : (
+          <>
+            {e && <GameImage src={e.image} alt={e.name} className={`h-full w-full object-contain transition-opacity duration-150 ${preview ? "opacity-25" : ""}`} />}
+            {preview && <GameImage src={pickedEmote.image} alt="" className="absolute inset-0 h-full w-full object-contain opacity-80" />}
+          </>
+        )}
       </button>
     );
   };
 
   return (
-    <div className="flex h-[calc(100vh-232px)] min-h-[520px] gap-8">
-      <aside className="flex w-[430px] shrink-0 flex-col gap-3">
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-[20px] font-bold text-[#f0e6d2]">{t("Emotes")}</h3>
-          <span className="text-[16px] italic text-[#c8aa6e]">
+    // Measured on the client at 1280 x 720: a 329 wide column from x 10 (title, search, sort with
+    // "Show unowned", a line, four columns of 73 tiles) and the wheel on a disc to its right.
+    <div className="flex h-[calc(100vh-168px)] min-h-[470px]">
+      <aside className="ml-[10px] flex w-[329px] shrink-0 flex-col">
+        <div className="flex items-baseline gap-[10px]">
+          <h3 className="font-display text-[20px] font-bold leading-[24px] text-[#f0e6d2]">{t("Emotes")}</h3>
+          <span className="font-display text-[16px] italic text-[#c8aa6e]">
             {ownedCount} / {items.length}
           </span>
         </div>
-        <Controls query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={["purchase", "alpha"]} showUnowned={showUnowned} onShowUnowned={setShowUnowned} />
-        <div className="h-px bg-[#3c3c41]" />
-        <div className="min-h-0 flex-1 overflow-y-auto pr-2">
-          <Grid items={list} size={TILE.emote} selected={picked} onSelect={(i) => i.owned && setPicked(picked === i.id ? null : i.id)} />
+        <div className="relative mt-[5px]">
+          <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-[#cdbe91]" />
+          <input className="lol-input h-[29px] border-gold-5 pl-[28px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <div className="mt-[12px] flex h-[32px] items-center gap-[6px]">
+          <Select
+            size="sm"
+            className="w-[168px] shrink-0"
+            buttonClassName="border-gold-5 bg-[#1e2328]"
+            value={sort}
+            onChange={(v) => setSort(v as Sort)}
+            options={(["purchase", "alpha"] as Sort[]).map((v) => ({ value: v, label: ({ purchase: t("Sort by purchase date"), alpha: t("Sort alphabetically") })[v as "purchase" | "alpha"] }))}
+          />
+          <label className="flex cursor-pointer items-center gap-[6px] text-[12px] leading-[15px] tracking-[0.03em] text-[#a09b8c]">
+            <input type="checkbox" checked={showUnowned} onChange={(e) => setShowUnowned(e.target.checked)} />
+            {t("Show unowned")}
+          </label>
+        </div>
+        <div className="mt-[10px] h-px bg-[#3c3c41]" />
+        <div className="-mr-[18px] mt-[10px] min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+          <Grid
+            items={list}
+            size={TILE.emote}
+            selected={picked}
+            onSelect={(i) => {
+              if (!i.owned) return;
+              if (pickedSlot) void place(pickedSlot, i.id);
+              else setPicked(picked === i.id ? null : i.id);
+            }}
+          />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col items-center">
+      <div className="relative min-w-0 flex-1">
+        {/* Hexcore's own: saved wheels, in the empty space above the tabs. */}
+        {view === "wheel" && (
+          <div className="absolute left-[calc(50%+28px)] top-[6px] z-10 w-[560px] -translate-x-1/2">
+            <SavedWheels current={current} onApply={applyWheel} busy={!!saving || !loadout} />
+          </div>
+        )}
         {/* The client's two views: the wheel, and the reactions played at moments of the game. */}
-        <div className="mb-[10px] flex gap-[22px]">
+        <div className="absolute left-[calc(50%+28px)] top-[58px] z-10 flex -translate-x-1/2 gap-[22px]">
           {(["wheel", "reactions"] as const).map((v) => (
             <button
               key={v}
               type="button"
               onClick={() => setView(v)}
-              className={`relative pb-[5px] text-[13px] font-bold transition-colors duration-150 ${view === v ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
+              className={`relative pb-[5px] font-display text-[13px] font-bold tracking-[0.03em] transition-colors duration-150 ${view === v ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
             >
               {v === "wheel" ? t("Emote Wheel") : t("Reactions")}
               {view === v && <motion.span layoutId="emote-view" transition={swap} className="absolute inset-x-0 bottom-0 h-[2px] bg-[#c8aa6e]" />}
             </button>
           ))}
         </div>
-        <p className="mb-2 h-5 text-[12px] text-grey-2">
-          {picked !== null ? t("Now click a place on the wheel.") : t("Click one of your emotes, then a place on the wheel.")}
-        </p>
-        <FadeSwitch id={view} className="flex w-full flex-1 flex-col items-center">
+        <FadeSwitch id={view} className="absolute inset-0">
           {view === "wheel" ? (
-            <>
-              <SavedWheels current={current} onApply={(slots) => void applyWheel(slots)} busy={!!saving} />
-              <div className="relative flex-1" style={{ width: R * 2 + 110, minHeight: R * 2 + 110 }}>
-                <div className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(30,35,40,0.9)_0%,rgba(1,10,19,0)_70%)]" />
-                <div className="absolute left-1/2 top-1/2 h-[170px] w-[170px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[5px] border-[#785a28] bg-[#010a13] shadow-[0_0_0_2px_#c8aa6e_inset]" />
-                {WHEEL.map((w) => slot(w.slot, w.x * R, w.y * R, 70))}
-                {slot("EMOTES_WHEEL_CENTER", 0, 0, 84)}
-              </div>
-            </>
+            // The wheel's middle 249 under the tabs, on the client's dark disc with eight spokes.
+            <div className="absolute left-[calc(50%+28px)] top-[319px] h-0 w-0">
+              <div className="absolute left-[-197px] top-[-197px] h-[394px] w-[394px] rounded-full bg-[radial-gradient(circle,rgba(30,35,40,0.85)_0%,rgba(1,10,19,0.55)_62%,rgba(1,10,19,0)_72%)]" />
+              <svg aria-hidden className="pointer-events-none absolute left-[-197px] top-[-197px]" width="394" height="394" viewBox="-197 -197 394 394">
+                {Array.from({ length: 8 }, (_, k) => {
+                  const a = ((k * 45 + 22.5) * Math.PI) / 180;
+                  return <line key={k} x1={Math.sin(a) * 92} y1={-Math.cos(a) * 92} x2={Math.sin(a) * 190} y2={-Math.cos(a) * 190} stroke="#785a28" strokeOpacity="0.7" strokeWidth="1.5" />;
+                })}
+              </svg>
+              <div className="absolute left-[-88px] top-[-88px] h-[176px] w-[176px] rounded-full border-[5px] border-[#785a28] bg-[#010a13] shadow-[0_0_0_2px_#c8aa6e_inset]" />
+              {WHEEL.map((w) => slot(w.slot, w.x * R, w.y * R, 66))}
+              {slot("EMOTES_WHEEL_CENTER", 0, 0, 64)}
+            </div>
           ) : (
-            <div className="relative flex-1" style={{ width: 380, minHeight: 360 }}>
+            <div className="absolute left-[calc(50%+28px)] top-[319px] h-[360px] w-[380px] -translate-x-1/2 -translate-y-1/2">
               <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
                 <line x1="0" y1="0" x2="100%" y2="100%" stroke="#785a28" strokeOpacity="0.5" />
                 <line x1="100%" y1="0" x2="0" y2="100%" stroke="#785a28" strokeOpacity="0.5" />
@@ -795,67 +907,133 @@ function EmotesTab() {
             </div>
           )}
         </FadeSwitch>
+        {/* What to click next; Esc lets go. */}
+        <p className="absolute bottom-[10px] left-[calc(50%+28px)] w-[560px] -translate-x-1/2 text-center text-[12px] text-grey-2">
+          {picked !== null
+            ? t("Now click a place on the wheel. Esc cancels.")
+            : pickedSlot !== null
+              ? t("Now click the emote to put there. Esc cancels.")
+              : t("Click one of your emotes, then a place on the wheel (or the other way round).")}
+        </p>
       </div>
     </div>
   );
 }
 
-/** Saved wheels: pick one and apply it, or save the current wheel under a name. */
-function SavedWheels({ current, onApply, busy }: { current: Record<string, number>; onApply: (slots: Record<string, number>) => void; busy: boolean }) {
-  const { wheels, save, remove } = useEmoteWheels();
-  const [chosen, setChosen] = useState<string>("");
-  const [naming, setNaming] = useState<string | null>(null);
-  const wheel = wheels.find((w) => w.id === chosen) ?? null;
-  const same = wheel && Object.keys(current).length === Object.keys(wheel.slots).length && Object.entries(wheel.slots).every(([k, v]) => current[k] === v);
+const sameWheel = (a: Record<string, number>, b: Record<string, number>) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
+
+/**
+ * Saved wheels, like the client's rune pages: choosing one in the list puts it on at once. The list
+ * shows the saved wheel that is on; once the wheel is changed, "Update" saves it into that wheel.
+ * "New" saves the wheel as it is under a name; rename and delete act on the wheel shown.
+ */
+function SavedWheels({ current, onApply, busy }: { current: Record<string, number>; onApply: (slots: Record<string, number>) => Promise<boolean>; busy: boolean }) {
+  const { wheels, save, update, rename, remove } = useEmoteWheels();
+  const [lastId, setLastId] = useSessionState<string>("collection.emotes.wheel", "");
+  const [naming, setNaming] = useState<{ mode: "new" | "rename"; value: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const match = wheels.find((w) => sameWheel(w.slots, current));
+  const active = match ?? wheels.find((w) => w.id === lastId) ?? null;
+  const changed = !!active && !match;
+  const empty = Object.keys(current).length === 0;
+
+  const choose = async (id: string) => {
+    const w = wheels.find((x) => x.id === id);
+    if (!w) return;
+    setLastId(id);
+    if (!sameWheel(w.slots, current)) await onApply(w.slots);
+  };
+  const submit = () => {
+    if (!naming) return;
+    const name = naming.value.trim();
+    if (!name) return;
+    if (naming.mode === "rename" && active) rename(active.id, name);
+    else {
+      save(name, current);
+      const saved = useEmoteWheels.getState().wheels.find((w) => w.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+      if (saved) setLastId(saved.id);
+      notify.success(t("Wheel saved"));
+    }
+    setNaming(null);
+  };
+
   return (
-    <div className="mb-2 flex w-full max-w-[560px] flex-wrap items-center justify-center gap-2">
-      {naming === null ? (
+    <div className="flex h-[32px] items-center gap-[6px]">
+      {naming ? (
+        <form
+          className="flex w-full items-center gap-[6px]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <input
+            autoFocus
+            className="lol-input h-[32px] min-w-0 flex-1 border-gold-5"
+            maxLength={40}
+            placeholder={t("Wheel name")}
+            value={naming.value}
+            onChange={(e) => setNaming({ ...naming, value: e.target.value })}
+            onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setNaming(null))}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <button className="lol-btn lol-btn-sm h-[32px]" disabled={!naming.value.trim()}>
+            {t("Save")}
+          </button>
+          <button type="button" className="lol-btn-ghost lol-btn-sm h-[32px]" onClick={() => setNaming(null)}>
+            {t("Cancel")}
+          </button>
+        </form>
+      ) : (
         <>
           <Select
             size="md"
             className="min-w-0 flex-1"
-            buttonClassName="border-gold-5 bg-[#1e2328]"
-            value={chosen}
-            onChange={setChosen}
-            options={[
-              { value: "", label: wheels.length ? t("Saved wheels ({n})", { n: wheels.length }) : t("No saved wheels yet") },
-              ...wheels.map((w) => ({ value: w.id, label: w.name })),
-            ]}
+            buttonClassName="h-[32px] border-gold-5 bg-[#1e2328]"
+            value={active?.id ?? ""}
+            onChange={(id) => void choose(id)}
+            disabled={busy || wheels.length === 0}
+            placeholder={wheels.length ? t("Unsaved wheel") : t("No saved wheels yet")}
+            options={wheels.map((w) => ({ value: w.id, label: changed && w.id === active?.id ? t("{name} (changed)", { name: w.name }) : w.name }))}
           />
-          <button className="lol-btn lol-btn-sm h-9" disabled={!wheel || busy || !!same} onClick={() => wheel && onApply(wheel.slots)} title={same ? t("This wheel is already on") : undefined}>
-            {t("Use")}
+          {changed && active && (
+            <button className="lol-btn lol-btn-sm h-[32px]" disabled={busy} onClick={() => (update(active.id, current), notify.success(t("Wheel saved")))} title={t("Save the wheel as it is now into {name}", { name: active.name })}>
+              <Save size={13} /> {t("Update")}
+            </button>
+          )}
+          <button
+            className="lol-btn-ghost lol-btn-sm h-[32px]"
+            disabled={empty || busy}
+            onClick={() => setNaming({ mode: "new", value: t("Wheel {n}", { n: wheels.length + 1 }) })}
+            title={t("Save the wheel as it is now under a new name")}
+          >
+            <Plus size={13} /> {t("Save as new")}
           </button>
-          <button className="lol-btn-ghost lol-btn-sm h-9 !px-2.5" disabled={!wheel} onClick={() => wheel && (remove(wheel.id), setChosen(""))} aria-label={t("Delete")} title={t("Delete")}>
+          <button className="lol-btn-ghost lol-btn-sm h-[32px] !px-[9px]" disabled={!active} onClick={() => active && setNaming({ mode: "rename", value: active.name })} aria-label={t("Rename")} title={t("Rename")}>
+            <Pencil size={13} />
+          </button>
+          <button className="lol-btn-ghost lol-btn-sm h-[32px] !px-[9px]" disabled={!active} onClick={() => setDeleting(true)} aria-label={t("Delete")} title={t("Delete")}>
             <Trash2 size={13} />
           </button>
-          <button className="lol-btn-ghost lol-btn-sm h-9" disabled={Object.keys(current).length === 0} onClick={() => setNaming("")}>
-            <Save size={13} /> {t("Save this wheel")}
-          </button>
         </>
-      ) : (
-        <form
-          className="flex w-full items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = naming.trim();
-            if (!name) return;
-            save(name, current);
-            setNaming(null);
-          }}
-        >
-          <input autoFocus className="lol-input h-9 min-w-0 flex-1 border-gold-5" maxLength={40} placeholder={t("Wheel name")} value={naming} onChange={(e) => setNaming(e.target.value)} />
-          <button className="lol-btn lol-btn-sm h-9" disabled={!naming.trim()}>
-            {t("Save")}
-          </button>
-          <button type="button" className="lol-btn-ghost lol-btn-sm h-9" onClick={() => setNaming(null)}>
-            {t("Cancel")}
-          </button>
-        </form>
       )}
+      <ConfirmDialog
+        open={deleting}
+        danger
+        title={t("Delete this wheel?")}
+        confirmLabel={t("Delete")}
+        onCancel={() => setDeleting(false)}
+        onConfirm={() => {
+          if (active) remove(active.id);
+          setLastId("");
+          setDeleting(false);
+        }}
+      >
+        {t("\"{name}\" is removed from your saved wheels. The wheel you have on now stays as it is.", { name: active?.name ?? "" })}
+      </ConfirmDialog>
     </div>
   );
 }
-
 
 function IconsTab() {
   const { data: catalog } = useGameData<{ id: number; title: string; isLegacy?: boolean }[]>("summoner-icons.json");

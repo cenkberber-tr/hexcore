@@ -2,15 +2,15 @@
 // advanced details under it, and the footer with the game's chat, ×, Play Again and how many of
 // the party are ready. × and Play Again are the client's own requests.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Copy, Download, Play, X } from "lucide-react";
+import { Check, Copy, MessageSquareOff, X } from "lucide-react";
 import { DURATION, EASE, FadeSwitch } from "@/components/motion";
 import { useQueueName } from "@/components/league";
-import { GameImage, Spinner } from "@/components/ui";
+import { GameImage } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { useReplay, type ReplayGame } from "@/hooks/useReplay";
+import type { ReplayGame } from "@/hooks/useReplay";
 import { lcuAssetUrl } from "@/lib/assets";
 import { duration, errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
@@ -23,7 +23,7 @@ import { t, tk } from "@/i18n";
 import { RoomChat } from "../champselect/BottomBar";
 import { FindMatchButton } from "../client-tools/PlayScreen";
 import { AdvancedDetails } from "./AdvancedDetails";
-import { PG } from "./art";
+import { ReplayRound, RoundButton } from "./RoundButton";
 import { Scoreboard } from "./Scoreboard";
 
 const RESULT: Record<Exclude<PostResult, "place">, string> = {
@@ -35,54 +35,13 @@ const RESULT: Record<Exclude<PostResult, "place">, string> = {
 };
 const PLACES = [tk("First place"), tk("Second place"), tk("Third place"), tk("Fourth place"), tk("Fifth place"), tk("Sixth place"), tk("Seventh place"), tk("Eighth place")];
 
-function RoundButton({ label, size, onClick, disabled, children }: { label: string; size: number; onClick: (e: React.MouseEvent) => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="group/round relative flex shrink-0 items-center justify-center text-[#cdbe91] transition-colors duration-150 enabled:hover:text-[#f0e6d2] disabled:opacity-50"
-      style={{ width: size, height: size }}
-    >
-      <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${PG}/buttonframe_smallcircle_default.png)` }} />
-      <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-enabled/round:group-hover/round:opacity-100" style={{ backgroundImage: `url(${PG}/buttonframe_smallcircle_hover.png)` }} />
-      <span className="relative flex">{children}</span>
-    </button>
-  );
-}
-
-function ReplayRound({ game, config }: { game: ReplayGame; config: ReplayConfiguration }) {
-  const { state, progress, busy, blockedReason, onDownload, onWatch } = useReplay(game, config, true);
-  const gone = state === "lost" || state === "incompatible" || state === "unsupported";
-  if (state === "watch") {
-    return (
-      <RoundButton label={blockedReason ?? t("Watch replay")} size={32} disabled={busy || !!blockedReason} onClick={(e) => void onWatch(e)}>
-        <Play size={13} />
-      </RoundButton>
-    );
-  }
-  const loading = busy || state === "checking" || state === "downloading";
-  return (
-    <RoundButton
-      label={gone ? t("No replay for this match") : (blockedReason ?? (state === "downloading" ? `%${Math.round(progress)}` : t("Download replay")))}
-      size={32}
-      disabled={loading || gone || !!blockedReason}
-      onClick={(e) => void onDownload(e)}
-    >
-      {loading ? <Spinner size={13} /> : <Download size={14} />}
-    </RoundButton>
-  );
-}
-
 function CopyId({ id }: { id: number }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
       aria-label={t("Copy game ID")}
-      title={t("Copy game ID")}
+      title={`${t("Copy game ID")}: ${id}`}
       onClick={() =>
         void navigator.clipboard
           .writeText(String(id))
@@ -92,14 +51,31 @@ function CopyId({ id }: { id: number }) {
           })
           .catch(() => notify.error(t("Couldn't access the clipboard")))
       }
-      className="relative flex h-[16px] w-[16px] items-center justify-center text-[#a09b8c] transition-colors duration-150 hover:text-[#f0e6d2]"
+      className="flex items-center gap-[4px] text-[#a09b8c] transition-colors duration-150 hover:text-[#f0e6d2]"
     >
-      <AnimatePresence initial={false}>
-        <motion.span key={done ? "done" : "copy"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.micro }} className="absolute">
-          {done ? <Check size={12} /> : <Copy size={12} />}
-        </motion.span>
-      </AnimatePresence>
+      {t("Game ID")}
+      <span className="relative flex h-[14px] w-[12px] items-center justify-center">
+        <AnimatePresence initial={false}>
+          <motion.span key={done ? "done" : "copy"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.micro }} className="absolute">
+            {done ? <Check size={12} /> : <Copy size={12} />}
+          </motion.span>
+        </AnimatePresence>
+      </span>
     </button>
+  );
+}
+
+const Dot = () => <span aria-hidden className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#3c3c41]" />;
+
+/** The client's chat prompt: "Click or [Enter] to view", the key drawn as a key. */
+function EnterPrompt() {
+  const [before, after = ""] = t("Click or {key} to view").split("{key}");
+  return (
+    <span className="flex items-center whitespace-nowrap text-[12px] text-[#5b5a56]">
+      {before}
+      <kbd className="mx-[3px] rounded-[2px] bg-[#3c3c41] px-[4px] font-sans text-[11px] leading-[16px] text-[#a09b8c]">Enter</kbd>
+      {after}
+    </span>
   );
 }
 
@@ -141,9 +117,8 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
   const title = game.result === "place" ? t(PLACES[(game.place ?? 1) - 1] ?? PLACES[0]!) : t(RESULT[game.result]);
   const queue = place.queueName || (place.queueId !== undefined ? queueName(place.queueId, game.gameMode, game.gameType) : "");
   const parts = [
-    place.mapName,
-    queue,
-    game.record ? t("W:{w} L:{l}", { w: game.record.wins, l: game.record.losses }) : null,
+    ...(game.gameType === "CUSTOM_GAME" ? [t("Custom")] : [place.mapName, queue]),
+    game.record ? t("W:{w} - L:{l}", { w: game.record.wins, l: game.record.losses }) : null,
     duration(game.seconds),
   ].filter(Boolean);
   const icon = place.mapIcon ? lcuAssetUrl(place.mapIcon.startsWith("/") ? place.mapIcon : `/${place.mapIcon}`) : null;
@@ -182,37 +157,48 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
 
   return (
     <div className="relative h-full w-full" style={{ background: "radial-gradient(900px 500px at 50% 0%, #0a1c2b, transparent 70%), #010a13" }}>
+      {/* With the details open the header is a dark band over a double gold line, as in the client. */}
+      <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-black transition-opacity duration-200 ${details ? "opacity-60" : "opacity-0"}`} />
       <header data-tauri-drag-region className="absolute inset-x-[24px] top-0 flex h-[80px] items-center">
         {icon ? <GameImage src={icon} alt="" className="h-[42px] w-[42px] shrink-0 object-contain" /> : <span className="w-[42px]" />}
         <div className="ml-[12px] min-w-0 flex-1">
           <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{title}</h2>
-          <p className="flex items-center gap-[6px] whitespace-nowrap text-[12px] leading-[16px] text-[#a09b8c]">
+          <p className="flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] text-[#a09b8c]">
             {parts.map((x, i) => (
-              <span key={i} className="flex items-center gap-[6px]">
-                {i > 0 && <span aria-hidden>•</span>}
+              <span key={i} className="flex items-center gap-[10px]">
+                {i > 0 && <Dot />}
                 {x}
               </span>
             ))}
-            <span aria-hidden>•</span>
-            <span className="select-text">{t("Game ID: {id}", { id: game.gameId })}</span>
+            <Dot />
             <CopyId id={game.gameId} />
           </p>
         </div>
-        <AnimatePresence initial={false}>
-          {!details && (
-            <motion.div key="actions" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fade, ease: EASE }} className="ml-[12px] flex shrink-0 items-center gap-[22px]">
-              {config && replayGame && config.isReplaysEnabled && <ReplayRound game={replayGame} config={config} />}
-              <button type="button" onClick={() => setDetails(true)} className="lol-btn h-[32px] min-w-[307px] whitespace-nowrap">
-                {t("View advanced details")}
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="ml-[12px] flex shrink-0 items-center">
+          {config && replayGame && config.isReplaysEnabled && <ReplayRound game={replayGame} config={config} />}
+          <AnimatePresence initial={false}>
+            {!details && (
+              <motion.div
+                key="details"
+                initial={{ opacity: 0, width: 0 }}
+                animate={{ opacity: 1, width: 329 }}
+                exit={{ opacity: 0, width: 0 }}
+                transition={{ duration: DURATION.fade, ease: EASE }}
+                className="flex justify-end overflow-hidden"
+              >
+                <button type="button" onClick={() => setDetails(true)} className="lol-btn h-[32px] min-w-[307px] whitespace-nowrap border-[#c8aa6e] bg-[#1e2328] bg-none text-[14px] font-bold tracking-[0.05em] text-[#cdbe91] hover:bg-[#1e2328]">
+                  {t("View advanced details")}
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </header>
       <span aria-hidden className={`absolute inset-x-[24px] top-[80px] h-px transition-colors duration-200 ${details ? "bg-[#785a28]" : "bg-[#3c3c41]"}`} />
+      <span aria-hidden className={`absolute inset-x-[24px] top-[83px] h-px bg-[#463714] transition-opacity duration-200 ${details ? "opacity-100" : "opacity-0"}`} />
       <AnimatePresence initial={false}>
         {details && (
-          <motion.div key="close" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fade, ease: EASE }} className="absolute left-[1006px] top-[64px] z-10 rounded-full bg-[#010a13]">
+          <motion.div key="close" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fade, ease: EASE }} className="absolute left-[1000px] top-[59px] z-10 flex h-[44px] w-[44px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13]">
             <RoundButton label={t("Back to the scoreboard")} size={32} onClick={() => setDetails(false)}>
               <X size={14} />
             </RoundButton>
@@ -226,8 +212,11 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
             <AdvancedDetails game={game} />
         ) : (
           <>
-            <h3 className="absolute left-[50px] top-[14px] border-b-2 border-[#c8aa6e] pb-[4px] font-display text-[13px] font-bold uppercase tracking-[0.075em] text-[#f0e6d2]">{t("Scoreboard")}</h3>
-            <div className="absolute bottom-[68px] left-[50px] right-0 top-[46px] overflow-y-auto overflow-x-hidden">
+            <h3 className="absolute left-[29px] top-[14px] px-[8px] pb-[5px] font-display text-[12px] font-bold tracking-[0.025em] text-[#f0e6d2]">
+              {t("Scoreboard")}
+              <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,#c8aa6e,rgba(200,170,110,.35)_70%,transparent)]" />
+            </h3>
+            <div className="absolute bottom-[68px] left-[50px] right-0 top-[37px] overflow-y-auto overflow-x-hidden">
               <Scoreboard game={game} queueId={place.queueId} />
             </div>
             <footer ref={footer}>
@@ -236,7 +225,12 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
                 pick={(c) => c.type === "postGame"}
                 senderName={(m) => players.find((p) => p.summonerId === m.fromSummonerId || m.fromId.startsWith(p.puuid))?.name ?? ""}
                 notes={grades}
-                placeholder={t("Click or press Enter to view")}
+                prompt={<EnterPrompt />}
+                lead={
+                  <span aria-hidden className="mr-[8px] flex h-[18px] items-center border-r border-[#3c3c41] pr-[8px] text-[#5b5a56]">
+                    <MessageSquareOff size={14} />
+                  </span>
+                }
                 className="pointer-events-none absolute bottom-[27px] left-[37px] w-[318px] [&>div]:h-[50px] [&>label]:pointer-events-auto"
               />
               <div className="absolute bottom-[28px] left-[389px]">
@@ -247,7 +241,7 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
               <div className="absolute bottom-[18px] left-[434px]">
                 <FindMatchButton enabled={!busy} busy={busy} label={t("Play Again")} onClick={() => void leave(true)} />
               </div>
-              {party?.partySize ? (
+              {party?.partySize && party.partySize > 1 ? (
                 <span title={t("Ready to play")} className="absolute bottom-[34px] left-[642px] font-display text-[13px] font-bold tabular-nums text-[#a09b8c]">
                   {party.readyPlayers?.length ?? 0}/{party.partySize}
                 </span>

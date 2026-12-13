@@ -31,7 +31,10 @@ import { BottomBar, useSpellIcons } from "./BottomBar";
 import { ChampionGrid, type Suggestion } from "./ChampionGrid";
 import { Finalization } from "./Finalization";
 import { Header } from "./Header";
-import { liveCalls, phaseMessage, useClock, useDraftView, useSampleChampSelect, useSampleDraft, type ChampSelectCalls } from "./model";
+import { CardSelect } from "./CardSelect";
+import { liveCalls, MAYHEM_CARDS, phaseMessage, useClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
+import { OPEN_STATES, useSwaps } from "./swaps";
+import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
 import { AllyColumn, EnemyColumn } from "./TeamColumn";
 import { ToolsDrawer } from "./ToolsDrawer";
 
@@ -49,10 +52,18 @@ export function LiveChampSelectScreen() {
   return <Screen session={session} calls={liveCalls} sample={false} queueId={flow?.gameData?.queue?.id ?? session.queueId} gameMode={flow?.gameData?.queue?.gameMode ?? flow?.map?.gameMode} mapId={flow?.map?.id} />;
 }
 
-/** The dev app's sample draft. */
+/** The dev app's sample: a ranked draft, or ARAM: Mayhem's cards. */
 export function SampleChampSelectScreen() {
+  const mode = useSampleChampSelect((s) => s.mode);
+  return mode === "mayhem" ? <SampleMayhem /> : <SampleDraft />;
+}
+function SampleDraft() {
   const { session, calls } = useSampleDraft();
   return <Screen session={session} calls={calls} sample queueId={420} gameMode="CLASSIC" mapId={11} />;
+}
+function SampleMayhem() {
+  const { session, calls } = useSampleMayhem();
+  return <Screen session={session} calls={calls} sample queueId={2400} gameMode="KIWI" mapId={12} />;
 }
 
 function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session: ChampSelectSession; calls: ChampSelectCalls; sample: boolean; queueId?: number; gameMode?: string; mapId?: number }) {
@@ -91,11 +102,18 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const { data: offeredRaw } = useLcuQuery<number[]>(subset && !sample ? "/lol-lobby-team-builder/champ-select/v1/subset-champion-list" : null, {
     refetchOn: ["/lol-lobby-team-builder/champ-select/v1/subset-champion-list", "/lol-champ-select/v1/session"],
   });
-  const offered = subset ? (offeredRaw ?? []).filter((id) => id > 0) : null;
+  // Real champions for the grid; the cards also take Bravery (-3).
+  const offeredAll = subset ? (sample ? MAYHEM_CARDS : (offeredRaw ?? [])) : null;
+  const offered = offeredAll ? offeredAll.filter((id) => id > 0) : null;
+
+  const swaps = useSwaps({ sample, phase: view.phase, local: session.localPlayerCellId, cells: session.myTeam.map((p) => p.cellId) });
+  const swapOpen = !!swaps.ongoing && OPEN_STATES.has(swaps.ongoing.swap.state);
 
   const msg = phaseMessage(view, session, nameOf);
   const tone: "blue" | "red" = view.turn === "ban" ? "red" : "blue";
   const final = view.locked || view.phase === "FINALIZATION" || view.phase === "GAME_STARTING" || (session.benchEnabled && myChamp > 0);
+  // ARAM: Mayhem deals cards instead of the grid while your pick is open.
+  const cards = !final && offeredAll && offeredAll.length >= 2 && view.myPick ? offeredAll : null;
   const bgChamp = view.turn === "ban" ? 0 : myChamp;
   const bgSkin = me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === bgChamp ? me.selectedSkinId : bgChamp * 1000;
   const quitLabel = session.isCustomGame || session.showQuitButton ? t("Quit") : t("Dodge");
@@ -141,9 +159,22 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         enemyBans={view.enemyBans}
         banSlots={view.hasBans ? Math.ceil((session.bans?.numBans ?? 0) / 2) : 0}
         firstPickMine={view.firstPickMine}
+        benchTop={!!session.benchEnabled}
       />
 
-      <AllyColumn players={session.myTeam} local={session.localPlayerCellId} nameOf={nameOf} spellIcon={spells.icon} view={view} champs={champs} left={left} />
+      <AllyColumn
+        players={session.myTeam}
+        local={session.localPlayerCellId}
+        nameOf={nameOf}
+        spellIcon={spells.icon}
+        view={view}
+        champs={champs}
+        left={left}
+        extra={(p) => {
+          const options = swapOptionsFor(swaps, p.cellId, session.localPlayerCellId);
+          return options.length ? <SwapButton options={options} name={nameOf(p) || (p.championId ? (champs?.get(p.championId)?.name ?? "") : "")} busy={swapOpen} onRequest={(type, id) => requestSwap(swaps, type, id)} /> : null;
+        }}
+      />
       <EnemyColumn
         players={session.theirTeam}
         view={view}
@@ -159,13 +190,19 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
       {session.benchEnabled && <Bench session={session} calls={calls} />}
 
+      <SwapPrompt swaps={swaps} team={session.myTeam} actions={view.actions} champs={champs} nameOf={nameOf} />
+
       <AnimatePresence mode="wait" initial={false}>
         {final ? (
-          <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease: EASE }} className="absolute inset-0">
+          <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
           </motion.div>
+        ) : cards ? (
+          <motion.div key="cards" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+            <CardSelect ids={cards} view={view} champs={champs} calls={calls} />
+          </motion.div>
         ) : (
-          <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.3, ease: EASE }} className="absolute inset-0">
+          <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={pickSuggestions} bans={banSuggestions} offered={offered} />
           </motion.div>
         )}
@@ -211,7 +248,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   );
 }
 
-/** ARAM's bench across the top of the middle, with the reroll die. */
+/** ARAM's bench across the top, as in the client: "Available Champions", ten slots, the reroll die on the right. */
 function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSelectCalls }) {
   const [busy, setBusy] = useState<number | null>(null);
   const act = async (key: number, fn: () => Promise<unknown>, fail: string) => {
@@ -227,20 +264,9 @@ function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSe
   };
   const canReroll = session.allowRerolling !== false && (session.rerollsRemaining ?? 0) > 0;
   return (
-    <div className="absolute left-1/2 top-[88px] z-10 flex -translate-x-1/2 items-center gap-[8px]">
-      {session.allowRerolling !== false && (
-        <button
-          type="button"
-          disabled={!canReroll || busy !== null}
-          onClick={() => void act(-1, calls.reroll, t("Could not reroll"))}
-          title={t("Get a new random champion")}
-          className="relative flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors hover:text-[#f0e6d2] disabled:opacity-40"
-        >
-          {busy === -1 ? <Spinner size={12} /> : <Dices size={18} />}
-          <span className="absolute -bottom-[4px] -right-[4px] flex h-[16px] w-[16px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13] text-[10px] font-bold text-[#f0e6d2]">{session.rerollsRemaining ?? 0}</span>
-        </button>
-      )}
-      <div className="flex gap-[6px]">
+    <div className="absolute left-[340px] top-[9px] z-10 flex h-[50px] items-center">
+      <span className="absolute right-[calc(100%+12px)] w-[90px] text-right text-[12px] font-bold leading-[14px] text-[#a09b8c]">{t("Available Champions")}</span>
+      <div className="flex gap-[9px]">
         {Array.from({ length: Math.max(10, session.benchChampions?.length ?? 0) }, (_, i) => {
           const b = session.benchChampions?.[i];
           return b ? (
@@ -251,7 +277,7 @@ function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSe
               disabled={busy !== null}
               onClick={() => void act(b.championId, () => calls.swapBench(b.championId), t("Could not swap bench champion"))}
               title={t("Swap from bench")}
-              className="relative h-[40px] w-[40px] overflow-hidden border border-[#785a28] transition-[filter] hover:brightness-125"
+              className="relative h-[50px] w-[50px] overflow-hidden border border-[#785a28] transition-[filter] hover:brightness-125"
             >
               <GameImage src={championIconUrl(b.championId)} alt="" className="h-full w-full scale-110" />
               {busy === b.championId && (
@@ -261,10 +287,22 @@ function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSe
               )}
             </motion.button>
           ) : (
-            <span key={`empty-${i}`} className="block h-[40px] w-[40px] border border-[#1e2328] bg-[#010a13]/60" />
+            <span key={`empty-${i}`} className="block h-[50px] w-[50px] border border-[#1e2328] bg-[#010a13]/60" />
           );
         })}
       </div>
+      {session.allowRerolling !== false && (
+        <button
+          type="button"
+          disabled={!canReroll || busy !== null}
+          onClick={() => void act(-1, calls.reroll, t("Could not reroll"))}
+          title={t("Get a new random champion")}
+          className="relative ml-[16px] flex h-[36px] w-[36px] items-center justify-center rounded-full border border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors hover:text-[#f0e6d2] disabled:opacity-40"
+        >
+          {busy === -1 ? <Spinner size={12} /> : <Dices size={16} />}
+          <span className="absolute -bottom-[4px] -right-[4px] flex h-[16px] w-[16px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13] text-[10px] font-bold text-[#f0e6d2]">{session.rerollsRemaining ?? 0}</span>
+        </button>
+      )}
     </div>
   );
 }

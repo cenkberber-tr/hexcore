@@ -1,16 +1,7 @@
 // League-specific display components shared across modules.
 import { LogIn } from "lucide-react";
 import { t, tk } from "@/i18n";
-import {
-  challengeArtUrl,
-  championIconUrl,
-  profileIconUrl,
-  rankEmblemUrl,
-  rankedDivisionPlateUrl,
-  rankedWingsMagicUrl,
-  rankedWingsPlateUrl,
-  rankedWingsUrl,
-} from "@/lib/assets";
+import { challengeArtUrl, championIconUrl, profileIconUrl, rankEmblemUrl, rankedDivisionPlateUrl, rankedWingsMagicUrl, rankedWingsPlateUrl, rankedWingsUrl, LEVEL_FRAME, levelFrameThemeUrl } from "@/lib/assets";
 import { formatRank, isRanked, winRate } from "@/lib/format";
 import { baseChampionId } from "@/lib/champions";
 import type { RankedQueue } from "@/lib/types";
@@ -111,6 +102,7 @@ export function SummonerIcon({
   tier,
   division,
   crystal,
+  prestige,
 }: {
   id: number | undefined;
   size?: number;
@@ -118,6 +110,8 @@ export function SummonerIcon({
   tier?: string;
   division?: string;
   crystal?: string;
+  /** Without a ranked crest: the level frame of this theme (regalia's selectedPrestigeCrest), in the ranked crest's box. */
+  prestige?: number;
 }) {
   if (tier && isRanked(tier)) {
     const box = size / CREST_ICON_SHARE;
@@ -137,6 +131,23 @@ export function SummonerIcon({
               {level}
             </div>
           )}
+        </div>
+      </div>
+    );
+  }
+  if (prestige) {
+    const frame = (size * 1.04) / LEVEL_FRAME.hole;
+    return (
+      <div className="relative flex shrink-0 items-center justify-center" style={{ width: Math.round(size * 2.25), height: size + 36 }}>
+        <div className="relative" style={{ width: size, height: size }}>
+          <GameImage src={id !== undefined ? profileIconUrl(id) : null} alt={t("Summoner icon")} className="h-full w-full rounded-full bg-hex-black" />
+          <img
+            src={levelFrameThemeUrl(prestige)}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute max-w-none"
+            style={{ width: frame, height: frame, left: size / 2 - frame / 2, top: size / 2 - frame * LEVEL_FRAME.centerY }}
+          />
         </div>
       </div>
     );

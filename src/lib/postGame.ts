@@ -44,6 +44,13 @@ const EOG_STATS: Record<string, string> = {
   TURRETS_KILLED: "turretKills",
   BARRACKS_KILLED: "inhibitorKills",
   PERK0: "perk0",
+  PERK1: "perk1",
+  PERK2: "perk2",
+  PERK3: "perk3",
+  PERK4: "perk4",
+  PERK5: "perk5",
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((n) => [1, 2, 3].map((v) => [`PERK${n}_VAR${v}`, `perk${n}Var${v}`]))),
+  PERK_PRIMARY_STYLE: "perkPrimaryStyle",
   PERK_SUB_STYLE: "perkSubStyle",
   ROLE_BOUND_ITEM: "roleBoundItem",
   PLAYER_SUBTEAM: "playerSubteamId",
@@ -217,7 +224,8 @@ export function fromEogBlock(b: EogBlock): PostGame {
     result,
     place: mine?.place,
     teams,
-    record: wins + losses > 0 ? { wins, losses } : null,
+    // The client shows the record even at 0 - 0.
+    record: me ? { wins, losses } : null,
   };
 }
 
@@ -389,13 +397,33 @@ export const STAT_GROUPS: StatGroup[] = [
 
 /** The Graphs tab's own list: one fewer total, "Healing Done", and minions as a group. */
 const pick = (group: number, ...keys: string[]) => keys.map((k) => STAT_GROUPS[group]!.rows.find((r) => r.key === k)!);
+// Its names are the client's graph names, a few worded unlike the Stats tab's.
 export const GRAPH_GROUPS: StatGroup[] = [
-  { label: tk("Damage Dealt to Champions"), rows: STAT_GROUPS[1]!.rows.slice(0, 4) },
+  {
+    label: tk("Damage Dealt to Champions"),
+    rows: [...STAT_GROUPS[1]!.rows.slice(0, 3), { key: "trueDamageDealtToChampions", label: tk("True Damage Dealt to Champions") }],
+  },
   { label: tk("Total Damage Dealt"), rows: pick(1, "physicalDamageDealt", "magicDamageDealt", "trueDamageDealt", "damageDealtToTurrets", "damageDealtToObjectives") },
   { label: tk("Damage Taken and Healed"), rows: [{ key: "totalHeal", label: tk("Healing Done") }, ...STAT_GROUPS[2]!.rows.slice(1)] },
   { label: tk("Income"), rows: pick(4, "goldEarned", "goldSpent") },
-  { label: tk("Vision"), rows: STAT_GROUPS[3]!.rows },
-  { label: tk("Neutral Monsters and Minions"), rows: STAT_GROUPS[4]!.rows.slice(2) },
+  {
+    label: tk("Vision"),
+    rows: [
+      STAT_GROUPS[3]!.rows[0]!,
+      { key: "wardsPlaced", label: tk("Ward Placements") },
+      { key: "wardsKilled", label: tk("Wards Killed") },
+      STAT_GROUPS[3]!.rows[3]!,
+    ],
+  },
+  {
+    label: tk("Neutral Monsters and Minions"),
+    rows: [
+      { key: "totalMinionsKilled", label: tk("Minions Slain") },
+      { key: "neutralMinionsKilled", label: tk("Neutral Monsters Killed"), riftOnly: true },
+      { key: "neutralMinionsKilledTeamJungle", label: tk("Neutral Monsters Killed In Team Jungle"), riftOnly: true },
+      { key: "neutralMinionsKilledEnemyJungle", label: tk("Neutral Monsters Killed In Enemy Jungle"), riftOnly: true },
+    ],
+  },
 ];
 
 /** Groups with only the rows this game has numbers for; groups left empty go away. */

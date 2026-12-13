@@ -1,0 +1,154 @@
+// Champion select swaps, as the client offers them: champion trades (Ranked once champions are
+// locked, ARAM: Mayhem), pick order swaps (draft, before picks) and position swaps (Ranked).
+// The client lists who you can swap with under /session/<kind>-swaps ({ id, cellId, state }),
+// a request goes to <list>/{id}/request, the other side answers with accept / decline, the
+// sender may cancel, and the request in flight is /ongoing-<kind>-swap, cleared once it ends.
+// These are the client's own calls (rcp-fe-lol-champ-select).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { lcu } from "@/lib/lcu";
+
+export type SwapType = "CHAMPION" | "PICK_ORDER" | "POSITION";
+export const SWAP_TYPES: SwapType[] = ["CHAMPION", "PICK_ORDER", "POSITION"];
+
+const LIST: Record<SwapType, string> = {
+  CHAMPION: "/lol-champ-select/v1/session/champion-swaps",
+  PICK_ORDER: "/lol-champ-select/v1/session/pick-order-swaps",
+  POSITION: "/lol-champ-select/v1/session/position-swaps",
+};
+const ONGOING: Record<SwapType, string> = {
+  CHAMPION: "/lol-champ-select/v1/ongoing-champion-swap",
+  PICK_ORDER: "/lol-champ-select/v1/ongoing-pick-order-swap",
+  POSITION: "/lol-champ-select/v1/ongoing-position-swap",
+};
+
+/** One teammate you could swap with. `state` is AVAILABLE when a request can be sent. */
+export interface SwapSlot {
+  id: number;
+  cellId: number;
+  state: string;
+}
+
+/** The request in flight: SENT / RECEIVED while open, then ACCEPTED, DECLINED, CANCELLED or BUSY. */
+export interface OngoingSwap {
+  id: number;
+  state: string;
+  initiatedByLocalPlayer?: boolean;
+  /** The other player's cell. */
+  otherSummonerIndex?: number;
+  requestorIndex?: number;
+  responderIndex?: number;
+  requesterChampionName?: string;
+  responderChampionName?: string;
+  requesterPosition?: string;
+  responderPosition?: string;
+}
+
+export const OPEN_STATES = new Set(["SENT", "RECEIVED"]);
+const ENDED_STATES = new Set(["ACCEPTED", "DECLINED", "CANCELLED", "BUSY"]);
+
+export interface SwapCalls {
+  request(type: SwapType, id: number): Promise<unknown>;
+  accept(type: SwapType, id: number): Promise<unknown>;
+  decline(type: SwapType, id: number): Promise<unknown>;
+  cancel(type: SwapType, id: number): Promise<unknown>;
+  clear(type: SwapType, id: number): Promise<unknown>;
+}
+
+export const liveSwapCalls: SwapCalls = {
+  request: (type, id) => lcu.post(`${LIST[type]}/${id}/request`),
+  accept: (type, id) => lcu.post(`${LIST[type]}/${id}/accept`),
+  decline: (type, id) => lcu.post(`${LIST[type]}/${id}/decline`),
+  cancel: (type, id) => lcu.post(`${LIST[type]}/${id}/cancel`),
+  clear: (type, id) => lcu.post(`${ONGOING[type]}/${id}/clear`),
+};
+
+export interface SwapState {
+  /** What each teammate's cell offers now, by kind. */
+  available: Map<number, { type: SwapType; id: number }[]>;
+  ongoing: { type: SwapType; swap: OngoingSwap } | null;
+  calls: SwapCalls;
+}
+
+function useLiveSwaps(on: boolean): SwapState {
+  const opts = (path: string) => ({ refetchOn: [path, "/lol-champ-select/v1/session"], retry: false });
+  const champ = useLcuQuery<SwapSlot[]>(on ? LIST.CHAMPION : null, opts(LIST.CHAMPION));
+  const order = useLcuQuery<SwapSlot[]>(on ? LIST.PICK_ORDER : null, opts(LIST.PICK_ORDER));
+  const pos = useLcuQuery<SwapSlot[]>(on ? LIST.POSITION : null, opts(LIST.POSITION));
+  const oChamp = useLcuQuery<OngoingSwap>(on ? ONGOING.CHAMPION : null, opts(ONGOING.CHAMPION));
+  const oOrder = useLcuQuery<OngoingSwap>(on ? ONGOING.PICK_ORDER : null, opts(ONGOING.PICK_ORDER));
+  const oPos = useLcuQuery<OngoingSwap>(on ? ONGOING.POSITION : null, opts(ONGOING.POSITION));
+  return useMemo(() => {
+    const available = new Map<number, { type: SwapType; id: number }[]>();
+    const lists: [SwapType, SwapSlot[] | undefined][] = [
+      ["CHAMPION", champ.data],
+      ["PICK_ORDER", order.data],
+      ["POSITION", pos.data],
+    ];
+    for (const [type, list] of lists) {
+      for (const s of Array.isArray(list) ? list : []) {
+        if (s.state !== "AVAILABLE" || s.id < 0) continue;
+        available.set(s.cellId, [...(available.get(s.cellId) ?? []), { type, id: s.id }]);
+      }
+    }
+    const ongoingList: [SwapType, OngoingSwap | undefined][] = [
+      ["CHAMPION", oChamp.data],
+      ["PICK_ORDER", oOrder.data],
+      ["POSITION", oPos.data],
+    ];
+    const found = ongoingList.find(([, s]) => s && typeof s.id === "number" && s.id >= 0 && s.state);
+    return { available, ongoing: found ? { type: found[0], swap: found[1]! } : null, calls: liveSwapCalls };
+  }, [champ.data, order.data, pos.data, oChamp.data, oOrder.data, oPos.data]);
+}
+
+/**
+ * The dev app's sample: every teammate offers the swaps that fit the phase; a request waits two
+ * seconds and is accepted, so the whole flow can be looked at without a real champion select.
+ */
+function useSampleSwaps(on: boolean, phase: string, local: number, cells: number[]): SwapState {
+  const [ongoing, setOngoing] = useState<{ type: SwapType; swap: OngoingSwap } | null>(null);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const calls: SwapCalls = {
+    async request(type, id) {
+      const other = id % 100;
+      setOngoing({ type, swap: { id, state: "SENT", initiatedByLocalPlayer: true, otherSummonerIndex: other } });
+      timer.current = window.setTimeout(() => setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "ACCEPTED" } } : o)), 2000);
+    },
+    async accept(type, id) {
+      setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "ACCEPTED" } } : o));
+    },
+    async decline(type, id) {
+      setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "DECLINED" } } : o));
+    },
+    async cancel(type, id) {
+      window.clearTimeout(timer.current);
+      setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "CANCELLED" } } : o));
+    },
+    async clear() {
+      setOngoing(null);
+    },
+  };
+  const available = new Map<number, { type: SwapType; id: number }[]>();
+  if (on && !ongoing) {
+    const types: SwapType[] = phase === "PLANNING" ? ["POSITION"] : phase === "BAN_PICK" ? ["PICK_ORDER", "POSITION"] : phase === "FINALIZATION" ? ["CHAMPION", "POSITION"] : [];
+    for (const c of cells) if (c !== local) available.set(c, types.map((type, i) => ({ type, id: (i + 1) * 1000 + c })));
+  }
+  return { available, ongoing, calls };
+}
+
+/** Swaps for the screen: the client's, or the sample's in the dev app. */
+export function useSwaps(opts: { sample: boolean; phase: string; local: number; cells: number[] }): SwapState {
+  const live = useLiveSwaps(!opts.sample);
+  const sample = useSampleSwaps(opts.sample, opts.phase, opts.local, opts.cells);
+  const state = opts.sample ? sample : live;
+  // A finished request stays up briefly (shorter when accepted), then is cleared, as in the client.
+  const ongoing = state.ongoing;
+  useEffect(() => {
+    if (!ongoing || !ENDED_STATES.has(ongoing.swap.state)) return;
+    const id = window.setTimeout(() => void state.calls.clear(ongoing.type, ongoing.swap.id).catch(() => {}), ongoing.swap.state === "ACCEPTED" ? 1200 : 1700);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ongoing?.type, ongoing?.swap.id, ongoing?.swap.state]);
+  return state;
+}

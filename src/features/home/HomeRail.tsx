@@ -37,7 +37,7 @@ export function HomeRail() {
     }
   };
   return (
-    <nav className="home-rail relative z-10 flex w-[216px] shrink-0 flex-col py-[14px]">
+    <nav className="home-rail relative z-10 flex w-[216px] shrink-0 flex-col pb-[25px] pt-[10px]">
       <RailItem active={page === "dashboard"} onClick={() => useNav.getState().go("dashboard")} icon={<LayoutDashboard size={17} strokeWidth={1.8} />} label={t("Overview")} />
       {items.map((i) => (
         <RailItem
@@ -51,8 +51,8 @@ export function HomeRail() {
           unseen={!seen.includes(i.navigationItemID)}
         />
       ))}
-      <div className="mt-auto pt-[12px]">
-        <div className="mx-[26px] mb-[8px] h-px bg-[#785a28]/40" />
+      {/* The client has no line above Patch Notes: it just sits at the bottom. */}
+      <div className="mt-auto pt-[8px]">
         <RailItem active={page === "patch-notes"} onClick={() => useNav.getState().go("patch-notes")} icon={<ScrollText size={17} strokeWidth={1.8} />} label={t("Patch Notes")} />
       </div>
     </nav>
@@ -62,7 +62,7 @@ export function HomeRail() {
 function RailItem({ active, onClick, icon, label, picture, unseen }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; picture?: string; unseen?: boolean }) {
   const slide = useTransition(0.28);
   return (
-    <button type="button" onClick={onClick} className="group relative flex min-h-[56px] items-center gap-[12px] py-[6px] pl-[44px] pr-[14px] text-left">
+    <button type="button" onClick={onClick} className="group relative flex min-h-[60px] items-center gap-[9px] py-[6px] pl-[35px] pr-[14px] text-left">
       {active && (
         <motion.span layoutId="home-rail-active" transition={slide} className="absolute inset-y-[3px] left-0 right-0 overflow-hidden">
           {picture ? <img src={picture} alt="" draggable={false} className="h-full w-full object-cover object-left opacity-90" /> : <span className="block h-full w-full bg-gradient-to-r from-[#1e2328] to-transparent" />}
@@ -70,9 +70,9 @@ function RailItem({ active, onClick, icon, label, picture, unseen }: { active: b
           <span className="absolute inset-y-0 left-0 w-[2px] bg-gold-2" />
         </motion.span>
       )}
-      {unseen && !active && <span className="notify-dot absolute left-[26px] top-1/2 h-[6px] w-[6px] -translate-y-1/2" />}
+      {unseen && !active && <span className="notify-dot absolute left-[19px] top-1/2 h-[6px] w-[6px] -translate-y-1/2" />}
       <span className={`relative flex h-[18px] w-[18px] shrink-0 items-center justify-center transition-colors duration-150 ${active ? "text-gold-1" : "text-[#cdbe91] group-hover:text-gold-1"}`}>{icon}</span>
-      <span className={`relative line-clamp-2 font-display text-[12px] font-bold leading-[15px] tracking-[0.02em] transition-colors duration-150 ${active ? "text-gold-1" : "text-[#cdbe91] group-hover:text-[#f0e6d2]"}`}>{label}</span>
+      <span className={`relative line-clamp-2 max-w-[128px] font-display text-[13px] font-bold leading-[16px] tracking-[0.04em] transition-colors duration-150 ${active ? "text-gold-1" : "text-[#f0e6d2]/90 group-hover:text-[#f0e6d2]"}`}>{label}</span>
     </button>
   );
 }

@@ -11,12 +11,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Clock, HelpCircle } from "lucide-react";
 import { RequiresClient } from "@/components/league";
+import { PageBackdrop } from "@/components/PageBackdrop";
 import { DURATION, EASE, useTransition } from "@/components/motion";
 import { InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { rankEmblemUrl } from "@/lib/assets";
+import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
 import { errorMessage, tierName } from "@/lib/format";
+import { useGameData } from "@/lib/gameData";
 import { fetchApexLadder, resolveLadderNames, type ApexTier, type LadderEntry, type LadderQueue } from "@/lib/leaderboards";
 import { useNav } from "@/stores/navigation";
 import { useSessionState } from "@/stores/sessionState";
@@ -78,8 +80,24 @@ function openProfile(riotId: string, puuid: string) {
 
 /* ---------------------------------------------------------------- */
 
+/** The tier's ranked banner skin from the client's regalia list (kBanner 2, by tier). */
+function useTierBanner(tier: ApexTier): string | null {
+  const { data } = useGameData<{ id: string; idSecondary: string; assetPath: string; regaliaType: string }[]>("regalia.json");
+  const entry = data?.find((r) => r.regaliaType === "kBanner" && r.id === "2" && r.idSecondary === tier);
+  return entry ? lcuAssetUrl(entry.assetPath) : null;
+}
+
+/** Banner geometry in window pixels, as the client's (measured on the client:
+ *  204 wide, its tip 609 below the window's top, reaching up behind the top bar). The art is
+ *  580 x 1480 with the banner itself 393 wide from x 93 and its tip at 1399. */
+const BANNER_X = 753;
+const BANNER_W = 204;
+const BANNER_TIP = 609;
+const ART = BANNER_W / 393;
+
 function Banner({ tier, row, name }: { tier: ApexTier; row?: LadderEntry; name?: string | null }) {
   const unroll = useTransition(0.45);
+  const art = useTierBanner(tier);
   const fade = useTransition(DURATION.fade);
   // The fading-out copy keeps its old props: the button opens whoever is selected now.
   const current = useRef({ row, name });
@@ -89,10 +107,39 @@ function Banner({ tier, row, name }: { tier: ApexTier; row?: LadderEntry; name?:
       initial={{ clipPath: "inset(0 0 100% 0)" }}
       animate={{ clipPath: "inset(0 0 0% 0)" }}
       transition={unroll}
-      className="absolute right-[92px] top-0 h-[520px] w-[200px]"
+      className="absolute right-[99px] top-0 h-[520px] w-[200px]"
     >
-      <div className="profile-banner absolute inset-0" />
-      {/* The emblem image is 1280×720 with a 308px crest: drawn so the crest is ~180px. */}
+      {/* The client's banner here is the tier's own ranked banner skin, drawn behind the page
+          (window coordinates) so it reaches up to the top bar as the client's does. */}
+      <PageBackdrop>
+        <motion.div
+          initial={{ clipPath: "inset(0 0 100% 0)" }}
+          animate={{ clipPath: "inset(0 0 0% 0)" }}
+          transition={unroll}
+          className="pointer-events-none absolute top-0 z-10"
+          style={{ left: BANNER_X - 93 * ART, width: 580 * ART, height: BANNER_TIP + (1480 - 1399) * ART }}
+        >
+          <AnimatePresence initial={false}>
+            {art ? (
+              <motion.img
+                key={art}
+                src={art}
+                alt=""
+                draggable={false}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={fade}
+                className="absolute left-0 max-w-none"
+                style={{ top: BANNER_TIP - 1399 * ART, width: 580 * ART, height: 1480 * ART }}
+              />
+            ) : (
+              <motion.div key="plain" exit={{ opacity: 0 }} transition={fade} className="profile-banner absolute top-0" style={{ left: 93 * ART, width: BANNER_W, height: BANNER_TIP }} />
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </PageBackdrop>
+      {/* The emblem image is 1280×720 with a 308px crest: drawn so the crest is ~158px, as the client's. */}
       <AnimatePresence initial={false}>
         <motion.img
           key={tier}
@@ -103,7 +150,7 @@ function Banner({ tier, row, name }: { tier: ApexTier; row?: LadderEntry; name?:
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={fade}
-          className="pointer-events-none absolute left-1/2 top-[140px] h-[420px] w-[748px] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain"
+          className="pointer-events-none absolute left-1/2 top-[171px] h-[369px] w-[657px] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain"
         />
       </AnimatePresence>
       <AnimatePresence mode="wait" initial={false}>
@@ -117,9 +164,10 @@ function Banner({ tier, row, name }: { tier: ApexTier; row?: LadderEntry; name?:
         >
           {row && (
             <>
-              <span className="mt-[298px] text-[13px] text-[#a09b8c]">{t("Position: {n}", { n: row.position })}</span>
-              <span className="mt-[4px] font-display text-[20px] font-bold text-[#f0e6d2]">{tierName(tier)}</span>
-              <span className="text-[13px] text-[#a09b8c]">{row.leaguePoints} LP</span>
+              {/* The client's banner text: rank and LP 14px on 18px lines, the tier 18px on 22px. */}
+              <span className="mt-[269px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#a09b8c]">{t("Position: {n}", { n: row.position })}</span>
+              <span className="mt-[5px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">{tierName(tier)}</span>
+              <span className="mt-[3px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#a09b8c]">{row.leaguePoints} LP</span>
               {name && (
                 <button
                   type="button"
@@ -221,18 +269,18 @@ function Ranked() {
           </div>
           {/* Tidier than the client's block (which wraps its labels and drifts the values): two lines,
               labels on the left, values lined up on the right. */}
-          <div className="grid shrink-0 grid-cols-[auto_auto_18px] items-center gap-x-[12px] gap-y-[9px] self-center pt-[10px] text-[12px]">
+          <div className="grid shrink-0 grid-cols-[auto_auto_18px] items-center gap-x-[12px] gap-y-[9px] self-center pt-[10px] text-[13px]">
             {decay !== undefined && decay >= 0 && (
               <>
-                <span className="font-bold text-[#a09b8c]">{t("Decay in")}</span>
+                <span className="font-bold text-[#f0e6d2]">{t("You decay in:")}</span>
                 <span className="text-right font-bold text-[#c8aa6e]">{t("{n} days", { n: decay })}</span>
                 <Help text={t("Play a ranked game in this queue before then, or you start losing LP.")} />
               </>
             )}
             {apex?.nextApexUpdateMillis && (
               <>
-                <span className="font-bold text-[#a09b8c]">{t("Ladder update")}</span>
-                <span className="text-right font-bold tabular-nums text-[#f0e6d2]">{clock(apex.nextApexUpdateMillis - now)}</span>
+                <span className="font-bold text-[#f0e6d2]">{t("Next ladder update:")}</span>
+                <span className="text-right font-bold tabular-nums text-[#c8aa6e]">{clock(apex.nextApexUpdateMillis - now)}</span>
                 <span />
               </>
             )}
@@ -270,8 +318,9 @@ function Ranked() {
           }}
           className="-ml-[37px] min-h-0 flex-1 overflow-y-auto pb-[12px] pl-[37px]"
         >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={`${q}-${tier}-${rows ? "rows" : error ? "error" : "loading"}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+          {/* Only a fade in, no exit: with mode="wait" two quick key changes (loading, then rows)
+              could leave the list stuck on the empty exit and never draw the new rows. */}
+          <motion.div key={`${q}-${tier}-${rows ? "rows" : error ? "error" : "loading"}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
               {error ? (
                 <div className="py-6">
                   <InlineError message={error} />
@@ -312,8 +361,7 @@ function Ranked() {
                   );
                 })
               )}
-            </motion.div>
-          </AnimatePresence>
+          </motion.div>
         </div>
       </div>
       <Banner tier={tier} row={selected} name={selected ? nameOf(selected) : null} />

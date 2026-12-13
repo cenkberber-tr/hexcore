@@ -1,6 +1,7 @@
 import { startClientBridge } from "@/lib/clientBridge";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { PageCoverSlot } from "@/components/PageCover";
 import { TOP_H } from "@/shell/metrics";
 import { PageBackdropSlot } from "@/components/PageBackdrop";
 import { applyReduceMotion } from "@/components/motion";
@@ -20,6 +21,8 @@ import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay } from "@/features/champselect/ChampSelectOverlay";
+import { HonorOverlay } from "@/features/honor/HonorOverlay";
+import { InGameOverlay } from "@/features/ingame/InGameOverlay";
 import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
 import { useKeepChatIcon } from "@/hooks/useKeepChatIcon";
 import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
@@ -256,13 +259,16 @@ export default function App() {
               <PageCache render={(id) => <Page id={id} />} />
               </div>
             </div>
+            <PageCoverSlot />
             <ChatWindow />
           </div>
           <div className="flex" style={{ paddingTop: TOP_H }}>
             <SocialPanel />
           </div>
         </div>
+        <InGameOverlay />
         <PostGameOverlay />
+        <HonorOverlay />
         <ChampSelectOverlay />
         <SettingsDialog />
         <AccountsDialog />

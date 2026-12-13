@@ -141,7 +141,7 @@ interface CardAt {
   notch: number;
 }
 
-const CARD_H = 284;
+const CARD_H = 250;
 
 /**
  * Until when moving onto another row opens its card at once: as in the client, once one
@@ -167,7 +167,8 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       const r = el.getBoundingClientRect();
       const aside = el.closest("aside")?.getBoundingClientRect();
       const mid = r.top + r.height / 2;
-      const top = Math.max(8, Math.min(mid - 90, window.innerHeight - CARD_H - 8));
+      // Centred on the row, as in the client.
+      const top = Math.max(8, Math.min(mid - CARD_H / 2, window.innerHeight - CARD_H - 8));
       setCard({ right: window.innerWidth - (aside?.left ?? r.left) + 12, top, notch: mid - top });
     };
     if (Date.now() < warmUntil) open();
@@ -254,11 +255,11 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        {/* The client's colours: names and lobby / away lines in #a09b8c, offline ones in #5b5a56. */}
-        <div className={`truncate text-[14px] leading-[18px] tracking-[0.025em] transition-colors duration-300 ${offline ? "text-[#5b5a56]" : "text-[#a09b8c]"}`}>{f.gameName}</div>
+        {/* The client's colours: online names light, the status in the presence colour (away lines grey), offline ones in #5b5a56. */}
+        <div className={`truncate text-[14px] leading-[18px] tracking-[0.025em] transition-colors duration-300 ${offline ? "text-[#5b5a56]" : "text-[#e3ddd0]"}`}>{f.gameName}</div>
         <div
           className={`truncate text-[12px] leading-[15px] tracking-[0.025em] transition-colors duration-300 ${
-            offline ? "text-[#5b5a56]" : party || presence === "away" ? "text-[#a09b8c]" : `presence-${presence}`
+            offline ? "text-[#5b5a56]" : presence === "away" ? "text-[#a09b8c]" : `presence-${presence}`
           }`}
         >
           {party ? activity.text : statusText(f)}

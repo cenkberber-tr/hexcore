@@ -82,7 +82,7 @@ export function ProfileSearch() {
           spellCheck={false}
           className="h-full min-w-0 flex-1 bg-transparent pl-[8px] text-[13px] text-gold-1 outline-none placeholder:text-grey-2"
         />
-        <Hash size={11} className="shrink-0 text-grey-2" />
+        <Hash size={11} strokeWidth={2.5} className="shrink-0 text-[#a09b8c]" />
         <input
           ref={tagRef}
           value={tag}

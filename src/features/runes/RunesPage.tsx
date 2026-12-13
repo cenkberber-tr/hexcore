@@ -1,16 +1,14 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { RequiresClient } from "@/components/league";
-import { ConfirmDialog, GameImage, InlineError, Notice, PageHeader, Panel, Spinner } from "@/components/ui";
-import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { GameImage, PageHeader } from "@/components/ui";
 import { lcuAssetUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
-import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { defaultPerks, deletePage, savePage, setCurrentPage, styleRows, type Perk, type PerkStyle, type RuneInventory, type RunePage } from "@/lib/runes";
-import { notify } from "@/stores/notifications";
+import { defaultPerks, styleRows, type Perk, type PerkStyle } from "@/lib/runes";
 import { useSessionState } from "@/stores/sessionState";
 import { t } from "@/i18n";
+import { RuneInventory } from "./RuneInventory";
 
 export interface Draft {
   id?: number;
@@ -192,169 +190,6 @@ export function RuneDescriptions({ draft, perks, className = "" }: { draft: Draf
   );
 }
 
-function Runes() {
-  const pagesQ = useLcuQuery<RunePage[]>("/lol-perks/v1/pages", { refetchOn: ["/lol-perks/v1/pages", "/lol-perks/v1/currentpage"] });
-  const invQ = useLcuQuery<RuneInventory>("/lol-perks/v1/inventory", { refetchOn: ["/lol-perks/v1/pages"] });
-  const stylesQ = useGameData<{ styles: PerkStyle[] }>("perkstyles.json");
-  const perksQ = useGameData<Perk[]>("perks.json");
-  const perks = useMemo(() => new Map((perksQ.data ?? []).map((p) => [p.id, p])), [perksQ.data]);
-  const styles = useMemo(() => [...(stylesQ.data?.styles ?? [])].sort((a, b) => a.id - b.id), [stylesQ.data]);
-
-  const [selectedId, setSelectedId] = useState<number | "new" | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState<RunePage | null>(null);
-  const [details, toggleDetails] = useRuneDetailsPref();
-
-  const pages = useMemo(() => [...(pagesQ.data ?? [])].filter((p) => p.isEditable || p.current).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [pagesQ.data]);
-  const selected = typeof selectedId === "number" ? pages.find((p) => p.id === selectedId) : undefined;
-
-  // Pick the current page first; load a page into the editor when selected.
-  useEffect(() => {
-    if (selectedId === null && pages.length) setSelectedId(pages.find((p) => p.current)?.id ?? pages[0]!.id);
-  }, [pages, selectedId]);
-  useEffect(() => {
-    if (selected) setDraft({ id: selected.id, name: selected.name, primaryStyleId: selected.primaryStyleId, subStyleId: selected.subStyleId, selectedPerkIds: [...selected.selectedPerkIds] });
-    // Only when switching pages, not on every refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id]);
-
-  const error = pagesQ.error ?? stylesQ.error ?? perksQ.error;
-  if (error) return <InlineError message={error} />;
-  if (!pagesQ.data || !styles.length || !perks.size)
-    return (
-      <div className="flex h-60 items-center justify-center">
-        <Spinner size={26} />
-      </div>
-    );
-
-  const startNew = () => {
-    const primary = styles[0]!;
-    const secondary = styles[1]!;
-    setSelectedId("new");
-    setDraft({ name: t("New rune page"), primaryStyleId: primary.id, subStyleId: secondary.id, selectedPerkIds: defaultPerks(primary, secondary) });
-  };
-  const dirty =
-    !!draft &&
-    (selectedId === "new" ||
-      (!!selected &&
-        (draft.name !== selected.name ||
-          draft.primaryStyleId !== selected.primaryStyleId ||
-          draft.subStyleId !== selected.subStyleId ||
-          draft.selectedPerkIds.join(",") !== selected.selectedPerkIds.join(","))));
-
-  async function save() {
-    if (!draft) return;
-    setBusy(true);
-    try {
-      const res = await savePage({ ...draft, name: draft.name.trim() || t("New rune page") });
-      notify.success(t("Rune page saved"), draft.name);
-      await pagesQ.refetch();
-      if (selectedId === "new" && res && typeof res === "object" && "id" in res) setSelectedId((res as RunePage).id);
-    } catch (e) {
-      notify.error(t("Could not save the rune page"), errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <Panel
-        title={t("Pages ({n}/{max})", { n: pages.length, max: invQ.data?.ownedPageCount ?? pages.length })}
-        bodyClassName="flex flex-col gap-1 p-2"
-        actions={
-          <button className="lol-btn-ghost lol-btn-sm" disabled={!invQ.data?.canAddCustomPage} onClick={startNew} title={invQ.data?.canAddCustomPage ? undefined : t("All your rune page slots are in use.")}>
-            <Plus size={12} /> {t("New")}
-          </button>
-        }
-      >
-        {pages.map((p) => {
-          const st = styles.find((x) => x.id === p.primaryStyleId);
-          return (
-            <button key={p.id} className="lol-card flex items-center gap-3 px-3 py-2 text-left" data-selected={selectedId === p.id} onClick={() => setSelectedId(p.id)}>
-              <GameImage src={perks.get(p.selectedPerkIds[0]!) ? lcuAssetUrl(perks.get(p.selectedPerkIds[0]!)!.iconPath) : null} alt="" className="h-8 w-8 shrink-0 rounded-full" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] text-gold-1">{p.name}</div>
-                <div className="truncate text-[11px] text-grey-faint">{st?.name}</div>
-              </div>
-              {p.current && <span className="lol-chip h-5 shrink-0 border-teal-3 text-teal-soft">{t("Active")}</span>}
-            </button>
-          );
-        })}
-        {selectedId === "new" && (
-          <div className="lol-card px-3 py-2 text-[13px] text-gold-1" data-selected>
-            {t("New rune page")}
-          </div>
-        )}
-      </Panel>
-
-      {draft && (
-        <Panel bodyClassName="p-5">
-          <div className="mb-5 flex flex-wrap items-center gap-2">
-            <input className="lol-input min-w-0 flex-1" maxLength={50} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-            {selected && !selected.current && (
-              <button
-                className="lol-btn-ghost"
-                disabled={busy}
-                onClick={() =>
-                  void setCurrentPage(selected.id)
-                    .then(() => pagesQ.refetch())
-                    .then(() => notify.success(t("Active rune page changed"), selected.name))
-                    .catch((e) => notify.error(t("Could not change the active page"), errorMessage(e)))
-                }
-              >
-                <Check size={13} /> {t("Make active")}
-              </button>
-            )}
-            {selected?.isDeletable && (
-              <button className="lol-btn-ghost" disabled={busy} onClick={() => setDeleting(selected)} aria-label={t("Delete page")}>
-                <Trash2 size={13} />
-              </button>
-            )}
-            <button className="lol-btn-play" disabled={!dirty || busy} onClick={() => void save()}>
-              {busy ? <Spinner size={14} /> : t("Save")}
-            </button>
-          </div>
-          <Editor draft={draft} onChange={setDraft} styles={styles} perks={perks} detailed={details} />
-          <label className="mt-6 flex items-center gap-2 border-t border-hex-line pt-4 text-[12px] text-grey-muted">
-            <input type="checkbox" checked={details} onChange={(e) => toggleDetails(e.target.checked)} />
-            {t("Show detailed descriptions")}
-          </label>
-          {details && <RuneDescriptions draft={draft} perks={perks} className="mt-3" />}
-        </Panel>
-      )}
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title={t("Delete rune page?")}
-        confirmLabel={t("Delete")}
-        danger
-        busy={busy}
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => {
-          if (!deleting) return;
-          setBusy(true);
-          void deletePage(deleting.id)
-            .then(async () => {
-              notify.success(t("Rune page deleted"), deleting.name);
-              setSelectedId(null);
-              setDraft(null);
-              await pagesQ.refetch();
-            })
-            .catch((e) => notify.error(t("Could not delete the rune page"), errorMessage(e)))
-            .finally(() => {
-              setBusy(false);
-              setDeleting(null);
-            });
-        }}
-      >
-        <span className="text-gold-1">{deleting?.name}</span> {t("will be deleted from your account.")}
-      </ConfirmDialog>
-    </div>
-  );
-}
-
 /** Rune pages as the Collection's Runes tab (no page header). */
 export function RunesContent() {
   const [focusRuneId, setFocusRuneId] = useSessionState<number | null>("runes.focusId", null);
@@ -372,7 +207,7 @@ export function RunesContent() {
   const focused = focusedPerk ?? focusedStyle;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-[14px]">
       {focused && (
         <div className="lol-panel-gold flex items-start gap-3.5 px-4 py-3">
           <GameImage
@@ -401,8 +236,7 @@ export function RunesContent() {
           </button>
         </div>
       )}
-      <Notice>{t("Hover a rune to see what it does. Auto runes for champion select are under Champion Select › Automation.")}</Notice>
-      <Runes />
+      <RuneInventory />
     </div>
   );
 }

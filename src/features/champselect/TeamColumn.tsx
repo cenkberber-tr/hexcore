@@ -24,7 +24,21 @@ interface Common {
   left: number | null;
 }
 
-export function AllyColumn({ players, local, nameOf, spellIcon, ...c }: Common & { players: ChampSelectPlayer[]; local: number; nameOf: (p: ChampSelectPlayer) => string; spellIcon: (id?: number) => string | undefined }) {
+export function AllyColumn({
+  players,
+  local,
+  nameOf,
+  spellIcon,
+  extra,
+  ...c
+}: Common & {
+  players: ChampSelectPlayer[];
+  local: number;
+  nameOf: (p: ChampSelectPlayer) => string;
+  spellIcon: (id?: number) => string | undefined;
+  /** Something at the end of a teammate's row (the swap button). */
+  extra?: (p: ChampSelectPlayer) => React.ReactNode;
+}) {
   return (
     <div className="absolute left-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
@@ -63,6 +77,7 @@ export function AllyColumn({ players, local, nameOf, spellIcon, ...c }: Common &
               </button>
               {mine && champ && <div className="mt-[3px] truncate text-[11px] font-bold leading-[13px] tracking-[0.05em] text-[#c8aa6e]">{name}</div>}
             </div>
+            {extra?.(p) && <div className="mr-[12px] shrink-0">{extra(p)}</div>}
             {acting && c.left !== null && <Clock left={c.left} />}
           </Row>
         );
