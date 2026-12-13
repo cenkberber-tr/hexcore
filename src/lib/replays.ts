@@ -66,7 +66,7 @@ export async function readReplay(gameId: number): Promise<ReplayMetadata | null>
 }
 
 /** Make the client look the match's replay up (a local record only; nothing is downloaded). */
-export async function prepareReplay(game: MatchGame): Promise<ReplayMetadata> {
+export async function prepareReplay(game: Pick<MatchGame, "gameId" | "gameVersion" | "gameType" | "queueId" | "gameCreation" | "gameDuration">): Promise<ReplayMetadata> {
   const known = await readReplay(game.gameId);
   if (known && known.state !== "unknown") return known;
   await lcu.post(`/lol-replays/v2/metadata/${game.gameId}/create`, {

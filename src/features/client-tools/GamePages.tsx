@@ -9,6 +9,9 @@ import { useGameflow } from "@/hooks/useGameflow";
 import { useNav } from "@/stores/navigation";
 import { usePlayScreen } from "@/stores/playScreen";
 import { useSampleChampSelect } from "@/features/champselect/model";
+import { startPostGameSample } from "@/features/postgame/sample";
+import { errorMessage } from "@/lib/format";
+import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
 export function LobbyPage() {
@@ -53,6 +56,15 @@ export function ChampSelectPage() {
       {import.meta.env.DEV && (
         <button type="button" className="lol-btn-ghost lol-btn-sm mb-3" onClick={() => useSampleChampSelect.getState().start()}>
           {t("Sample champion select (dev app only)")}
+        </button>
+      )}
+      {import.meta.env.DEV && (
+        <button
+          type="button"
+          className="lol-btn-ghost lol-btn-sm mb-3 ml-2"
+          onClick={() => void startPostGameSample().catch((e) => notify.error(t("Couldn't load the sample"), errorMessage(e)))}
+        >
+          {t("Sample end of game (dev app only)")}
         </button>
       )}
       <RequiresClient>

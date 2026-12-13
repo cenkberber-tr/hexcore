@@ -8,6 +8,7 @@
 // they change; hovering the player card opens a profile card.
 
 import { CLIENT_HOST } from "@/host/clientHost";
+import { usePostGame } from "@/stores/postGame";
 import { useSettings, WINDOW_SIZES, type WindowSize } from "@/stores/settings";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
@@ -584,6 +585,11 @@ export function TopNav() {
   // (Inside the client the bar moves the client's window, whatever Hexcore's own size is.)
   const full = useSettings((s) => s.windowSize === "full") && !CLIENT_HOST;
   const drag = full ? {} : { "data-tauri-drag-region": true };
+  const postGame = usePostGame((s) => s.open);
+  const leftRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (leftRef.current) leftRef.current.inert = postGame;
+  }, [postGame]);
   // Any empty spot in the bar's top half moves the window too (the drag region attribute only
   // covers the element it sits on, not the gaps around the tabs, wallet and player card).
   const dragFromGap = (e: ReactMouseEvent<HTMLElement>) => {
@@ -596,7 +602,9 @@ export function TopNav() {
     void getCurrentWindow().startDragging();
   };
   return (
-    <header {...drag} onMouseDown={dragFromGap} className="top-nav relative z-30 flex shrink-0 items-stretch" style={{ height: TOP_H }}>
+    // Over the end-of-game screen only the player card stays, as in the client.
+    <header {...drag} onMouseDown={dragFromGap} className={`top-nav relative z-30 flex shrink-0 items-stretch justify-end ${postGame ? "top-nav-bare" : ""}`} style={{ height: TOP_H }}>
+      <div ref={leftRef} className={`flex min-w-0 flex-1 items-stretch transition-opacity duration-300 ${postGame ? "opacity-0" : ""}`}>
       <PlayButton />
       <div className="ml-[36px] flex items-stretch gap-[24px]">
         <TextTab id="home" />
@@ -617,6 +625,7 @@ export function TopNav() {
       </div>
       <div className="flex items-center pl-[24px] pr-[36px]">
         <WalletAmounts />
+      </div>
       </div>
       <PlayerCard />
     </header>

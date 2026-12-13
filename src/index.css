@@ -314,6 +314,7 @@
 /* Top bar: a darker band than the page, a gold line along the window's top edge and a hairline under it. */
 /* See-through and blurred like the client's: the page's picture shows dimly beneath. */
 .top-nav {
+  pointer-events: auto;
   background: linear-gradient(180deg, rgba(1, 10, 19, 0.6), rgba(1, 10, 19, 0.45));
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
@@ -327,6 +328,17 @@
   background: linear-gradient(90deg, #463714, #785a28 30%, #785a28 70%, #463714);
   pointer-events: none;
 }
+
+/* Over the end-of-game screen: see-through, and clicks reach the screen's own header. */
+.top-nav-bare {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+.top-nav-bare::before { display: none; }
+.top-nav-bare > :last-child { pointer-events: auto; }
 
 /* Social column: as dark as the top bar. */
 .social-panel {

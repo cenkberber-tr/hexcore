@@ -1,20 +1,10 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Play } from "lucide-react";
 import { Spinner } from "@/components/ui";
-import { errorMessage } from "@/lib/format";
-import {
-  downloadReplay,
-  prepareReplay,
-  readReplay,
-  watchReplay,
-  type ReplayConfiguration,
-  type ReplayMetadata,
-} from "@/lib/replays";
+import { useReplay } from "@/hooks/useReplay";
+import type { ReplayConfiguration } from "@/lib/replays";
 import type { MatchGame } from "@/lib/types";
-import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
-
-const POLL_MS = 1000;
 
 /**
  * Download / watch a match's replay with the League client's own replay viewer. Shown only on
@@ -23,9 +13,8 @@ const POLL_MS = 1000;
  */
 export function ReplayButton({ game, config }: { game: MatchGame; config: ReplayConfiguration }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [meta, setMeta] = useState<ReplayMetadata | null>(null);
-  const [busy, setBusy] = useState(false);
   const [seen, setSeen] = useState(false);
+  const { state, progress, busy, blockedReason, onDownload, onWatch } = useReplay(game, config, seen);
 
   useEffect(() => {
     const el = ref.current;
@@ -40,79 +29,13 @@ export function ReplayButton({ game, config }: { game: MatchGame; config: Replay
     return () => io.disconnect();
   }, [seen]);
 
-  // What the client already knows (a replay downloaded earlier shows "Watch" at once).
-  useEffect(() => {
-    if (!seen) return;
-    let alive = true;
-    void readReplay(game.gameId)
-      .then((m) => alive && m && setMeta(m))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [seen, game.gameId]);
-
-  // Follow the client while it checks or downloads.
-  const state = meta?.state;
-  useEffect(() => {
-    if (state !== "checking" && state !== "downloading") return;
-    const id = setInterval(() => {
-      void readReplay(game.gameId)
-        .then((m) => m && setMeta(m))
-        .catch(() => undefined);
-    }, POLL_MS);
-    return () => clearInterval(id);
-  }, [state, game.gameId]);
-
-  const blockedReason = config.isPlayingGame
-    ? t("Not available while a game is running")
-    : config.isPlayingReplay
-      ? t("A replay is already playing")
-      : config.isPatching
-        ? t("The client is updating")
-        : config.isInTournament
-          ? t("Not available during a tournament")
-          : null;
-
-  const onDownload = async (e: MouseEvent) => {
-    e.stopPropagation();
-    if (busy || blockedReason) return;
-    setBusy(true);
-    try {
-      const prepared = await prepareReplay(game);
-      setMeta(prepared);
-      if (prepared.state === "download") {
-        await downloadReplay(game.gameId);
-        setMeta({ ...prepared, state: "checking" });
-      }
-    } catch (err) {
-      notify.error(t("Could not download the replay"), errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onWatch = async (e: MouseEvent) => {
-    e.stopPropagation();
-    if (busy || blockedReason) return;
-    setBusy(true);
-    try {
-      await watchReplay(game.gameId);
-      notify.info(t("Starting the replay"), t("The client opens the replay in its own viewer."));
-    } catch (err) {
-      notify.error(t("Could not start the replay"), errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const chip = "inline-flex h-6 shrink-0 items-center gap-1 border px-2 text-[10.5px] font-medium leading-none";
   let body: JSX.Element;
   if (state === "checking" || state === "downloading" || busy) {
     body = (
       <span className={`${chip} border-hex-line text-grey-1`}>
         <Spinner size={10} />
-        {state === "downloading" && meta ? `%${Math.round(meta.downloadProgress)}` : t("Replay")}
+        {state === "downloading" ? `%${Math.round(progress)}` : t("Replay")}
       </span>
     );
   } else if (state === "watch") {

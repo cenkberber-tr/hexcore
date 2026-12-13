@@ -270,6 +270,7 @@ export function RoomChat({
   pick,
   className,
   placeholder,
+  notes = [],
 }: {
   sample?: boolean;
   senderName: (m: Message) => string;
@@ -277,6 +278,8 @@ export function RoomChat({
   className: string;
   /** The box's prompt, shown even before the room is found (the lobby's "Type here..."). */
   placeholder?: string;
+  /** Lines the app adds under the messages (the end-of-game screen's grades). */
+  notes?: string[];
 }) {
   const { data: convs } = useLcuQuery<Conversation[]>(sample ? null : "/lol-chat/v1/conversations", { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
   const room = (convs ?? []).find(pick);
@@ -289,7 +292,7 @@ export function RoomChat({
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [lines.length]);
+  }, [lines.length, notes.length]);
 
   async function send() {
     const body = text.trim();
@@ -316,6 +319,11 @@ export function RoomChat({
                 return who ? <span className={m.fromId === me?.id ? "text-[#c8aa6e]" : "text-[#cdbe91]"}>{who}: </span> : null;
               })()}
               <span className="text-[#f0e6d2]">{m.body}</span>
+            </motion.div>
+          ))}
+          {notes.map((n) => (
+            <motion.div key={n} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="truncate text-[#fabe0a]">
+              {n}
             </motion.div>
           ))}
         </AnimatePresence>

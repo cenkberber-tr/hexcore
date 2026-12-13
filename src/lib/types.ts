@@ -50,7 +50,7 @@ export type GameflowPhase =
 export interface GameflowSession {
   phase: GameflowPhase;
   gameData?: { queue?: { id: number; description: string; gameMode: string } };
-  map?: { id?: number; gameMode?: string };
+  map?: { id?: number; gameMode?: string; name?: string; assets?: Record<string, string> };
 }
 
 export interface RankedQueue {

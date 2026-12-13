@@ -20,6 +20,7 @@ import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay } from "@/features/champselect/ChampSelectOverlay";
+import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
 import { useKeepChatIcon } from "@/hooks/useKeepChatIcon";
 import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
 import { useAccountLink } from "@/hooks/useAccountLink";
@@ -239,7 +240,7 @@ export default function App() {
       {/* The top bar lies over the page column like the client's: see-through and blurred, the
           smoke and the pages' pictures run on under it. */}
       <div key={lang} ref={shellRef} className="app-backdrop relative flex h-full flex-col">
-        <div className="absolute inset-x-0 top-0 z-30">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
           <TopNav />
         </div>
         <div className="flex min-h-0 flex-1">
@@ -261,6 +262,7 @@ export default function App() {
             <SocialPanel />
           </div>
         </div>
+        <PostGameOverlay />
         <ChampSelectOverlay />
         <SettingsDialog />
         <AccountsDialog />

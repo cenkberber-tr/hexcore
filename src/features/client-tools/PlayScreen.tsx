@@ -2282,7 +2282,7 @@ const FIND_MATCH_PICTURES = ["button-find-match", "button-find-match-over", "but
  * flash on click. The footer wings run out from its top edge. With Reduce motion only the
  * pictures show (the hover picture on hover).
  */
-function FindMatchButton({ enabled, label, busy, title, onClick }: { enabled: boolean; label: string; busy: boolean; title?: string; onClick: () => void }) {
+export function FindMatchButton({ enabled, label, busy, title, onClick }: { enabled: boolean; label: string; busy: boolean; title?: string; onClick: () => void }) {
   const reduceMotion = useReduceMotion();
   const lang = useLang();
   const [hover, setHover] = useState(false);
