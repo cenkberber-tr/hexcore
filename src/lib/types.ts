@@ -170,6 +170,9 @@ export interface LobbyMember {
   botDifficulty?: string;
   botUuid?: string;
   botPosition?: string;
+  /* Arena: the member's team of the lobby (1-based) and place in it (1-based). */
+  subteamIndex?: number;
+  intraSubteamPosition?: number;
 }
 
 export interface LobbyInvitation {

@@ -11,13 +11,13 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { english } from "@/components/EnglishWords";
-import { Bookmark, Check, ChevronsLeft, Crown, Dumbbell, GraduationCap, Lock, Play, Plus, Search, Shuffle, Terminal, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { ArrowDownUp, Bookmark, Check, Crown, Dumbbell, GraduationCap, Lock, Play, Plus, Search, Shuffle, Terminal, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { ConfirmDialog, GameImage, Spinner, Toggle, useEscape } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
+import { LEVEL_FRAME, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankEmblemUrl } from "@/lib/assets";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
-import { useQueueNames } from "@/lib/gameData";
+import { useChallengeTexts, useGameData, useQueueNames } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
 import type { GameQueue, Lobby, LobbyMember, RankedStats, SearchState } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -25,7 +25,7 @@ import { useAutomation } from "@/stores/automation";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
 import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, useCustomGame } from "./CustomGame";
-import { QuickPlaySlots } from "./QuickPlaySlots";
+import { QuickPicks, QuickPlayPicker } from "./QuickPlaySlots";
 import { RoomChat } from "../champselect/BottomBar";
 import { VideoLayers } from "@/components/VideoLayers";
 import { ArrowFooter } from "@/components/ArrowFooter";
@@ -400,7 +400,7 @@ export function PlayScreen({ banner, onClose }: { banner?: ReactNode; onClose?: 
   );
 }
 
-const PARTIES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default";
+export const PARTIES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default";
 const RADIO = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-uikit/global/default/btn_icon.png";
 
 /** Team size shown over a game type's name ("5v5"); Arena has none, as in the client. */
@@ -1501,17 +1501,45 @@ function EmptySlot({ onInvite, compact = false }: { onInvite: () => void; compac
   );
 }
 
+/** The lobby's heading as the client writes it: "SV · Ranked Solo/Duo · DRAFT", and an info mark. */
+export interface LobbyHeading {
+  /** The map's short name (SV, RAS, BH). */
+  map?: string;
+  /** How champions are picked (BLIND, DRAFT, RANDOM). */
+  pick?: string;
+  /** The mode's description, shown over the info mark. */
+  info?: string;
+}
+
+const Dot = () => <span aria-hidden className="text-[12px] text-gold-3">·</span>;
+
+const PARTIES_BACK = `${PARTIES}/button-back-arrow`;
+
+/** The client's gold diamond with an "i": hovering it shows the mode's description. */
+export function InfoMark({ text }: { text: string }) {
+  return (
+    <span title={text} className="inline-flex h-[20px] w-[20px] shrink-0 cursor-help items-center justify-center text-gold-2 transition-colors hover:text-gold-1">
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
+        <path d="M10 1 19 10 10 19 1 10Z" fill="currentColor" />
+        <circle cx="10" cy="6.4" r="1.35" fill="#010a13" />
+        <rect x="8.8" y="8.6" width="2.4" height="6.2" rx=".6" fill="#010a13" />
+      </svg>
+    </span>
+  );
+}
+
 /**
  * The client's party lobby (rcp-fe-lol-parties), measured at 1280x720 on the page area: the
  * hextech smoke behind (no map picture for now); top left Back (choose another mode, leader only), the map icon and
  * the queue's name; top right save and the open/closed party switch; the members' banners in a
  * row, the local player's in the middle, empty places a "+" (while searching, empty banners);
  * at the bottom the round X, Find Match and the position picks, and the invite panel bottom
- * right. Lobbies of more than five (Arena) keep the card grid.
+ * right. Arena lays its teams out in boxes of three (ArenaTeams).
  */
 export function PartyLobby({
   lobby,
   title,
+  heading,
   mapArt,
   nameOf,
   search,
@@ -1525,6 +1553,7 @@ export function PartyLobby({
 }: {
   lobby: Lobby;
   title: string;
+  heading?: LobbyHeading;
   mapArt: string | null;
   nameOf: (m: LobbyMember) => string | undefined;
   search: SearchState | undefined;
@@ -1547,8 +1576,12 @@ export function PartyLobby({
     return () => usePlayScreen.setState({ shown: false });
   }, []);
 
-  const size = Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length);
-  const compact = size > 5;
+  const partySize = Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length);
+  const compact = partySize > 5;
+  // Arena: teams of a few players (subteams), each in its own box.
+  const arena = lobby.gameConfig.gameMode === "CHERRY" && lobby.members.some((m) => (m.subteamIndex ?? 0) > 0);
+  // The client always lays out five banners for a party lobby, even for Solo/Duo's two.
+  const size = compact || partySize < 2 ? partySize : 5;
   // The local player sits in the middle when <= 5, or first when > 5 (e.g. Arena 16/18 players).
   const others = lobby.members.filter((m) => m.summonerId !== lobby.localMember.summonerId);
   const ordered: (LobbyMember | null)[] = [...others, ...Array.from({ length: Math.max(0, size - lobby.members.length) }, () => null)];
@@ -1557,10 +1590,13 @@ export function PartyLobby({
   const searching = search?.searchState === "Searching";
   const canFind = lobby.canStartActivity && lobby.localMember.allowedStartActivity;
   const isQuickPlay = !!(lobby.gameConfig.showQuickPlaySlotSelection || lobby.gameConfig.queueId === 480 || lobby.gameConfig.queueId === 490);
+  const [picker, setPicker] = useState<{ open: boolean; start: 0 | 1 }>({ open: false, start: 0 });
   const isLeader = lobby.localMember.isLeader;
   const isOpenParty = (lobby.partyType ?? "").toLowerCase() === "open";
   const showPositions = lobby.gameConfig.showPositionSelector && !isQuickPlay;
   const rankQueue = lobby.gameConfig.queueId === 440 ? "RANKED_FLEX_SR" : "RANKED_SOLO_5x5";
+  // In ranked lobbies the banners show that queue's rank; elsewhere each player's chosen crest.
+  const rankedLobby = lobby.gameConfig.queueId === 420 || lobby.gameConfig.queueId === 440;
   const me = lobby.localMember as LobbyMember & Record<string, unknown>;
   // The client's "Autofill protected" note over Find Match.
   const autofillProtected = showPositions && Object.entries(me).some(([k, v]) => k.startsWith("autoFillProtectedFor") && v === true);
@@ -1628,7 +1664,8 @@ export function PartyLobby({
 
   return (
     // Its own scroll box, for Swiftplay's picks under the stage; the stage itself fills the page.
-    <div className={`h-full overflow-y-auto ${isQuickPlay ? "[scrollbar-gutter:stable]" : ""}`}>
+    // What the stage's videos spill past its edge is clipped, so no scrollbar comes and goes.
+    <div className="h-full [overflow-y:clip]">
       <div className="relative h-full min-h-[600px] shrink-0">
         {/* Top left: back to the game select, the map icon and the queue. */}
         <div className="absolute left-0 top-0 z-10 flex h-[50px] items-center">
@@ -1638,13 +1675,36 @@ export function PartyLobby({
             disabled={!isLeader || searching || updatingParty || busy}
             title={t("Choose another mode")}
             aria-label={t("Choose another mode")}
-            className="flex h-[50px] w-[52px] items-center justify-center text-gold-3 transition-colors hover:text-gold-1 disabled:pointer-events-none disabled:opacity-35"
+            className="group relative flex h-[50px] w-[60px] items-center justify-center disabled:pointer-events-none disabled:opacity-35"
           >
-            <ChevronsLeft size={26} strokeWidth={1.6} />
+            {/* The client's gold back arrow, its hover picture fading over it. */}
+            <span aria-hidden className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${PARTIES_BACK}.png)` }} />
+            <span
+              aria-hidden
+              className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-active:opacity-0"
+              style={{ backgroundImage: `url(${PARTIES_BACK}-over.png)` }}
+            />
+            <span
+              aria-hidden
+              className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-75 group-active:opacity-100"
+              style={{ backgroundImage: `url(${PARTIES_BACK}-down.png)` }}
+            />
           </button>
           <span className="h-[30px] border-l border-gold-5/60" />
-          {mapArt && <img src={mapArt} alt="" draggable={false} className="ml-[20px] h-[24px] w-[24px] object-contain" />}
-          <span className="ml-[10px] font-display text-[14px] font-bold uppercase tracking-[0.06em] text-gold-1">{english(title)}</span>
+          {mapArt && <img src={mapArt} alt="" draggable={false} className="ml-[20px] h-[28px] w-[28px] object-contain" />}
+          {/* "SV · Ranked Solo/Duo · DRAFT": the map and the pick type are short words in capitals. */}
+          <span className="ml-[12px] flex items-center gap-[8px] whitespace-nowrap font-display text-[16px] font-bold tracking-[0.05em] text-gold-1">
+            {heading?.map && <span className="uppercase">{heading.map}</span>}
+            {heading?.map && <Dot />}
+            <span>{title}</span>
+            {heading?.pick && <Dot />}
+            {heading?.pick && <span className="uppercase">{heading.pick}</span>}
+          </span>
+          {heading?.info && (
+            <span className="ml-[12px] flex">
+              <InfoMark text={heading.info} />
+            </span>
+          )}
         </div>
         {/* Top right: save, and the open/closed party switch (leader). */}
         <div className="absolute right-[22px] top-[10px] z-10 flex items-center gap-[12px]">
@@ -1686,7 +1746,9 @@ export function PartyLobby({
           )}
         </div>
 
-        {compact ? (
+        {arena ? (
+          <ArenaTeams lobby={lobby} nameOf={nameOf} searching={searching} onInvite={onInvite} />
+        ) : compact ? (
           <div className="absolute inset-x-[20px] bottom-[110px] top-[56px] grid grid-cols-6 content-start gap-2.5 overflow-y-auto">
             {ordered.slice(0, size).map((m, i) => (
               <motion.div
@@ -1723,6 +1785,9 @@ export function PartyLobby({
                     canManage={isLeader && !searching}
                     showPositions={showPositions}
                     rankQueue={rankQueue}
+                    rankedLobby={rankedLobby}
+                    quickPlay={isQuickPlay}
+                    onOpenPicks={(i) => setPicker({ open: true, start: i })}
                   />
                 ) : (
                   <EmptyBanner searching={searching} canInvite={lobby.localMember.allowedInviteOthers} onInvite={onInvite} />
@@ -1740,6 +1805,7 @@ export function PartyLobby({
           }}
           pick={(c) => (!!lobby.chatRoomId && c.id.startsWith(lobby.chatRoomId)) || c.type === "customGame"}
           className="absolute bottom-[20px] left-[36px] w-[318px]"
+          placeholder={t("Type here...")}
         />
 
         {/* Bottom middle: X (leave, or stop the search), Find Match, the position picks. */}
@@ -1788,11 +1854,7 @@ export function PartyLobby({
         {invitePanel && <div className="absolute bottom-[20px] right-[36px] w-[288px]">{invitePanel}</div>}
       </div>
 
-      {isQuickPlay && (
-        <div className="px-[36px] pb-6">
-          <QuickPlaySlots lobby={lobby} />
-        </div>
-      )}
+      {isQuickPlay && <QuickPlayPicker lobby={lobby} open={picker.open} start={picker.start} onClose={() => setPicker((p) => ({ ...p, open: false }))} />}
       {saveDialog}
     </div>
   );
@@ -1814,7 +1876,144 @@ function BannerShape({ height, glow = false }: { height: number; glow?: boolean 
   );
 }
 
-/** A party member's banner: crest (their best rank), name with the leader's crown, rank, positions. */
+type CrestLook = { kind: "ranked"; tier: string; division?: string } | { kind: "prestige"; level: number } | null;
+
+interface MemberLook {
+  crest: CrestLook;
+  title: string;
+  tokens: { name: string; icon: string | null }[];
+  /** The banner skin's picture, when the player chose one (null: the plain banner). */
+  banner: string | null;
+}
+
+interface RegaliaEntry {
+  id: string;
+  idSecondary: string;
+  assetPath: string;
+  regaliaType: string;
+}
+
+/**
+ * How a member looks on their banner, as the client draws it: in a ranked lobby the crest is
+ * that queue's rank, elsewhere the crest the player chose (their best rank or the level frame);
+ * the title and three tokens they show; and their banner skin (challenge summary's bannerId:
+ * 1 plain, 2 last season's rank, 3 and up an event's).
+ */
+function useMemberLook(member: LobbyMember, rankQueue: string | null): MemberLook {
+  const human = !member.isBot && member.summonerId > 0;
+  const { data: regalia } = useLcuQuery<{
+    crestType?: string;
+    highestRankedEntry?: { tier?: string; division?: string } | null;
+    lastSeasonHighestRank?: string;
+    summonerLevel?: number;
+  }>(human ? `/lol-regalia/v2/summoners/${member.summonerId}/regalia` : null, { retry: false });
+  const { data: summary } = useLcuQuery<{
+    bannerId?: string;
+    prestigeCrestBorderLevel?: number;
+    title?: { itemId: number; name?: string };
+    topChallenges?: { id?: number; name?: string; currentLevel?: string; levelToIconPath?: Record<string, string> }[];
+  }>(human && member.puuid ? `/lol-challenges/v1/summary-player-data/player/${member.puuid}` : null, { retry: false });
+  const { data: ranked } = useLcuQuery<RankedStats>(human && rankQueue && member.puuid ? `/lol-ranked/v1/ranked-stats/${member.puuid}` : null, { retry: false });
+  const { data: entries } = useGameData<RegaliaEntry[]>("regalia.json");
+  const texts = useChallengeTexts();
+
+  let crest: CrestLook = null;
+  if (rankQueue) {
+    const q = ranked?.queues?.find((x) => x.queueType === rankQueue);
+    if (q && isRanked(q.tier)) crest = { kind: "ranked", tier: q.tier, division: q.division };
+  } else if (regalia?.crestType === "ranked" && isRanked(regalia.highestRankedEntry?.tier)) {
+    crest = { kind: "ranked", tier: regalia.highestRankedEntry!.tier!, division: regalia.highestRankedEntry!.division };
+  } else if (regalia?.crestType === "prestige") {
+    crest = { kind: "prestige", level: summary?.prestigeCrestBorderLevel || regalia.summonerLevel || member.summonerLevel || 1 };
+  }
+
+  const bannerId = summary?.bannerId || "1";
+  const skins = bannerId === "1" ? [] : (entries ?? []).filter((r) => r.regaliaType === "kBanner" && r.id === bannerId);
+  const last = regalia?.lastSeasonHighestRank;
+  const skin = bannerId === "2" ? skins.find((r) => r.idSecondary === (last && last !== "NONE" ? last : "UNRANKED")) : skins[0];
+
+  const titleId = summary?.title?.itemId;
+  return {
+    crest,
+    title: titleId !== undefined && titleId !== -1 ? texts.title(titleId) || summary?.title?.name || "" : "",
+    tokens: (summary?.topChallenges ?? []).slice(0, 3).map((c) => ({
+      name: (c.id && texts.challenge(c.id)?.name) || c.name || "",
+      icon: c.levelToIconPath && c.currentLevel ? lcuAssetUrl(c.levelToIconPath[c.currentLevel]) : null,
+    })),
+    banner: skin ? lcuAssetUrl(skin.assetPath) : null,
+  };
+}
+
+/** The member's icon in their crest: a ranked crest, the level frame, or a plain gold ring. */
+function MemberCrest({ iconId, crest }: { iconId: number; crest: CrestLook }) {
+  if (crest?.kind === "ranked") return <SummonerIcon id={iconId} size={82} tier={crest.tier} division={crest.division} />;
+  const size = 82;
+  const frameW = (size * 1.04) / LEVEL_FRAME.hole;
+  return (
+    <div className="relative flex items-center justify-center" style={{ width: Math.round(size * 2.25), height: size + 36 }}>
+      <div className="relative" style={{ width: size, height: size, marginTop: 10 }}>
+        <GameImage src={profileIconUrl(iconId)} alt={t("Summoner icon")} className={`h-full w-full rounded-full bg-hex-black ${crest ? "" : "ring-2 ring-gold-3"}`} />
+        {crest?.kind === "prestige" && (
+          <img
+            src={levelFrameUrl(crest.level)}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute max-w-none"
+            style={{ width: frameW, height: frameW, left: size / 2 - frameW / 2, top: size / 2 - frameW * LEVEL_FRAME.centerY }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The banner behind a member: their banner skin when they chose one (the client's 580x1480 art,
+ * the banner 393 wide from x 93 with its tip 1399 down, scaled to this banner), else the plain one.
+ */
+function BannerBack({ height, art }: { height: number; art: string | null }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <span className="pointer-events-none absolute inset-x-0 top-0" style={{ height }}>
+      <span className={`absolute inset-0 transition-opacity duration-300 ${art && loaded ? "opacity-0" : "opacity-100"}`}>
+        <BannerShape height={height} />
+      </span>
+      {art && (
+        <BannerSkin art={art} height={height} onLoad={() => setLoaded(true)} shown={loaded} />
+      )}
+    </span>
+  );
+}
+
+function BannerSkin({ art, height, shown, onLoad }: { art: string; height: number; shown: boolean; onLoad: () => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const scale = width / 393;
+  return (
+    <span ref={box} className="absolute inset-0">
+      {width > 0 && (
+        <img
+          src={art}
+          alt=""
+          draggable={false}
+          onLoad={onLoad}
+          className={`absolute max-w-none transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
+          style={{ width: 580 * scale, height: 1480 * scale, left: -93 * scale, top: height - 1399 * scale }}
+        />
+      )}
+    </span>
+  );
+}
+
+/** A party member's banner: crest (their rank or chosen crest), name with the leader's crown, title, tokens, positions. */
 function LobbyBanner({
   member,
   name,
@@ -1822,6 +2021,9 @@ function LobbyBanner({
   canManage,
   showPositions,
   rankQueue,
+  rankedLobby,
+  quickPlay,
+  onOpenPicks,
 }: {
   member: LobbyMember;
   name?: string;
@@ -1829,11 +2031,13 @@ function LobbyBanner({
   canManage: boolean;
   showPositions: boolean;
   rankQueue: string;
+  rankedLobby: boolean;
+  /** Swiftplay: the member's two picks go under the banner. */
+  quickPlay: boolean;
+  /** The local player's picks open the picker. */
+  onOpenPicks?: (index: 0 | 1) => void;
 }) {
-  const { data: ranked } = useLcuQuery<RankedStats & { highestRankedEntry?: { tier?: string; division?: string } | null }>(
-    !member.isBot && member.puuid ? `/lol-ranked/v1/ranked-stats/${member.puuid}` : null,
-  );
-  const best = ranked?.highestRankedEntry;
+  const look = useMemberLook(member, rankedLobby ? rankQueue : null);
   const [busyAction, setBusyAction] = useState(false);
   async function act(path: string, failTitle: string) {
     setBusyAction(true);
@@ -1850,7 +2054,7 @@ function LobbyBanner({
   const height = local ? 510 : 480;
   return (
     <div className={`group relative ${local ? "-mx-[8px]" : ""}`} style={{ height }}>
-      <BannerShape height={height} />
+      <BannerBack height={height} art={look.banner} />
       {!local && canManage && (
         <div className="absolute inset-x-0 top-[62px] z-10 flex justify-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
           <button
@@ -1890,15 +2094,31 @@ function LobbyBanner({
       )}
       {/* Crest centred 214px down, name at 300, the rank under it, positions at 456. */}
       <div className="absolute inset-x-0 flex justify-center" style={{ top: 214 - 41 - 10 }}>
-        <SummonerIcon id={member.summonerIconId} size={82} tier={best?.tier} division={best?.division} />
+        <MemberCrest iconId={member.summonerIconId} crest={look.crest} />
       </div>
       <div className="absolute inset-x-[10px] top-[288px] flex items-center justify-center gap-[6px]">
         {member.isLeader && <Crown size={15} className="shrink-0 fill-current text-gold-2" aria-label={t("Party leader")} />}
         <span className="truncate font-display text-[15px] font-bold tracking-[0.025em] text-gold-1">{member.isBot ? t("Bot player") : (name ?? "…")}</span>
       </div>
-      <div className="absolute inset-x-0 top-[312px]">
-        {!member.isBot && member.puuid && <MemberRank puuid={member.puuid} queueType={rankQueue} compact={false} />}
-      </div>
+      {/* Under the name the player's title, then their three challenge tokens (empty rings when unset). */}
+      <div className="absolute inset-x-[10px] top-[314px] truncate text-center text-[14px] leading-[18px] text-[#a09b8c]">{look.title}</div>
+      {!member.isBot && (
+        <div className="absolute inset-x-0 top-[346px] flex justify-center gap-[3px]">
+          {[0, 1, 2].map((i) => {
+            const tok = look.tokens[i];
+            return (
+              <span key={i} title={tok?.name} className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#3c3c41] bg-[#010a13]/40">
+                {tok?.icon && <GameImage src={tok.icon} alt={tok.name} className="h-[30px] w-[30px] object-contain" />}
+              </span>
+            );
+          })}
+        </div>
+      )}
+      {quickPlay && !member.isBot && (
+        <div className="absolute inset-x-0 top-[398px] z-10">
+          <QuickPicks member={member} onOpen={local ? onOpenPicks : undefined} />
+        </div>
+      )}
       {showPositions && positions.length > 0 && (
         <div className="absolute inset-x-0 top-[442px] flex justify-center gap-[14px]">
           {positions.map((p) => (
@@ -1909,6 +2129,109 @@ function LobbyBanner({
         </div>
       )}
     </div>
+  );
+}
+
+/** Arena: players per team and teams per lobby (3x6 is 18 players in threes, the duo Arena 16 in twos). */
+function arenaShape(lobby: Lobby) {
+  const total = Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length);
+  const perTeam = total % 3 === 0 ? 3 : 2;
+  return { perTeam, teams: Math.ceil(total / perTeam) };
+}
+
+/**
+ * The client's Arena lobby: a box per team (three columns, scrolling past two rows), a row per
+ * place. A filled place shows the player (icon, the leader's crown, name, title); an open one
+ * the "+" to invite and, on the right, the swap that moves you there (subteamData).
+ */
+function ArenaTeams({ lobby, nameOf, searching, onInvite }: { lobby: Lobby; nameOf: (m: LobbyMember) => string | undefined; searching: boolean; onInvite: () => void }) {
+  const { perTeam, teams } = arenaShape(lobby);
+  const [moving, setMoving] = useState<string | null>(null);
+  const at = (team: number, place: number) => lobby.members.find((m) => m.subteamIndex === team && m.intraSubteamPosition === place);
+  async function moveTo(team: number, place: number) {
+    const key = `${team}:${place}`;
+    setMoving(key);
+    try {
+      await lcu.put("/lol-lobby/v2/lobby/subteamData", { subteamIndex: team, intraSubteamPosition: place });
+    } catch (e) {
+      notify.error(t("Could not change your team"), errorMessage(e));
+    } finally {
+      setMoving(null);
+    }
+  }
+  return (
+    // Its own scroll box between the header and the footer; the boxes rise in one by one.
+    <div className="absolute inset-x-0 bottom-[96px] top-[58px] overflow-y-auto px-[30px] [overflow-x:clip] [scrollbar-gutter:stable]">
+      <div className="grid grid-cols-3 gap-[22px] pb-[8px]">
+        {Array.from({ length: teams }, (_, i) => i + 1).map((team, i) => (
+          <motion.div
+            key={team}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.3, ease: EASE, delay: i * 0.04 }}
+            className="border border-[#785a28] bg-[#010a13]/70"
+          >
+            {Array.from({ length: perTeam }, (_, j) => j + 1).map((place) => {
+              const m = at(team, place);
+              const local = m?.summonerId === lobby.localMember.summonerId;
+              return (
+                <div key={place} className="relative flex h-[64px] items-center border-b border-[#1e2328] px-[14px] last:border-b-0">
+                  {m ? (
+                    <ArenaMember member={m} name={nameOf(m)} local={local} />
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={onInvite}
+                        disabled={searching || !lobby.localMember.allowedInviteOthers}
+                        title={t("Invite friends")}
+                        aria-label={t("Invite friends")}
+                        className="mx-auto flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-[#785a28] bg-[#010a13]/60 text-gold-1 transition-colors hover:border-gold-2 disabled:pointer-events-none disabled:opacity-40"
+                      >
+                        <Plus size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void moveTo(team, place)}
+                        disabled={searching || moving !== null}
+                        title={t("Move here")}
+                        aria-label={t("Move here")}
+                        className="absolute right-[14px] flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-[#785a28] bg-[#010a13]/60 text-gold-1 transition-colors hover:border-gold-2 disabled:pointer-events-none disabled:opacity-40"
+                      >
+                        {moving === `${team}:${place}` ? <Spinner size={11} /> : <ArrowDownUp size={13} />}
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A filled Arena place: icon, the leader's crown, the name (gold for you), the title under it. */
+function ArenaMember({ member, name, local }: { member: LobbyMember; name?: string; local: boolean }) {
+  const look = useMemberLook(member, null);
+  const reduceMotion = useReduceMotion();
+  return (
+    // Moving to another place slides the row there.
+    <motion.div
+      layoutId={reduceMotion ? undefined : `arena-member-${member.summonerId}`}
+      transition={{ duration: 0.35, ease: EASE }}
+      className={`-mx-[14px] flex h-full w-[calc(100%+28px)] items-center gap-[12px] px-[14px] ${local ? "bg-gradient-to-r from-[#0ac8b9]/15 to-transparent" : ""}`}
+    >
+      <GameImage src={profileIconUrl(member.summonerIconId)} alt="" className="h-[40px] w-[40px] shrink-0 rounded-full border-2 border-[#785a28] bg-hex-black" />
+      <div className="min-w-0">
+        <div className="flex items-center gap-[6px]">
+          {member.isLeader && <Crown size={13} className="shrink-0 fill-current text-gold-2" aria-label={t("Party leader")} />}
+          <span className={`truncate font-display text-[14px] font-bold tracking-[0.025em] ${local ? "text-[#f0e6d2]" : "text-gold-1"}`}>{member.isBot ? t("Bot player") : (name ?? "…")}</span>
+        </div>
+        {look.title && <div className="truncate text-[12px] text-[#a09b8c]">{look.title}</div>}
+      </div>
+    </motion.div>
   );
 }
 

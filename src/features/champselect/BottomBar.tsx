@@ -269,11 +269,14 @@ export function RoomChat({
   senderName,
   pick,
   className,
+  placeholder,
 }: {
   sample?: boolean;
   senderName: (m: Message) => string;
   pick: (c: Conversation) => boolean;
   className: string;
+  /** The box's prompt, shown even before the room is found (the lobby's "Type here..."). */
+  placeholder?: string;
 }) {
   const { data: convs } = useLcuQuery<Conversation[]>(sample ? null : "/lol-chat/v1/conversations", { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
   const room = (convs ?? []).find(pick);
@@ -323,7 +326,7 @@ export function RoomChat({
           disabled={!path}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void send()}
-          placeholder={path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : ""}
+          placeholder={placeholder ?? (path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : "")}
           className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#5b5a56]"
         />
         {text.trim() && (

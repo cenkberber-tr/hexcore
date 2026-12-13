@@ -34,6 +34,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { SOCIAL_W } from "./metrics";
 import { PartyStatusCard } from "./PartyStatusCard";
+import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
 import { useVersionNotes } from "@/stores/versionNotes";
 
 function folderName(g: FriendGroup): string {
@@ -184,8 +185,29 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
   // The closing card keeps its place while it fades out.
   const lastCard = useRef<CardAt | null>(null);
   if (card) lastCard.current = card;
+  // The row can be dragged onto the lobby to invite the friend (framer owns onDragStart, so it's
+  // bound natively).
+  const row = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!el || offline || !f.summonerId) return;
+    el.draggable = true;
+    const start = (e: DragEvent) => {
+      leave();
+      if (!e.dataTransfer) return;
+      e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.setData(FRIEND_DRAG_TYPE, JSON.stringify({ summonerId: f.summonerId, name: f.gameName } satisfies DraggedFriend));
+    };
+    el.addEventListener("dragstart", start);
+    return () => {
+      el.draggable = false;
+      el.removeEventListener("dragstart", start);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offline, f.summonerId, f.gameName]);
   return (
     <motion.button
+      ref={row}
       layout="position"
       transition={move}
       type="button"
