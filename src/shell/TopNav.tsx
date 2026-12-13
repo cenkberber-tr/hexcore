@@ -7,6 +7,7 @@
 // slide from tab to tab; colours ease on hover; wallet amounts roll in when
 // they change; hovering the player card opens a profile card.
 
+import { CLIENT_HOST } from "@/host/clientHost";
 import { useSettings, WINDOW_SIZES, type WindowSize } from "@/stores/settings";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
@@ -580,7 +581,8 @@ function useSizeKeys() {
 export function TopNav() {
   useSizeKeys();
   // The bar moves the window, except in full screen, which stays over the whole screen.
-  const full = useSettings((s) => s.windowSize === "full");
+  // (Inside the client the bar moves the client's window, whatever Hexcore's own size is.)
+  const full = useSettings((s) => s.windowSize === "full") && !CLIENT_HOST;
   const drag = full ? {} : { "data-tauri-drag-region": true };
   // Any empty spot in the bar's top half moves the window too (the drag region attribute only
   // covers the element it sits on, not the gaps around the tabs, wallet and player card).

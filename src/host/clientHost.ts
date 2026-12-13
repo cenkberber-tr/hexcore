@@ -22,7 +22,7 @@ interface HostMessage {
   payload?: unknown;
 }
 
-type ClientAction = "minimize" | "hide" | "drag";
+type ClientAction = "minimize" | "hide";
 let sendAction: (action: ClientAction) => void = () => undefined;
 
 /** Asks the plugin around the frame to do something in the client (over the bridge). */
@@ -97,8 +97,8 @@ function install() {
         toClient("hide");
         return null;
       case "plugin:window|start_dragging":
-        toClient("drag");
-        return null;
+        // The bar moves the client's window (the app does it, see client_window_drag).
+        return remote("client_window_drag", {});
       case "plugin:window|toggle_maximize":
       case "plugin:process|exit":
       case "plugin:process|restart":
@@ -132,6 +132,12 @@ function install() {
       return answer !== undefined ? Promise.resolve(answer) : remote(cmd, args);
     },
   };
+  // Tauri moves its window from elements marked as drag regions; here they move the client's.
+  document.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.detail > 1 || !(e.target instanceof Element) || !e.target.hasAttribute("data-tauri-drag-region")) return;
+    e.preventDefault();
+    void internals.invoke("plugin:window|start_dragging");
+  });
   Object.assign(window, {
     __TAURI_INTERNALS__: internals,
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },

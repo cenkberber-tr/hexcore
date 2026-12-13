@@ -197,6 +197,23 @@ pub fn window_bring_to_front(app: tauri::AppHandle, keep_on_top: bool) -> AppRes
     Ok(())
 }
 
+/// Hexcore inside the client: its top bar moves the client's window. The client's window is
+/// put into Windows' own move mode while the mouse button is still down, as a title bar does.
+#[tauri::command]
+pub fn client_window_drag() -> AppResult<()> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, SC_MOVE, WM_SYSCOMMAND};
+        const HTCAPTION: usize = 2;
+        let class: Vec<u16> = "RCLIENT".encode_utf16().chain(std::iter::once(0)).collect();
+        let hwnd = FindWindowW(class.as_ptr(), std::ptr::null());
+        if !hwnd.is_null() {
+            PostMessageW(hwnd, WM_SYSCOMMAND, SC_MOVE as usize | HTCAPTION, 0);
+        }
+    }
+    Ok(())
+}
+
 /// The client's main window (LeagueClientUx draws it as class "RCLIENT"), as a screen
 /// rectangle in physical pixels: left, top, width, height. None while it is closed or minimized.
 #[cfg(windows)]
