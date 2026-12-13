@@ -43,9 +43,8 @@ export default {
         loss: "#e84057",
       },
       fontFamily: {
-        // Headings: clean geometric sans that stays legible in Turkish caps (İ, Ş, Ğ).
-        // TEST ONLY: "LoL Display" / "LoL Body" are the client's fonts, loaded by the dev app
-        // from dev-fonts/ (src/devFonts.ts); elsewhere they are missing and the next font is used.
+        // "LoL Display" / "LoL Body" are loaded from CommunityDragon (src/clientFonts.ts),
+        // with bundled Montserrat / Source Sans 3 as offline fallbacks.
         display: ['"LoL Display"', "Montserrat", "Segoe UI", "sans-serif"],
         body: ['"LoL Body"', '"Source Sans 3"', "Segoe UI", "sans-serif"],
         mono: ['"Cascadia Mono"', "Consolas", "monospace"],

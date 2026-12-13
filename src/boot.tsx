@@ -7,10 +7,10 @@ import { useSettings, type Settings } from "./stores/settings";
 import { t } from "./i18n";
 import { toMultiSearchSite } from "./lib/external";
 import "./index.css";
-import { loadDevFonts } from "./devFonts";
+import { loadClientFonts } from "./clientFonts";
 
-// TEST ONLY: the client's fonts for pixel comparisons (dev app only, see devFonts.ts).
-if (import.meta.env.DEV) loadDevFonts();
+// Load the client's Beaufort & Spiegel fonts (falls back quietly to bundled fonts offline).
+loadClientFonts();
 
 const SETTING_KEYS: (keyof Settings)[] = ["language", "autoDetect", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "closeToTray", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "multiSearchSite", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop"];
 const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as unknown as Settings;

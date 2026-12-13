@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.1.2",
+    notes: [
+      tk("Load the client's Beaufort and Spiegel fonts in release builds so typography matches the client."),
+    ],
+  },
+  {
     version: "0.1.1",
     notes: [
       tk("Hexcore can now run inside the client through Pengu Loader, with window dragging from the top bar and F5 / Ctrl+R reloading only Hexcore."),

@@ -1241,6 +1241,7 @@
   "Load all games?": "Tüm maçlar yüklensin mi?",
   "Load into the card": "Karta yükle",
   "Load more games (+{n})": "Daha fazla maç yükle (+{n})",
+  "Load the client's Beaufort and Spiegel fonts in release builds so typography matches the client.": "Yayınlanan sürümlerde de istemcinin Beaufort ve Spiegel fontları yükleniyor; tipografi artık istemciyle birebir.",
   "Loading": "Yükleniyor",
   "Loading Data Dragon…": "Data Dragon yükleniyor…",
   "Loading all games… (+{n})": "Tüm maçlar yükleniyor… (+{n})",
