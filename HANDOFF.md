@@ -90,9 +90,8 @@ the current state and what comes next.
    sword); lucide stand-ins for now, left for later by the maintainer.
 3. **Updates**: code and releases live in one public repo, `cenkberber-tr/hexcore`; the updater
    reads `releases/latest/download/latest.json` there. The signing key matching tauri.conf's
-   pubkey is still in `%USERPROFILE%\.tauri\` under its earlier file name (with its `.pub`);
-   `scripts/release.mjs` expects `hexcore.key`: rename the pair (or set
-   TAURI_SIGNING_PRIVATE_KEY_PATH) before the first release.
+   pubkey is `%USERPROFILE%\.tauri\hexcore.key` (with `hexcore.key.pub`), where
+   `scripts/release.mjs` looks for it. 0.1.0 is published (2026-12-13).
 4. **Riot**: before a public release, add a "not endorsed by Riot Games" notice and check Riot's
    current rules on the name and assets.
 5. Old badges (Live in champion select, unread patch, update available, Scenario "Beta") are not
