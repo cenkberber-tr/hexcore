@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.1.1",
+    notes: [
+      tk("Hexcore can now run inside the client through Pengu Loader, with window dragging from the top bar and F5 / Ctrl+R reloading only Hexcore."),
+      tk("Client-style game select, party lobbies, Arena teams, custom lobbies, Swiftplay picks and drag-to-invite."),
+      tk("End-of-game screen with scoreboard, stats, graphs, runes, post-game chat, replays and Play Again."),
+      tk("Honor voting screen after matches, with multi-player votes, animations and Reduce motion support."),
+      tk("In-game, reconnect and waiting-for-stats screens with live match info and quick return to Hexcore."),
+      tk("Champion select swaps, ARAM: Mayhem card selection, rune inventory and profile hover card improvements."),
+    ],
+  },
+  {
     version: "0.1.0",
     notes: [
       tk("First release of Hexcore."),
