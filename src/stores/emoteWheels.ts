@@ -2,7 +2,7 @@
 // them later from Collection › Emotes. Kept on this computer (like the Profile
 // Studio presets).
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 export interface EmoteWheel {
   id: string;

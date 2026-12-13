@@ -1,7 +1,7 @@
 // Friends you want to hear about: when one of them comes online or leaves a
 // game/queue, the app tells you (see useFriendAlerts). Saved, like favorites.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 interface FriendAlertsStore {
   /** Friend puuids. */

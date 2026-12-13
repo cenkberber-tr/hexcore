@@ -283,6 +283,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel = t("Confirm"),
+  cancelLabel,
   danger,
   busy,
   confirmDisabled,
@@ -294,6 +295,8 @@ export function ConfirmDialog({
   title: string;
   children: ReactNode;
   confirmLabel?: string;
+  /** Instead of "Cancel", e.g. "Not now" for a question that can be answered later. */
+  cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
   /** Keeps the confirm button disabled, e.g. until a typed confirmation matches. */
@@ -312,7 +315,7 @@ export function ConfirmDialog({
       </div>
       <div className="flex justify-center gap-3 border-t border-gold-5 bg-hex-bg px-6 py-4">
         <button className="lol-btn-ghost" onClick={onCancel} disabled={busy}>
-          {t("Cancel")}
+          {cancelLabel ?? t("Cancel")}
         </button>
         <button className={danger ? "lol-btn-danger" : "lol-btn"} onClick={onConfirm} disabled={busy || confirmDisabled}>
           {busy ? <Spinner size={14} /> : confirmLabel}

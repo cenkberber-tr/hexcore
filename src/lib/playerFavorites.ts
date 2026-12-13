@@ -1,6 +1,6 @@
 // Persisted favorites list for Player Lookup, synced with live PUUID/Riot ID updates.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 export interface FavoritePlayer {
   /** "Name#TAG". */

@@ -182,6 +182,10 @@ pub fn window_set_on_top(app: tauri::AppHandle, on: bool) -> AppResult<()> {
 /// above the client, then returns to the user's Always on top setting.
 #[tauri::command]
 pub fn window_bring_to_front(app: tauri::AppHandle, keep_on_top: bool) -> AppResult<()> {
+    // Hexcore is shown inside the client: it is already where the client is.
+    if crate::bridge::in_client() {
+        return Ok(());
+    }
     let w = app.get_webview_window("main").ok_or_else(|| AppError::InvalidRequest("no main window".into()))?;
     let _ = w.unminimize();
     let _ = w.show();
@@ -224,6 +228,9 @@ fn client_window_rect() -> Option<(i32, i32, u32, u32)> {
 /// Returns the window size used, or None when the client's window isn't on screen.
 #[tauri::command]
 pub fn window_match_client(app: tauri::AppHandle) -> AppResult<Option<String>> {
+    if crate::bridge::in_client() {
+        return Ok(None);
+    }
     let w = app.get_webview_window("main").ok_or_else(|| AppError::InvalidRequest("no main window".into()))?;
     let Some((x, y, width, height)) = client_window_rect() else { return Ok(None) };
     let fail = |e: tauri::Error| AppError::InvalidRequest(e.to_string());

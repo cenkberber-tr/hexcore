@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 import { toMultiSearchSite, type MultiSearchSite } from "@/lib/external";
 
 export type LanguagePref = "auto" | "en" | "tr";

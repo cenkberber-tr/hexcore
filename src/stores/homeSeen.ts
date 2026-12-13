@@ -1,7 +1,7 @@
 // Which LoL home pages have been opened, so the menu can mark the new ones
 // with a dot like the client does. Kept on this computer.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 interface HomeSeenStore {
   seen: string[];

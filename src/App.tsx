@@ -1,3 +1,5 @@
+import { startClientBridge } from "@/lib/clientBridge";
+import { CLIENT_HOST } from "@/host/clientHost";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TOP_H } from "@/shell/metrics";
 import { PageBackdropSlot } from "@/components/PageBackdrop";
@@ -13,6 +15,8 @@ import { Tooltips } from "@/components/layout/Tooltips";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
 import { VanguardPrompt } from "@/components/VanguardPrompt";
 import { useLcuBridge } from "@/hooks/useLcuBridge";
+import { ClientAttachPrompt } from "@/features/settings/ClientAttachPrompt";
+import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay } from "@/features/champselect/ChampSelectOverlay";
@@ -122,16 +126,27 @@ function Page({ id }: { id: PageId }) {
   }
 }
 
-export default function App() {
-  useLcuBridge();
+/**
+ * What only the Hexcore app itself runs: automation, chat icon, snapshots, Discord, alerts and
+ * the tray. In client mode (the UI inside the client) the app in the tray already runs them.
+ */
+function Engine() {
   useAutomationEngine();
-  useFollowChampSelect();
   useKeepChatIcon();
   useAccountSnapshot();
   useAccountLink();
   useDiscordPresence();
   useFriendAlertWatcher();
   useTrayShortcuts();
+  useEffect(() => startAutoUpdateChecks(), []);
+  // Experimental: the Hexcore plugin inside the client (Pengu Loader).
+  useEffect(() => startClientBridge(), []);
+  return null;
+}
+
+export default function App() {
+  useLcuBridge();
+  useFollowChampSelect();
   const page = useNav((s) => s.page);
   // The LoL tab: the client's left menu beside the page, the open page's picture behind both.
   const home = sectionOf(page) === "home";
@@ -149,8 +164,7 @@ export default function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Quiet update checks at startup and every few hours; installing always asks first.
-  useEffect(() => startAutoUpdateChecks(), []);
+  // Quiet update checks at startup and every few hours (installing always asks first) run in Engine.
   // The running version, for the notes dialog; after an update the notes open on it once.
   const [installed, setInstalled] = useState("dev");
   useEffect(() => {
@@ -216,6 +230,9 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
+      {!CLIENT_HOST && <Engine />}
+      {!CLIENT_HOST && <ClientAttachPrompt />}
+      <QuitDialog />
       {/* Keyed on language so every string re-renders through t() when it changes. */}
       {/* The client's layout: top bar, then the page (with its sub-tabs) beside the social column. */}
       {/* The top bar lies over the page column like the client's: see-through and blurred, the

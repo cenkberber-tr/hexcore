@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 /**
  * Unowned icons can only be set on the chat presence, which the client resets

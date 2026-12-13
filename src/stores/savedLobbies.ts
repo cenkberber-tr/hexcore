@@ -1,7 +1,7 @@
 // Full custom-lobby snapshots saved by the user from an active custom lobby,
 // including configuration, local player position, and every bot on both teams.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 export interface SavedLobbyBot {
   teamId: "100" | "200";

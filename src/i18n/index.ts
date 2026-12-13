@@ -7,9 +7,18 @@ export type Lang = "en" | "tr";
 
 const DICTS: Record<Exclude<Lang, "en">, Record<string, string>> = { tr };
 
+/**
+ * The computer's language. Inside the client (client mode) the page reports the client's
+ * language, so the Hexcore app passes its own in the frame's address (`sys`).
+ */
+function systemLanguage(): string {
+  const passed = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("sys") : null;
+  return (passed || (typeof navigator !== "undefined" ? navigator.language : "en")).toLowerCase();
+}
+
 export function resolveLang(pref: LanguagePref): Lang {
   if (pref === "en" || pref === "tr") return pref;
-  const sys = typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "en";
+  const sys = systemLanguage();
   return sys.startsWith("tr") ? "tr" : "en";
 }
 

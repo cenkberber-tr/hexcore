@@ -1,0 +1,134 @@
+// Experimental client bridge (see src-tauri/src/bridge.rs): the Hexcore plugin that runs inside
+// the client through Pengu Loader connects to Hexcore on 127.0.0.1. Hexcore greets it when it
+// connects; what it reports (the client's game flow phase for now) is kept in a small store.
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { create } from "zustand";
+import { isTauri } from "@/lib/lcu";
+import { notify } from "@/stores/notifications";
+import { rehydrateStore } from "@/stores/persist";
+import { t } from "@/i18n";
+
+export interface BridgeMessage {
+  type: string;
+  [key: string]: unknown;
+}
+
+export const useClientBridge = create<{ connected: number; phase: string | null; last: BridgeMessage | null }>(() => ({
+  connected: 0,
+  phase: null,
+  last: null,
+}));
+
+/** Sends a message to every plugin connected from the client; resolves to how many there are. */
+export function sendToClient(message: BridgeMessage): Promise<number> {
+  return isTauri() ? invoke<number>("bridge_send", { message }) : Promise.resolve(0);
+}
+
+/** Starts listening; returns the clean-up. */
+export function startClientBridge(): () => void {
+  if (!isTauri()) return () => undefined;
+  const offs: Promise<() => void>[] = [
+    listen<number>("bridge://status", (e) => {
+      const before = useClientBridge.getState().connected;
+      useClientBridge.setState({ connected: e.payload });
+      if (e.payload > before) notify.success(t("Client plugin connected"));
+    }),
+    listen<BridgeMessage>("bridge://message", (e) => {
+      const m = e.payload;
+      if (serveClientUi(m)) return;
+      useClientBridge.setState({ last: m });
+      if (m.type === "phase" && typeof m.phase === "string") useClientBridge.setState({ phase: m.phase });
+    }),
+  ];
+  void invoke<number>("bridge_status").then((n) => useClientBridge.setState({ connected: n })).catch(() => undefined);
+  return () => offs.forEach((p) => void p.then((off) => off()));
+}
+
+/* ------------------------------------------------------------------ */
+/* Hexcore's UI inside the client                                      */
+/* ------------------------------------------------------------------ */
+
+// The UI in the client's frame has no Tauri; its calls arrive here (src/host/clientHost.ts) and
+// this webview runs them as its own, then answers. Event listeners are opened here and their
+// events sent on. One map per frame, so a frame that goes away can be cleaned up.
+const remoteListeners = new Map<string, Map<number, Promise<UnlistenFn>>>();
+let nextListener = 1;
+
+function reply(to: string, m: BridgeMessage) {
+  void sendToClient({ ...m, to });
+}
+
+/** Handles a message from a client-side frame; false when it isn't one. */
+function serveClientUi(m: BridgeMessage): boolean {
+  const from = typeof m.from === "string" ? m.from : "";
+  if (m.type === "hello") {
+    // The plugin asks where the UI is: the app serves it on loopback (the dev server in
+    // development), in client mode.
+    void invoke<string | null>("client_ui_url")
+      .catch(() => null)
+      .then((base) => {
+        const url = `${base ?? `${window.location.origin}/`}?host=client&sys=${encodeURIComponent(navigator.language)}`;
+        void sendToClient({ type: "ui-url", url });
+      });
+    return false;
+  }
+  if (!from) return false;
+  if (m.type === "ui-hello") {
+    // A new frame: drop what an earlier one with the same id left (it reloaded).
+    for (const off of remoteListeners.get(from)?.values() ?? []) void off.then((f) => f());
+    remoteListeners.set(from, new Map());
+    return true;
+  }
+  if (m.type === "client-action") {
+    // The UI's window buttons: passed on to the plugin, which acts on the client.
+    void sendToClient({ type: "client-action", action: m.action });
+    return true;
+  }
+  if (m.type !== "invoke" || typeof m.cmd !== "string" || typeof m.id !== "string") return false;
+  const { id, cmd } = m;
+  const args = (m.args ?? {}) as Record<string, unknown>;
+  const listeners = remoteListeners.get(from) ?? new Map<number, Promise<UnlistenFn>>();
+  remoteListeners.set(from, listeners);
+  // Saved state: the UI inside the client starts from this app's and writes its changes back,
+  // so the automation running here follows what is changed there.
+  if (cmd === "hexcore|storage_snapshot") {
+    const all: Record<string, string> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)!;
+      all[key] = localStorage.getItem(key) ?? "";
+    }
+    reply(from, { type: "result", id, ok: true, value: all });
+    return true;
+  }
+  if (cmd === "hexcore|storage_set") {
+    const key = String(args.key);
+    if (typeof args.value === "string") localStorage.setItem(key, args.value);
+    else localStorage.removeItem(key);
+    rehydrateStore(key);
+    reply(from, { type: "result", id, ok: true, value: null });
+    return true;
+  }
+  if (cmd === "plugin:event|listen") {
+    const eventId = nextListener++;
+    const cb = args.handler as number;
+    listeners.set(
+      eventId,
+      listen(String(args.event), (ev) => reply(from, { type: "event", cb, payload: ev })),
+    );
+    reply(from, { type: "result", id, ok: true, value: eventId });
+    return true;
+  }
+  if (cmd === "plugin:event|unlisten") {
+    const off = listeners.get(Number(args.eventId));
+    listeners.delete(Number(args.eventId));
+    void off?.then((f) => f());
+    reply(from, { type: "result", id, ok: true, value: null });
+    return true;
+  }
+  invoke(cmd, args).then(
+    (value) => reply(from, { type: "result", id, ok: true, value }),
+    (error: unknown) => reply(from, { type: "result", id, ok: false, error }),
+  );
+  return true;
+}

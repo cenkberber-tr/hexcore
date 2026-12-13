@@ -31,11 +31,24 @@ impl Default for TrayState {
     }
 }
 
-fn show_main<R: Runtime>(app: &AppHandle<R>) {
+pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window("main") {
+        let was_hidden = !w.is_visible().unwrap_or(true);
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        if was_hidden {
+            // Shown after a long time hidden, the webview paints only parts of the page until
+            // something moves over it. Its size changing by a pixel and back makes it paint all.
+            let w = w.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                if let Ok(size) = w.inner_size() {
+                    let _ = w.set_size(tauri::PhysicalSize::new(size.width, size.height + 1));
+                    let _ = w.set_size(size);
+                }
+            });
+        }
     }
 }
 
@@ -56,7 +69,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
-            "quit" => app.exit(0),
+            "quit" => request_quit(app),
             id @ ("queue" | "lobby" | "accounts") => {
                 // Accounts opens a page, so the window comes up for it.
                 if id == "accounts" {
@@ -78,14 +91,45 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Called for every window event; hides instead of closing when enabled.
+/// Called for every window event; hides instead of closing when enabled, and otherwise asks
+/// first (Hexcore's quit question, like the client's).
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
-        if window.label() == "main" && window.state::<TrayState>().close_to_tray.load(Ordering::Relaxed) {
-            api.prevent_close();
+        if window.label() != "main" {
+            return;
+        }
+        api.prevent_close();
+        if window.state::<TrayState>().close_to_tray.load(Ordering::Relaxed) {
             let _ = window.hide();
+        } else {
+            request_quit(window.app_handle());
         }
     }
+}
+
+/// Asks before quitting, where Hexcore is shown: inside the client when it is up there,
+/// otherwise in its own window. The answer comes back as `app_quit`.
+pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
+    let in_client = crate::bridge::in_client();
+    if !in_client {
+        show_main(app);
+    }
+    let _ = app.emit("quit-requested", serde_json::json!({ "inClient": in_client }));
+}
+
+/// Quits Hexcore; with `close_client`, the client is closed first through its own quit call
+/// (it signs out gracefully, as its own Exit does).
+#[tauri::command]
+pub async fn app_quit(app: AppHandle, close_client: bool) {
+    if close_client {
+        let manager = app.state::<std::sync::Arc<crate::lcu::manager::LcuManager>>().inner().clone();
+        if let Some(client) = manager.client() {
+            let _ = client.request("POST", "/process-control/v1/process/quit", None).await;
+        }
+    }
+    // A moment for the answer to reach the UI that asked.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    app.exit(0);
 }
 
 /// Turn close-to-tray on/off and set the fixed menu labels in the app language.

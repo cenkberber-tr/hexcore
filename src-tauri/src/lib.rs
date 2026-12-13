@@ -1,4 +1,5 @@
 mod accounts;
+mod bridge;
 mod commands;
 mod discord;
 mod error;
@@ -6,6 +7,7 @@ mod lcu;
 mod login;
 mod mythic;
 mod paths;
+mod pengu;
 mod riotclient;
 mod startup;
 mod tray;
@@ -67,9 +69,23 @@ pub fn run() {
             std::thread::spawn(startup::sync_on_launch);
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(manager.run(handle));
+            // Experimental: the Hexcore plugin inside the client (Pengu Loader) talks to us here.
+            tauri::async_runtime::spawn(bridge::run(app.handle().clone()));
+            tauri::async_runtime::spawn(bridge::run_ui(app.handle().clone()));
+            // The plugin in the client follows this version of Hexcore.
+            std::thread::spawn(pengu::refresh);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            bridge::bridge_send,
+            bridge::bridge_status,
+            pengu::client_integration_status,
+            pengu::client_integration_dismiss,
+            pengu::client_integration_attach,
+            pengu::client_integration_detach,
+            bridge::client_view_set,
+            tray::app_quit,
+            bridge::client_ui_url,
             commands::lcu_status,
             commands::lcu_reconnect,
             commands::lcu_subscribe,

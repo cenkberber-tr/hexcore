@@ -2,7 +2,7 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import { ToolbarPopover } from "@/components/Popover";
 import { useNav, useNavState } from "@/stores/navigation";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 import { ArrowLeft, Check, ChevronRight, Globe, History, RefreshCw, Search, Star, UserRound, Users, X } from "lucide-react";
 import { ProfileLinks } from "@/components/ProfileLinks";
 import { ScrollJumpButtons } from "./ScrollJump";

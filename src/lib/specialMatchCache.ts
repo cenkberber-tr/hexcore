@@ -2,7 +2,7 @@
 // that Riot's public third-party APIs do not expose while offline. Opening a player
 // while League is running caches their special-mode games and scoreboards locally.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 import { getCachedMatchDetail, primeMatchDetailCache } from "./matchAnalytics";
 import type { MatchDetail, MatchGame } from "./types";
 

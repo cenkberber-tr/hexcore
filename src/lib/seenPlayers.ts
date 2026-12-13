@@ -1,7 +1,7 @@
 // Persisted local memory of players seen in recent profiles and matches,
 // giving instant 0 ms autocomplete suggestions without external autocomplete toggles.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 export interface SeenPlayer {
   /** "Name#TAG". */

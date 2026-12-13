@@ -1,6 +1,6 @@
 // The newest patch whose notes were opened, so the menu can say when a newer one is out.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 interface PatchSeenStore {
   /** The newest patch shown in Patch Notes ("25.24"); null before the first check. */

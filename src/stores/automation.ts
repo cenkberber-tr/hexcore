@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 import { baseChampionId, isRealChampionId } from "@/lib/champions";
 
 /**

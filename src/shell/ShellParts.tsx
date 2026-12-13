@@ -1,5 +1,7 @@
 // Small parts of the client-style top bar: connection state (quick sign-in when
 // the client is closed), the notification list and the window buttons.
+import { CLIENT_HOST } from "@/host/clientHost";
+import { askQuit } from "./QuitDialog";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Bell, ChevronDown, LogIn, PlugZap, UserRound } from "lucide-react";
@@ -204,7 +206,8 @@ export function WindowControls() {
       <button className={`${CONTROL} ${settingsOpen ? "text-gold-1" : ""}`} onClick={() => openSettings()} aria-label={t("Settings")} title={t("Settings")}>
         <ControlIcon name="settings" size={17} />
       </button>
-      <button className={`${CONTROL} hover:!text-[#ff8a8a]`} onClick={() => void w?.close()} aria-label={t("Close")} title={t("Close")}>
+      {/* Inside the client this is the client's close button: Hexcore asks, then both close. */}
+      <button className={`${CONTROL} hover:!text-[#ff8a8a]`} onClick={() => (CLIENT_HOST ? askQuit() : void w?.close())} aria-label={t("Close")} title={t("Close")}>
         <ControlIcon name="close" />
       </button>
     </div>

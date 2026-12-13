@@ -1,6 +1,6 @@
 // Item builds the user saved by name (Items page and Scenario builder).
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 
 export interface SavedBuild {
   id: string;

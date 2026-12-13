@@ -22,6 +22,8 @@ import { usePastNamesArchive } from "@/stores/pastNamesArchive";
 import { CACHE_LIMITS, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
 import { UpdatePanel } from "./UpdatePanel";
 import { matchClientWindow } from "@/lib/bringForward";
+import { CLIENT_HOST } from "@/host/clientHost";
+import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
 import { t, tk } from "@/i18n";
 import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
 
@@ -37,6 +39,7 @@ const LICENSES: [string, string, string][] = [
   ["Source Sans 3", "Adobe", "SIL OFL 1.1"],
   ["Tokio, Reqwest, Serde and other Rust crates", "their respective authors", "MIT / Apache-2.0"],
   ["LeagueAccounts (Riot Client sign-in script)", "", "MIT"],
+  ["Pengu Loader (core, for Hexcore inside the client)", "Pengu Loader", "MIT"],
 ];
 
 const LANGUAGES: { id: LanguagePref; label: string }[] = [
@@ -226,8 +229,87 @@ function GeneralTab() {
   );
 }
 
+/** Settings › Client: Hexcore inside the client (Pengu Loader and our plugin), and the way out. */
+function ClientIntegrationPanel() {
+  const [state, setState] = useState<ClientIntegration | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const read = () => void readClientIntegration().then(setState).catch(() => setState(null));
+    read();
+    // The other side (the app's own window or the view inside the client) may have changed it.
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, []);
+
+  if (!state) return null;
+
+  async function setView(on: boolean) {
+    setState((s) => s && { ...s, view: on });
+    try {
+      await invoke("client_view_set", { on });
+    } catch (e) {
+      setState((s) => s && { ...s, view: !on });
+      notify.error(errorMessage(e));
+    }
+  }
+
+  async function run(action: () => Promise<boolean>) {
+    setBusy(true);
+    const ok = await action();
+    setBusy(false);
+    if (ok) setConfirm(false);
+    setState(await readClientIntegration().catch(() => null));
+  }
+
+  return (
+    <Panel title={t("Hexcore in the client")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+      {isAttached(state) ? (
+        <>
+          <Toggle
+            label={t("Show Hexcore inside the client")}
+            detail={t("Hexcore's screens open over the client's own, in its window. Off, Hexcore uses its own window again.")}
+            checked={state.view}
+            onChange={(v) => void setView(v)}
+          />
+          <Row title={t("Detach Hexcore from the client")} detail={t("Turns Hexcore off inside the client: the client is as it was before.")}>
+            <button className="lol-btn-ghost lol-btn-sm" onClick={() => setConfirm(true)}>
+              {t("Detach")}
+            </button>
+          </Row>
+        </>
+      ) : (
+        <Row title={t("Attach Hexcore to the client")} detail={t("Hexcore opens inside the client, in the client's own window. Windows asks for administrator approval.")}>
+          <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(attachToClient)}>
+            {t("Attach")}
+          </button>
+        </Row>
+      )}
+      <p className="py-3 text-[12px] text-grey-faint">{t("Pengu Loader changes the client in a way Riot does not approve: use it at your own risk.")}</p>
+      <ConfirmDialog
+        open={confirm}
+        title={t("Detach Hexcore from the client?")}
+        confirmLabel={t("Detach")}
+        danger
+        busy={busy}
+        onConfirm={() => void run(detachFromClient)}
+        onCancel={() => setConfirm(false)}
+      >
+        {state.own
+          ? t("Windows asks for administrator approval. Hexcore goes back to its own window.")
+          : t("Windows asks for administrator approval to turn Pengu Loader off. Other Pengu plugins stop loading too. Hexcore goes back to its own window.")}
+      </ConfirmDialog>
+    </Panel>
+  );
+}
+
 function ClientTab() {
   const s = useSettings();
+  // Inside the client Hexcore is already where the client is: the options that bring its own
+  // window over the client are for when it runs on its own.
+  const inClient = CLIENT_HOST;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-4">
@@ -256,24 +338,27 @@ function ClientTab() {
             checked={s.followChampSelect}
             onChange={(v) => s.set("followChampSelect", v)}
           />
-          <Toggle
-            label={t("Bring Hexcore forward in champion select")}
-            detail={t("The client comes to the front when champion select starts; Hexcore's window then comes back over it.")}
-            checked={s.raiseOnChampSelect}
-            onChange={(v) => s.set("raiseOnChampSelect", v)}
-          />
-          <Collapse open={s.raiseOnChampSelect}>
+          <Collapse open={!inClient}>
             <Toggle
-              label={t("Sit over the client")}
-              detail={t("Coming forward, Hexcore also moves to where the client's window is, and takes its size when it's one of the client's sizes.")}
-              checked={s.matchClientWindow}
-              onChange={(v) => {
-                s.set("matchClientWindow", v);
-                if (v) void matchClientWindow();
-              }}
+              label={t("Bring Hexcore forward in champion select")}
+              detail={t("The client comes to the front when champion select starts; Hexcore's window then comes back over it.")}
+              checked={s.raiseOnChampSelect}
+              onChange={(v) => s.set("raiseOnChampSelect", v)}
             />
+            <Collapse open={s.raiseOnChampSelect}>
+              <Toggle
+                label={t("Sit over the client")}
+                detail={t("Coming forward, Hexcore also moves to where the client's window is, and takes its size when it's one of the client's sizes.")}
+                checked={s.matchClientWindow}
+                onChange={(v) => {
+                  s.set("matchClientWindow", v);
+                  if (v) void matchClientWindow();
+                }}
+              />
+            </Collapse>
           </Collapse>
         </Panel>
+        <ClientIntegrationPanel />
         <Panel title={t("Discord")} bodyClassName="divide-y divide-hex-line px-5 py-1">
           <Toggle label={t("Show your client status on Discord")} checked={s.discordRpc} onChange={(v) => s.set("discordRpc", v)} />
           <Row title={t("More Discord options")} detail={t("The rank shown, your own Discord app and a preview are on the Discord page.")}>

@@ -4,7 +4,7 @@
 // have dropped them. Each record is ~100 bytes and the archive is capped at
 // MAX_ARCHIVED_PLAYERS players (oldest-updated dropped first), so it stays well under 1 MB.
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 import { isEvidencedPastName, mergePastNameSources, type PastNameRecord } from "@/lib/matchAnalytics";
 
 export interface ArchivedPlayerNames {

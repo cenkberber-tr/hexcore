@@ -3,7 +3,7 @@
 // height and "Show date lines" are kept; the client keeps the conversations.
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist } from "@/stores/persist";
 import { lcu } from "@/lib/lcu";
 
 interface ChatStore {
