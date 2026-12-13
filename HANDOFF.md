@@ -194,7 +194,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
         animated skin backdrop that picks new Ultimate/Exalted/Mythic skins from CommunityDragon
         by itself and turns every 30 s with a countdown ring (`lib/loginBackdrop.ts`), the
         Hexcore mark top-left (the splash glides onto it), a sign-in panel with username and
-        password ("Remember me" saves the account; `accounts_login_typed` in Rust), quick
+        password ("Save account" saves it to the saved accounts; `accounts_login_typed` in Rust), quick
         sign-in (4 accounts) and "Other accounts", which grows the panel into the full list.
       - Accounts is a dialog (`features/accounts/AccountsDialog.tsx`) from the account button;
         a list opened on the sign-in screen stays with that screen (`fromSignIn`).

@@ -11,7 +11,7 @@ Windows 10 veya 11 ve Microsoft Edge WebView2 gerekir (Windows 11'de hazır geli
 ## İlk açılış
 
 1. Hexcore'u aç. İstemci kapalıysa eski istemcinin giriş ekranına benzeyen bir ekran açılır: arkada güncel kostümlerin hareketli videoları döner, solda giriş paneli durur.
-2. Panelden kullanıcı adı ve şifreyle giriş yapabilir (**Beni hatırla** hesabı kaydeder), kayıtlı bir hesaba **Hızlı giriş** ile tek tıkla girebilir ya da **Diğer hesaplar** ile tüm hesaplarını açabilirsin.
+2. Panelden kullanıcı adı ve şifreyle giriş yapabilir (**Hesabı kaydet** hesabı kaydedilen hesaplara ekler), kayıtlı bir hesaba **Hızlı giriş** ile tek tıkla girebilir (listeyi altındaki okla gizleyebilirsin) ya da **Kaydedilen hesaplar** ile tüm hesaplarını açabilirsin.
 3. İstemci zaten açıksa Hexcore onu kendiliğinden bulur. İstemci giriş yapıp yüklenince ekran kalkar ve sayfalar dolar.
 
 Dil **Ayarlar → Dil** bölümünden değiştirilir. "Sistem varsayılanı" Windows dilini izler.

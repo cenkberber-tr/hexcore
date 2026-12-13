@@ -48,6 +48,8 @@ export interface Settings {
   cacheMode: boolean;
   /** Caching mode's memory limit for the whole app, in GB. */
   cacheLimitGb: CacheLimitGb;
+  /** Sign-in screen: the quick sign-in list folded away. */
+  quickSignInCollapsed: boolean;
 }
 
 export const CACHE_LIMITS = [1, 2, 4] as const;
@@ -82,6 +84,7 @@ const defaults: Settings = {
   matchClientWindow: false,
   cacheMode: false,
   cacheLimitGb: 2,
+  quickSignInCollapsed: false,
 };
 
 export const useSettings = create<SettingsStore>()(

@@ -70,7 +70,7 @@ function RailItem({ active, onClick, icon, label, picture, unseen }: { active: b
           <span className="absolute inset-y-0 left-0 w-[2px] bg-gold-2" />
         </motion.span>
       )}
-      {unseen && !active && <span className="absolute left-[27px] top-1/2 h-[5px] w-[5px] -translate-y-1/2 rounded-full bg-gold-2 shadow-[0_0_6px_rgba(240,230,210,0.6)]" />}
+      {unseen && !active && <span className="notify-dot absolute left-[26px] top-1/2 h-[6px] w-[6px] -translate-y-1/2" />}
       <span className={`relative flex h-[18px] w-[18px] shrink-0 items-center justify-center transition-colors duration-150 ${active ? "text-gold-1" : "text-[#cdbe91] group-hover:text-gold-1"}`}>{icon}</span>
       <span className={`relative line-clamp-2 font-display text-[12px] font-bold leading-[15px] tracking-[0.02em] transition-colors duration-150 ${active ? "text-gold-1" : "text-[#cdbe91] group-hover:text-[#f0e6d2]"}`}>{label}</span>
     </button>

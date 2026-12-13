@@ -2,17 +2,17 @@
 // sign-in screen, laid out like the client's old login screen: a skin's animated splash fills
 // the window (a new skin every half minute, the countdown bottom right), the Hexcore mark sits
 // top left, the sign-in panel under it (username and password, and the accounts that can sign
-// in with one click), and the motion switches bottom left. "Other accounts" grows the
+// in with one click; the list folds away and stays so). "Saved accounts" grows the
 // panel in place, over the video, into the full accounts list (no dialog here); Back shrinks it.
 // It lies over the shell, which stays mounted underneath and shows as the screen fades away
 // once the client is connected. Settings still opens over it (z-[100] is below dialogs).
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { animate, AnimatePresence, motion, useMotionValue, type MotionValue } from "framer-motion";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowLeft, LogIn, UsersRound } from "lucide-react";
+import { ArrowLeft, ChevronUp, LogIn, UsersRound } from "lucide-react";
 import { AUTO_DETECT_OFF, backendMessage } from "@/components/league";
 import { QuickSignInList } from "@/components/QuickSignIn";
-import { DURATION, EASE, useTransition } from "@/components/motion";
+import { Collapse, DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
 import { Checkbox, Spinner } from "@/components/ui";
 import { useDialogEscape } from "@/components/Modal";
 import { isTauri } from "@/lib/lcu";
@@ -80,11 +80,13 @@ export function ClientClosedScreen() {
 
 function SignInScreen() {
   const { skin, next, endsAt } = useLoginSkin();
-  // "Other accounts" grows straight into the list, without waiting for its code.
+  // The name bottom right is the skin you see, which can lag behind the one asked for.
+  const [onShow, setOnShow] = useState<LoginSkin | null>(null);
+  // "Saved accounts" grows straight into the list, without waiting for its code.
   useEffect(() => void loadAccountsPage(), []);
   return (
     <>
-      <SkinBackdrop skin={skin} />
+      <SkinBackdrop skin={skin} onShown={setOnShow} />
       <header className="absolute right-[4px] top-[4px] z-10">
         <WindowControls />
       </header>
@@ -94,10 +96,7 @@ function SignInScreen() {
         <span className="font-display text-[26px] font-bold uppercase tracking-[0.3em] text-gold-1 [text-shadow:0_2px_8px_rgba(0,0,0,0.8)]">Hexcore</span>
       </div>
       <SignInPanel />
-      <div className="absolute bottom-[16px] left-[48px] z-10 flex items-center gap-[20px]">
-        <MotionSwitches />
-      </div>
-      {skin && <SkinCredit skin={skin} endsAt={endsAt} onNext={next} />}
+      {onShow && <SkinCredit skin={onShow} endsAt={endsAt} onNext={next} />}
     </>
   );
 }
@@ -143,40 +142,98 @@ function SkinCredit({ skin, endsAt, onNext }: { skin: LoginSkin; endsAt: number;
   );
 }
 
-/** The splash, its animation fading in over it once it can play. Crossfades when the skin changes. */
-function SkinBackdrop({ skin }: { skin: LoginSkin | null }) {
-  const animated = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
-  const [playing, setPlaying] = useState<string | null>(null);
+/**
+ * The skin backdrop. A new skin waits unseen over the one on show until it can move (its video
+ * plays, or its splash has loaded where there is no video), then fades in over it: the still
+ * splash never shows between two animated skins. Skipping ahead quickly keeps only the skin on
+ * show, the one fading in and the newest.
+ */
+function SkinBackdrop({ skin, onShown }: { skin: LoginSkin | null; onShown: (skin: LoginSkin) => void }) {
   const fade = useTransition(DURATION.morph);
+  const reduceMotion = useReduceMotion();
+  const [layers, setLayers] = useState<LoginSkin[]>([]);
+  const [shown, setShown] = useState<number | null>(null);
+  const [coming, setComing] = useState<number | null>(null);
+  const keep = useRef({ shown, coming });
+  keep.current = { shown, coming };
+  const latest = useRef({ layers, onShown });
+  latest.current = { layers, onShown };
+  useEffect(() => {
+    if (!skin) return;
+    setLayers((ls) => (ls.some((l) => l.id === skin.id) ? ls : [...ls.filter((l) => l.id === keep.current.shown || l.id === keep.current.coming), skin]));
+  }, [skin]);
+  const newest = layers[layers.length - 1]?.id ?? null;
+  const onReady = (id: number) => {
+    if (id === newest && id !== shown) setComing(id);
+  };
+  // Once it has faded in, it is the skin on show and the ones under it go.
+  useEffect(() => {
+    if (coming === null) return;
+    const timer = window.setTimeout(
+      () => {
+        setShown(coming);
+        const now = latest.current.layers.find((l) => l.id === coming);
+        if (now) latest.current.onShown(now);
+        setComing(null);
+        setLayers((ls) => ls.slice(Math.max(0, ls.findIndex((l) => l.id === coming))));
+      },
+      reduceMotion ? 0 : DURATION.morph * 1000 + 60,
+    );
+    return () => window.clearTimeout(timer);
+  }, [coming, reduceMotion]);
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
-      <AnimatePresence initial={false}>
-        {skin && (
-          <motion.div key={skin.id} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-            <img src={skin.image} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
-            {animated && skin.video && (
-              <motion.video
-                key={skin.video}
-                src={skin.video}
-                autoPlay
-                muted
-                loop
-                playsInline
-                disablePictureInPicture
-                onPlaying={() => setPlaying(skin.video)}
-                className="absolute inset-0 h-full w-full object-cover"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: playing === skin.video ? 1 : 0 }}
-                transition={{ duration: 0.6, ease: EASE }}
-              />
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {/* Dark on the left, where the panel is, and along the bottom for the switches. */}
+      {layers.map((l) => (
+        <motion.div
+          key={l.id}
+          className="absolute inset-0"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: l.id === shown || l.id === coming ? 1 : 0 }}
+          transition={fade}
+        >
+          <SkinLayer skin={l} onReady={() => onReady(l.id)} />
+        </motion.div>
+      ))}
+      {/* Dark on the left, where the panel is, and along the bottom for the skin's name. */}
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(1,10,19,0.8)_0%,rgba(1,10,19,0.45)_38%,transparent_65%)]" />
       <div className="absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-t from-[rgba(1,10,19,0.7)] to-transparent" />
     </div>
+  );
+}
+
+/**
+ * One skin: its splash, and its video over it. Ready once the video plays (or, without one, once
+ * the splash has loaded); after a few seconds it is ready anyway, so a video that never starts
+ * still lets its splash show.
+ */
+function SkinLayer({ skin, onReady }: { skin: LoginSkin; onReady: () => void }) {
+  const animated = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
+  const withVideo = animated && !!skin.video;
+  const img = useRef<HTMLImageElement>(null);
+  const ready = useRef(onReady);
+  ready.current = onReady;
+  useEffect(() => {
+    if (!withVideo && img.current?.complete) ready.current();
+    const timer = window.setTimeout(() => ready.current(), 4000);
+    return () => window.clearTimeout(timer);
+  }, [withVideo]);
+  return (
+    <>
+      <img ref={img} src={skin.image} alt="" draggable={false} onLoad={() => !withVideo && onReady()} className="absolute inset-0 h-full w-full object-cover" />
+      {withVideo && (
+        <video
+          src={skin.video ?? undefined}
+          autoPlay
+          muted
+          loop
+          playsInline
+          disablePictureInPicture
+          onPlaying={onReady}
+          onError={onReady}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+    </>
   );
 }
 
@@ -198,7 +255,7 @@ const PANEL_WIDTH = 360;
 function SignInPanel() {
   const open = useAccountsDialog((s) => s.open);
   const auto = useAccountsDialog((s) => s.auto);
-  // A quick sign-in (auto) runs in the accounts list unseen; "Other accounts" shows it.
+  // A quick sign-in (auto) runs in the accounts list unseen; "Saved accounts" shows it.
   const expanded = open && !auto;
   const busy = useAccountLogin((s) => !!s.busyId);
   // Escape shrinks the list back, after any dialog opened over it (it takes Escape first).
@@ -208,13 +265,48 @@ function SignInPanel() {
   const swap = useTransition(DURATION.fade);
   const grownWidth = Math.min(1000, vp.w - PANEL_LEFT * 2);
   const width = expanded ? grownWidth : PANEL_WIDTH;
-  const height = expanded ? vp.h - PANEL_TOP - 48 : "auto";
+  const grownHeight = vp.h - PANEL_TOP - 48;
+  // The height runs from the compact panel's own height to the grown one and back. Left to
+  // animate from "auto", it would be measured after the compact panel had already gone (the
+  // header alone) and the panel would shrink before it grows. "auto" again once it is compact.
+  const section = useRef<HTMLElement>(null);
+  const compactHeight = useRef(0);
+  const height = useMotionValue<number | string>("auto");
+  useEffect(() => {
+    const el = section.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (height.get() === "auto") compactHeight.current = el.offsetHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [height]);
+  const reduceMotion = useReduceMotion();
+  const grow = { duration: reduceMotion ? 0 : DURATION.morph, ease: EASE };
+  const wasExpanded = useRef(expanded);
+  useLayoutEffect(() => {
+    const changed = wasExpanded.current !== expanded;
+    wasExpanded.current = expanded;
+    const now = height.get();
+    if (expanded) {
+      if (!changed) return void height.set(grownHeight);
+      height.set(typeof now === "number" ? now : compactHeight.current);
+      const run = animate(height as MotionValue<number>, grownHeight, grow);
+      return () => run.stop();
+    }
+    if (!changed) return;
+    const run = animate(height as MotionValue<number>, compactHeight.current || (section.current?.scrollHeight ?? 0), grow);
+    void run.then(() => height.set("auto"));
+    return () => run.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, grownHeight]);
   return (
     <motion.section
+      ref={section}
       className="absolute z-10 flex flex-col overflow-hidden border border-gold-5/60 bg-[rgba(1,10,19,0.88)] shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-[3px]"
-      style={{ left: PANEL_LEFT, top: PANEL_TOP }}
+      style={{ left: PANEL_LEFT, top: PANEL_TOP, height }}
       initial={false}
-      animate={{ width, height }}
+      animate={{ width }}
       transition={size}
     >
       <header className="mx-[20px] flex h-[48px] shrink-0 items-center gap-[10px] border-b border-hex-line">
@@ -275,6 +367,8 @@ function CompactPanel() {
   }, [started]);
   const message = backendMessage(status.message);
   const working = connecting || signingIn || started;
+  // The quick sign-in handle is the divider above "Saved accounts" when it's shown.
+  const quick = !working && status.message !== AUTO_DETECT_OFF;
   return (
     <div className="flex flex-col gap-[12px] px-[20px] pb-[18px] pt-[12px]">
       {working ? (
@@ -292,15 +386,12 @@ function CompactPanel() {
       ) : (
         <>
           <SignInForm onStarted={() => setStarted(true)} />
-          <div className="flex flex-col gap-[8px] border-t border-hex-line pt-[12px]">
-            <span className="lol-eyebrow">{t("Quick sign-in")}</span>
-            <QuickSignInList compact />
-          </div>
+          <QuickSignIn />
         </>
       )}
-      <div className="border-t border-hex-line pt-[12px]">
+      <div className={quick ? "" : "border-t border-hex-line pt-[12px]"}>
         <button className="lol-btn-ghost w-full justify-center" disabled={working} onClick={() => openAccounts()}>
-          <UsersRound size={14} /> {t("Other accounts")}
+          <UsersRound size={14} /> {t("Saved accounts")}
         </button>
       </div>
     </div>
@@ -308,8 +399,43 @@ function CompactPanel() {
 }
 
 /**
+ * The quick sign-in accounts, title and all, fold up into the handle under them (remembered).
+ * The handle, a framed chevron between two gold rules, stays as the divider.
+ */
+function QuickSignIn() {
+  const collapsed = useSettings((s) => s.quickSignInCollapsed);
+  const swap = useTransition(DURATION.fade);
+  const label = collapsed ? t("Show quick sign-in") : t("Hide quick sign-in");
+  return (
+    <div className="flex flex-col">
+      <Collapse open={!collapsed}>
+        <div className="flex flex-col gap-[8px] border-t border-hex-line pb-[10px] pt-[12px]">
+          <span className="lol-eyebrow">{t("Quick sign-in")}</span>
+          <QuickSignInList compact />
+        </div>
+      </Collapse>
+      <div className="flex items-center gap-[8px]">
+        <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-5/80" />
+        <button
+          className="flex h-[20px] w-[46px] items-center justify-center border border-gold-5 bg-hex-black/80 text-gold-2 transition-[color,border-color,box-shadow] hover:border-gold-3 hover:text-gold-1 hover:shadow-[0_0_10px_rgba(200,170,110,0.35)]"
+          onClick={() => useSettings.getState().set("quickSignInCollapsed", !collapsed)}
+          aria-expanded={!collapsed}
+          aria-label={label}
+          title={label}
+        >
+          <motion.span className="flex" initial={false} animate={{ rotate: collapsed ? 180 : 0 }} transition={swap}>
+            <ChevronUp size={16} strokeWidth={2.6} />
+          </motion.span>
+        </button>
+        <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-5/80" />
+      </div>
+    </div>
+  );
+}
+
+/**
  * Username and password, as on the old login screen: Sign in fills them into the Riot Client
- * and starts the client. "Remember me" saves the account first (or updates the saved one with
+ * and starts the client. "Save account" saves the account first (or updates the saved one with
  * that username), so it lands in the quick sign-in list; otherwise nothing is kept.
  */
 function SignInForm({ onStarted }: { onStarted: () => void }) {
@@ -369,22 +495,11 @@ function SignInForm({ onStarted }: { onStarted: () => void }) {
         <input className={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={256} />
       </label>
       <div className="flex items-center justify-between gap-[10px]">
-        <Checkbox label={t("Remember me")} checked={remember} onChange={setRemember} />
+        <Checkbox label={t("Save account")} checked={remember} onChange={setRemember} />
         <button type="submit" className="lol-btn" disabled={!ready}>
           <LogIn size={14} /> {t("Sign in")}
         </button>
       </div>
     </form>
-  );
-}
-
-/** The old login screen's switches, bottom left: the moving backdrop and Reduce motion. */
-function MotionSwitches() {
-  const s = useSettings();
-  return (
-    <>
-      <Checkbox label={t("Animated background")} checked={s.backgroundVideo} onChange={(v) => s.set("backgroundVideo", v)} />
-      <Checkbox label={t("Reduce motion")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
-    </>
   );
 }

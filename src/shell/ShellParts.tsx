@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Bell, ChevronDown, LogIn, PlugZap, UserRound } from "lucide-react";
-import { openAccounts, useAccountsDialog } from "@/stores/accountsDialog";
+import { closeAccounts, openAccounts, useAccountsDialog } from "@/stores/accountsDialog";
+import { useAccountLogin } from "@/stores/accountLogin";
 import { AnimatePresence, motion } from "framer-motion";
 import { isTauri, reconnect } from "@/lib/lcu";
 import { QuickSignInList } from "@/components/QuickSignIn";
@@ -125,7 +126,7 @@ export function NotificationCenter() {
       >
         {/* The client's bell: filled, in #5b5a56. */}
         <Bell size={15} fill="currentColor" />
-        {unread > 0 && <span className="absolute right-1 top-0.5 h-1.5 w-1.5 rounded-full bg-gold-2" />}
+        {unread > 0 && <span className="notify-dot absolute right-1 top-0.5 h-[6px] w-[6px]" />}
       </button>
       <AnimatePresence>
         {open && (
@@ -180,12 +181,21 @@ function ControlIcon({ name, size = 16 }: { name: "help" | "hide" | "settings" |
 /** The client's top-right row: accounts (the client's help), minimize, settings and close. */
 export function WindowControls() {
   const settingsOpen = useSettingsDialog((s) => s.open);
-  const accountsOpen = useAccountsDialog((s) => s.open);
+  // A quick sign-in opens the list unseen; only a list you can see counts as open.
+  const accountsOpen = useAccountsDialog((s) => s.open && !s.auto);
+  const signingIn = useAccountLogin((s) => !!s.busyId);
   const w = isTauri() ? getCurrentWindow() : null;
   return (
     <div className="flex items-center">
-      {/* Where the client has "?": Accounts (About is in Settings). */}
-      <button className={`${CONTROL} ${accountsOpen ? "text-gold-1" : ""}`} onClick={() => openAccounts()} aria-label={t("Accounts")} title={t("Accounts")}>
+      {/* Where the client has "?": Accounts (About is in Settings). A second click closes them,
+          except while an account is signing in from the list. */}
+      <button
+        className={`${CONTROL} ${accountsOpen ? "text-gold-1" : ""}`}
+        onClick={() => (accountsOpen ? !signingIn && closeAccounts() : openAccounts())}
+        aria-pressed={accountsOpen}
+        aria-label={t("Accounts")}
+        title={t("Accounts")}
+      >
         <UserRound size={15} strokeWidth={2.2} />
       </button>
       <button className={CONTROL} onClick={() => void w?.minimize()} aria-label={t("Minimize")} title={t("Minimize")}>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, animate, motion, useMotionValue } from "framer-motion";
 import { open as openFile, save } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, CheckCircle2, ChevronDown, ShoppingBag, Download, Search, Eye, EyeOff, GripVertical, KeyRound, LogIn, Pencil, Save, ShieldCheck, Trash2, UserRoundPlus, X, XCircle, FolderInput, FolderOutput, RefreshCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ShoppingBag, Download, Search, Eye, EyeOff, GripVertical, KeyRound, LockOpen, LogIn, Pencil, Save, ShieldCheck, Trash2, UserRoundPlus, X, XCircle, FileOutput, RefreshCcw } from "lucide-react";
 import { cancelRefresh, refreshAllShops, useRefreshShops, type StepStatus } from "@/lib/refreshShops";
 import { ChampionIcon, SummonerIcon } from "@/components/league";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, InlineError, Panel, Select, Spinner, Tabs, useEscape } from "@/components/ui";
@@ -441,7 +441,7 @@ function Details({ account, onOpenMythic }: { account: SavedAccount; onOpenMythi
             label: (
               <span className="flex items-center gap-1">
                 {t("Mythic shop")}
-                {shopOutdated(snap) && <span className="h-1.5 w-1.5 rounded-full bg-[#f0b232]" title={t("Outdated")} />}
+                {shopOutdated(snap) && <span className="notify-dot h-[6px] w-[6px]" title={t("Outdated")} />}
               </span>
             ),
           },
@@ -750,7 +750,7 @@ function AccountCard({
           ) : null}
           {shopOutdated(snap) && (
             <span
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f0b232]"
+              className="notify-dot h-[6px] w-[6px] shrink-0"
               title={t("The Mythic shop saved for this account has rotated since. Refresh all content (or sign in to it) to see the new one.")}
             />
           )}
@@ -1013,7 +1013,7 @@ function TransferDialog({ mode, onClose, onDone }: { mode: "export" | "import"; 
             <div className="grid grid-cols-2 gap-2">
               <button className="lol-card px-3 py-2 text-left" data-selected={!encrypt} onClick={() => setEncrypt(false)}>
                 <span className="flex items-center gap-1.5 text-[13px] text-gold-1">
-                  <Download size={13} /> {t("Without a file password")}
+                  <LockOpen size={13} /> {t("Without a file password")}
                 </span>
                 <span className="mt-0.5 block text-[11px] text-grey-faint">{t("Plain JSON, readable by anyone.")}</span>
               </button>
@@ -1409,10 +1409,10 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
             {hidden ? <EyeOff size={15} strokeWidth={1.75} /> : <Eye size={15} strokeWidth={1.75} />}
           </ToolButton>
           <ToolButton disabled={!isTauri() || refresh.running} onClick={() => setTransfer("import")} label={t("Import accounts from a file")}>
-            <FolderInput size={15} strokeWidth={1.75} />
+            <Download size={15} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton disabled={!isTauri() || !list?.length} onClick={() => setTransfer("export")} label={t("Export accounts to a file")}>
-            <FolderOutput size={15} strokeWidth={1.75} />
+            <FileOutput size={15} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton
             disabled={!isTauri() || refresh.running || !!busyId || !list?.some((a) => a.hasPassword)}
@@ -1422,7 +1422,8 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
             <RefreshCcw size={15} strokeWidth={1.75} className={refresh.running ? "animate-spin [animation-direction:reverse]" : ""} />
           </ToolButton>
         </div>
-        <button className="lol-btn lol-btn-sm shrink-0" disabled={!isTauri() || refresh.running} onClick={() => setForm({ account: null })}>
+        {/* As tall as the search, the sort menu and the tool bar beside it (32px). */}
+        <button className="lol-btn lol-btn-sm h-8 shrink-0" disabled={!isTauri() || refresh.running} onClick={() => setForm({ account: null })}>
           <UserRoundPlus size={13} /> {t("Add account")}
         </button>
       </div>
