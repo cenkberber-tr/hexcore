@@ -182,31 +182,6 @@
     border-color: #3c3c41;
     background: #1e2328;
   }
-  /* The client's game select Confirm: a framed bar ending in an arrow (uikit arrow footer). */
-  .hex-confirm {
-    @apply relative inline-flex h-[41px] min-w-[168px] items-center justify-center px-8 font-display text-[14px] font-bold tracking-[0.075em] transition-[filter,color] duration-150;
-    color: #a3c7c7;
-    background: linear-gradient(90deg, #0397ab, #0ac8b9 60%, #0397ab);
-    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
-  }
-  .hex-confirm::before {
-    content: "";
-    position: absolute;
-    inset: 2px;
-    background: linear-gradient(180deg, #1e2328, #0a1418);
-    clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%);
-    z-index: -1;
-  }
-  .hex-confirm { isolation: isolate; }
-  .hex-confirm:hover:not(:disabled) {
-    color: #cdfafa;
-    filter: brightness(1.2);
-  }
-  .hex-confirm:disabled {
-    @apply cursor-not-allowed;
-    color: #5b5a56;
-    background: #3c3c41;
-  }
   .lol-btn-sm {
     @apply h-7 px-3 text-[11px];
   }
@@ -353,125 +328,6 @@
   pointer-events: none;
 }
 
-/* The Play button: chamfered right end, gold frame, teal inside. */
-/* The Play button, measured on the client at 1280×720: a dark box (35px) round the
-   logo and a chevron (118×26) with a teal edge, a grey face and cream text. On hover
-   the face turns teal, the edge and the logo glow, and a light runs across once. */
-.play-frame {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 35px;
-  padding-right: 5px;
-}
-.play-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 18px;
-  border: 1px solid #3c3c41;
-  background: #010a13;
-}
-.play-logo img {
-  transition: filter 0.2s ease-out;
-}
-.play-frame:not([data-disabled="true"]):hover .play-logo img,
-.play-frame[data-active="true"] .play-logo img {
-  filter: drop-shadow(0 0 7px rgba(58, 168, 255, 0.75)) brightness(1.12);
-}
-.play-btn {
-  position: relative;
-  height: 26px;
-  width: 118px;
-  padding: 0 12px 0 6px;
-  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%);
-  background: linear-gradient(180deg, #0ac8b9, #0397ab);
-  transition: filter 0.2s ease-out, background 0.2s ease-out, transform 0.1s ease-out;
-}
-.play-btn::before,
-.play-btn::after {
-  content: "";
-  position: absolute;
-  inset: 1.5px;
-  clip-path: polygon(0 0, calc(100% - 10.5px) 0, 100% 50%, calc(100% - 10.5px) 100%, 0 100%);
-}
-.play-btn::before {
-  background: linear-gradient(180deg, #232a30, #1a1f24);
-}
-/* The teal face fades in over the grey one (gradients can't be transitioned). */
-.play-btn::after {
-  background:
-    radial-gradient(120% 140% at 50% 50%, rgba(10, 200, 185, 0) 35%, rgba(10, 200, 185, 0.35) 100%),
-    linear-gradient(180deg, #0d5f68, #08333c);
-  opacity: 0;
-  transition: opacity 0.2s ease-out;
-}
-.play-btn > span {
-  position: relative;
-  z-index: 2;
-  font-family: "LoL Display", Montserrat, "Segoe UI", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #f0e6d2;
-  transition: color 0.2s ease-out, text-shadow 0.2s ease-out;
-}
-.play-shine {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  clip-path: inherit;
-  overflow: hidden;
-}
-.play-shine::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -40%;
-  width: 35%;
-  background: linear-gradient(100deg, transparent, rgba(205, 250, 250, 0.45), transparent);
-  transform: translateX(0) skewX(-18deg);
-  opacity: 0;
-}
-.play-btn:hover:not(:disabled)::after,
-.play-btn[data-active="true"]::after {
-  opacity: 1;
-}
-.play-btn:hover:not(:disabled),
-.play-btn[data-active="true"] {
-  background: linear-gradient(180deg, #cdfafa, #0ac8b9);
-  filter: drop-shadow(0 0 6px rgba(10, 200, 185, 0.55));
-}
-.play-btn:hover:not(:disabled) > span,
-.play-btn[data-active="true"] > span {
-  color: #ffffff;
-  text-shadow: 0 0 8px rgba(205, 250, 250, 0.6);
-}
-.play-btn:hover:not(:disabled) .play-shine::before {
-  animation: play-shine 0.7s ease-out 1;
-}
-.play-btn:active:not(:disabled) {
-  transform: scale(0.97);
-  filter: drop-shadow(0 0 3px rgba(10, 200, 185, 0.45)) brightness(0.95);
-}
-@keyframes play-shine {
-  0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translateX(460%) skewX(-18deg); opacity: 0; }
-}
-.play-btn:disabled {
-  cursor: default;
-  background: #3c3c41;
-}
-.play-btn:disabled::before {
-  background: #1e2328;
-}
-.play-btn:disabled > span {
-  color: #5b5a56;
-}
-
 /* Social column: as dark as the top bar. */
 .social-panel {
   background: rgba(1, 10, 19, 0.9);
@@ -497,22 +353,25 @@
  * The client's notification light: a small gold lamp that breathes, its glow swelling and
  * fading. Size it with width/height. With Reduce motion it stays lit (the resting style below).
  */
-.notify-dot {
-  position: relative;
-  display: inline-block;
-  border-radius: 9999px;
-  background: radial-gradient(circle at 50% 45%, #ffe9a8 0%, #f5c542 35%, #d49a1e 75%, #a8700f 100%);
-  box-shadow: 0 0 4px 1px rgba(245, 185, 50, 0.75);
-  animation: notify-breathe 1.6s ease-in-out infinite;
-}
-.notify-dot::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
-  background: radial-gradient(circle, rgba(245, 185, 50, 0.6) 0%, rgba(245, 185, 50, 0) 70%);
-  opacity: 0.6;
-  animation: notify-halo 1.6s ease-in-out infinite;
+/* In the components layer, so a caller's utilities (absolute, positions) win over its defaults. */
+@layer components {
+  .notify-dot {
+    position: relative;
+    display: inline-block;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 50% 45%, #ffe9a8 0%, #f5c542 35%, #d49a1e 75%, #a8700f 100%);
+    box-shadow: 0 0 4px 1px rgba(245, 185, 50, 0.75);
+    animation: notify-breathe 1.6s ease-in-out infinite;
+  }
+  .notify-dot::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+    background: radial-gradient(circle, rgba(245, 185, 50, 0.6) 0%, rgba(245, 185, 50, 0) 70%);
+    opacity: 0.6;
+    animation: notify-halo 1.6s ease-in-out infinite;
+  }
 }
 @keyframes notify-breathe {
   0%, 100% { filter: brightness(0.75); box-shadow: 0 0 2px 0 rgba(245, 185, 50, 0.35); }
@@ -605,4 +464,20 @@ html.reduce-motion *::after {
   to {
     transform: rotate(1turn);
   }
+}
+
+/* The client's animated arrow overlay (ArrowFooter): dashes travelling round the outline. */
+.arrow-magic-dash {
+  stroke-dasharray: 50;
+  animation: arrow-magic-dash linear infinite;
+}
+.arrow-magic-dash.offset {
+  stroke-dashoffset: -50;
+  animation-name: arrow-magic-dash-offset;
+}
+@keyframes arrow-magic-dash {
+  to { stroke-dashoffset: -100; }
+}
+@keyframes arrow-magic-dash-offset {
+  to { stroke-dashoffset: -150; }
 }

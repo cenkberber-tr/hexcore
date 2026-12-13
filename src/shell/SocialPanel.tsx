@@ -33,6 +33,7 @@ import { t } from "@/i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { SOCIAL_W } from "./metrics";
+import { PartyStatusCard } from "./PartyStatusCard";
 import { useVersionNotes } from "@/stores/versionNotes";
 
 function folderName(g: FriendGroup): string {
@@ -660,6 +661,7 @@ export function SocialPanel() {
 
   return (
     <aside className="social-panel flex shrink-0 flex-col border-l border-[#141c22]" style={{ width: SOCIAL_W }}>
+      <PartyStatusCard />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">
         <AnimatePresence mode="wait" initial={false}>
           {searching ? (

@@ -69,7 +69,7 @@ export function BottomBar({
 }) {
   return (
     <>
-      <Chat sample={sample} senderName={senderName} />
+      <RoomChat sample={sample} senderName={senderName} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] w-[316px]" />
       <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
       {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} calls={calls} sample={sample} />}
       <span aria-hidden className="absolute left-[890px] top-[683px] h-px w-[100px] bg-[#3c3c41]" />
@@ -248,11 +248,11 @@ function RoundButton({ className, label, disabled, onClick, children }: { classN
   );
 }
 
-interface Conversation {
+export interface Conversation {
   id: string;
   type: string;
 }
-interface Message {
+export interface Message {
   id: string;
   body: string;
   fromId: string;
@@ -260,10 +260,23 @@ interface Message {
   type: string;
 }
 
-/** Champion select chat: the room's last lines over the client's input box. */
-function Chat({ sample, senderName }: { sample: boolean; senderName: (m: Message) => string }) {
+/**
+ * A group room's chat (champion select, the party lobby): the room's last lines over the
+ * client's input box. `pick` finds the room among the client's conversations.
+ */
+export function RoomChat({
+  sample = false,
+  senderName,
+  pick,
+  className,
+}: {
+  sample?: boolean;
+  senderName: (m: Message) => string;
+  pick: (c: Conversation) => boolean;
+  className: string;
+}) {
   const { data: convs } = useLcuQuery<Conversation[]>(sample ? null : "/lol-chat/v1/conversations", { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
-  const room = (convs ?? []).find((c) => c.type === "championSelect");
+  const room = (convs ?? []).find(pick);
   const path = room ? `/lol-chat/v1/conversations/${encodeURIComponent(room.id)}/messages` : null;
   const { data: messages } = useLcuQuery<Message[]>(path, { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
   const { data: me } = useLcuQuery<{ id: string; gameName?: string }>("/lol-chat/v1/me");
@@ -290,7 +303,7 @@ function Chat({ sample, senderName }: { sample: boolean; senderName: (m: Message
   }
 
   return (
-    <div className="absolute left-[24px] top-[540px] flex w-[316px] flex-col">
+    <div className={`flex flex-col ${className}`}>
       <div ref={scroller} className="flex h-[118px] flex-col justify-end overflow-hidden pb-[6px] text-[12px] leading-[16px]" style={{ WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 35%)" }}>
         <AnimatePresence initial={false}>
           {lines.map((m) => (

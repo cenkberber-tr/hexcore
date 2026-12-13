@@ -183,6 +183,8 @@ export interface Lobby {
   canStartActivity: boolean;
   partyId: string;
   partyType?: "open" | "closed" | string;
+  /** The lobby's chat room; the client's conversation id starts with it. */
+  chatRoomId?: string;
   gameConfig: {
     queueId: number;
     gameMode: string;

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { createPortal } from "react-dom";
-import { RotateCcw, Search, X } from "lucide-react";
+import { ChevronDown, RotateCcw, Search, X } from "lucide-react";
+import { motion } from "framer-motion";
 import { ChampionIcon, queueName } from "@/components/league";
 import { ConfirmDialog, InlineError, Panel, Spinner, useEscape } from "@/components/ui";
-import { FadeSwitch } from "@/components/motion";
+import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
 import { CustomLobbyTeams } from "./CustomGame";
 import { PartyLobby, PlayScreen } from "./PlayScreen";
 import { lcuAssetUrl } from "@/lib/assets";
@@ -282,6 +283,97 @@ function InviteFriends({ lobby }: { lobby: Lobby }) {
   );
 }
 
+/**
+ * The party lobby's panel bottom right, as in the client: two tabs (online friends to invite,
+ * and the invitations sent) over a short list, folded away with the arrow.
+ */
+function LobbyInvitePanel({
+  lobby,
+  clearing,
+  onClearInvites,
+}: {
+  lobby: Lobby;
+  clearing: boolean;
+  onClearInvites: () => void;
+}) {
+  const { champions, candidates, invited, pending, invite } = useLobbyInvites(lobby);
+  const pendingInvites = lobby.invitations.filter((i) => i.state === "Pending");
+  const [tab, setTab] = useState<"friends" | "invited">("invited");
+  const [open, setOpen] = useState(true);
+  const slide = useTransition(0.28);
+  const tabs = [
+    { id: "friends" as const, label: t("Suggested ({n})", { n: candidates.length }) },
+    { id: "invited" as const, label: t("Invited ({n})", { n: pendingInvites.length }) },
+  ];
+  return (
+    <div className="border border-hex-line/70 bg-[#010a13]/90">
+      <div className="flex h-[40px] items-stretch gap-[18px] border-b border-gold-5/50 pl-[18px] pr-[8px]">
+        {tabs.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            onClick={() => {
+              setTab(x.id);
+              setOpen(true);
+            }}
+            className={`relative text-[13px] font-bold transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"}`}
+          >
+            {x.label}
+            {tab === x.id && <motion.span layoutId="lobby-invite-tab" transition={slide} className="absolute inset-x-[-6px] bottom-[-1px] h-[3px] bg-gold-3" />}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={open ? t("Collapse") : t("Expand")}
+          title={open ? t("Collapse") : t("Expand")}
+          className="ml-auto flex w-[28px] items-center justify-center text-gold-2 transition-colors hover:text-gold-1"
+        >
+          <motion.span className="flex" initial={false} animate={{ rotate: open ? 0 : 180 }} transition={slide}>
+            <ChevronDown size={16} />
+          </motion.span>
+        </button>
+      </div>
+      <Collapse open={open}>
+        <div className="h-[98px] overflow-y-auto [scrollbar-gutter:stable]">
+          {tab === "friends" ? (
+            candidates.length === 0 ? (
+              <p className="px-[20px] py-[14px] text-[14px] text-grey-1">{t("No friends are online right now.")}</p>
+            ) : (
+              candidates.map((f) => (
+                <InviteFriendRow key={f.id} f={f} lobby={lobby} champions={champions} isInvited={invited.has(f.summonerId)} pending={pending} onInvite={(x) => void invite(x)} />
+              ))
+            )
+          ) : pendingInvites.length === 0 ? (
+            <p className="px-[20px] py-[14px] text-[14px] text-grey-1">{t("No pending invitations.")}</p>
+          ) : (
+            <>
+              {lobby.localMember.isLeader && (
+                <button
+                  type="button"
+                  disabled={clearing}
+                  onClick={onClearInvites}
+                  title={t("Close and recreate this lobby to invalidate all pending invitations")}
+                  className="flex w-full items-center gap-[6px] border-b border-hex-line px-4 py-[6px] text-left text-[12px] text-grey-1 transition-colors hover:text-loss disabled:opacity-50"
+                >
+                  {clearing ? <Spinner size={11} /> : <RotateCcw size={11} />} {t("Clear invites")}
+                </button>
+              )}
+              {pendingInvites.map((i) => (
+                <div key={i.invitationId ?? i.toSummonerId} className="flex items-center border-b border-hex-line px-4 py-[6px] text-[13px] text-gold-1 last:border-0">
+                  <span className="min-w-0 flex-1 truncate">{i.toSummonerName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
+                  <span className="ml-2 text-[11px] uppercase tracking-wider text-grey-faint">{t("Pending")}</span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      </Collapse>
+    </div>
+  );
+}
+
 function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lobby; onClose: () => void }) {
   const { champions, candidates, invited, notInvited, pending, invite, inviteAll } = useLobbyInvites(lobby);
   const [query, setQuery] = useState("");
@@ -429,10 +521,15 @@ export function LobbyTab() {
   const { data: queues } = useLcuQuery<GameQueue[]>("/lol-game-queues/v1/queues", {
     enabled: !!lobby?.gameConfig.isCustom,
   });
+  // Leaving needs no confirmation (as in the client); in champion select it is a dodge, which asks.
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmResetInvites, setConfirmResetInvites] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [resettingLobby, setResettingLobby] = useState(false);
+  // Back in a party lobby: the game select, to move the party to another mode.
+  const [choosing, setChoosing] = useState(false);
+  const lobbyKey = lobby ? `${lobby.gameConfig.queueId}:${lobby.gameConfig.isCustom}` : "";
+  useEffect(() => setChoosing(false), [lobbyKey]);
   const [busy, setBusy] = useState(false);
   // In champion select, leaving the lobby doesn't stop the game; it has to be a dodge.
   const { phase, queue } = useGameflow();
@@ -456,6 +553,12 @@ export function LobbyTab() {
     );
   if (!lobby)
     return <div className="flex h-48 items-center justify-center">{loading ? <Spinner size={24} /> : null}</div>;
+  if (choosing && !lobby.gameConfig.isCustom)
+    return (
+      <FadeSwitch id="choose" className="h-full">
+        <PlayScreen onClose={() => setChoosing(false)} />
+      </FadeSwitch>
+    );
 
   const nameOf = (m: LobbyMember) => {
     const s = names.get(m.summonerId);
@@ -472,6 +575,9 @@ export function LobbyTab() {
       setBusy(false);
     }
   }
+
+  const leave = () =>
+    inChampSelect ? setConfirmLeave(true) : void run(() => lcu.del("/lol-lobby/v2/lobby"), t("Could not leave lobby"));
 
   const title = queueNames?.get(lobby.gameConfig.queueId)?.description || queueName(lobby.gameConfig.queueId, lobby.gameConfig.gameMode);
   const mapEntry = (maps ?? []).find((m) => m.id === lobby.gameConfig.mapId && m.gameMode === lobby.gameConfig.gameMode) ?? (maps ?? []).find((m) => m.id === lobby.gameConfig.mapId);
@@ -610,7 +716,7 @@ export function LobbyTab() {
 
   return (
     // Entering a lobby, leaving it or switching between a party and a custom lobby fades the view in.
-    <FadeSwitch id={lobby.gameConfig.isCustom ? "custom" : "party"} className="flex flex-col gap-5">
+    <FadeSwitch id={lobby.gameConfig.isCustom ? "custom" : "party"} className={lobby.gameConfig.isCustom ? "flex flex-col gap-5" : "h-full"}>
       {!lobby.gameConfig.isCustom && (
         <PartyLobby
           lobby={lobby}
@@ -619,10 +725,12 @@ export function LobbyTab() {
           nameOf={nameOf}
           search={search}
           busy={busy}
-          onLeave={() => setConfirmLeave(true)}
+          onLeave={leave}
           onFind={() => void run(() => lcu.post("/lol-lobby/v2/lobby/matchmaking/search"), t("Could not start queue"))}
           onStop={() => void run(() => lcu.del("/lol-lobby/v2/lobby/matchmaking/search"), t("Could not leave queue"))}
           onInvite={() => setInviteModalOpen(true)}
+          onChooseMode={() => setChoosing(true)}
+          invitePanel={<LobbyInvitePanel lobby={lobby} clearing={resettingLobby} onClearInvites={() => setConfirmResetInvites(true)} />}
         />
       )}
       {lobby.gameConfig.isCustom && (
@@ -638,10 +746,12 @@ export function LobbyTab() {
         }
         bodyClassName="p-5"
       >
-        <CustomLobbyTeams lobby={lobby} names={nameOf} onLeave={() => setConfirmLeave(true)} onRefresh={refetchLobby} />
+        <CustomLobbyTeams lobby={lobby} names={nameOf} onLeave={leave} onRefresh={refetchLobby} />
       </Panel>
       )}
 
+      {/* A custom lobby keeps the invite lists under it (the party lobby has its panel). */}
+      {lobby.gameConfig.isCustom && (
       <div id="invite-friends" className="grid grid-cols-2 gap-5">
         <InviteFriends lobby={lobby} />
         <Panel
@@ -675,6 +785,7 @@ export function LobbyTab() {
           )}
         </Panel>
       </div>
+      )}
 
       <ConfirmDialog
         open={confirmResetInvites}
@@ -704,16 +815,6 @@ export function LobbyTab() {
       {/* In champion select, leaving the lobby doesn't stop the game; it has to be a dodge. */}
       <InviteFriendsModal open={inviteModalOpen} lobby={lobby} onClose={() => setInviteModalOpen(false)} />
       <DodgeDialog open={confirmLeave && inChampSelect} onClose={() => setConfirmLeave(false)} />
-      <ConfirmDialog
-        open={confirmLeave && !inChampSelect}
-        title={t("Leave lobby?")}
-        confirmLabel={t("Leave")}
-        busy={busy}
-        onCancel={() => setConfirmLeave(false)}
-        onConfirm={() => void run(() => lcu.del("/lol-lobby/v2/lobby"), t("Could not leave lobby")).then(() => setConfirmLeave(false))}
-      >
-        {lobby.members.length > 1 ? t("Other players stay in the lobby.") : t("The lobby will be closed.")}
-      </ConfirmDialog>
     </FadeSwitch>
   );
 }

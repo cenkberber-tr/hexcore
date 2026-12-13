@@ -188,8 +188,11 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={`relative h-5 w-10 shrink-0 border transition-colors ${checked ? "border-gold-3 bg-gold-5" : "border-grey-3 bg-hex-black"}`}
       >
+        {/* The square sits 3px in from every edge it touches, each measured from its own edge, so
+            it stays even at every window zoom (fixed offsets drifted a pixel when rounded). */}
         <span
-          className={`absolute top-[3px] h-3 w-3 transition-all ${checked ? "left-[23px] bg-gold-2" : "left-[3px] bg-grey-2"}`}
+          className={`absolute bottom-[3px] top-[3px] aspect-square transition-[left,transform,background-color] duration-200 ${checked ? "bg-gold-2" : "bg-grey-2"}`}
+          style={{ left: checked ? "calc(100% - 3px)" : "3px", transform: checked ? "translateX(-100%)" : "none" }}
         />
       </button>
     </label>

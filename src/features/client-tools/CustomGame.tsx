@@ -20,14 +20,13 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { useGameData, useQueueNames } from "@/lib/gameData";
-import { lcuAssetUrl } from "@/lib/assets";
 import { planBotsByLane } from "@/lib/laneMeta";
 import type { CustomGameModes, GameQueue, Lobby, LobbyMember } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useLobbySetup, type CustomGameSetup } from "@/stores/lobbySetup";
 import { useSavedLobbies, type SavedLobby, type SavedLobbyBot } from "@/stores/savedLobbies";
 import { localeTag, t, tk } from "@/i18n";
-import { POSITION_LABEL, PositionIcon } from "./PlayScreen";
+import { GameTypeCard, POSITION_LABEL, PositionIcon } from "./PlayScreen";
 
 // The client's spectator options, in its order.
 const SPECTATORS: Record<string, string> = {
@@ -63,6 +62,9 @@ export function practiceToolOption(queues: GameQueue[] | undefined): ModeOption 
 }
 
 /** Create a private Practice Tool lobby in one step. */
+/** How long Create waits for the new lobby to replace its screen before ending its busy state. */
+export const LOBBY_WAIT_MS = 5000;
+
 export async function createPracticeTool(queues: GameQueue[] | undefined) {
   const pt = practiceToolOption(queues);
   if (!pt) throw new Error(t("Practice Tool isn't available right now."));
@@ -134,6 +136,8 @@ function useModeOptions(): { options: ModeOption[]; policies: string[]; loading:
 interface MapInfo {
   id: number;
   name: string;
+  gameMode?: string;
+  gameMutator?: string;
   assets?: Record<string, string>;
 }
 
@@ -145,7 +149,9 @@ function useMaps(): Map<number, MapInfo> {
     const m = new Map<number, MapInfo>();
     // The client calls its Howling Abyss entries "Random map" (the ARAM look
     // picker), so that map gets its own name until maps.json has loaded.
-    for (const x of data ?? []) if (!m.has(x.id)) m.set(x.id, x.id === 12 ? { ...x, name: t("Howling Abyss") } : x);
+    // Each map's own art: its plain Classic / ARAM entry, not Practice Tool's or a map look's.
+    const main = (x: MapInfo) => (x.gameMode === "CLASSIC" || x.gameMode === "ARAM") && !x.gameMutator;
+    for (const x of data ?? []) if (!m.has(x.id) || (main(x) && !main(m.get(x.id)!))) m.set(x.id, x.id === 12 ? { ...x, name: t("Howling Abyss") } : x);
     // maps.json names Howling Abyss "Random map" in Turkish too: keep the map's own name.
     for (const x of named ?? []) m.set(x.id, { ...m.get(x.id), id: x.id, name: x.id === 12 ? t("Howling Abyss") : x.name });
     return m;
@@ -216,23 +222,18 @@ function Diamond({ on, label, onClick }: { on: boolean; label: string; onClick: 
   );
 }
 
-export function CustomGameForm() {
-  const { options, policies, loading } = useModeOptions();
-  const maps = useMaps();
+/**
+ * Create Custom's state and its create call. Held by the game select screen, whose footer
+ * (Confirm and save) acts on it; the form below only shows it.
+ */
+export function useCustomGame() {
+  const modes = useModeOptions();
+  // The Practice Tool has its own card under Training, as in the client.
+  const options = useMemo(() => modes.options.filter((o) => o.gameMode !== "PRACTICETOOL"), [modes.options]);
   const aramChoices = useAramMapChoices(t("Howling Abyss"));
   // Kept for this session, so the same setup is ready again after the game ends.
   const { custom, setCustom } = useLobbySetup();
-  const { name, password, teamSize, spectators, spectatorDelay, hidden } = custom;
-  const setMapId = (v: number | null) => setCustom({ mapId: v });
-  const setModeKey = (v: string | null) => setCustom({ modeKey: v });
-  const setName = (v: string) => setCustom({ name: v });
-  const setPassword = (v: string) => setCustom({ password: v });
-  const setTeamSize = (v: number) => setCustom({ teamSize: v });
-  const setSpectators = (v: string) => setCustom({ spectators: v });
-  const setSpectatorDelay = (v: boolean) => setCustom({ spectatorDelay: v });
-  const setHidden = (v: boolean) => setCustom({ hidden: v });
   const [busy, setBusy] = useState(false);
-
   const [saving, setSaving] = useState(false);
 
   const mapIds = useMemo(() => [...new Set(options.map((o) => o.mapId))], [options]);
@@ -246,7 +247,7 @@ export function CustomGameForm() {
     const aramMap = aramChoices.some((c) => c.id === s.aramMap) ? s.aramMap : "NONE";
     return { map, forMap, mode, showAramMap, aramMap };
   };
-  const { map, forMap, mode, showAramMap, aramMap } = resolve(custom);
+  const resolved = resolve(custom);
 
   async function create(setup: CustomGameSetup = custom) {
     const r = resolve(setup);
@@ -275,16 +276,28 @@ export function CustomGameForm() {
       await lcu.post("/lol-lobby/v2/lobby", body);
       useLobbySetup.getState().setLastLobby({ label: setup.name.trim() || m.label, body });
       notify.success(t("Custom game created"), m.label);
+      // Stay busy until the lobby replaces this screen (the client takes a moment to report
+      // it), so the screen doesn't come back to life in between; a fallback ends it.
+      window.setTimeout(() => setBusy(false), LOBBY_WAIT_MS);
     } catch (e) {
       notify.error(t("Could not create the custom game"), errorMessage(e));
-    } finally {
       setBusy(false);
     }
   }
 
-  // The client's "Create Custom" screen: big map choices, then name / team
-  // size / password on the left, game type and spectator options on the
-  // right, and Confirm at the bottom.
+  return { ...resolved, mapIds, aramChoices, policies: modes.policies, loading: modes.loading, custom, setCustom, busy, saving, setSaving, create };
+}
+
+/**
+ * The client's Create Custom screen: the maps as game type cards over a line, then name, team
+ * size, password and "hide" on the left, game type (and the ARAM map) and the spectator options
+ * on the right. Confirm and save are the game select footer's.
+ */
+export function CustomGameForm({ game, upper }: { game: ReturnType<typeof useCustomGame>; upper: boolean }) {
+  const maps = useMaps();
+  const { map, forMap, mode, showAramMap, aramMap, mapIds, aramChoices, policies, loading, custom, setCustom } = game;
+  const { name, password, teamSize, spectators, spectatorDelay, hidden } = custom;
+
   if (loading)
     return (
       <div className="flex h-60 items-center justify-center">
@@ -292,45 +305,43 @@ export function CustomGameForm() {
       </div>
     );
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap justify-around gap-6 px-6 pb-6 pt-8">
+    <div className="flex flex-col px-[17px]">
+      <div className="flex justify-center gap-[90px]">
         {mapIds.map((id) => {
           const info = maps.get(id);
-          const active = id === map;
-          const raw = info?.assets?.[active ? "game-select-icon-active" : "game-select-icon-default"] ?? info?.assets?.["game-select-icon-default"];
-          // /lol-maps/v2/maps gives these paths without the leading slash.
-          const art = lcuAssetUrl(raw && !raw.startsWith("/") ? `/${raw}` : raw);
           return (
-            <button
+            <GameTypeCard
               key={id}
-              type="button"
-              onClick={() => {
-                setMapId(id);
-                setModeKey(null);
-              }}
-              className="group flex w-[220px] flex-col items-center gap-6"
-            >
-              {art ? <img src={art} alt="" className={`h-[110px] w-[110px] object-contain transition-opacity ${active ? "" : "opacity-75 group-hover:opacity-100"}`} /> : <div className="h-[110px]" />}
-              <span className={`text-center text-[26px] font-bold ${active ? "text-[#f0e6d2]" : "text-[#c8aa6e] group-hover:text-[#f0e6d2]"}`}>{info?.name ?? t("Map {id}", { id })}</span>
-              <span className={`-mt-4 h-10 w-40 rounded-[50%] ${active ? "bg-[radial-gradient(ellipse,rgba(240,230,210,0.28)_0%,transparent_70%)]" : ""}`} />
-            </button>
+              list={[]}
+              active={id === map}
+              selected={undefined}
+              map={undefined}
+              icons={info ? { id, gameMode: info.gameMode ?? "", name: info.name, assets: info.assets } : undefined}
+              compact={false}
+              upper={upper}
+              title={info?.name ?? t("Map {id}", { id })}
+              label={() => ""}
+              lower={false}
+              onPick={() => setCustom({ mapId: id, modeKey: null })}
+              onQueue={() => undefined}
+            />
           );
         })}
       </div>
-      <div className="mx-6 h-px bg-[#785a28]/70" />
-      <div className="grid gap-x-16 gap-y-5 px-6 py-6 md:grid-cols-2">
+      <hr className="m-0 border-0 border-t border-[hsla(40,50%,88%,.35)]" />
+      <div className="grid grid-cols-2 gap-x-16 px-[24px] pt-[22px]">
         <div className="flex flex-col gap-5">
           <Field label={t("Name")}>
-            <input className="lol-input w-full max-w-[400px] border-[#785a28]" maxLength={40} placeholder={mode?.label} value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="lol-input w-full max-w-[323px] border-[#785a28]" maxLength={40} placeholder={mode?.label} value={name} onChange={(e) => setCustom({ name: e.target.value })} />
           </Field>
           <Field label={t("Team Size")} asLabel={false}>
             <Select
               size="md"
-              className="w-full max-w-[400px]"
+              className="w-full max-w-[323px]"
               buttonClassName="border-[#785a28] bg-[#1e2328]"
               aria-label={t("Team Size")}
               value={String(Math.min(teamSize, mode?.teamSize ?? 5))}
-              onChange={(v) => setTeamSize(Number(v))}
+              onChange={(v) => setCustom({ teamSize: Number(v) })}
               options={Array.from({ length: mode?.teamSize ?? 5 }, (_, i) => i + 1).map((n) => ({
                 value: String(n),
                 label: String(n),
@@ -338,33 +349,31 @@ export function CustomGameForm() {
             />
           </Field>
           <Field label={t("Password (optional)")}>
-            <input className="lol-input w-full max-w-[400px] border-[#785a28]" maxLength={40} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input className="lol-input w-full max-w-[323px] border-[#785a28]" maxLength={40} value={password} onChange={(e) => setCustom({ password: e.target.value })} />
           </Field>
-          <Checkbox
-            checked={hidden}
-            onChange={setHidden}
-            label={t("Hide from the open lobby list")}
-          />
+          <Checkbox checked={hidden} onChange={(v) => setCustom({ hidden: v })} label={t("Hide from the open lobby list")} />
         </div>
         <div className="flex flex-col gap-5">
           {/* Game type, and next to it the map choice for ARAM, like the client. */}
-          <div className="flex flex-wrap gap-4">
-            <Field label={t("Game type")} asLabel={false}>
-              <Select
-                size="md"
-                className="w-[260px] max-w-full"
-                buttonClassName="border-[#785a28] bg-[#1e2328]"
-                aria-label={t("Game type")}
-                value={mode?.key ?? ""}
-                onChange={(v) => setModeKey(v)}
-                options={forMap.map((o) => ({ value: o.key, label: o.label }))}
-              />
-            </Field>
+          <div className="grid grid-cols-2 gap-[12px]">
+            <div className={showAramMap ? "" : "col-span-2"}>
+              <Field label={t("Game type")} asLabel={false}>
+                <Select
+                  size="md"
+                  className="w-full"
+                  buttonClassName="border-[#785a28] bg-[#1e2328]"
+                  aria-label={t("Game type")}
+                  value={mode?.key ?? ""}
+                  onChange={(v) => setCustom({ modeKey: v })}
+                  options={forMap.map((o) => ({ value: o.key, label: o.label }))}
+                />
+              </Field>
+            </div>
             {showAramMap && (
               <Field label={t("Map selection")} asLabel={false}>
                 <Select
                   size="md"
-                  className="w-[260px] max-w-full"
+                  className="w-full"
                   buttonClassName="border-[#785a28] bg-[#1e2328]"
                   aria-label={t("Map selection")}
                   value={aramMap}
@@ -378,31 +387,23 @@ export function CustomGameForm() {
             <span className="mb-2.5 block text-[15px] font-bold text-[#f0e6d2]">{t("Allow spectators")}</span>
             <div className="grid max-w-[420px] grid-cols-2 gap-x-8 gap-y-3">
               {[...policies].sort((x, y) => Object.keys(SPECTATORS).indexOf(x) - Object.keys(SPECTATORS).indexOf(y)).map((p) => (
-                <Diamond key={p} on={spectators === p} label={SPECTATORS[p] ? t(SPECTATORS[p]!) : p} onClick={() => setSpectators(p)} />
+                <Diamond key={p} on={spectators === p} label={SPECTATORS[p] ? t(SPECTATORS[p]!) : p} onClick={() => setCustom({ spectators: p })} />
               ))}
             </div>
           </div>
           <div>
             <span className="mb-2.5 block text-[15px] font-bold text-[#f0e6d2]">{t("Spectator delay")}</span>
             <div className="grid max-w-[420px] grid-cols-2 gap-x-8">
-              <Diamond on={spectatorDelay} label={t("Add delay")} onClick={() => setSpectatorDelay(true)} />
-              <Diamond on={!spectatorDelay} label={t("No delay")} onClick={() => setSpectatorDelay(false)} />
+              <Diamond on={spectatorDelay} label={t("Add delay")} onClick={() => setCustom({ spectatorDelay: true })} />
+              <Diamond on={!spectatorDelay} label={t("No delay")} onClick={() => setCustom({ spectatorDelay: false })} />
             </div>
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-center gap-3 border-t border-hex-line bg-hex-black/40 py-4">
-        <button className="lol-btn-ghost h-10" disabled={!mode} onClick={() => setSaving(true)} title={t("Keep this setup in Saved lobbies to create it again in one click")}>
-          <Bookmark size={13} /> {t("Save lobby")}
-        </button>
-        <button className="lol-btn-play min-w-[220px]" disabled={busy || !mode} onClick={() => void create()}>
-          {busy ? <Spinner size={14} /> : t("Confirm")}
-        </button>
-      </div>
       <SaveSetupDialog
-        open={saving}
+        open={game.saving}
         initial={name.trim() || mode?.label || ""}
-        onClose={() => setSaving(false)}
+        onClose={() => game.setSaving(false)}
         setup={custom}
         mode={mode}
         aramMap={showAramMap ? aramMap : undefined}

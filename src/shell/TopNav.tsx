@@ -13,8 +13,9 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, History, Plus, UserRound, type LucideIcon } from "lucide-react";
 import { AppLogo } from "@/components/layout/AppLogo";
+import { VideoLayers } from "@/components/VideoLayers";
 import { GameImage } from "@/components/ui";
-import { DURATION, EASE, Pop, useTransition } from "@/components/motion";
+import { DURATION, EASE, Pop, useReduceMotion, useTransition } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
@@ -51,27 +52,138 @@ function useSection(): SectionId {
 // ---------------------------------------------------------------------------
 // Play
 
+/** The client's own Play button pictures and videos (rcp-fe-lol-static-assets). */
+const STATIC_ASSETS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default";
+type PlayVideo = "intro" | "hoverLoop" | "hoverOutro" | "release";
+const PLAY_VIDEOS: Record<PlayVideo, string> = {
+  intro: "play-button-enabled-intro",
+  hoverLoop: "play-button-hover-loop",
+  hoverOutro: "play-button-hover-outro",
+  release: "play-button-release",
+};
+const PLAY_VIDEO_NAMES = Object.keys(PLAY_VIDEOS) as PlayVideo[];
+const PLAY_PICTURES = ["play-button-default", "play-button-hover", "play-button-disabled"] as const;
+
+/**
+ * The Play button as the client builds it (patcher-play-button, 162x40): its frame, the
+ * chevron picture for the state (146x58, 20px in) and over it, at the same place (their
+ * frames line up with the picture), the client's videos with
+ * transparency: a light-up when it becomes usable, a glow that loops at once on hover and
+ * fades out on leave, and a burst on click. Our own logo sits on the left in place of the
+ * client's. With Reduce motion only the pictures change.
+ */
 function PlayButton() {
   const active = useSection() === "play";
   const { phase } = useGameflow();
   const connected = useConnection((s) => s.status.state === "connected");
   const inGame = phase === "InProgress" || phase === "Reconnect" || phase === "WaitingForStats";
+  const enabled = connected && !inGame;
+  // On the Play pages the button rests greyed out (after its click burst), as in the client;
+  // leaving them brings it back to life with the light-up.
+  const live = enabled && !active;
+  const reduceMotion = useReduceMotion();
+  const [hover, setHover] = useState(false);
+  const [video, setVideo] = useState<PlayVideo | null>(null);
+  const hovering = useRef(false);
+
+  // Lights up each time it becomes usable; going to the Play pages lets the click burst finish.
+  useEffect(() => {
+    setVideo((cur) => (live ? "intro" : enabled && cur === "release" ? cur : null));
+  }, [live, enabled]);
+  function ended(name: PlayVideo) {
+    setVideo((cur) => {
+      if (cur !== name) return cur;
+      if (name === "release" && active) return null;
+      if (name === "release") return hovering.current ? "hoverLoop" : "hoverOutro";
+      if (name === "intro") return hovering.current ? "hoverLoop" : null;
+      return null;
+    });
+  }
+
+  function press() {
+    if (!live) return;
+    if (!reduceMotion) setVideo("release");
+    useNav.getState().go(phase === "ChampSelect" ? "champselect" : "lobby");
+  }
+
+  const bursting = video === "release";
+  const grey = !enabled || (active && !bursting);
+  // On the Play pages the picture under the click burst is already the greyed one: the burst
+  // ends on that same shape, so nothing of the lit arrow shows while it fades out.
+  const picture = grey || (active && enabled) ? "play-button-disabled" : hover ? "play-button-hover" : "play-button-default";
   return (
-    <div className="flex h-full items-center pl-7">
-      {/* The client's frame: a dark box round the logo and the button; the logo's glow follows the button. */}
-      <div className="play-frame group" data-active={active} data-disabled={!connected || inGame}>
-        <div className="play-logo relative z-10">
-          <AppLogo size={44} />
-        </div>
+    <div className="flex h-full items-center pl-[40px]">
+      <div
+        className="group relative h-[40px] w-[162px]"
+        onMouseEnter={() => {
+          hovering.current = true;
+          setHover(true);
+          // The bright hover loop starts at once (the client's hover intro is a dim second before
+          // it), cutting the light-up short; only the click burst finishes first.
+          if (live) setVideo((cur) => (cur === "release" ? cur : "hoverLoop"));
+        }}
+        onMouseLeave={() => {
+          hovering.current = false;
+          setHover(false);
+          setVideo((cur) => (cur === "hoverLoop" ? "hoverOutro" : cur));
+        }}
+      >
+        {/* The frame's two pictures differ by a pixel here and there: a slow crossfade hides it. */}
+        {(["play-button-frame-default", "play-button-frame-disabled"] as const).map((name) => (
+          <span
+            key={name}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-opacity duration-500 ease-in-out"
+            style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, opacity: (name === "play-button-frame-disabled") === grey ? 1 : 0 }}
+          />
+        ))}
+        {/* The three pictures stacked, crossfading between states. */}
+        {PLAY_PICTURES.map((name) => (
+          <span
+            key={name}
+            aria-hidden
+            className="pointer-events-none absolute left-[20px] top-[-9px] h-[58px] w-[146px] bg-no-repeat transition-opacity duration-150"
+            style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, opacity: name === picture ? 1 : 0 }}
+          />
+        ))}
+        {!reduceMotion && (
+          <VideoLayers
+            names={PLAY_VIDEO_NAMES}
+            src={(name) => `${STATIC_ASSETS}/videos/${PLAY_VIDEOS[name]}.webm`}
+            current={video}
+            loop={(name) => name === "hoverLoop"}
+            onEnded={ended}
+            className="pointer-events-none absolute left-[20px] top-[-9px] h-[58px] w-[146px] max-w-none"
+          />
+        )}
+        {/* Our logo, in the client's place for its own; a click on it works as Play. */}
         <button
           type="button"
-          onClick={() => useNav.getState().go(phase === "ChampSelect" ? "champselect" : "lobby")}
-          data-active={active}
-          disabled={!connected || inGame}
-          className="play-btn -ml-[9px]"
+          tabIndex={-1}
+          aria-hidden
+          disabled={!live}
+          onClick={press}
+          className="absolute left-[-13px] top-[-6px] z-10 flex h-[54px] w-[64px] items-center justify-center disabled:cursor-default"
         >
-          <i className="play-shine" aria-hidden />
-          <span>{t("Play")}</span>
+          <span className={`transition-[filter] duration-200 ${!grey && (hover || bursting) ? "drop-shadow-[0_0_7px_rgba(58,168,255,0.75)] brightness-110" : ""}`}>
+            <AppLogo size={44} />
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={press}
+          disabled={!live}
+          className="absolute left-[36px] top-0 h-full w-[calc(100%-34px)] p-[6px] disabled:cursor-default"
+        >
+          <span
+            className={`flex h-full w-[calc(100%-16px)] items-center justify-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] transition-colors ${
+              // On the Play pages the text dims with the click burst (its light is gone in about
+              // half a second), not after it.
+              grey || (active && enabled) ? "text-[#3c3c41] duration-500" : "text-[#f0e6d2] duration-200"
+            }`}
+          >
+            {t("Play")}
+          </span>
         </button>
       </div>
     </div>
