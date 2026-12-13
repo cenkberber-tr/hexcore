@@ -15,7 +15,7 @@ import { useQueueNames } from "@/lib/gameData";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useChampions, useSummoners } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { duration, errorMessage } from "@/lib/format";
+import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { FRIEND_DRAG_TYPE, readDraggedFriend } from "@/lib/friendDrag";
 import type { Friend, GameQueue, Lobby, LobbyMember, SearchState } from "@/lib/types";
@@ -30,103 +30,6 @@ function useLobby() {
     retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
   const notInLobby = !!q.error && q.error.includes("LOBBY_NOT_FOUND");
   return { ...q, data: notInLobby ? undefined : q.data, error: notInLobby ? null : q.error, notInLobby };
-}
-
-/** Phases between a game's end and closing the client's end-of-game screen. */
-const AFTER_GAME = new Set(["WaitingForStats", "PreEndOfGame", "EndOfGame"]);
-
-interface EogPlayer {
-  championId: number;
-  championName?: string;
-  stats?: Record<string, number>;
-}
-interface EogStats {
-  gameId: number;
-  gameLength: number;
-  ranked?: boolean;
-  gameEndedInEarlySurrender?: boolean;
-  localPlayer?: EogPlayer;
-  teams?: { isPlayerTeam: boolean; isWinningTeam: boolean }[];
-}
-interface LpChange {
-  gameId: number;
-  leaguePointsDelta: number;
-  queueType?: string;
-}
-
-/** The last game in one line: result, champion, KDA, CS, length and LP change. */
-function GameSummary() {
-  const { data: eog } = useLcuQuery<EogStats>("/lol-end-of-game/v1/eog-stats-block", {
-    retry: false,
-    refetchOn: ["/lol-end-of-game/v1/eog-stats-block"],
-  });
-  const { data: lp } = useLcuQuery<LpChange>(eog?.ranked ? "/lol-ranked/v1/current-lp-change-notification" : null, {
-    retry: false,
-    refetchOn: ["/lol-ranked/v1/current-lp-change-notification"],
-  });
-  const me = eog?.localPlayer;
-  if (!eog || !me) return null;
-  const s = me.stats ?? {};
-  const won = eog.teams?.find((tm) => tm.isPlayerTeam)?.isWinningTeam;
-  const remake = eog.gameEndedInEarlySurrender && eog.gameLength < 300;
-  const cs = (s.MINIONS_KILLED ?? 0) + (s.NEUTRAL_MINIONS_KILLED ?? 0);
-  const lpDelta = lp && lp.gameId === eog.gameId ? lp.leaguePointsDelta : null;
-  return (
-    <div className="flex items-center gap-3 text-[12px]">
-      <ChampionIcon id={me.championId} size={36} />
-      <div className="min-w-0">
-        <div className={`font-display text-[13px] font-semibold uppercase tracking-client ${remake ? "text-grey-1" : won ? "text-teal-1" : "text-loss"}`}>
-          {remake ? t("Remake") : won ? t("Victory") : t("Defeat")}
-          {lpDelta !== null && (
-            <span className={`ml-2 ${lpDelta >= 0 ? "text-teal-1" : "text-loss"}`}>
-              {lpDelta >= 0 ? "+" : ""}
-              {lpDelta} LP
-            </span>
-          )}
-        </div>
-        <div className="truncate text-grey-muted">
-          {me.championName ? `${me.championName} · ` : ""}
-          {s.CHAMPIONS_KILLED ?? 0}/{s.NUM_DEATHS ?? 0}/{s.ASSISTS ?? 0} · {t("{n} CS", { n: cs })} · {duration(eog.gameLength)}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * After a game, the client's "Play again": back to a lobby for the same queue,
- * with the same party (POST /lol-lobby/v2/play-again).
- */
-function PlayAgain({ queue }: { queue?: { id: number; description: string; gameMode: string } }) {
-  const queueNames = useQueueNames();
-  const [busy, setBusy] = useState(false);
-  const name = queue ? queueNames?.get(queue.id)?.description || queue.description || queueName(queue.id, queue.gameMode) : null;
-
-  async function playAgain() {
-    setBusy(true);
-    try {
-      await lcu.post("/lol-lobby/v2/play-again");
-    } catch (e) {
-      notify.error(t("Could not return to the lobby"), errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="lol-panel flex items-center gap-4 border-gold-4 px-5 py-4">
-      <GameSummary />
-      <div className="min-w-0 flex-1 border-l border-hex-line pl-4">
-        <div className="flex items-center gap-2 font-display text-[13px] font-semibold uppercase tracking-client text-gold-1"><RotateCcw size={13} className="text-gold-2" /> {t("Game over")}</div>
-        <div className="truncate text-[12px] text-grey-muted">
-          {name ? t("Return to a {queue} lobby with the same party.", { queue: name }) : t("Return to the lobby with the same party.")}
-        </div>
-      </div>
-      <button className="lol-btn-play min-w-[180px] text-[14px]" disabled={busy} onClick={() => void playAgain()}>
-        {busy ? <Spinner size={14} /> : t("Play again")}
-      </button>
-    </div>
-  );
 }
 
 /** Invite list order: free to join first, then away/busy, in a lobby, and playing last. */
@@ -537,7 +440,7 @@ export function LobbyTab() {
   useEffect(() => setChoosing(false), [lobbyKey]);
   const [busy, setBusy] = useState(false);
   // In champion select, leaving the lobby doesn't stop the game; it has to be a dodge.
-  const { phase, queue } = useGameflow();
+  const { phase } = useGameflow();
   const inChampSelect = phase === "ChampSelect";
   // Champion select starting while this page is open (Start game in a custom
   // lobby, or a match found): show the Champion Select page. Only on the change,
@@ -553,7 +456,7 @@ export function LobbyTab() {
   if (notInLobby)
     return (
       <FadeSwitch id="play" className="h-full">
-        <PlayScreen banner={phase && AFTER_GAME.has(phase) ? <PlayAgain queue={queue} /> : undefined} />
+        <PlayScreen />
       </FadeSwitch>
     );
   if (!lobby)

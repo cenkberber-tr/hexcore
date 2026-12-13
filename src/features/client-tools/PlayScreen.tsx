@@ -166,7 +166,7 @@ const GROUP_LABEL: Record<string, string> = {
  * `onClose`: opened from a party lobby's Back to pick another mode: X goes back to the lobby,
  * and so does a mode confirmed here (the party moves to it).
  */
-export function PlayScreen({ banner, onClose }: { banner?: ReactNode; onClose?: () => void } = {}) {
+export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
   const { data: queues } = useLcuQuery<QueueInfo[]>("/lol-game-queues/v1/queues");
   const { data: maps } = useLcuQuery<MapInfo[]>("/lol-maps/v2/maps");
   const names = useQueueNames();
@@ -317,7 +317,6 @@ export function PlayScreen({ banner, onClose }: { banner?: ReactNode; onClose?: 
           <AutoAcceptToggle />
         </div>
       </nav>
-      {banner && <div className="shrink-0 px-[17px] pt-2">{banner}</div>}
 
       <FadeSwitch id={category} className="relative min-h-0 flex-1">
         {isGameSelect ? (
