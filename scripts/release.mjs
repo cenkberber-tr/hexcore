@@ -118,7 +118,10 @@ if (!args.includes("--skip-build")) {
 }
 
 const nsisDir = path.join(root, "src-tauri/target/release/bundle/nsis");
-const exe = fs.readdirSync(nsisDir).find((f) => f.endsWith(`_${version}_x64-setup.exe`));
+// The exact product name: a test build of the same version ("Hexcore Test_…") sits in the
+// same folder and must never be picked up as the real installer.
+const productName = testServer ? "Hexcore Test" : conf.productName;
+const exe = [`${productName}_${version}_x64-setup.exe`].find((f) => fs.existsSync(path.join(nsisDir, f)));
 if (!exe || !fs.existsSync(path.join(nsisDir, `${exe}.sig`))) {
   console.error(`No signed ${version} installer in ${nsisDir}`);
   process.exit(1);
