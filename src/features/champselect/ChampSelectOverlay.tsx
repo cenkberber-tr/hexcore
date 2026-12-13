@@ -24,7 +24,10 @@ export function ChampSelectOverlay() {
           key={live ? "live" : "sample"}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          // Leaving lets clicks through at once: when champion select ends as the game opens,
+          // the window is in the background and the fade can stall, which left this invisible
+          // layer over the app taking every click.
+          exit={{ opacity: 0, pointerEvents: "none" }}
           transition={{ duration: 0.35, ease: EASE }}
           className="absolute inset-0 z-[60]"
         >

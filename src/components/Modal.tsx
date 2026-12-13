@@ -92,7 +92,8 @@ export function DialogBackdrop({ onDismiss, duration, z = 120, children }: { onD
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      // Clicks go through at once while it fades (a stalled fade must never block the app).
+      exit={{ opacity: 0, pointerEvents: "none" }}
       transition={reduce ? { duration: 0 } : { duration, ease: EASE }}
       className="fixed inset-0 flex items-center justify-center bg-black/70 p-6"
       style={{ zIndex: z, pointerEvents: isPresent ? "auto" : "none" }}
