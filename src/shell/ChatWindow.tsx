@@ -1,0 +1,402 @@
+// The client's chat window: docked at the bottom right, against the social
+// column. Conversations on the left, the open one on the right with its
+// messages and "Type here…". Messages come and go through the client.
+//
+// The top edge drags to make the window taller or shorter (kept). The gear
+// has the client's menu: Clear history, Show date lines, Mute.
+//
+// Motion: the window rises in and sinks out, the conversation switches with a
+// fade, new messages slide up, the gear menu pops.
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Minus, Settings, X } from "lucide-react";
+import { Checkbox, ConfirmDialog, GameImage } from "@/components/ui";
+import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { profileIconUrl } from "@/lib/assets";
+import { errorMessage } from "@/lib/format";
+import { isTauri, lcu, subscribe } from "@/lib/lcu";
+import type { Friend } from "@/lib/types";
+import { CHAT_MIN_H, useChat, useChatPrefs } from "@/stores/chat";
+import { notify } from "@/stores/notifications";
+import { t } from "@/i18n";
+import { presenceOf } from "./presence";
+
+export interface Conversation {
+  id: string;
+  type: string;
+  gameName?: string;
+  gameTag?: string;
+  name?: string;
+  unreadMessageCount?: number;
+  isMuted?: boolean;
+  lastMessage?: ChatMessage | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  body: string;
+  fromId: string;
+  timestamp: string;
+  type: string;
+}
+
+const CONVERSATIONS = "/lol-chat/v1/conversations";
+const messagesPath = (id: string) => `${CONVERSATIONS}/${encodeURIComponent(id)}/messages`;
+
+/** One-to-one chats with players; lobby, champion select and club rooms are left out. */
+export function useConversations() {
+  const { data } = useLcuQuery<Conversation[]>(CONVERSATIONS, { refetchOn: [CONVERSATIONS], retry: false });
+  return useMemo(() => (data ?? []).filter((c) => c.type === "chat"), [data]);
+}
+
+/** Unread messages over all one-to-one chats, the one being read not counted. */
+export function useUnreadCount(): number {
+  const convs = useConversations();
+  const open = useChat((s) => s.open);
+  const active = useChat((s) => s.active);
+  return convs.reduce((n, c) => n + (open && c.id === active ? 0 : (c.unreadMessageCount ?? 0)), 0);
+}
+
+const dayKey = (iso: string) => new Date(iso).toDateString();
+
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const diff = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
+  if (diff === 0) return t("Today");
+  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
+  return d.toLocaleDateString();
+}
+
+function ConversationRow({ c, friend, active, onClick, onClose }: { c: Conversation; friend?: Friend; active: boolean; onClick: () => void; onClose: () => void }) {
+  const unread = active ? 0 : (c.unreadMessageCount ?? 0);
+  const presence = friend ? presenceOf(friend) : "offline";
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => e.key === "Enter" && onClick()}
+      className={`group relative flex h-[60px] cursor-pointer items-center gap-[10px] border-l-[3px] pl-[14px] pr-2 transition-colors duration-150 ${
+        active ? "border-gold-3 bg-[#1e2328]" : "border-transparent hover:bg-[#1e2328]/60"
+      }`}
+    >
+      <div className="relative shrink-0">
+        <GameImage src={friend ? profileIconUrl(friend.icon) : null} alt="" className="h-[32px] w-[32px] rounded-full border border-gold-5 bg-hex-black" />
+        <span className={`presence-${presence} absolute -bottom-[1px] -right-[1px]`}>
+          <span className="presence-dot block h-[9px] w-[9px] border-2 border-hex-black" />
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className={`truncate text-[14px] ${active ? "text-gold-1" : "text-[#cdbe91]"}`}>{c.gameName || c.name || friend?.gameName}</div>
+        <div className="truncate text-[12px] text-grey-2">{c.lastMessage?.body ?? ""}</div>
+      </div>
+      {unread > 0 ? (
+        <span className="flex h-[16px] min-w-[16px] items-center justify-center bg-gold-3 px-1 text-[10px] font-bold text-hex-black">{unread}</span>
+      ) : (
+        <button
+          type="button"
+          aria-label={t("Close")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          className="text-grey-2 opacity-0 transition-opacity duration-150 hover:text-gold-1 group-hover:opacity-100"
+        >
+          <X size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Messages({ id, myId }: { id: string; myId: string | undefined }) {
+  const { data } = useLcuQuery<ChatMessage[]>(messagesPath(id), { refetchOn: [CONVERSATIONS], retry: false });
+  // Only what people wrote: system lines ("joined_room"…) are hidden, as in the client.
+  const list = useMemo(() => (data ?? []).filter((m) => m.type === "chat"), [data]);
+  const scroller = useRef<HTMLDivElement>(null);
+  // The first batch is history: it appears without sliding in.
+  const seen = useRef<Set<string> | null>(null);
+  if (data && !seen.current) seen.current = new Set(data.map((m) => m.id));
+  const slide = useTransition(DURATION.fade);
+
+  const dateLines = useChatPrefs((s) => s.dateLines);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [list.length]);
+
+  let prevDay = "";
+  let prevFrom = "";
+  return (
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      {/* The client's reminder at the top of every conversation. */}
+      <p className="mb-2 text-[12px] leading-[16px] text-grey-2">{t("Remember: Riot employees will never ask for your password or account details.")}</p>
+      {list.map((m) => {
+        const day = dayKey(m.timestamp);
+        const divider = day !== prevDay;
+        prevDay = day;
+        const mine = m.fromId === myId;
+        // The first message of a run gets the bubble's tail, as in the client.
+        const first = divider || m.fromId !== prevFrom;
+        prevFrom = m.fromId;
+        const fresh = !seen.current?.has(m.id);
+        return (
+          <div key={m.id}>
+            {divider && dateLines && (
+              <div className="my-2 flex items-center gap-2 text-[11px] text-grey-2">
+                <span>{dayLabel(m.timestamp)}</span>
+                <span className="h-px flex-1 bg-hex-line" />
+              </div>
+            )}
+            <motion.div
+              initial={fresh ? { opacity: 0, y: 8 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={slide}
+              className={`flex ${first ? "mt-[10px]" : "mt-[4px]"} ${m.type === "system" ? "justify-center" : mine ? "justify-end pr-[6px]" : "justify-start pl-[6px]"}`}
+            >
+              {m.type === "system" ? (
+                <span className="text-[11px] italic text-grey-2">{m.body}</span>
+              ) : (
+                <span
+                  title={new Date(m.timestamp).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                  className={`relative max-w-[80%] whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] text-[14px] leading-[18px] ${
+                    mine ? "bg-[#785a28] text-[#f0e6d2]" : "bg-[#1e2328] text-[#f0e6d2]"
+                  } ${first ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""}`}
+                >
+                  {first && (
+                    <svg viewBox="0 0 6 6" aria-hidden className={`absolute top-0 h-[6px] w-[6px] ${mine ? "-right-[6px] fill-[#785a28]" : "-left-[6px] -scale-x-100 fill-[#1e2328]"}`}>
+                      <path d="M0 0h6L0 6z" />
+                    </svg>
+                  )}
+                  {m.body}
+                </span>
+              )}
+            </motion.div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Composer({ id }: { id: string }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // preventScroll: focusing while the window rises made the whole page jump up and back.
+  useEffect(() => input.current?.focus({ preventScroll: true }), [id]);
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    try {
+      await lcu.post(messagesPath(id), { body, type: "chat" });
+      setText("");
+    } catch (err) {
+      notify.error(t("Message not sent"), errorMessage(err));
+    } finally {
+      setBusy(false);
+      input.current?.focus({ preventScroll: true });
+    }
+  }
+  return (
+    <form onSubmit={(e) => void send(e)} className="shrink-0 p-[1px]">
+      <input
+        ref={input}
+        value={text}
+        maxLength={1000}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={t("Type here…")}
+        className="h-[36px] w-full border border-hex-line bg-hex-black px-3 text-[14px] text-grey-1 outline-none transition-colors duration-150 placeholder:text-grey-2 focus:border-gold-4"
+      />
+    </form>
+  );
+}
+
+/** The gear's menu in the chat header: Clear history, Show date lines, Mute. */
+function ChatSettings({ conv }: { conv: Conversation }) {
+  const [open, setOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const pop = useTransition(DURATION.micro);
+  const { dateLines, setDateLines } = useChatPrefs();
+  const [muted, setMuted] = useState(!!conv.isMuted);
+  useEffect(() => setMuted(!!conv.isMuted), [conv.isMuted]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [open]);
+  async function mute(v: boolean) {
+    setMuted(v);
+    try {
+      await lcu.put(`${CONVERSATIONS}/${encodeURIComponent(conv.id)}`, { ...conv, isMuted: v });
+    } catch (e) {
+      setMuted(!v);
+      notify.error(t("Could not change the setting"), errorMessage(e));
+    }
+  }
+  async function clear() {
+    setBusy(true);
+    try {
+      await lcu.del(messagesPath(conv.id));
+      setClearing(false);
+    } catch (e) {
+      notify.error(t("Could not clear the history"), errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={t("Chat settings")}
+        title={t("Chat settings")}
+        className={`flex h-6 w-6 items-center justify-center transition-colors hover:text-gold-1 ${open ? "text-gold-1" : "text-[#a09b8c]"}`}
+      >
+        <Settings size={15} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={pop}
+            className="absolute right-0 top-[30px] z-[150] w-[232px] border border-gold-5 bg-[#010a13] py-[6px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+          >
+            <button
+              type="button"
+              onClick={() => (setOpen(false), setClearing(true))}
+              className="block w-full px-[14px] py-[7px] text-left text-[13px] font-bold text-[#cdbe91] transition-colors hover:bg-[#1e2328] hover:text-gold-1"
+            >
+              {t("Clear history")}
+            </button>
+            <div className="px-[14px] py-[7px]">
+              <Checkbox checked={dateLines} onChange={setDateLines} label={t("Show date lines")} />
+            </div>
+            <div className="px-[14px] py-[7px]">
+              <Checkbox checked={muted} onChange={(v) => void mute(v)} label={t("Mute")} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <ConfirmDialog open={clearing} title={t("Clear history")} confirmLabel={t("Clear")} danger busy={busy} onConfirm={() => void clear()} onCancel={() => setClearing(false)}>
+        {t("The messages of this conversation are cleared. This cannot be undone.")}
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+export function ChatWindow() {
+  // Messages arrive as events under the conversations path (also subscribed by default in Rust).
+  useEffect(() => {
+    if (isTauri()) void subscribe([CONVERSATIONS]).catch(() => undefined);
+  }, []);
+  const { open, ids, active, hide, select, drop } = useChat();
+  const convs = useConversations();
+  const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
+  const { data: me } = useLcuQuery<{ id: string }>("/lol-chat/v1/me", { refetchOn: ["/lol-chat/v1/me"] });
+  const byId = useMemo(() => new Map((friends ?? []).map((f) => [f.id, f])), [friends]);
+  const rise = useTransition(DURATION.modal);
+  const { height, setHeight } = useChatPrefs();
+  const win = useRef<HTMLDivElement>(null);
+
+  // Dragging the top edge: taller up to the column's height, never under CHAT_MIN_H.
+  function startResize(e: ReactPointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const startY = e.clientY;
+    const startH = height;
+    const room = win.current?.parentElement?.clientHeight ?? 700;
+    const zoom = startH / (win.current?.getBoundingClientRect().height || startH);
+    const move = (ev: PointerEvent) => setHeight(Math.round(Math.max(CHAT_MIN_H, Math.min(room - 8, startH + (startY - ev.clientY) * zoom))));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+
+  // The window lists the chats opened in it, then the client's other conversations with messages.
+  const list = useMemo(() => {
+    const known = new Map(convs.map((c) => [c.id, c]));
+    const shown = ids.map((id) => known.get(id) ?? ({ id, type: "chat", gameName: byId.get(id)?.gameName } as Conversation));
+    for (const c of convs) if (((c.unreadMessageCount ?? 0) > 0 || c.lastMessage) && !ids.includes(c.id)) shown.push(c);
+    return shown;
+  }, [convs, ids, byId]);
+  const current = list.find((c) => c.id === active) ?? null;
+  const friend = current ? byId.get(current.id) : undefined;
+
+  // Reading a chat tells the client, which clears its unread count.
+  useEffect(() => {
+    if (open && active) void lcu.put(`${CONVERSATIONS}/active`, { id: active }).catch(() => undefined);
+  }, [open, active]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("[role=dialog]") && hide();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, hide]);
+
+  return (
+    <AnimatePresence>
+      {open && current && (
+        <motion.div
+          key="chat"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
+          transition={rise}
+          ref={win}
+          style={{ height }}
+          className="absolute bottom-0 right-0 z-30 flex max-h-[calc(100%-90px)] w-[548px] border-l border-t border-hex-line bg-[#010a13]/[0.97] shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
+        >
+          <div
+            onPointerDown={startResize}
+            title={t("Drag to resize")}
+            className="absolute -top-[3px] left-0 right-0 z-10 h-[6px] cursor-ns-resize transition-colors duration-150 hover:bg-gold-4/40"
+          />
+          <div className="w-[200px] shrink-0 overflow-y-auto border-r border-hex-line">
+            {list.map((c) => (
+              <ConversationRow key={c.id} c={c} friend={byId.get(c.id)} active={c.id === active} onClick={() => select(c.id)} onClose={() => drop(c.id)} />
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-hex-line pl-3 pr-2">
+              <GameImage src={friend ? profileIconUrl(friend.icon) : null} alt="" className="h-[30px] w-[30px] shrink-0 rounded-full border border-gold-5 bg-hex-black" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] text-gold-1">{current.gameName || friend?.gameName}</div>
+                <div className="truncate text-[12px] text-grey-2">
+                  {(current.gameName || friend?.gameName) ?? ""} #{current.gameTag || friend?.gameTag}
+                </div>
+              </div>
+              <button type="button" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
+                <Minus size={15} />
+              </button>
+              <ChatSettings conv={current} />
+            </div>
+            <FadeSwitch id={current.id} className="flex min-h-0 flex-1 flex-col">
+              <Messages id={current.id} myId={me?.id} />
+              <Composer id={current.id} />
+            </FadeSwitch>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

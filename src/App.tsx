@@ -1,0 +1,259 @@
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { TOP_H } from "@/shell/metrics";
+import { PageBackdropSlot } from "@/components/PageBackdrop";
+import { applyReduceMotion } from "@/components/motion";
+import { MotionConfig } from "framer-motion";
+import { TopNav } from "@/shell/TopNav";
+import { SubNav } from "@/shell/SubNav";
+import { SocialPanel } from "@/shell/SocialPanel";
+import { ChatWindow } from "@/shell/ChatWindow";
+import { BackgroundVideo } from "@/components/layout/BackgroundVideo";
+import { Toasts } from "@/components/layout/Toasts";
+import { Tooltips } from "@/components/layout/Tooltips";
+import { UpdatePrompt } from "@/components/UpdatePrompt";
+import { VanguardPrompt } from "@/components/VanguardPrompt";
+import { useLcuBridge } from "@/hooks/useLcuBridge";
+import { useAutomationEngine } from "@/hooks/useAutomationEngine";
+import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
+import { ChampSelectOverlay } from "@/features/champselect/ChampSelectOverlay";
+import { useKeepChatIcon } from "@/hooks/useKeepChatIcon";
+import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
+import { useAccountLink } from "@/hooks/useAccountLink";
+import { PageCache } from "@/shell/PageCache";
+import { Splash } from "@/shell/Splash";
+import { ClientClosedScreen, useClientClosedScreen } from "@/shell/ClientClosedScreen";
+import { useNav, type PageId } from "@/stores/navigation";
+import { useSettings } from "@/stores/settings";
+import { startAutoUpdateChecks } from "@/stores/update";
+import { showNotesAfterUpdate } from "@/stores/versionNotes";
+import { VersionNotes } from "@/shell/VersionNotes";
+import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
+import { isTauri } from "@/lib/lcu";
+import { useDiscordPresence } from "@/hooks/useDiscordPresence";
+import { useFriendAlertWatcher } from "@/hooks/useFriendAlertWatcher";
+import { useTrayShortcuts } from "@/hooks/useTrayShortcuts";
+import { useLang } from "@/i18n";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { SettingsDialog } from "@/features/settings/SettingsDialog";
+import { AccountsDialog } from "@/features/accounts/AccountsDialog";
+import { HomeRail } from "@/features/home/HomeRail";
+import { HomeBackdrop } from "@/features/home/HomeBackdrop";
+import { sectionOf } from "@/shell/sections";
+
+// Secondary pages are code-split so startup only loads the dashboard.
+const ProfileStudioPage = lazy(() => import("@/features/profile/ProfileStudioPage"));
+const ProfileOverviewPage = lazy(() => import("@/features/profile/ProfileOverview"));
+const ProfileChallengesPage = lazy(() => import("@/features/profile/ProfileChallenges"));
+const ProfileRankedPage = lazy(() => import("@/features/profile/ProfileRanked"));
+const ProfileMatchesPage = lazy(() => import("@/features/profile/ProfileMatches"));
+const ClientToolsPage = lazy(() => import("@/features/client-tools/ClientToolsPage"));
+const LobbyPage = lazy(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.LobbyPage })));
+const ChampSelectPage = lazy(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.ChampSelectPage })));
+const FriendsPage = lazy(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.FriendsPage })));
+const ChampionsPage = lazy(() => import("@/features/champions/ChampionsPage"));
+const PlayerLookupPage = lazy(() => import("@/features/lookup/PlayerLookupPage"));
+const LootPage = lazy(() => import("@/features/loot/LootPage"));
+const MythicShopPage = lazy(() => import("@/features/loot/LootPage").then((m) => ({ default: m.MythicShopPage })));
+const CollectionPage = lazy(() => import("@/features/collection/CollectionPage"));
+const RunesPage = lazy(() => import("@/features/runes/RunesPage"));
+const StorePage = lazy(() => import("@/features/collection/StorePage"));
+const YourShopPage = lazy(() => import("@/features/collection/YourShop"));
+const DiscordPage = lazy(() => import("@/features/discord/DiscordPage"));
+const MissionsPage = lazy(() => import("@/features/missions/MissionsPage"));
+const ItemsPage = lazy(() => import("@/features/items/ItemsPage"));
+const ScenarioPage = lazy(() => import("@/features/scenario/ScenarioPage"));
+const PatchNotesPage = lazy(() => import("@/features/patchnotes/PatchNotesPage"));
+const HomeEventPage = lazy(() => import("@/features/home/HomeEventPage"));
+
+
+
+function Page({ id }: { id: PageId }) {
+  switch (id) {
+    case "dashboard":
+      return <DashboardPage />;
+    case "home-event":
+      return <HomeEventPage />;
+    case "profile":
+      return <ProfileOverviewPage />;
+    case "profile-challenges":
+      return <ProfileChallengesPage />;
+    case "profile-ranked":
+      return <ProfileRankedPage />;
+    case "profile-matches":
+      return <ProfileMatchesPage />;
+    case "profile-studio":
+      return <ProfileStudioPage />;
+    case "advanced":
+      return <ClientToolsPage />;
+    case "lobby":
+      return <LobbyPage />;
+    case "champselect":
+      return <ChampSelectPage />;
+    case "friends":
+      return <FriendsPage />;
+    case "champions":
+      return <ChampionsPage />;
+    case "player-lookup":
+      return <PlayerLookupPage />;
+    case "collection":
+      return <CollectionPage />;
+    case "loot":
+      return <LootPage />;
+    case "mythic-shop":
+      return <MythicShopPage />;
+    case "runes":
+      return <RunesPage />;
+    case "store":
+      return <StorePage />;
+    case "yourshop":
+      return <YourShopPage />;
+    case "discord":
+      return <DiscordPage />;
+    case "missions":
+      return <MissionsPage />;
+    case "items":
+      return <ItemsPage />;
+    case "scenario":
+      return <ScenarioPage />;
+    case "patch-notes":
+      return <PatchNotesPage />;
+
+  }
+}
+
+export default function App() {
+  useLcuBridge();
+  useAutomationEngine();
+  useFollowChampSelect();
+  useKeepChatIcon();
+  useAccountSnapshot();
+  useAccountLink();
+  useDiscordPresence();
+  useFriendAlertWatcher();
+  useTrayShortcuts();
+  const page = useNav((s) => s.page);
+  // The LoL tab: the client's left menu beside the page, the open page's picture behind both.
+  const home = sectionOf(page) === "home";
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  // Before paint, so not one frame animates after Reduce motion is turned on.
+  useLayoutEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
+  // Settings › Always on top, also after Restore defaults (Rust applies it at launch too).
+  const alwaysOnTop = useSettings((s) => s.alwaysOnTop);
+  useEffect(() => {
+    if (isTauri()) void invoke("window_set_on_top", { on: alwaysOnTop }).catch(() => undefined);
+  }, [alwaysOnTop]);
+  const lang = useLang();
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  // Quiet update checks at startup and every few hours; installing always asks first.
+  useEffect(() => startAutoUpdateChecks(), []);
+  // The running version, for the notes dialog; after an update the notes open on it once.
+  const [installed, setInstalled] = useState("dev");
+  useEffect(() => {
+    if (!isTauri()) return;
+    void getVersion().then((v) => {
+      setInstalled(v);
+      showNotesAfterUpdate(v);
+    });
+  }, []);
+
+  useEffect(() => {
+    // Ctrl+R (and F5): window back to its default size and centered, then the UI is reloaded.
+    const onKey = (e: KeyboardEvent) => {
+      const reload = (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") || e.key === "F5";
+      if (!reload) return;
+      e.preventDefault();
+      if (isTauri()) void invoke("window_reset").catch(() => window.location.reload());
+      else window.location.reload();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  useEffect(() => {
+    // Disable the webview's default context menu; this is a desktop app.
+    const block = (e: MouseEvent) => {
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+    };
+    window.addEventListener("contextmenu", block);
+    return () => window.removeEventListener("contextmenu", block);
+  }, []);
+
+  useEffect(() => {
+    // Back: mouse back button, Alt+Left, or Backspace outside text fields.
+    const typing = (t: EventTarget | null) =>
+      t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3) {
+        e.preventDefault();
+        useNav.getState().back();
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.altKey && e.key === "ArrowLeft") || (e.key === "BrowserBack") || (e.key === "Backspace" && !typing(e.target))) {
+        e.preventDefault();
+        useNav.getState().back();
+      }
+    };
+    window.addEventListener("mouseup", onMouse);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mouseup", onMouse);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Under the sign-in screen the shell takes no clicks, keys or focus (inert; React 18 has no prop for it).
+  const covered = useClientClosedScreen();
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (shellRef.current) shellRef.current.inert = covered;
+  }, [covered, lang]);
+
+  return (
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
+      {/* Keyed on language so every string re-renders through t() when it changes. */}
+      {/* The client's layout: top bar, then the page (with its sub-tabs) beside the social column. */}
+      {/* The top bar lies over the page column like the client's: see-through and blurred, the
+          smoke and the pages' pictures run on under it. */}
+      <div key={lang} ref={shellRef} className="app-backdrop relative flex h-full flex-col">
+        <div className="absolute inset-x-0 top-0 z-30">
+          <TopNav />
+        </div>
+        <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden" style={{ paddingTop: TOP_H }}>
+            {/* The smoke runs behind the sub-tab bar too: the bar itself is see-through. */}
+            <BackgroundVideo />
+            <PageBackdropSlot />
+            {home && <HomeBackdrop />}
+            <SubNav />
+            <div className="relative flex min-h-0 flex-1">
+              {home && <HomeRail />}
+              <div className="relative min-h-0 flex-1">
+              <PageCache render={(id) => <Page id={id} />} />
+              </div>
+            </div>
+            <ChatWindow />
+          </div>
+          <div className="flex" style={{ paddingTop: TOP_H }}>
+            <SocialPanel />
+          </div>
+        </div>
+        <ChampSelectOverlay />
+        <SettingsDialog />
+        <AccountsDialog />
+        <Toasts />
+        <Tooltips />
+        <UpdatePrompt installed={installed} />
+        <VersionNotes installed={installed} />
+        <VanguardPrompt />
+      </div>
+      <ClientClosedScreen />
+      <Splash />
+    </MotionConfig>
+  );
+}

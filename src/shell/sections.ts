@@ -1,0 +1,91 @@
+// Where every page sits in the client-style shell. The League client has a top
+// bar (Play button, text tabs, icon tabs) and a row of sub-tabs under it; Hexcore keeps that layout so the client's muscle
+// memory works here, and puts each of its pages where the client has the
+// closest thing. Pages the client has no place for are under Tools.
+
+import { tk } from "@/i18n";
+import type { PageId } from "@/stores/navigation";
+
+export type SectionId = "play" | "home" | "tools" | "missions" | "profile" | "lookup" | "collection" | "loot" | "store" | "yourshop" | "social";
+
+export interface Section {
+  label: string;
+  /** Sub-tabs, in order; the first one opens when the section's top tab is clicked. */
+  pages: { id: PageId; label: string }[];
+}
+
+export const SECTIONS: Record<SectionId, Section> = {
+  play: {
+    label: tk("Play"),
+    pages: [
+      { id: "lobby", label: tk("Create Lobby") },
+      { id: "champselect", label: tk("Champion Select") },
+    ],
+  },
+  // The client's "LoL" hub tab.
+  home: {
+    label: "LoL",
+    pages: [
+      // The LoL tab has the client's left menu (features/home/HomeRail) instead of sub-tabs.
+      { id: "dashboard", label: tk("Overview") },
+      { id: "home-event", label: tk("Events") },
+      { id: "patch-notes", label: tk("Patch Notes") },
+    ],
+  },
+  missions: { label: tk("Missions"), pages: [{ id: "missions", label: tk("Missions") }] },
+  tools: {
+    label: tk("Tools"),
+    pages: [
+      { id: "scenario", label: tk("Scenario Builder") },
+      { id: "discord", label: tk("Discord Presence") },
+      { id: "champions", label: tk("Champion Info") },
+      { id: "advanced", label: tk("Advanced") },
+    ],
+  },
+  profile: {
+    label: tk("Profile"),
+    pages: [
+      { id: "profile", label: tk("Overview") },
+      { id: "profile-challenges", label: tk("Challenges") },
+      { id: "profile-matches", label: tk("Match History") },
+      { id: "profile-ranked", label: tk("Ranked") },
+      { id: "profile-studio", label: tk("Customize") },
+    ],
+  },
+  // Hexcore's detailed match history and player summary, an icon tab left of Collection.
+  lookup: { label: tk("Player Lookup"), pages: [{ id: "player-lookup", label: tk("Player Lookup") }] },
+  collection: {
+    label: tk("Collection"),
+    pages: [
+      // The sub-tab row is the client's ten tabs (CollectionSubNav); these are the pages behind them.
+      { id: "collection", label: tk("Collection") },
+      { id: "runes", label: tk("Runes") },
+      { id: "items", label: tk("Items") },
+    ],
+  },
+  loot: {
+    label: tk("Loot"),
+    pages: [
+      { id: "loot", label: tk("Crafting") },
+      { id: "mythic-shop", label: tk("Mythic Shop") },
+    ],
+  },
+  store: { label: tk("Store"), pages: [{ id: "store", label: tk("Store") }] },
+  // The client's Your Shop: an icon tab left of Collection, lit only while the event is open.
+  yourshop: { label: tk("Your Shop"), pages: [{ id: "yourshop", label: tk("Your Shop") }] },
+  social: { label: tk("Social"), pages: [{ id: "friends", label: tk("Friends") }] },
+};
+
+const BY_PAGE = new Map<PageId, SectionId>(
+  (Object.entries(SECTIONS) as [SectionId, Section][]).flatMap(([sid, s]) => s.pages.map((p) => [p.id, sid] as const)),
+);
+
+/** The section a page belongs to (its top tab). */
+export function sectionOf(page: PageId): SectionId {
+  return BY_PAGE.get(page) ?? "home";
+}
+
+/** Every page is placed exactly once; used by the tests. */
+export function placedPages(): PageId[] {
+  return [...BY_PAGE.keys()];
+}

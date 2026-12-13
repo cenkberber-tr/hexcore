@@ -1,0 +1,218 @@
+// The full-window champion select's data: what the screen shows, read from a session, and the
+// calls it makes (hover, lock in, spells, skin, bench). The live screen sends them to the
+// client; the dev app's sample session (useSampleChampSelect) plays a draft locally, so the
+// ban and planning phases can be worked on without a real draft.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
+import { allActions } from "@/lib/champSelectLogic";
+import { lcu } from "@/lib/lcu";
+import { tk } from "@/i18n";
+import type { ChampSelectAction, ChampSelectPlayer, ChampSelectSession } from "@/lib/types";
+
+/** What the screen can ask for; the live version calls the client, the sample one changes its state. */
+export interface ChampSelectCalls {
+  /** Hover a champion for a ban or pick (in planning: declare the pick intent). */
+  hover(action: ChampSelectAction, championId: number): Promise<unknown>;
+  lock(action: ChampSelectAction, championId: number): Promise<unknown>;
+  selection(patch: { spell1Id?: number; spell2Id?: number; selectedSkinId?: number }): Promise<unknown>;
+  swapBench(championId: number): Promise<unknown>;
+  reroll(): Promise<unknown>;
+}
+
+export const liveCalls: ChampSelectCalls = {
+  hover: (a, id) => lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id }),
+  async lock(a, id) {
+    if (a.championId !== id) await lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id });
+    try {
+      await lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id, completed: true });
+    } catch {
+      await lcu.post(`/lol-champ-select/v1/session/actions/${a.id}/complete`);
+    }
+  },
+  selection: (patch) => lcu.patch("/lol-champ-select/v1/session/my-selection", patch),
+  swapBench: (id) => lcu.post(`/lol-champ-select/v1/session/bench/swap/${id}`),
+  reroll: () => lcu.post("/lol-champ-select/v1/session/my-selection/reroll"),
+};
+
+export type Turn = "ban" | "pick" | "intent" | null;
+
+/** Everything the screen derives from a session, in one place. */
+export function useDraftView(session: ChampSelectSession) {
+  return useMemo(() => {
+    const actions = allActions(session);
+    const phase = session.timer?.phase ?? "";
+    const planning = phase === "PLANNING";
+    const local = session.localPlayerCellId;
+    const me = session.myTeam.find((p) => p.cellId === local);
+    const acting = new Map<number, "ban" | "pick">();
+    if (!planning) {
+      for (const a of actions) if (a.isInProgress && !a.completed && (a.type === "ban" || a.type === "pick")) acting.set(a.actorCellId, a.type);
+    }
+    const myBan = actions.find((a) => a.actorCellId === local && a.type === "ban" && a.isInProgress && !a.completed);
+    const myPick = actions.find((a) => a.actorCellId === local && a.type === "pick" && !a.completed);
+    const turn: Turn = planning ? (myPick ? "intent" : null) : myBan ? "ban" : myPick?.isInProgress ? "pick" : null;
+    const myCells = new Set(session.myTeam.map((p) => p.cellId));
+    const banned = actions.filter((a) => a.type === "ban" && a.completed && a.championId > 0);
+    const allyBans = session.bans?.myTeamBans?.length ? session.bans.myTeamBans : banned.filter((a) => myCells.has(a.actorCellId)).map((a) => a.championId);
+    const enemyBans = session.bans?.theirTeamBans?.length ? session.bans.theirTeamBans : banned.filter((a) => !myCells.has(a.actorCellId)).map((a) => a.championId);
+    // Champions no one may pick or ban now: banned, or locked by anyone.
+    const taken = new Set<number>([...allyBans, ...enemyBans]);
+    for (const a of actions) if (a.type === "pick" && a.completed && a.championId > 0) taken.add(a.championId);
+    for (const p of [...session.myTeam, ...session.theirTeam]) if (p.championId > 0 && p.cellId !== local) taken.add(p.championId);
+    // Teammates' hovers and intents: the client won't let you take them.
+    const allyIntents = new Set<number>();
+    for (const p of session.myTeam) if (p.cellId !== local && (p.championPickIntent ?? 0) > 0) allyIntents.add(p.championPickIntent!);
+    const firstPick = actions.find((a) => a.type === "pick");
+    const firstPickMine = firstPick ? myCells.has(firstPick.actorCellId) : null;
+    const hasBans = actions.some((a) => a.type === "ban") || (session.bans?.numBans ?? 0) > 0;
+    const locked = !!me && me.championId > 0 && !myPick;
+    return { actions, phase, planning, me, acting, myBan, myPick, turn, allyBans, enemyBans, taken, allyIntents, firstPickMine, hasBans, locked };
+  }, [session]);
+}
+export type DraftView = ReturnType<typeof useDraftView>;
+
+/** The client's phase line over the timer. */
+export function phaseMessage(v: DraftView, session: ChampSelectSession, nameOf: (p: ChampSelectPlayer) => string): { text: string; vars?: Record<string, string>; mine: boolean } {
+  if (v.phase === "FINALIZATION") return { text: tk("Prepare your loadout!"), mine: true };
+  if (v.phase === "GAME_STARTING") return { text: tk("Prepare for battle!"), mine: true };
+  if (v.turn === "ban") return { text: tk("Ban a champion!"), mine: true };
+  if (v.turn === "pick" || v.turn === "intent") return { text: tk("Pick your champion!"), mine: true };
+  const other = [...v.acting.entries()][0];
+  if (other) {
+    const ally = session.myTeam.find((p) => p.cellId === other[0]);
+    if (!ally) return { text: tk("Enemy team is picking..."), mine: false };
+    return { text: other[1] === "ban" ? tk("{name} is banning") : tk("{name} is picking"), vars: { name: nameOf(ally) }, mine: false };
+  }
+  return { text: tk("Waiting for other players"), mine: false };
+}
+
+/** Seconds left in the phase, ticking, and how far through it is (0..1). */
+export function useClock(timer: ChampSelectSession["timer"]): { left: number | null; done: number } {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, []);
+  // The client sends the time left once, against its own clock; anchor it to when it arrived.
+  const anchor = useRef<{ key: string; end: number }>({ key: "", end: 0 });
+  const key = `${timer?.phase}:${timer?.internalNowInEpochMs}:${timer?.adjustedTimeLeftInPhase}`;
+  if (anchor.current.key !== key) anchor.current = { key, end: Date.now() + (timer?.adjustedTimeLeftInPhase ?? 0) };
+  const total = timer?.totalTimeInPhase ?? 0;
+  if (!timer || total <= 0) return { left: null, done: 0 };
+  const ms = Math.max(0, anchor.current.end - now);
+  return { left: Math.ceil(ms / 1000), done: Math.min(1, 1 - ms / total) };
+}
+
+// ---------------------------------------------------------------------------
+// The dev app's sample draft.
+
+interface SampleStore {
+  on: boolean;
+  start(): void;
+  stop(): void;
+}
+/** Whether the dev app is showing the sample draft (opened from the Champion Select page). */
+export const useSampleChampSelect = create<SampleStore>((set) => ({
+  on: false,
+  start: () => set({ on: true }),
+  stop: () => set({ on: false }),
+}));
+
+const SAMPLE_ALLIES = [
+  { pos: "top", champ: 0 },
+  { pos: "jungle", champ: 64 },
+  { pos: "middle", champ: 0 },
+  { pos: "bottom", champ: 0 },
+  { pos: "utility", champ: 0 },
+];
+const SAMPLE_ENEMIES = [24, 11, 61, 222, 412];
+const SAMPLE_ALLY_PICKS = [266, 64, 0, 51, 117];
+const SAMPLE_ENEMY_BANS = [157, 238, 777];
+const SAMPLE_ALLY_BANS = [84, 555];
+const STAGE_MS: Record<string, number> = { PLANNING: 30_000, BAN: 30_000, PICK: 30_000, FINALIZATION: 60_000 };
+
+type Stage = "PLANNING" | "BAN" | "PICK" | "FINALIZATION";
+
+function sampleSession(stage: Stage, mine: { intent: number; ban: number; banDone: boolean; pick: number; pickDone: boolean; spells: [number, number]; skin: number }, since: number): ChampSelectSession {
+  const local = 2;
+  const afterBans = stage === "PICK" || stage === "FINALIZATION";
+  const myTeam: ChampSelectPlayer[] = SAMPLE_ALLIES.map((a, i) => ({
+    cellId: i,
+    championId: i === local ? (mine.pickDone ? mine.pick : stage === "PICK" ? mine.pick : 0) : afterBans && i !== 4 ? SAMPLE_ALLY_PICKS[i]! : 0,
+    championPickIntent: i === local ? mine.intent : SAMPLE_ALLY_PICKS[i] || 0,
+    assignedPosition: a.pos,
+    spell1Id: i === local ? mine.spells[0] : 4,
+    spell2Id: i === local ? mine.spells[1] : i === 1 ? 11 : 14,
+    selectedSkinId: i === local ? mine.skin : 0,
+    gameName: i === local ? "Hexcore" : "",
+    tagLine: i === local ? "DEV" : "",
+    team: 1,
+  }));
+  const theirTeam: ChampSelectPlayer[] = SAMPLE_ENEMIES.map((c, i) => ({ cellId: 5 + i, championId: afterBans && i < 4 ? c : 0, assignedPosition: "", team: 2 }));
+  const ban = (cell: number, champ: number, done: boolean, prog: boolean, id: number): ChampSelectAction => ({ id, actorCellId: cell, championId: champ, type: "ban", completed: done, isInProgress: prog });
+  const bansDone = afterBans;
+  const banRound: ChampSelectAction[] = [
+    ...SAMPLE_ALLY_BANS.map((c, i) => ban(i === 0 ? 0 : 1, bansDone ? c : 0, bansDone, stage === "BAN", 10 + i)),
+    ban(local, mine.ban, mine.banDone, stage === "BAN" && !mine.banDone, 12),
+    ...SAMPLE_ENEMY_BANS.map((c, i) => ban(5 + i, bansDone ? c : 0, bansDone, stage === "BAN", 13 + i)),
+  ];
+  const pickRound: ChampSelectAction[] = [0, 1, local, 3, 4].map((cell, i) => ({
+    id: 20 + i,
+    actorCellId: cell,
+    championId: cell === local ? mine.pick : afterBans && cell !== 4 ? SAMPLE_ALLY_PICKS[cell]! : 0,
+    type: "pick",
+    completed: cell === local ? mine.pickDone : afterBans && cell !== 4,
+    isInProgress: cell === local ? stage === "PICK" && !mine.pickDone : cell === 4 && stage === "PICK" && mine.pickDone,
+  }));
+  return {
+    localPlayerCellId: local,
+    myTeam,
+    theirTeam,
+    actions: [banRound, pickRound],
+    bans: { myTeamBans: bansDone ? [...SAMPLE_ALLY_BANS, mine.ban].filter((x) => x > 0) : [], theirTeamBans: bansDone ? SAMPLE_ENEMY_BANS : [], numBans: 6 },
+    timer: { phase: stage === "BAN" || stage === "PICK" ? "BAN_PICK" : stage, adjustedTimeLeftInPhase: Math.max(0, STAGE_MS[stage]! - (Date.now() - since)), internalNowInEpochMs: since, totalTimeInPhase: STAGE_MS[stage] },
+    isCustomGame: false,
+    showQuitButton: false,
+    benchEnabled: false,
+    queueId: 420,
+  };
+}
+
+/** The sample draft: planning, your ban, your pick, then the loadout; each phase restarts its timer when it runs out. */
+export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSelectCalls } {
+  const [stage, setStage] = useState<Stage>("PLANNING");
+  const [since, setSince] = useState(() => Date.now());
+  const [mine, setMine] = useState({ intent: 0, ban: 0, banDone: false, pick: 0, pickDone: false, spells: [4, 14] as [number, number], skin: 0 });
+  const go = (s: Stage) => {
+    setStage(s);
+    setSince(Date.now());
+  };
+  // Planning ends by itself, as in the client; the other phases wait for you.
+  useEffect(() => {
+    const id = window.setTimeout(() => (stage === "PLANNING" ? go("BAN") : setSince(Date.now())), Math.max(0, STAGE_MS[stage]! - (Date.now() - since)));
+    return () => window.clearTimeout(id);
+  }, [stage, since]);
+  const session = useMemo(() => sampleSession(stage, mine, since), [stage, mine, since]);
+  const calls: ChampSelectCalls = {
+    async hover(a, id) {
+      if (stage === "PLANNING") setMine((m) => ({ ...m, intent: id, pick: id }));
+      else if (a.type === "ban") setMine((m) => ({ ...m, ban: id }));
+      else setMine((m) => ({ ...m, pick: id }));
+    },
+    async lock(a, id) {
+      if (a.type === "ban") {
+        setMine((m) => ({ ...m, ban: id, banDone: true }));
+        go("PICK");
+      } else {
+        setMine((m) => ({ ...m, pick: id, pickDone: true, skin: id * 1000 }));
+        go("FINALIZATION");
+      }
+    },
+    async selection(p) {
+      setMine((m) => ({ ...m, spells: [p.spell1Id ?? m.spells[0], p.spell2Id ?? m.spells[1]], skin: p.selectedSkinId ?? m.skin }));
+    },
+    async swapBench() {},
+    async reroll() {},
+  };
+  return { session, calls };
+}

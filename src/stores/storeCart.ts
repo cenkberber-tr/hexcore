@@ -1,0 +1,84 @@
+// The Store's cart: items picked on any store tab, bought together. It lives
+// outside the page because its button sits in the sub-tab row (where the
+// client has "Buy RP"), while the page shows the items and does the buying.
+import { create } from "zustand";
+import { lineQuantity, MAX_QUANTITY, type CartLine, type Currency, type StoreItem } from "@/lib/store";
+
+/** A cart line with the name shown for it (champion and skin names come from game data). */
+export type CartEntry = CartLine & { label: string };
+
+interface StoreCartState {
+  lines: Map<string, CartEntry>;
+  /** The "Buy n items?" confirmation is open. */
+  confirm: boolean;
+  /** Progress while buying. */
+  buying: { done: number; total: number } | null;
+  /** Click on a tile: add it; again removes it, or for stackable items (chests, keys…) adds one more. */
+  toggle: (item: StoreItem, label: string) => void;
+  /** Ctrl/Shift multi-select: put these items in the cart (once each) or take them out. */
+  setMany: (items: { item: StoreItem; label: string }[], on: boolean) => void;
+  setQuantity: (key: string, quantity: number) => void;
+  /** Blue Essence ↔ RP, when the item has both prices. */
+  switchCurrency: (key: string) => void;
+  clear: () => void;
+  setConfirm: (open: boolean) => void;
+  setBuying: (b: { done: number; total: number } | null) => void;
+}
+
+function newLine(i: StoreItem, label: string): CartEntry {
+  // Mythic items take Mythic Essence; others Blue Essence when they can, else RP.
+  const currency: Currency = i.prices.ME ? "ME" : i.prices.IP ? "IP" : "RP";
+  return { item: i, currency, price: i.prices[currency] ?? 0, label };
+}
+
+export const useStoreCart = create<StoreCartState>((set) => ({
+  lines: new Map(),
+  confirm: false,
+  buying: null,
+  toggle: (i, label) =>
+    set(({ lines }) => {
+      const n = new Map(lines);
+      const line = n.get(i.key);
+      if (line && i.stackable) n.set(i.key, { ...line, quantity: Math.min(MAX_QUANTITY, lineQuantity(line) + 1) });
+      else if (line) n.delete(i.key);
+      else n.set(i.key, newLine(i, label));
+      return { lines: n };
+    }),
+  setMany: (items, on) =>
+    set(({ lines }) => {
+      const n = new Map(lines);
+      for (const { item: i, label } of items) {
+        if (!on) n.delete(i.key);
+        else if (!n.has(i.key) && !i.owned) n.set(i.key, newLine(i, label));
+      }
+      return { lines: n };
+    }),
+  setQuantity: (key, q) =>
+    set(({ lines }) => {
+      const n = new Map(lines);
+      const l = n.get(key);
+      if (!l) return {};
+      if (q <= 0) n.delete(key);
+      else n.set(key, { ...l, quantity: Math.min(MAX_QUANTITY, q) });
+      return { lines: n };
+    }),
+  switchCurrency: (key) =>
+    set(({ lines }) => {
+      const l = lines.get(key);
+      if (!l || l.currency === "ME") return {};
+      const other: Currency = l.currency === "IP" ? "RP" : "IP";
+      const price = l.item.prices[other];
+      if (!price) return {};
+      return { lines: new Map(lines).set(key, { ...l, currency: other, price }) };
+    }),
+  clear: () => set({ lines: new Map() }),
+  setConfirm: (confirm) => set({ confirm }),
+  setBuying: (buying) => set({ buying }),
+}));
+
+/** Totals per currency and the number of units in the cart. */
+export function cartTotals(lines: CartEntry[]) {
+  const total: Record<Currency, number> = { IP: 0, RP: 0, ME: 0 };
+  for (const l of lines) total[l.currency] += l.price * lineQuantity(l);
+  return { total, units: lines.reduce((n, l) => n + lineQuantity(l), 0) };
+}

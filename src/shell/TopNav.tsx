@@ -1,0 +1,510 @@
+// The client's top bar, measured on the client at 1280×720: the logo and the
+// Play button on the left, text tabs (LoL, Tools), a group of five icon tabs
+// (Missions, Profile, Collection, Loot, Store), the wallet, and the player's own
+// card above the social column with the window buttons over it.
+//
+// Motion: the active text tab's underline and the active icon tab's column
+// slide from tab to tab; colours ease on hover; wallet amounts roll in when
+// they change; hovering the player card opens a profile card.
+
+import { useSettings, WINDOW_SIZES, type WindowSize } from "@/stores/settings";
+import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, History, Plus, UserRound, type LucideIcon } from "lucide-react";
+import { AppLogo } from "@/components/layout/AppLogo";
+import { GameImage } from "@/components/ui";
+import { DURATION, EASE, Pop, useTransition } from "@/components/motion";
+import { useGameflow } from "@/hooks/useGameflow";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { profileIconUrl } from "@/lib/assets";
+import { formatNumber } from "@/lib/format";
+import { lcu, subscribe, isTauri } from "@/lib/lcu";
+import type { CurrentSummoner } from "@/lib/types";
+import { useConnection } from "@/stores/connection";
+import { useNav, type PageId } from "@/stores/navigation";
+import { YOUR_SHOP_ICON, useYourShop } from "@/lib/yourShop";
+import { t } from "@/i18n";
+import { ConnectionIndicator, NotificationCenter, WindowControls } from "./ShellParts";
+import { SECTIONS, sectionOf, type SectionId } from "./sections";
+import { presenceOf, PRESENCE_TEXT, type ChatMe, type Presence } from "./presence";
+import { errorMessage } from "@/lib/format";
+import { notify } from "@/stores/notifications";
+import { PlayerHoverCard, type CardPlayer } from "./PlayerHoverCard";
+import { SOCIAL_W, TOP_H } from "./metrics";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
+const STATIC = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default";
+
+/** The page last shown in each section, so its top tab returns there (like the client). */
+const lastInSection = new Map<SectionId, PageId>();
+useNav.subscribe((s) => lastInSection.set(sectionOf(s.page), s.page));
+
+function openSection(id: SectionId) {
+  useNav.getState().go(lastInSection.get(id) ?? SECTIONS[id].pages[0]!.id);
+}
+
+function useSection(): SectionId {
+  return sectionOf(useNav((s) => s.page));
+}
+
+// ---------------------------------------------------------------------------
+// Play
+
+function PlayButton() {
+  const active = useSection() === "play";
+  const { phase } = useGameflow();
+  const connected = useConnection((s) => s.status.state === "connected");
+  const inGame = phase === "InProgress" || phase === "Reconnect" || phase === "WaitingForStats";
+  return (
+    <div className="flex h-full items-center pl-7">
+      {/* The client's frame: a dark box round the logo and the button; the logo's glow follows the button. */}
+      <div className="play-frame group" data-active={active} data-disabled={!connected || inGame}>
+        <div className="play-logo relative z-10">
+          <AppLogo size={44} />
+        </div>
+        <button
+          type="button"
+          onClick={() => useNav.getState().go(phase === "ChampSelect" ? "champselect" : "lobby")}
+          data-active={active}
+          disabled={!connected || inGame}
+          className="play-btn -ml-[9px]"
+        >
+          <i className="play-shine" aria-hidden />
+          <span>{t("Play")}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tabs
+
+function TextTab({ id }: { id: SectionId }) {
+  const active = useSection() === id;
+  const slide = useTransition(0.28);
+  const label = SECTIONS[id].label;
+  return (
+    <button
+      type="button"
+      onClick={() => openSection(id)}
+      className={`relative flex h-full items-center font-display text-[14px] font-bold uppercase tracking-[0.06em] transition-colors duration-150 ${
+        active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
+      }`}
+    >
+      {/* "LoL" keeps its own casing, as in the client. */}
+      <span className={label === "LoL" ? "normal-case" : ""}>{label === "LoL" ? label : t(label)}</span>
+      {active && (
+        <motion.span
+          layoutId="top-text-rail"
+          transition={slide}
+          className="absolute inset-x-0 bottom-[18px] h-[2px] bg-gradient-to-r from-gold-4 via-gold-2 to-gold-4 shadow-[0_0_6px_rgba(200,170,110,0.55)]"
+        />
+      )}
+    </button>
+  );
+}
+
+/** An icon tab: the client's own single-colour icon when there is one, drawn in the text colour. */
+function IconTab({ id, icon, lucide: Lucide }: { id: SectionId; icon?: string; lucide?: LucideIcon }) {
+  const active = useSection() === id;
+  // These pages need the client: dimmed while it is closed, still open (they offer to start it).
+  const connected = useConnection((s) => s.status.state === "connected");
+  const slide = useTransition(0.28);
+  const label = t(SECTIONS[id].label);
+  const mask = icon ? `url(${STATIC}/${icon}) center / contain no-repeat` : undefined;
+  return (
+    <button
+      type="button"
+      onClick={() => openSection(id)}
+      title={connected ? label : t("{page} · Needs the client", { page: label })}
+      aria-label={label}
+      className={`group relative flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
+    >
+      {active && (
+        <motion.span layoutId="top-icon-column" transition={slide} className="absolute inset-0 bg-gradient-to-b from-[#1e2328] to-[#1e2328]/40">
+          {/* The client's notch at the top edge. */}
+          <span className="absolute left-1/2 top-0 h-[9px] w-[18px] -translate-x-1/2 bg-gold-4 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+          <span className="absolute left-1/2 top-0 h-[7px] w-[14px] -translate-x-1/2 bg-hex-black [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+        </motion.span>
+      )}
+      {mask ? (
+        <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
+      ) : Lucide ? (
+        <Lucide size={22} strokeWidth={1.8} className="relative transition-transform duration-150 group-active:scale-95" />
+      ) : null}
+    </button>
+  );
+}
+
+/** The thin divider between icon tabs, fading out at both ends. */
+const IconDivider = () => <span aria-hidden className="my-[14px] w-px bg-gradient-to-b from-transparent via-gold-5 to-transparent" />;
+
+// ---------------------------------------------------------------------------
+// Wallet
+
+interface Wallet {
+  RP?: number;
+  lol_blue_essence?: number;
+}
+
+const WALLET = '/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence"]';
+
+/** A number that rolls in when it changes. */
+function Amount({ value }: { value: number | undefined }) {
+  const roll = useTransition(DURATION.fade);
+  const text = value === undefined ? "–" : formatNumber(value);
+  return (
+    <span className="relative inline-flex overflow-hidden">
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span key={text} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -8, opacity: 0 }} transition={roll}>
+          {text}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+function WalletAmounts() {
+  useEffect(() => {
+    if (isTauri()) void subscribe(["/lol-inventory/v1/wallet"]).catch(() => undefined);
+  }, []);
+  const connected = useConnection((s) => s.status.state === "connected");
+  const { data } = useLcuQuery<Wallet>(WALLET, { refetchOn: ["/lol-inventory/v1/wallet"] });
+  const show = connected && !!data;
+  // Kept in place while the client is closed (dimmed, with dashes), so the bar doesn't shift.
+  return (
+    <motion.div
+      initial={false}
+      animate={{ opacity: show ? 1 : 0.45 }}
+      transition={{ duration: DURATION.fade }}
+      className={`flex w-[116px] flex-col gap-[6px] font-display text-[14px] font-bold text-gold-1 ${show ? "" : "pointer-events-none"}`}
+      title={show ? undefined : t("Needs the client")}
+    >
+      <div className="flex h-[26px] items-center rounded-full border border-gold-5 bg-hex-black pl-2 pr-[3px]" title={t("Riot Points")}>
+        <img src={`${STATIC}/images/icon-rp-24.png`} alt="" className="h-[15px] w-[15px]" draggable={false} />
+        <span className="ml-2 flex-1">
+          <Amount value={show ? data?.RP : undefined} />
+        </span>
+        <button
+          type="button"
+          onClick={() => useNav.getState().go("store")}
+          className="flex h-[18px] w-[18px] items-center justify-center rounded-full border border-grey-2 text-grey-1 transition-colors duration-150 hover:border-gold-2 hover:text-gold-1"
+          aria-label={t("Buy RP")}
+          title={t("Buy RP")}
+        >
+          <Plus size={11} strokeWidth={2.5} />
+        </button>
+      </div>
+      <div className="flex items-center pl-[10px]" title={t("Blue Essence")}>
+        <img src={`${STATIC}/images/icon-be-150.png`} alt="" className="h-[14px] w-[14px]" draggable={false} />
+        <span className="ml-2">
+          <Amount value={show ? data?.lol_blue_essence : undefined} />
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Player card
+
+/**
+ * The summoner icon with the level-progress ring and the level under it, measured on the
+ * client: a 59px disc with a gold rim, the XP arc (teal on a dark teal track) between two
+ * gold lines, and the level on a small hexagonal plate over the bottom edge.
+ */
+function LevelIcon({ me }: { me: CurrentSummoner }) {
+  const pct = Math.max(0, Math.min(100, me.percentCompleteForNextLevel ?? 0));
+  return (
+    <div className="relative h-[59px] w-[59px] shrink-0">
+      <div className="absolute inset-0 rounded-full bg-[#98742f]" />
+      <div
+        className="absolute inset-[1.5px] rounded-full transition-[background] duration-500"
+        style={{ background: `conic-gradient(from 180deg, #0596aa ${pct * 3.6}deg, #0a323c 0)` }}
+      />
+      <div className="absolute inset-[4.7px] rounded-full bg-[#98742f]" />
+      <div className="absolute inset-[6.2px] rounded-full bg-hex-black p-[2.4px]">
+        <GameImage src={profileIconUrl(me.profileIconId)} alt="" className="h-full w-full rounded-full" />
+      </div>
+      <span className="absolute -bottom-[7px] left-1/2 flex h-[18px] w-[34px] -translate-x-1/2 items-center justify-center">
+        <svg width="34" height="18" viewBox="0 0 34 18" className="absolute inset-0" aria-hidden>
+          <path d="M5.5.75h23l4.6 8.25-4.6 8.25h-23L.9 9z" fill="#1e2328" stroke="#98742f" strokeWidth="1.5" />
+        </svg>
+        <span className="relative font-display text-[12px] font-bold leading-none tracking-[0.05em] text-[#a09b8c]">{me.summonerLevel}</span>
+      </span>
+    </div>
+  );
+}
+
+const STATUSES: { id: string; label: string; presence: Presence }[] = [
+  { id: "chat", label: "Online", presence: "online" },
+  { id: "away", label: "Away", presence: "away" },
+  { id: "mobile", label: "Mobile", presence: "mobile" },
+  { id: "offline", label: "Appear offline", presence: "offline" },
+];
+
+/**
+ * The status under your name. Hovering the icon or name shows "View profile"
+ * there, as in the client; the status itself opens the client's status menu:
+ * availability and the status message, applied through chat.
+ */
+function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined; presence: Presence; profileHover: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const pop = useTransition(DURATION.micro);
+  useEffect(() => {
+    if (open) setMessage(chat?.statusMessage ?? "");
+  }, [open, chat?.statusMessage]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const put = (body: Record<string, string>) => lcu.put("/lol-chat/v1/me", body).catch((e) => notify.error(t("Could not change your status"), errorMessage(e)));
+  const text = chat?.statusMessage || t(PRESENCE_TEXT[presence]);
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="group relative block h-[16px] w-full overflow-hidden text-left text-[12px]" aria-label={t("Change status")}>
+        <span className={`presence-${presence} absolute inset-0 flex items-center gap-1 transition-all duration-200 ${profileHover ? "-translate-y-full opacity-0" : ""}`}>
+          <span className="presence-dot shrink-0" />
+          <span className="truncate">{text}</span>
+          <ChevronDown size={12} className={`shrink-0 text-[#cdbe91] transition-all duration-150 ${open ? "rotate-180 opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
+        </span>
+        <span className={`absolute inset-0 flex items-center gap-1 whitespace-nowrap text-gold-1 transition-all duration-200 ${profileHover ? "" : "translate-y-full opacity-0"}`}>
+          <UserRound size={12} />
+          {t("View profile")}
+        </span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={pop}
+            className="absolute right-[-24px] top-[22px] z-[150] w-[200px] border border-gold-5 bg-[#010a13] py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+          >
+            {STATUSES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => (setOpen(false), void put({ availability: s.id }))}
+                className={`flex w-full items-center gap-[8px] px-[12px] py-[6px] text-left text-[13px] transition-colors hover:bg-[#1e2328] ${chat?.availability === s.id ? "text-gold-1" : "text-[#cdbe91]"}`}
+              >
+                <span className={`presence-${s.presence}`}>
+                  <span className="presence-dot" />
+                </span>
+                {t(s.label)}
+              </button>
+            ))}
+            <div className="mx-[10px] my-[4px] h-px bg-hex-line" />
+            <input
+              value={message}
+              maxLength={100}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                setOpen(false);
+                void put({ statusMessage: message.trim() });
+              }}
+              placeholder={t("Status message (Enter to save)")}
+              className="lol-input mx-[8px] mb-[4px] h-[28px] w-[calc(100%-16px)] px-2 text-[12px]"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PlayerCard() {
+  const connected = useConnection((s) => s.status.state === "connected");
+  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { refetchOn: ["/lol-summoner/v1/current-summoner"] });
+  const { data: chat } = useLcuQuery<ChatMe & Omit<CardPlayer, "availability" | "statusMessage" | "lol">>("/lol-chat/v1/me", { refetchOn: ["/lol-chat/v1/me"] });
+  const presence = chat ? presenceOf(chat) : "online";
+  const [hover, setHover] = useState(false);
+  const timer = useRef<number>();
+  // A short delay both ways, so passing over the card doesn't flash it.
+  const hoverTo = (on: boolean) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setHover(on), on ? 250 : 120);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const ready = connected && !!me;
+  const openProfile = () => {
+    window.clearTimeout(timer.current);
+    setHover(false);
+    useNav.getState().go("profile");
+  };
+  // No line between the wallet and the player card: the social column's border starts under the bar.
+  return (
+    <div className="relative flex h-full shrink-0" style={{ width: SOCIAL_W }}>
+      <div className="absolute right-[4px] top-[4px] z-10">
+        <WindowControls />
+      </div>
+      <div className="absolute bottom-[18px] right-[6px] z-10">
+        <NotificationCenter />
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {ready ? (
+          <motion.div
+            key="me"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.fade, ease: EASE }}
+            className="flex min-w-0 flex-1 items-center gap-[12px] pl-[11px] pt-[2px] text-left"
+          >
+            {/* The icon and the name open the profile; the status line below has its own menu. */}
+            <button type="button" onClick={openProfile} onMouseEnter={() => hoverTo(true)} onMouseLeave={() => hoverTo(false)} aria-label={t("View profile")}>
+              <LevelIcon me={me} />
+            </button>
+            <div className="min-w-0 flex-1 pr-[30px]">
+              <button
+                type="button"
+                onClick={openProfile}
+                onMouseEnter={() => hoverTo(true)}
+                onMouseLeave={() => hoverTo(false)}
+                className="block max-w-full truncate font-display text-[14px] font-bold text-gold-1"
+              >
+                {me.gameName}
+              </button>
+              <div className="mt-[2px]">
+                <StatusLine chat={chat} presence={presence} profileHover={hover} />
+              </div>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="offline"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.fade, ease: EASE }}
+            className="flex min-w-0 flex-1 items-center pl-[11px] pt-[2px]"
+          >
+            <ConnectionIndicator />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {ready && (
+        <Pop show={hover} className="pointer-events-none absolute right-[calc(100%+10px)] top-[6px] z-[150]">
+          <PlayerHoverCard
+            notch={30}
+            p={{ ...(chat ?? {}), puuid: me.puuid, gameName: me.gameName, gameTag: me.tagLine, icon: chat?.icon || me.profileIconId, availability: chat?.availability ?? "chat", lol: chat?.lol, mine: true }}
+          />
+        </Pop>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The client's Your Shop icon, left of Collection: lit while the client has the shop open,
+ * greyed otherwise (the dev app still opens its sample page).
+ */
+function YourShopTab() {
+  const { live } = useYourShop();
+  const active = useSection() === "yourshop";
+  const slide = useTransition(0.28);
+  const label = t(SECTIONS.yourshop.label);
+  const mask = `url(${YOUR_SHOP_ICON}) center / contain no-repeat`;
+  const usable = live || import.meta.env.DEV;
+  return (
+    <button
+      type="button"
+      onClick={() => usable && openSection("yourshop")}
+      title={live ? label : t("{page} · Closed right now", { page: label })}
+      aria-label={label}
+      aria-disabled={!live}
+      className={`group relative flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${
+        live || active ? (active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1") : `text-[#5b5a56] opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
+      }`}
+    >
+      {active && (
+        <motion.span layoutId="top-icon-column" transition={slide} className="absolute inset-0 bg-gradient-to-b from-[#1e2328] to-[#1e2328]/40">
+          <span className="absolute left-1/2 top-0 h-[9px] w-[18px] -translate-x-1/2 bg-gold-4 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+          <span className="absolute left-1/2 top-0 h-[7px] w-[14px] -translate-x-1/2 bg-hex-black [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+        </motion.span>
+      )}
+      <span aria-hidden className="relative block h-[24px] w-[18px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Ctrl+Up / Ctrl+Down step through the window sizes that fit this screen, as in the client. */
+function useSizeKeys() {
+  useEffect(() => {
+    if (!isTauri()) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      void (async () => {
+        const list = await invoke<{ size: WindowSize; fits: boolean }[]>("window_sizes").catch(() => null);
+        const usable = WINDOW_SIZES.filter((v) => list?.find((o) => o.size === v)?.fits !== false);
+        const at = usable.indexOf(useSettings.getState().windowSize);
+        const next = usable[Math.max(0, Math.min(usable.length - 1, at + (e.key === "ArrowUp" ? 1 : -1)))];
+        if (!next || next === useSettings.getState().windowSize) return;
+        const used = await invoke<WindowSize>("window_set_size", { size: next }).catch(() => null);
+        if (used) useSettings.getState().set("windowSize", used);
+      })();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+export function TopNav() {
+  useSizeKeys();
+  // The bar moves the window, except in full screen, which stays over the whole screen.
+  const full = useSettings((s) => s.windowSize === "full");
+  const drag = full ? {} : { "data-tauri-drag-region": true };
+  // Any empty spot in the bar's top half moves the window too (the drag region attribute only
+  // covers the element it sits on, not the gaps around the tabs, wallet and player card).
+  const dragFromGap = (e: ReactMouseEvent<HTMLElement>) => {
+    if (full || e.button !== 0 || !isTauri()) return;
+    if (e.clientY - e.currentTarget.getBoundingClientRect().top > TOP_H / 2) return;
+    const target = e.target as Element;
+    // Tauri already drags from the elements marked as drag regions.
+    if (target.hasAttribute("data-tauri-drag-region") || target.closest("button, a, input, textarea, [role=button], [role=menu]")) return;
+    e.preventDefault();
+    void getCurrentWindow().startDragging();
+  };
+  return (
+    <header {...drag} onMouseDown={dragFromGap} className="top-nav relative z-30 flex shrink-0 items-stretch" style={{ height: TOP_H }}>
+      <PlayButton />
+      <div className="ml-[36px] flex items-stretch gap-[24px]">
+        <TextTab id="home" />
+        <TextTab id="tools" />
+      </div>
+      <div {...drag} className="flex-1" />
+      <div className="flex items-stretch">
+        {/* No Missions or Profile tabs: the player card opens the profile, the bottom bar the missions. */}
+        <IconTab id="lookup" lucide={History} />
+        <IconDivider />
+        <YourShopTab />
+        <IconDivider />
+        <IconTab id="collection" icon="nav-icon-collections.svg" />
+        <IconDivider />
+        <IconTab id="loot" icon="nav-icon-loot.svg" />
+        <IconDivider />
+        <IconTab id="store" icon="nav-icon-store.svg" />
+      </div>
+      <div className="flex items-center pl-[24px] pr-[36px]">
+        <WalletAmounts />
+      </div>
+      <PlayerCard />
+    </header>
+  );
+}

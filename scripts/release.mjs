@@ -1,0 +1,150 @@
+// Builds a signed release and writes everything a GitHub release needs into
+// release/<version>/:
+//   Hexcore_<version>_x64-setup.exe      (installer to share / download)
+//   Hexcore_<version>_x64-setup.exe.sig  (updater signature)
+//   latest.json                          (updater manifest)
+// Upload all three to a GitHub release tagged v<version>. The app looks for
+// …/releases/latest/download/latest.json, so the newest release wins.
+//
+// Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one
+// (MAJOR: a new generation, MINOR: quality and feature updates, PATCH: bug fixes; the
+// lower parts go back to 0). The newest entry of src/lib/changelog.ts must be this
+// version, one step after the entry below it.
+//
+// The private key never enters the repo: it's read from
+// TAURI_SIGNING_PRIVATE_KEY_PATH or %USERPROFILE%\.tauri\hexcore.key.
+// Usage: node scripts/release.mjs ["release notes"] [--skip-build]
+//
+// Update test (installs side by side as "Hexcore Test", never touches the real app):
+//   node scripts/release.mjs "notes" --test-server=http://127.0.0.1:8787 --version=0.1.1
+// builds with the updater pointed at that server and writes release/test/<version>/;
+// serve that folder's latest.json and installer from the server.
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const args = process.argv.slice(2);
+const flag = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const extraNote = args.find((a) => !a.startsWith("--")) ?? "";
+const testServer = flag("test-server")?.replace(/\/$/, "");
+
+const conf = JSON.parse(fs.readFileSync(path.join(root, "src-tauri/tauri.conf.json"), "utf8"));
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const cargoToml = fs.readFileSync(path.join(root, "src-tauri/Cargo.toml"), "utf8");
+const cargoVersion = cargoToml.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+if (pkg.version !== conf.version || cargoVersion !== conf.version) {
+  console.error(`Version mismatch: tauri.conf.json=${conf.version}, package.json=${pkg.version}, Cargo.toml=${cargoVersion}`);
+  process.exit(1);
+}
+// A test build may override the version; a real one must use the files' version.
+const version = (testServer && flag("version")) || conf.version;
+
+const parse = (v) => v.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number) ?? null;
+const isNext = (prev, next) => {
+  const [a, b] = [parse(prev), parse(next)];
+  if (!a || !b) return false;
+  if (b[0] === a[0] + 1) return b[1] === 0 && b[2] === 0;
+  if (b[0] !== a[0]) return false;
+  if (b[1] === a[1] + 1) return b[2] === 0;
+  return b[1] === a[1] && b[2] === a[2] + 1;
+};
+if (!parse(version)) {
+  console.error(`${version} is not MAJOR.MINOR.PATCH`);
+  process.exit(1);
+}
+if (!testServer) {
+  const changelog = fs.readFileSync(path.join(root, "src/lib/changelog.ts"), "utf8");
+  const listed = [...changelog.matchAll(/version:\s*"([^"]+)"/g)].map((m) => m[1]);
+  if (listed[0] !== version) {
+    console.error(`Add the notes for ${version} at the top of src/lib/changelog.ts first (newest there: ${listed[0]}).`);
+    process.exit(1);
+  }
+  if (listed[1] && !isNext(listed[1], version)) {
+    console.error(`${listed[1]} → ${version} skips or mixes steps: move exactly one part up by one, the lower ones to 0.`);
+    process.exit(1);
+  }
+}
+
+// The manifest's notes: this version's changelog lines in English and Turkish, so the app
+// that finds the update can show them in its own language before installing.
+function releaseNotes() {
+  const changelog = fs.readFileSync(path.join(root, "src/lib/changelog.ts"), "utf8");
+  const at = changelog.indexOf(`version: "${version}"`);
+  const block = at < 0 ? "" : changelog.slice(at, changelog.indexOf("],", at));
+  const en = [...block.matchAll(/tk\("((?:[^"\\]|\\.)*)"\)/g)].map((m) => JSON.parse(`"${m[1]}"`));
+  if (extraNote) en.push(extraNote);
+  const tr = JSON.parse(fs.readFileSync(path.join(root, "src/i18n/tr.json"), "utf8"));
+  return JSON.stringify({ en, tr: en.map((n) => tr[n] ?? n) });
+}
+const notes = releaseNotes();
+
+const endpoint = conf.plugins.updater.endpoints[0];
+const repoMatch = endpoint.match(/github\.com\/([^/]+\/[^/]+)\/releases/);
+if (!testServer && (!repoMatch || endpoint.includes("GITHUB_USER"))) {
+  console.error("Set the GitHub repository in src-tauri/tauri.conf.json → plugins.updater.endpoints first.");
+  process.exit(1);
+}
+const repo = repoMatch?.[1];
+
+const keyPath = process.env.TAURI_SIGNING_PRIVATE_KEY_PATH ?? path.join(os.homedir(), ".tauri", "hexcore.key");
+if (!fs.existsSync(keyPath)) {
+  console.error(`Signing key not found at ${keyPath}`);
+  process.exit(1);
+}
+
+if (!args.includes("--skip-build")) {
+  // A test build installs side by side under its own name and asks the local server.
+  const override = testServer
+    ? JSON.stringify({
+        productName: "Hexcore Test",
+        identifier: "app.hexcore.desktop.test",
+        version,
+        plugins: { updater: { endpoints: [`${testServer}/latest.json`], dangerousInsecureTransportProtocol: true } },
+      })
+    : null;
+  const configPath = path.join(os.tmpdir(), "hexcore-test-config.json");
+  if (override) fs.writeFileSync(configPath, override);
+  execSync(override ? `pnpm tauri build --config "${configPath}"` : "pnpm tauri build", {
+    cwd: root,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      TAURI_SIGNING_PRIVATE_KEY: fs.readFileSync(keyPath, "utf8"),
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
+    },
+  });
+}
+
+const nsisDir = path.join(root, "src-tauri/target/release/bundle/nsis");
+const exe = fs.readdirSync(nsisDir).find((f) => f.endsWith(`_${version}_x64-setup.exe`));
+if (!exe || !fs.existsSync(path.join(nsisDir, `${exe}.sig`))) {
+  console.error(`No signed ${version} installer in ${nsisDir}`);
+  process.exit(1);
+}
+
+// GitHub mangles spaces and curly quotes in asset names, so publish a plain name.
+const name = `${testServer ? "HexcoreTest" : "Hexcore"}_${version}_x64-setup.exe`;
+const out = path.join(root, "release", ...(testServer ? ["test", version] : [version]));
+fs.mkdirSync(out, { recursive: true });
+fs.copyFileSync(path.join(nsisDir, exe), path.join(out, name));
+fs.copyFileSync(path.join(nsisDir, `${exe}.sig`), path.join(out, `${name}.sig`));
+
+const manifest = {
+  version,
+  notes,
+  pub_date: new Date().toISOString(),
+  platforms: {
+    "windows-x86_64": {
+      signature: fs.readFileSync(path.join(nsisDir, `${exe}.sig`), "utf8").trim(),
+      url: testServer ? `${testServer}/${name}` : `https://github.com/${repo}/releases/download/v${version}/${name}`,
+    },
+  },
+};
+fs.writeFileSync(path.join(out, "latest.json"), JSON.stringify(manifest, null, 2) + "\n");
+console.log(
+  testServer
+    ? `\nTest release in ${out}: serve latest.json and ${name} at ${testServer}.`
+    : `\nRelease files in ${out}. Create GitHub release v${version} in ${repo} and upload all three.`,
+);

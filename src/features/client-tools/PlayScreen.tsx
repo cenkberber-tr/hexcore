@@ -1,0 +1,1725 @@
+// Lobby screens laid out like the League client:
+//  - PlayScreen (not in a lobby): category tabs (PvP / vs AI / Training), game
+//    type cards with the client's own map art on the left, that type's queues
+//    as a radio list on the right, and a centred Confirm button.
+//  - PartyLobby (in a matchmade lobby): a row of tall member cards with icon,
+//    level, crown and position picks, open slots with "+", and a bottom bar with
+//    leave on the left and the big Find Match button in the middle.
+// Queue grouping comes from each queue's gameSelectCategory / gameSelectModeGroup /
+// gameSelectPriority (/lol-game-queues/v1/queues, patch 16.23). Position picks:
+// PUT /lol-lobby/v2/lobby/members/localMember/position-preferences.
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { english } from "@/components/EnglishWords";
+import { Bookmark, Crown, Dumbbell, GraduationCap, Lock, LogOut, Play, Plus, Search, Shuffle, Terminal, Unlock, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { SummonerIcon } from "@/components/league";
+import { ConfirmDialog, GameImage, Select, Spinner, Toggle, useEscape } from "@/components/ui";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
+import { errorMessage, formatRank, isRanked } from "@/lib/format";
+import { useQueueNames } from "@/lib/gameData";
+import { lcu } from "@/lib/lcu";
+import type { GameQueue, Lobby, LobbyMember, RankedStats, SearchState } from "@/lib/types";
+import { notify } from "@/stores/notifications";
+import { useAutomation } from "@/stores/automation";
+import { useLobbySetup } from "@/stores/lobbySetup";
+import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
+import { createPracticeTool, CustomGameForm, SavedLobbiesPanel } from "./CustomGame";
+import { QuickPlaySlots } from "./QuickPlaySlots";
+import { localeTag, t, tk, useLang } from "@/i18n";
+import { useNav } from "@/stores/navigation";
+import { usePlayScreen } from "@/stores/playScreen";
+import { AnimatePresence, motion } from "framer-motion";
+import { EASE, FadeSwitch, Pop, useReduceMotion } from "@/components/motion";
+
+/* ------------------------------------------------------------------ */
+/* Shared bits                                                         */
+/* ------------------------------------------------------------------ */
+
+interface QueueInfo extends GameQueue {
+  gameSelectCategory?: string;
+  gameSelectModeGroup?: string;
+  gameSelectPriority?: number;
+  isVisible?: boolean;
+  maximumParticipantListSize?: number;
+  isRanked?: boolean;
+  pickMode?: string;
+  minLevel?: number;
+  allowablePremadeSizes?: number[];
+  numPlayersPerTeam?: number;
+}
+
+const PICK_LABEL: Record<string, string> = {
+  TeamBuilderDraftPickStrategy: tk("Lanes, picks and bans"),
+  AllRandomPickStrategy: tk("Random champions"),
+  SimulPickStrategy: tk("Blind pick"),
+  TournamentPickStrategy: tk("Tournament draft"),
+};
+
+const MAP_LABEL: Record<number, string> = {
+  11: tk("Summoner's Rift"),
+  12: tk("Howling Abyss"),
+  30: tk("Arena"),
+};
+
+/** Readable names for the client's gameMode codes; CLASSIC is just the map. */
+const MODE_LABEL: Record<string, string> = {
+  CLASSIC: "",
+  ARAM: "ARAM",
+  URF: "URF",
+  ARURF: "URF",
+  SWIFTPLAY: tk("Swiftplay"),
+  KIWI: tk("ARAM: Mayhem"),
+  CHERRY: tk("Arena"),
+  PRACTICETOOL: tk("Practice Tool"),
+  TUTORIAL_MODULE_1: tk("Tutorial"),
+  TUTORIAL_MODULE_2: tk("Tutorial"),
+  TUTORIAL_MODULE_3: tk("Tutorial"),
+  TFT: "TFT",
+  JADE: "Classic",
+};
+
+const modeLabel = (gameMode: string) => {
+  const m = MODE_LABEL[gameMode];
+  return m === undefined ? gameMode.charAt(0) + gameMode.slice(1).toLowerCase() : m && t(m);
+};
+
+/** "Summoner's Rift · Swiftplay": where a queue is played and in which mode. */
+const queuePlace = (q: QueueInfo) => {
+  const parts = [q.mapId !== undefined && MAP_LABEL[q.mapId] ? t(MAP_LABEL[q.mapId]!) : "", modeLabel(q.gameMode)].filter(Boolean);
+  return [...new Set(parts)].join(" · ");
+};
+
+/** Short facts shown under a queue's name: ranked, how champions are picked, party size, level needed. */
+function queueFacts(q: QueueInfo): string[] {
+  const out: string[] = [];
+  if (q.isRanked) out.push(t("Ranked"));
+  const pick = q.pickMode && PICK_LABEL[q.pickMode];
+  if (pick) out.push(t(pick));
+  const party = Math.max(0, ...(q.allowablePremadeSizes ?? []));
+  if (party === 1) out.push(t("Solo only"));
+  // Arena lists every size up to 18: not a party limit worth showing.
+  else if (party > 1 && party <= 5) out.push(t("Party of up to {n}", { n: party }));
+  if ((q.minLevel ?? 0) > 1) out.push(t("Level {n}+", { n: q.minLevel! }));
+  return out;
+}
+
+interface MapInfo {
+  id: number;
+  gameMode: string;
+  name: string;
+  gameModeName?: string;
+  gameModeDescription?: string;
+  assets?: Record<string, string>;
+}
+
+/** Teamfight Tactics queues (gameMode TFT, group kTeamfightTactics). */
+const isTft = (q: QueueInfo) => q.gameMode === "TFT" || q.gameSelectModeGroup === "kTeamfightTactics";
+
+const asset = (raw?: string) => lcuAssetUrl(raw && !raw.startsWith("/") ? `/${raw}` : raw);
+
+const POSITION_ICON = (p: string) =>
+  `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/svg/position-${p.toLowerCase()}-light.svg`;
+const POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "FILL"] as const;
+export const POSITION_LABEL: Record<string, string> = {
+  TOP: tk("Top"),
+  JUNGLE: tk("Jungle"),
+  MIDDLE: tk("Mid"),
+  BOTTOM: tk("Bot"),
+  UTILITY: tk("Support"),
+  FILL: tk("Fill"),
+};
+
+export function PositionIcon({ position, size = 22 }: { position: string; size?: number }) {
+  if (position === "FILL") return <Shuffle size={size * 0.8} className="text-gold-2" />;
+  if (!POSITION_LABEL[position]) return <span className="block h-2 w-2 rotate-45 border border-grey-2" />;
+  return <img src={POSITION_ICON(position)} alt="" width={size} height={size} />;
+}
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/* ------------------------------------------------------------------ */
+/* Play screen                                                         */
+/* ------------------------------------------------------------------ */
+
+const CATEGORIES = [
+  { id: "kPvP", label: tk("PvP") },
+  { id: "kVersusAI", label: tk("Co-op vs. AI") },
+  { id: "training", label: tk("Training") },
+  { id: "custom", label: tk("Create Custom") },
+  { id: "saved", label: tk("Saved lobbies") },
+  { id: "advanced", label: tk("Advanced") },
+] as const;
+type Category = (typeof CATEGORIES)[number]["id"];
+
+const GROUP_LABEL: Record<string, string> = {
+  kSummonersRift: tk("Summoner's Rift"),
+  kARAM: "ARAM",
+  kAlternativeLeagueGameModes: tk("Rotating modes"),
+};
+
+export function PlayScreen({ banner }: { banner?: ReactNode } = {}) {
+  const { data: queues } = useLcuQuery<QueueInfo[]>("/lol-game-queues/v1/queues");
+  const { data: maps } = useLcuQuery<MapInfo[]>("/lol-maps/v2/maps");
+  const names = useQueueNames();
+  const savedCount = useSavedLobbies((s) => s.lobbies.length);
+  // Kept in a store for this session so the screen comes back as you left it after a game.
+  const { category: savedCategory, group, queueId, setPlay } = useLobbySetup();
+  const category: Category = CATEGORIES.some((c) => c.id === savedCategory) ? (savedCategory as Category) : "kPvP";
+  const setQueueId = (id: number | null) => setPlay({ queueId: id });
+  const [busy, setBusy] = useState(false);
+  const [savingLobby, setSavingLobby] = useState(false);
+  const reduceMotion = useReduceMotion();
+
+  const available = useMemo(
+    () =>
+      (queues ?? []).filter(
+        (q) =>
+          q.queueAvailability === "Available" &&
+          !q.isCustom &&
+          q.isVisible !== false &&
+          q.gameSelectCategory === category &&
+          !isTft(q) &&
+          // The Classic (JADE) queues aren't offered anywhere in the app.
+          q.gameMode !== "JADE" &&
+          q.gameSelectModeGroup !== "kJade",
+      ),
+    [queues, category],
+  );
+  const groups = useMemo(() => {
+    const m = new Map<string, QueueInfo[]>();
+    for (const q of available) {
+      const g = q.gameSelectModeGroup ?? `map${q.mapId}`;
+      m.set(g, [...(m.get(g) ?? []), q]);
+    }
+    for (const list of m.values()) list.sort((a, b) => (b.gameSelectPriority ?? 0) - (a.gameSelectPriority ?? 0));
+    return [...m.entries()].sort((a, b) => (b[1][0]?.gameSelectPriority ?? 0) - (a[1][0]?.gameSelectPriority ?? 0));
+  }, [available]);
+
+  // A queue chosen elsewhere (e.g. "Play Ranked" on the home page) picks its own group.
+  const activeGroup = groups.find(([g]) => g === group) ?? groups.find(([, list]) => list.some((q) => q.id === queueId)) ?? groups[0];
+  const options = activeGroup?.[1] ?? [];
+  const selected = options.find((q) => q.id === queueId) ?? options[0];
+
+  const label = (q: QueueInfo) => names?.get(q.id)?.description || names?.get(q.id)?.name || q.description || q.name;
+
+  async function confirm() {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const body = { queueId: selected.id };
+      await lcu.post("/lol-lobby/v2/lobby", body);
+      useLobbySetup.getState().setLastLobby({ label: label(selected), body });
+    } catch (e) {
+      notify.error(t("Could not create lobby"), errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The client's tutorial (three parts): a normal lobby on its own queue
+  // (TUTORIAL_MODULE_1..3, ids 2000/2010/2020 on patch 16.23), started like any queue.
+  const tutorials = (queues ?? [])
+    .filter((q) => q.gameMode.startsWith("TUTORIAL_MODULE") && q.queueAvailability === "Available")
+    .sort((a, b) => a.id - b.id);
+
+  // Which training card is starting a lobby, so only that one shows a spinner.
+  const [trainingBusy, setTrainingBusy] = useState<string | null>(null);
+  async function startTraining(key: string, fn: () => Promise<unknown>) {
+    setTrainingBusy(key);
+    try {
+      await fn();
+    } catch (e) {
+      notify.error(t("Could not create lobby"), errorMessage(e));
+    } finally {
+      setTrainingBusy(null);
+    }
+  }
+  const tutorial = (queueId: number) => startTraining(`tutorial-${queueId}`, () => lcu.post("/lol-lobby/v2/lobby", { queueId }));
+  const practice = () => startTraining("practice", () => createPracticeTool(queues));
+
+  const lang = useLang();
+  const nav = useNav();
+  useEffect(() => {
+    usePlayScreen.setState({ shown: true });
+    return () => usePlayScreen.setState({ shown: false });
+  }, []);
+  const mapOf = (q: QueueInfo | undefined) =>
+    q && ((maps ?? []).find((x) => x.id === q.mapId && x.gameMode === q.gameMode) ?? (maps ?? []).find((x) => x.id === q.mapId));
+  const isGameSelect = category === "kPvP" || category === "kVersusAI";
+
+  return (
+    <div className="relative flex h-full flex-col">
+      {/* The client's game select tabs: PvP / Co-op vs. AI / Training | Hexcore's own. */}
+      <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[29px] pr-[14px]">
+        {CATEGORIES.map((c) => (
+          <Fragment key={c.id}>
+            {c.id === "custom" && <span className="my-auto ml-[11px] mr-[34px] h-[14px] border-l border-gold-5" />}
+            <button
+              type="button"
+              onClick={() => {
+                if (c.id !== category) setPlay({ category: c.id, group: null, queueId: null });
+              }}
+              className={`relative mr-[24px] flex items-center gap-1.5 font-display text-[12px] font-bold uppercase tracking-[0.07em] transition-colors duration-150 ${
+                category === c.id ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
+              }`}
+            >
+              {english(t(c.label))}
+              {c.id === "saved" && savedCount > 0 && (
+                <span className="border border-gold-5/60 bg-gold-6/30 px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none text-gold-1">{savedCount}</span>
+              )}
+              {category === c.id && (
+                <motion.span
+                  layoutId="play-category-underline"
+                  className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80"
+                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 38 }}
+                />
+              )}
+            </button>
+          </Fragment>
+        ))}
+        {/* Where the client has its tournament button: Hexcore's auto-accept. */}
+        <div className="ml-auto flex items-center">
+          <AutoAcceptToggle />
+        </div>
+      </nav>
+      {banner && <div className="shrink-0 px-[17px] pt-2">{banner}</div>}
+
+      <FadeSwitch id={category} className="relative min-h-0 flex-1">
+        {isGameSelect ? (
+          !queues ? (
+            <div className="flex h-64 items-center justify-center">
+              <Spinner size={24} />
+            </div>
+          ) : groups.length === 0 ? (
+            <div className="p-8 text-center text-[13px] text-grey-faint">{t("No queues are open in this category right now.")}</div>
+          ) : (
+            <GameTypeCards
+              key={category}
+              groups={groups}
+              activeGroup={activeGroup?.[0]}
+              selected={selected}
+              mapOf={mapOf}
+              upper={lang === "en"}
+              label={label}
+              onGroup={(g) => setPlay({ group: g, queueId: null })}
+              onQueue={(id) => setQueueId(id)}
+            />
+          )
+        ) : (
+          <div className="absolute inset-0 overflow-y-auto px-[17px] pb-5 pt-3 [scrollbar-gutter:stable]">
+            <div className="lol-panel overflow-hidden">
+              {category === "custom" ? (
+                <CustomGameForm />
+              ) : category === "saved" ? (
+                <SavedLobbiesPanel />
+              ) : category === "advanced" ? (
+                <AdvancedQueuePanel queues={queues} names={names} />
+              ) : (
+                <div className="grid gap-4 p-6 md:grid-cols-2">
+                  <TrainingCard
+                    icon={<Dumbbell size={28} />}
+                    title={t("Practice Tool")}
+                    detail={t("A private game on Summoner's Rift to practise freely.")}
+                    onClick={() => void practice()}
+                    busy={trainingBusy === "practice"}
+                    disabled={trainingBusy !== null}
+                  />
+                  <div className="group flex items-center gap-4 border border-hex-line p-5 transition-colors hover:border-gold-4 hover:bg-hex-raised/40">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-gold-5 text-gold-2 transition-colors group-hover:border-gold-3">
+                      {trainingBusy?.startsWith("tutorial") ? <Spinner size={18} /> : <GraduationCap size={28} />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-display text-[14px] font-bold uppercase tracking-client text-gold-1">{t("Tutorial")}</span>
+                      <span className="mt-1 block text-[12px] text-grey-muted">{t("The game's own tutorial, in three parts.")}</span>
+                      <span className="mt-2 flex flex-wrap gap-2">
+                        {tutorials.length === 0 && <span className="text-[12px] text-grey-faint">{t("Not available right now.")}</span>}
+                        {tutorials.map((q, i) => (
+                          <button key={q.id} className="lol-btn-ghost lol-btn-sm" disabled={trainingBusy !== null} onClick={() => void tutorial(q.id)} title={label(q)}>
+                            {trainingBusy === `tutorial-${q.id}` ? <Spinner size={11} /> : t("Part {n}", { n: i + 1 })}
+                          </button>
+                        ))}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </FadeSwitch>
+
+      {/* The client's footer: the round close button and Confirm in the middle. */}
+      <Pop show={isGameSelect} className="pointer-events-none absolute inset-x-0 bottom-[14px] z-10 flex h-[41px] items-center justify-center">
+        <div className="pointer-events-auto flex items-center gap-[6px]">
+          <button
+            type="button"
+            onClick={() => nav.back()}
+            title={t("Close")}
+            className="h-[32px] w-[32px] bg-contain bg-center bg-no-repeat transition-[filter] duration-150 hover:brightness-125"
+            style={{ backgroundImage: `url(${PARTIES}/button-x.png)` }}
+          />
+          <button type="button" className="hex-confirm" disabled={busy || !selected} onClick={() => void confirm()}>
+            {busy ? <Spinner size={14} /> : t("Confirm")}
+          </button>
+          <button
+            type="button"
+            className="ml-[4px] flex h-[32px] w-[32px] items-center justify-center rounded-full border border-gold-5/70 bg-hex-black/60 text-gold-2 transition-colors hover:border-gold-3 hover:text-gold-1 disabled:opacity-40"
+            disabled={!selected}
+            onClick={() => setSavingLobby(true)}
+            title={t("Save to Saved lobbies for one-click creation")}
+          >
+            <Bookmark size={14} />
+          </button>
+        </div>
+      </Pop>
+      {selected && (
+        <SaveMatchmadeLobbyDialog
+          open={savingLobby}
+          initialName={label(selected)}
+          queueId={selected.id}
+          mapId={selected.mapId ?? 11}
+          gameMode={selected.gameMode}
+          modeLabel={label(selected)}
+          teamSize={selected.maximumParticipantListSize ?? 5}
+          onClose={() => setSavingLobby(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+const PARTIES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default";
+const RADIO = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-uikit/global/default/btn_icon.png";
+
+/** Team size shown over a game type's name ("5v5"); Arena has none, as in the client. */
+const breakLabel = (q: QueueInfo | undefined) => {
+  if (!q || q.gameMode === "CHERRY") return "";
+  const n = q.numPlayersPerTeam ?? q.maximumParticipantListSize ?? 0;
+  return n > 0 && n <= 5 ? `${n}v${n}` : "";
+};
+
+/**
+ * The client's game type cards (rcp-fe-lol-parties .game-type-card): a row of map icons with
+ * the team size and name, a line under them, and under the chosen card its description and
+ * queues. Five or more cards use the client's compact size, fewer are centred at full size.
+ */
+function GameTypeCards({
+  groups,
+  activeGroup,
+  selected,
+  mapOf,
+  upper,
+  label,
+  onGroup,
+  onQueue,
+}: {
+  groups: [string, QueueInfo[]][];
+  activeGroup: string | undefined;
+  selected: QueueInfo | undefined;
+  mapOf: (q: QueueInfo | undefined) => MapInfo | undefined;
+  upper: boolean;
+  label: (q: QueueInfo) => string;
+  onGroup: (g: string) => void;
+  onQueue: (id: number) => void;
+}) {
+  const compact = groups.length >= 5;
+  return (
+    <div className={`absolute inset-x-0 top-[4px] mx-auto flex ${compact ? "w-[97%] justify-between" : "justify-center"}`}>
+      <hr className="absolute left-[17px] right-[14px] top-[260px] m-0 border-0 border-t border-[hsla(40,50%,88%,.35)]" />
+      {groups.map(([g, list]) => (
+        <GameTypeCard
+          key={g}
+          list={list}
+          active={g === activeGroup}
+          selected={g === activeGroup ? selected : undefined}
+          map={mapOf(g === activeGroup && selected ? selected : list[0])}
+          icons={mapOf(list[0])}
+          compact={compact}
+          upper={upper}
+          title={mapOf(list[0])?.gameModeName || (GROUP_LABEL[g] ? t(GROUP_LABEL[g]!) : (list[0]?.gameMode ?? g))}
+          label={label}
+          onPick={() => onGroup(g)}
+          onQueue={onQueue}
+        />
+      ))}
+    </div>
+  );
+}
+
+function GameTypeCard({
+  list,
+  active,
+  selected,
+  map,
+  icons,
+  compact,
+  upper,
+  title,
+  label,
+  onPick,
+  onQueue,
+}: {
+  list: QueueInfo[];
+  active: boolean;
+  selected: QueueInfo | undefined;
+  map: MapInfo | undefined;
+  icons: MapInfo | undefined;
+  compact: boolean;
+  upper: boolean;
+  title: string;
+  label: (q: QueueInfo) => string;
+  onPick: () => void;
+  onQueue: (id: number) => void;
+}) {
+  const reduceMotion = useReduceMotion();
+  const [hover, setHover] = useState(false);
+  // The client plays the icon's intro video when a card is chosen, then its lit loop. The
+  // intro's last frame and the loop's first are the lit image, so each hand-over happens in one
+  // paint with nothing faded: no blink between them.
+  const [intro, setIntro] = useState(0);
+  const [introDone, setIntroDone] = useState(0);
+  const [loopShown, setLoopShown] = useState(false);
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current && !reduceMotion) setIntro((n) => n + 1);
+    if (active !== wasActive.current) setLoopShown(false);
+    wasActive.current = active;
+  }, [active, reduceMotion]);
+  const a = icons?.assets ?? {};
+  const introUrl = asset(a["game-select-icon-intro-video"]);
+  const loopUrl = asset(a["game-select-icon-active-video"]);
+  const playing = active && intro > introDone && !!introUrl;
+  const frame = compact ? 81 : 105;
+  const size = compact ? 73 : 95;
+  // The videos are 106px with the 100px image's art 3px in: drawn at exactly that ratio, at
+  // a whole-pixel offset like the image, the art sits on the image's pixels (no rounding, no
+  // centring transform, either of which moved it a fraction of a pixel against the image).
+  const videoSize = (size * 106) / 100;
+  const videoBox = { position: "absolute" as const, left: (frame - size) / 2 - (size * 3) / 100, top: (frame - size) / 2 - (size * 3) / 100, width: videoSize, height: videoSize };
+  const img = (key: string, on: boolean, fade: boolean) => {
+    const url = asset(a[key]);
+    return url ? (
+      <img
+        src={url}
+        alt=""
+        draggable={false}
+        className={`absolute inset-0 m-auto object-contain ${fade ? "transition-opacity duration-100" : ""} ${on ? "opacity-100" : "opacity-0"}`}
+        style={{ width: size, height: size }}
+      />
+    ) : null;
+  };
+  const video = (src: string, rest: React.VideoHTMLAttributes<HTMLVideoElement>) => (
+    <video
+      src={src}
+      muted
+      playsInline
+      disablePictureInPicture
+      style={videoBox}
+      {...rest}
+    />
+  );
+  const brk = breakLabel(list[0]);
+  return (
+    <div className={`relative mt-[30px] flex shrink-0 flex-col items-stretch text-left ${compact ? "w-[180px]" : "mr-[10px] w-[239px] last:mr-0"}`}>
+      <button
+        type="button"
+        onClick={onPick}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        className={`group relative h-[230px] cursor-pointer ${compact ? "w-[170px]" : "w-[185px]"}`}
+      >
+        {/* The soft light under the chosen card. */}
+        <span
+          className={`pointer-events-none absolute bottom-0 h-[150px] transition-opacity duration-300 ${active ? "opacity-70" : "opacity-0"} ${compact ? "left-0 w-full" : "-left-[40px] w-[265px]"}`}
+          style={{
+            backgroundImage:
+              "radial-gradient(50% 40% at bottom center, hsla(0,0%,100%,.4) 0, hsla(0,0%,100%,.3) 30%, hsla(0,0%,100%,.05) 80%, hsla(0,0%,100%,.01) 90%, hsla(0,0%,100%,0) 100%)",
+          }}
+        />
+        <span
+          className="relative flex h-[230px] flex-col items-center border-b pt-[15px] transition-[border-color] duration-300"
+          style={{
+            borderImage: active ? "linear-gradient(90deg, hsla(0,0%,100%,0) 0, hsla(0,0%,100%,.5) 20%, #fff 50%, hsla(0,0%,100%,.5) 80%, hsla(0,0%,100%,0)) 1" : undefined,
+            borderBottomColor: active ? undefined : "transparent",
+          }}
+        >
+          <span className="relative mb-[15px] shrink-0" style={{ width: frame, height: frame }}>
+            {/* Under the intro the card keeps the icon it had until the intro's first frame covers it. */}
+            {img("game-select-icon-default", (!active || playing) && !hover, true)}
+            {img("game-select-icon-hover", (!active || playing) && hover, true)}
+            {/* The lit icon and its videos as one layer. Leaving the card mid-intro fades this layer
+                out as it was (the video frame included) instead of dropping the video at once. */}
+            <AnimatePresence>
+              {active && (
+                <motion.span key="lit" className="absolute inset-0" initial={false} exit={{ opacity: 0 }} transition={{ duration: 0.15, ease: EASE }}>
+                  {img("game-select-icon-active", !playing, false)}
+                  {playing && introUrl && (
+                    <Fragment key={intro}>
+                      {video(introUrl, { autoPlay: true, onEnded: () => setIntroDone(intro), onError: () => setIntroDone(intro) })}
+                    </Fragment>
+                  )}
+                  {!playing && !reduceMotion && loopUrl &&
+                    video(loopUrl, {
+                      autoPlay: true,
+                      loop: true,
+                      // Hidden until it draws, the image showing meanwhile.
+                      onPlaying: () => setLoopShown(true),
+                      style: { ...videoBox, opacity: loopShown ? 1 : 0 },
+                    })}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </span>
+          <span className={`relative mb-[5px] h-[18px] font-display text-[14px] font-bold leading-[18px] tracking-[0.0375em] transition-colors duration-300 ${active ? "text-gold-1" : "text-[#cdbe91]"}`}>
+            {brk}
+          </span>
+          <span
+            className={`relative mb-[5px] w-full text-center font-display font-bold tracking-[0.05em] transition-colors duration-300 ${compact ? "text-[22px]" : "text-[24px]"} leading-[28px] ${upper ? "uppercase" : ""} ${
+              active ? "text-gold-1" : "text-[#cdbe91] group-hover:text-gold-1"
+            }`}
+            style={{ textShadow: "0 1px 2px rgba(1,10,19,.5)" }}
+          >
+            {title}
+          </span>
+        </span>
+      </button>
+
+      {/* The lower half: shown for the chosen card, and as a preview while another is hovered. */}
+      <div
+        className={`flex h-[286px] flex-col transition-opacity duration-300 ${active || hover ? "opacity-100" : "opacity-0"} ${active ? "" : "pointer-events-none"}`}
+      >
+        <p
+          className={`my-[15px] min-h-[80px] text-[14px] leading-[20px] tracking-[0.025em] transition-colors duration-300 ${active ? "text-gold-1" : "text-grey-1"}`}
+        >
+          {map?.gameModeDescription}
+        </p>
+        <hr className={`m-0 border-0 border-t border-[hsla(40,50%,88%,.2)] transition-opacity duration-300 ${active ? "opacity-100" : "opacity-0"}`} />
+        <div className={`mt-[14px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-1 transition-opacity duration-300 ${active ? "opacity-100" : "opacity-0"}`}>
+          {list.map((q) => {
+            const on = q.id === selected?.id;
+            const facts = queueFacts(q);
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => onQueue(q.id)}
+                className="group/q mb-[10px] flex w-full min-w-0 items-center text-left last:mb-0"
+              >
+                <span
+                  className="mr-[6px] h-[20px] w-[20px] shrink-0 bg-no-repeat"
+                  style={{ backgroundImage: `url(${RADIO})`, backgroundSize: "100%", backgroundPosition: on ? "0 -80px" : undefined }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block truncate font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] transition-colors duration-300 ${upper ? "uppercase" : ""} ${
+                      on ? "text-gold-1" : "text-[#cdbe91] group-hover/q:text-gold-1"
+                    }`}
+                  >
+                    {label(q)}
+                  </span>
+                  {facts.length > 0 && (
+                    <span className="block truncate text-[12px] leading-[16px] tracking-[0.6px] text-grey-1" title={facts.join(" · ")}>
+                      {facts.join(" · ")}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Availability badge colors for live LCU queues in the Advanced Queue ID panel. */
+function availabilityTone(status: string | undefined): string {
+  if (status === "Available") return "border-teal-4/60 bg-teal-5/30 text-teal-1";
+  if (status === "DoesntMeetRequirements") return "border-gold-4/60 bg-gold-6/30 text-gold-2";
+  return "border-hex-line bg-hex-black/60 text-grey-faint";
+}
+
+function availabilityLabel(status: string | undefined): string {
+  if (status === "Available") return t("Available");
+  if (status === "PlatformDisabled") return t("Disabled");
+  if (status === "DoesntMeetRequirements") return t("Restricted");
+  return status || t("Unknown");
+}
+
+/** Advanced tab: open any lobby by numeric Queue ID with portaled searchable autocomplete & quick-select list. */
+function AdvancedQueuePanel({
+  queues,
+  names,
+}: {
+  queues: QueueInfo[] | undefined;
+  names: Map<number, { name: string; description: string }> | null | undefined;
+}) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [onlyAvailable, setOnlyAvailable] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+
+  const inputWrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+
+  const queueLabel = (q: QueueInfo) =>
+    names?.get(q.id)?.description || names?.get(q.id)?.name || q.description || q.name || `${modeLabel(q.gameMode) || q.gameMode} #${q.id}`;
+
+  const sortedQueues = useMemo(() => {
+    const list = (queues ?? []).filter((q) => q.id > 0);
+    return [...list].sort((a, b) => {
+      const aAvail = a.queueAvailability === "Available" ? 0 : 1;
+      const bAvail = b.queueAvailability === "Available" ? 0 : 1;
+      if (aAvail !== bAvail) return aAvail - bAvail;
+      return a.id - b.id;
+    });
+  }, [queues]);
+
+  const trimmed = query.trim();
+  const numericId = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+  const exactMatch = numericId !== null ? sortedQueues.find((q) => q.id === numericId) : undefined;
+
+  // One search for the box, the counts and the quick-select list: ID, name, description, mode code or readable mode.
+  const matching = useMemo(() => {
+    const term = trimmed.toLocaleLowerCase(localeTag());
+    if (!term) return sortedQueues;
+    return sortedQueues.filter((q) =>
+      [String(q.id), queueLabel(q), q.name, q.description, q.gameMode, queuePlace(q)].some((x) => (x ?? "").toLocaleLowerCase(localeTag()).includes(term)),
+    );
+  }, [sortedQueues, trimmed, names]);
+
+  const suggestions = useMemo(() => matching.slice(0, trimmed ? 16 : 12), [matching, trimmed]);
+  const availableCount = useMemo(() => matching.filter((q) => q.queueAvailability === "Available").length, [matching]);
+  const allCount = matching.length;
+  const quickAll = useMemo(() => (onlyAvailable ? matching.filter((q) => q.queueAvailability === "Available") : matching), [matching, onlyAvailable]);
+  // The list grows on the page (no scroll box inside it), a page at a time.
+  const PAGE = 24;
+  const [shown, setShown] = useState(PAGE);
+  const [shownFor, setShownFor] = useState("");
+  const listKey = `${trimmed}|${onlyAvailable}`;
+  if (shownFor !== listKey) {
+    setShownFor(listKey);
+    setShown(PAGE);
+  }
+  const quickList = quickAll.slice(0, shown);
+  const reduceMotion = useReduceMotion();
+
+  useEscape(() => {
+    setOpen(false);
+    inputRef.current?.focus();
+  }, open);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const anchor = inputWrapRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    setPos({
+      left: rect.left,
+      top: rect.bottom + 4,
+      width: rect.width,
+    });
+  }, [open, query, suggestions.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (inputWrapRef.current?.contains(target) || popRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onScroll = (e: Event) => {
+      const target = e.target as Node | null;
+      if (target && popRef.current && (target === popRef.current || popRef.current.contains(target))) return;
+      setOpen(false);
+    };
+    const closeResize = () => setOpen(false);
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("resize", closeResize);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", closeResize);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
+
+  async function openByQueueId(id: number, labelText?: string) {
+    if (!Number.isInteger(id) || id <= 0 || busyId !== null) return;
+    setBusyId(id);
+    setOpen(false);
+    try {
+      const body = { queueId: id };
+      await lcu.post("/lol-lobby/v2/lobby", body);
+      const q = sortedQueues.find((x) => x.id === id);
+      const finalLabel = labelText || (q ? queueLabel(q) : t("Queue #{id}", { id }));
+      useLobbySetup.getState().setLastLobby({ label: finalLabel, body });
+      notify.success(t("Lobby created"), `${finalLabel} (#${id})`);
+    } catch (e) {
+      notify.error(t("Could not create lobby"), errorMessage(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function handleSubmit() {
+    if (numericId !== null && numericId > 0) {
+      void openByQueueId(numericId, exactMatch ? queueLabel(exactMatch) : undefined);
+      return;
+    }
+    const picked = suggestions[activeIndex] ?? suggestions[0];
+    if (picked) {
+      setQuery(String(picked.id));
+      void openByQueueId(picked.id, queueLabel(picked));
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5 p-6">
+      <div className="flex flex-col gap-3 border border-hex-line2 bg-hex-black/45 p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-gold-5/70 bg-gold-6/20 text-gold-2">
+            <Terminal size={16} />
+          </span>
+          <div className="min-w-0">
+            <div className="font-display text-[13px] font-bold uppercase tracking-client text-gold-1">
+              {t("Open lobby by Queue ID")}
+            </div>
+            <p className="mt-0.5 text-[12px] text-grey-muted">
+              {t("Enter any numeric Queue ID (including hidden or rotating queues) or search live client queues by name, mode, or ID.")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div ref={inputWrapRef} className="relative min-w-[260px] flex-1">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
+            <input
+              ref={inputRef}
+              type="text"
+              className="lol-input w-full pl-9 pr-8"
+              placeholder={t("Queue ID, name, description, or gameMode (e.g. 420, ARAM, CHERRY)...")}
+              value={query}
+              onFocus={() => setOpen(true)}
+              onClick={() => setOpen(true)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+                setOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setOpen(true);
+                  setActiveIndex((i) => (suggestions.length ? (i + 1) % suggestions.length : 0));
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setOpen(true);
+                  setActiveIndex((i) => (suggestions.length ? (i - 1 + suggestions.length) % suggestions.length : 0));
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (open && suggestions[activeIndex] && numericId === null) {
+                    const picked = suggestions[activeIndex]!;
+                    setQuery(String(picked.id));
+                    setOpen(false);
+                  } else {
+                    handleSubmit();
+                  }
+                }
+              }}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setActiveIndex(0);
+                  inputRef.current?.focus();
+                }}
+                aria-label={t("Clear")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-grey-2 hover:text-gold-1"
+              >
+                <X size={13} />
+              </button>
+            )}
+
+            {open &&
+              pos &&
+              suggestions.length > 0 &&
+              createPortal(
+                <div
+                  ref={popRef}
+                  style={{ left: pos.left, top: pos.top, width: pos.width }}
+                  className="fixed z-[120] max-h-[300px] overflow-y-auto border border-gold-4/70 bg-hex-black/95 shadow-2xl shadow-black/90"
+                >
+                  {suggestions.map((q, idx) => {
+                    const highlighted = idx === activeIndex;
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setQuery(String(q.id));
+                          setOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2.5 border-b border-hex-line px-3 py-2 text-left text-[12px] last:border-0 ${
+                          highlighted ? "bg-gold-6/35 text-gold-1" : "text-grey-1 hover:bg-hex-raised/60"
+                        }`}
+                      >
+                        <span className="shrink-0 border border-gold-5/60 bg-gold-6/25 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gold-1">
+                          #{q.id}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{queueLabel(q)}</span>
+                        <span className="shrink-0 border border-hex-line bg-hex-panel/80 px-1.5 py-0.5 text-[10px] text-grey-muted" title={q.gameMode}>
+                          {queuePlace(q) || q.gameMode}
+                        </span>
+                        <span className={`shrink-0 border px-1.5 py-0.5 text-[10px] ${availabilityTone(q.queueAvailability)}`}>
+                          {availabilityLabel(q.queueAvailability)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>,
+                document.body,
+              )}
+          </div>
+
+          <button
+            type="button"
+            disabled={busyId !== null || (numericId === null && suggestions.length === 0)}
+            onClick={handleSubmit}
+            className="lol-btn-play h-9 min-w-[160px] text-[12px]"
+          >
+            {busyId !== null ? (
+              <Spinner size={13} />
+            ) : (
+              <>
+                <Play size={12} /> {t("Open lobby")}
+              </>
+            )}
+          </button>
+        </div>
+
+        {numericId !== null && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-grey-muted">
+            <span className="border border-gold-5/60 bg-gold-6/20 px-1.5 py-0.5 font-mono text-gold-1">#{numericId}</span>
+            {exactMatch ? (
+              <>
+                <span className="text-gold-1">{queueLabel(exactMatch)}</span>
+                <span className="border border-hex-line px-1.5 py-0.5 text-[10px]" title={exactMatch.gameMode}>{queuePlace(exactMatch) || exactMatch.gameMode}</span>
+                <span className={`border px-1.5 py-0.5 text-[10px] ${availabilityTone(exactMatch.queueAvailability)}`}>
+                  {availabilityLabel(exactMatch.queueAvailability)}
+                </span>
+              </>
+            ) : (
+              <span>{t("Custom or unlisted Queue ID — will send directly to LCU.")}</span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="lol-eyebrow">
+            {t("Quick-select queues ({n})", { n: quickAll.length })}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setOnlyAvailable(true)}
+              className={`relative border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                onlyAvailable ? "border-transparent text-gold-1" : "border-hex-line bg-hex-black/60 text-grey-1 hover:border-gold-4 hover:text-gold-1"
+              }`}
+            >
+              {onlyAvailable && (
+                <motion.span
+                  layoutId="advanced-queue-filter"
+                  className="absolute -inset-px border border-gold-3 bg-gold-6"
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: EASE }}
+                />
+              )}
+              <span className="relative">{t("Available")} ({availableCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlyAvailable(false)}
+              className={`relative border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                !onlyAvailable ? "border-transparent text-gold-1" : "border-hex-line bg-hex-black/60 text-grey-1 hover:border-gold-4 hover:text-gold-1"
+              }`}
+            >
+              {!onlyAvailable && (
+                <motion.span
+                  layoutId="advanced-queue-filter"
+                  className="absolute -inset-px border border-gold-3 bg-gold-6"
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: EASE }}
+                />
+              )}
+              <span className="relative">{t("All queues")} ({allCount})</span>
+            </button>
+          </div>
+        </div>
+
+        {!queues ? (
+          <div className="flex h-36 items-center justify-center">
+            <Spinner size={20} />
+          </div>
+        ) : quickList.length === 0 ? (
+          <div className="border border-hex-line bg-hex-black/30 p-6 text-center text-[12px] text-grey-faint">
+            {t("No matching queues found.")}
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {quickList.map((q) => {
+              const lbl = queueLabel(q);
+              const isBusy = busyId === q.id;
+              return (
+                <div
+                  key={q.id}
+                  className="group flex items-center gap-2.5 border border-hex-line bg-hex-black/40 px-3 py-2 transition-colors hover:border-gold-4"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setQuery(String(q.id))}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    title={`${lbl} (#${q.id} · ${q.gameMode})`}
+                  >
+                    <span className="shrink-0 border border-gold-5/60 bg-gold-6/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gold-1">
+                      #{q.id}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12px] font-medium text-gold-1">{lbl}</div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-grey-faint">
+                        <span title={q.gameMode}>{queuePlace(q) || q.gameMode}</span>
+                        <span className={`border px-1 py-px ${availabilityTone(q.queueAvailability)}`}>
+                          {availabilityLabel(q.queueAvailability)}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() => void openByQueueId(q.id, lbl)}
+                    className="lol-btn-ghost lol-btn-sm shrink-0"
+                    title={t("Open lobby")}
+                  >
+                    {isBusy ? <Spinner size={11} /> : <Play size={11} />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {quickAll.length > quickList.length && (
+          <button type="button" className="lol-btn-ghost lol-btn-sm self-center" onClick={() => setShown((n) => n + PAGE)}>
+            {t("Show {n} more", { n: Math.min(PAGE, quickAll.length - quickList.length) })}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TrainingCard({
+  icon,
+  title,
+  detail,
+  onClick,
+  busy,
+  disabled,
+}: {
+  icon: ReactNode;
+  title: string;
+  detail: string;
+  onClick: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={busy || disabled}
+      className="group flex items-center gap-4 border border-hex-line p-5 text-left transition-colors hover:border-gold-4 hover:bg-hex-raised/40"
+    >
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-gold-5 text-gold-2 transition-colors group-hover:border-gold-3">
+        {busy ? <Spinner size={18} /> : icon}
+      </span>
+      <span>
+        <span className="block font-display text-[14px] font-bold uppercase tracking-client text-gold-1">{english(title)}</span>
+        <span className="mt-1 block text-[12px] text-grey-muted">{detail}</span>
+      </span>
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Party lobby                                                         */
+/* ------------------------------------------------------------------ */
+
+function PositionPicker({ value, onPick, exclude }: { value: string; onPick: (p: string) => void; exclude?: string }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEscape(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, open);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const trigger = triggerRef.current;
+    const pop = popRef.current;
+    if (!trigger || !pop) return;
+    const EDGE = 8;
+    const GAP = 8;
+    const rect = trigger.getBoundingClientRect();
+    const popWidth = pop.offsetWidth;
+    const popHeight = pop.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = rect.left + rect.width / 2 - popWidth / 2;
+    left = Math.max(EDGE, Math.min(left, vw - EDGE - popWidth));
+    const flipDown = rect.top - GAP - popHeight < EDGE && vh - rect.bottom - GAP >= popHeight;
+    setPos(flipDown ? { left, top: rect.bottom + GAP } : { left, bottom: vh - rect.top + GAP });
+  }, [open, exclude]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (ref.current?.contains(target) || popRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const closeAny = () => setOpen(false);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("resize", closeAny);
+    window.addEventListener("scroll", closeAny, true);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("resize", closeAny);
+      window.removeEventListener("scroll", closeAny, true);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={open}
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-gold-4 bg-hex-black/70 transition-colors hover:border-gold-2"
+        onClick={() => setOpen((o) => !o)}
+        title={POSITION_LABEL[value] ? t(POSITION_LABEL[value]!) : t("Choose a position")}
+      >
+        <PositionIcon position={value} />
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={popRef}
+            style={pos ? { left: pos.left, top: pos.top, bottom: pos.bottom } : { left: -9999, top: -9999, visibility: "hidden" }}
+            className="fixed z-[110]"
+          >
+            <Pop show={open}>
+              <div className="flex gap-1 border border-gold-5 bg-hex-black/95 p-1.5 shadow-xl shadow-black/80">
+                {POSITIONS.filter((p) => p !== exclude || p === "FILL").map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border ${p === value ? "border-gold-2 bg-gold-6/40" : "border-transparent hover:border-gold-4"}`}
+                    onClick={() => {
+                      onPick(p);
+                      setOpen(false);
+                    }}
+                    title={t(POSITION_LABEL[p]!)}
+                  >
+                    <PositionIcon position={p} />
+                  </button>
+                ))}
+              </div>
+            </Pop>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+function SaveMatchmadeLobbyDialog({
+  open,
+  initialName,
+  queueId,
+  mapId,
+  gameMode,
+  modeLabel,
+  teamSize,
+  partyType,
+  localPosition,
+  localSecondPosition,
+  invitedMembers,
+  onClose,
+}: {
+  open: boolean;
+  initialName: string;
+  queueId: number;
+  mapId: number;
+  gameMode: string;
+  modeLabel?: string;
+  teamSize: number;
+  partyType?: "open" | "closed";
+  localPosition?: string;
+  localSecondPosition?: string;
+  invitedMembers?: SavedLobbyMember[];
+  onClose: () => void;
+}) {
+  const { lobbies, save } = useSavedLobbies();
+  const [presetName, setPresetName] = useState(initialName);
+  const [shown, setShown] = useState(false);
+
+  if (open && !shown) {
+    setShown(true);
+    setPresetName(initialName);
+  }
+  if (!open && shown) setShown(false);
+
+  const clean = presetName.trim();
+  const replaces = lobbies.some((l) => l.presetName.toLowerCase() === clean.toLowerCase());
+
+  const handleSave = () => {
+    if (!clean) return;
+    save({
+      kind: "matchmade",
+      presetName: clean,
+      lobbyName: modeLabel || clean,
+      password: "",
+      mapId,
+      gameMode,
+      queueId,
+      mutatorName: modeLabel,
+      teamSize,
+      spectatorPolicy: "AllAllowed",
+      ...(partyType ? { partyType } : {}),
+      ...(localPosition && localPosition !== "UNSELECTED" ? { localPosition } : {}),
+      ...(localSecondPosition && localSecondPosition !== "UNSELECTED" ? { localSecondPosition } : {}),
+      ...(invitedMembers && invitedMembers.length > 0 ? { invitedMembers } : {}),
+      bots: [],
+    });
+    notify.success(t("Lobby saved"), clean);
+    onClose();
+  };
+
+  return (
+    <ConfirmDialog
+      open={open}
+      title={t("Save lobby")}
+      confirmLabel={t("Save")}
+      confirmDisabled={!clean}
+      onCancel={onClose}
+      onConfirm={handleSave}
+    >
+      <div className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-[11px] text-grey-muted">
+          <span>{t("Preset name")}</span>
+          <input
+            className="lol-input"
+            maxLength={40}
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder={t("Preset name")}
+            autoFocus
+            onKeyDown={(e) => e.key === "Enter" && clean && handleSave()}
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5 border border-hex-line bg-hex-black/50 p-2.5 text-[11px] text-grey-muted">
+          <span className="border border-gold-5/50 bg-gold-6/20 px-2 py-0.5 text-gold-1">
+            {modeLabel || gameMode}
+          </span>
+          {partyType && (
+            <span className="border border-hex-line px-2 py-0.5">
+              {partyType === "open" ? t("Open party") : t("Closed party")}
+            </span>
+          )}
+          {localPosition && localPosition !== "UNSELECTED" && (
+            <span className="inline-flex items-center gap-1 border border-hex-line px-2 py-0.5">
+              <PositionIcon position={localPosition} size={12} />
+              {POSITION_LABEL[localPosition] ? t(POSITION_LABEL[localPosition]!) : localPosition}
+            </span>
+          )}
+          {invitedMembers && invitedMembers.length > 0 && (
+            <span className="inline-flex items-center gap-1 border border-teal-4/50 bg-teal-5/20 px-2 py-0.5 text-teal-1">
+              <Users size={11} />
+              {t("{n} friends to invite", { n: invitedMembers.length })}
+            </span>
+          )}
+        </div>
+        <p className="text-[11px] text-grey-faint">
+          {replaces
+            ? t("A saved lobby with this name will be replaced.")
+            : t("Saves queue, position preferences, and current party members so creating it invites them automatically.")}
+        </p>
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+/** A party member's rank in the queue that matters for this lobby, read from the client. */
+function MemberRank({ puuid, queueType, compact }: { puuid: string; queueType: string; compact: boolean }) {
+  const { data } = useLcuQuery<RankedStats>(puuid ? `/lol-ranked/v1/ranked-stats/${puuid}` : null);
+  const q = data?.queues?.find((x) => x.queueType === queueType);
+  if (!data) return <div className={compact ? "h-4" : "h-6"} />;
+  const ranked = !!q && isRanked(q.tier);
+  return (
+    <div className={`relative flex items-center justify-center gap-1.5 ${compact ? "mt-1 text-[10px]" : "mt-1.5 text-[11.5px]"}`}>
+      {ranked && (
+        <span className={`flex shrink-0 items-center justify-center overflow-hidden ${compact ? "h-4 w-4" : "h-6 w-6"}`}>
+          <GameImage src={rankEmblemUrl(q!.tier)} alt="" className="h-[210%] w-[210%] max-w-none object-contain" />
+        </span>
+      )}
+      <span className={ranked ? "font-semibold text-gold-2" : "text-grey-faint"}>
+        {ranked ? formatRank(q!.tier, q!.division) : t("Unranked")}
+      </span>
+      {ranked && !compact && <span className="tabular-nums text-grey-muted">{q!.leaguePoints} LP</span>}
+    </div>
+  );
+}
+
+function MemberCard({
+  member,
+  name,
+  local,
+  canManage,
+  showPositions,
+  rankQueue,
+  compact = false,
+}: {
+  member: LobbyMember;
+  name?: string;
+  local: boolean;
+  canManage: boolean;
+  showPositions: boolean;
+  /** RANKED_SOLO_5x5 or RANKED_FLEX_SR: whose rank to show under the name. */
+  rankQueue: string;
+  compact?: boolean;
+}) {
+  const [first, second] = [member.firstPositionPreference, member.secondPositionPreference];
+  const [busyAction, setBusyAction] = useState(false);
+
+  async function setPositions(a: string, b: string) {
+    try {
+      await lcu.put("/lol-lobby/v2/lobby/members/localMember/position-preferences", { firstPreference: a, secondPreference: b });
+    } catch (e) {
+      notify.error(t("Could not change your positions"), errorMessage(e));
+    }
+  }
+
+  async function promote() {
+    setBusyAction(true);
+    try {
+      await lcu.post(`/lol-lobby/v2/lobby/members/${member.summonerId}/promote`);
+    } catch (e) {
+      notify.error(t("Could not transfer leadership"), errorMessage(e));
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function kick() {
+    setBusyAction(true);
+    try {
+      await lcu.post(`/lol-lobby/v2/lobby/members/${member.summonerId}/kick`);
+    } catch (e) {
+      notify.error(t("Could not remove player"), errorMessage(e));
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function toggleInvitePerm() {
+    setBusyAction(true);
+    const action = member.allowedInviteOthers ? "revoke-invite" : "grant-invite";
+    try {
+      await lcu.post(`/lol-lobby/v2/lobby/members/${member.summonerId}/${action}`);
+    } catch (e) {
+      notify.error(t("Could not update invite permission"), errorMessage(e));
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  const posLabel = (p: string) => (POSITION_LABEL[p] ? t(POSITION_LABEL[p]!) : p === "UNSELECTED" ? "—" : p);
+
+  return (
+    <div
+      className={`relative flex flex-col items-center border ${
+        compact ? "h-[156px] pt-4" : "h-[300px] pt-10"
+      } ${
+        local ? "border-gold-3 bg-gradient-to-b from-gold-6/40 via-hex-panel/80 to-hex-black" : "border-gold-5/60 bg-gradient-to-b from-hex-raised/70 via-hex-panel/80 to-hex-black"
+      }`}
+    >
+      {/* Banner strip behind the icon, like the client's party banner. */}
+      <div className={`absolute inset-x-4 top-0 ${compact ? "h-[92px]" : "inset-x-6 h-[170px]"} ${local ? "bg-gradient-to-b from-gold-4/30 to-transparent" : "bg-gradient-to-b from-teal-3/20 to-transparent"}`} />
+      {member.isLeader && <Crown size={compact ? 13 : 16} className={`absolute ${compact ? "left-2 top-2" : "left-3 top-3"} text-gold-2`} aria-label={t("Party leader")} />}
+      {!local && canManage && (
+        <div className={`absolute ${compact ? "right-1.5 top-1.5" : "right-2.5 top-2.5"} flex items-center gap-1`}>
+          <button
+            type="button"
+            disabled={busyAction}
+            onClick={() => void toggleInvitePerm()}
+            title={member.allowedInviteOthers ? t("Revoke invite permission") : t("Grant invite permission")}
+            aria-label={member.allowedInviteOthers ? t("Revoke invite permission") : t("Grant invite permission")}
+            aria-pressed={member.allowedInviteOthers}
+            className={`flex h-6 w-6 items-center justify-center border transition-colors disabled:opacity-40 ${
+              member.allowedInviteOthers
+                ? "border-gold-3/80 bg-gold-6/40 text-gold-1 hover:border-gold-2"
+                : "border-hex-line bg-hex-black/75 text-grey-2 hover:border-gold-3 hover:text-gold-1"
+            }`}
+          >
+            <UserPlus size={11} />
+          </button>
+          <button
+            type="button"
+            disabled={busyAction}
+            onClick={() => void promote()}
+            title={t("Transfer leadership")}
+            aria-label={t("Transfer leadership")}
+            className="flex h-6 w-6 items-center justify-center border border-hex-line bg-hex-black/75 text-grey-2 transition-colors hover:border-gold-3 hover:text-gold-1 disabled:opacity-40"
+          >
+            <Crown size={11} />
+          </button>
+          <button
+            type="button"
+            disabled={busyAction}
+            onClick={() => void kick()}
+            title={t("Kick player")}
+            aria-label={t("Kick player")}
+            className="flex h-6 w-6 items-center justify-center border border-hex-line bg-hex-black/75 text-grey-2 transition-colors hover:border-loss hover:text-loss disabled:opacity-40"
+          >
+            {busyAction ? <Spinner size={10} /> : <UserMinus size={11} />}
+          </button>
+        </div>
+      )}
+      <div className="relative">
+        <SummonerIcon id={member.summonerIconId} size={compact ? 52 : 88} level={member.summonerLevel} />
+      </div>
+      <div className={`relative max-w-full truncate px-2 font-semibold text-gold-1 ${compact ? "mt-3 text-[12px]" : "mt-6 text-[15px]"}`}>
+        {member.isBot ? t("Bot player") : (name ?? "…")}
+      </div>
+      {!member.isBot && member.puuid && <MemberRank puuid={member.puuid} queueType={rankQueue} compact={compact} />}
+      {showPositions && (
+        <div className={`relative mt-auto ${compact ? "mb-2 flex gap-2" : "mb-4 flex gap-3"}`}>
+          {local ? (
+            <>
+              <div className="flex flex-col items-center gap-1">
+                <PositionPicker value={first || "UNSELECTED"} exclude={second} onPick={(p) => void setPositions(p, p === second ? first || "UNSELECTED" : second || "UNSELECTED")} />
+                {!compact && <span className="text-[10px] text-grey-muted">{posLabel(first || "UNSELECTED")}</span>}
+              </div>
+              {first !== "FILL" && (
+                <div className="flex flex-col items-center gap-1">
+                  <PositionPicker value={second || "UNSELECTED"} exclude={first} onPick={(p) => void setPositions(first || "UNSELECTED", p)} />
+                  {!compact && <span className="text-[10px] text-grey-muted">{posLabel(second || "UNSELECTED")}</span>}
+                </div>
+              )}
+            </>
+          ) : (
+            [first, second]
+              .filter((p) => p && p !== "UNSELECTED")
+              .map((p) => (
+                <div key={p} className="flex flex-col items-center gap-1">
+                  <span className={`flex items-center justify-center rounded-full border border-gold-5 bg-hex-black/70 ${compact ? "h-8 w-8" : "h-10 w-10"}`} title={t(POSITION_LABEL[p] ?? p)}>
+                    <PositionIcon position={p} size={compact ? 18 : 22} />
+                  </span>
+                  {!compact && <span className="text-[10px] text-grey-muted">{posLabel(p)}</span>}
+                </div>
+              ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmptySlot({ onInvite, compact = false }: { onInvite: () => void; compact?: boolean }) {
+  return (
+    <button
+      onClick={onInvite}
+      className={`group flex w-full flex-col items-center justify-center border border-dashed border-grey-3/70 text-grey-2 transition-colors hover:border-gold-4 hover:text-gold-1 ${
+        compact ? "h-[156px]" : "h-[300px]"
+      }`}
+      title={t("Invite friends")}
+    >
+      <span className={`flex items-center justify-center rounded-full border border-current ${compact ? "h-9 w-9" : "h-14 w-14"}`}>
+        <Plus size={compact ? 16 : 24} />
+      </span>
+      <span className={`${compact ? "mt-2 text-[10px]" : "mt-3 text-[11px]"} uppercase tracking-wider`}>{t("Invite")}</span>
+    </button>
+  );
+}
+
+export function PartyLobby({
+  lobby,
+  title,
+  mapArt,
+  nameOf,
+  search,
+  busy,
+  onLeave,
+  onFind,
+  onStop,
+  onInvite,
+}: {
+  lobby: Lobby;
+  title: string;
+  mapArt: string | null;
+  nameOf: (m: LobbyMember) => string | undefined;
+  search: SearchState | undefined;
+  busy: boolean;
+  onLeave: () => void;
+  onFind: () => void;
+  onStop: () => void;
+  onInvite: () => void;
+}) {
+  const { data: queues } = useLcuQuery<QueueInfo[]>("/lol-game-queues/v1/queues");
+  const queueNames = useQueueNames();
+  const [updatingParty, setUpdatingParty] = useState(false);
+  const reduceMotion = useReduceMotion();
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+
+  const size = Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length);
+  const compact = size > 5;
+  // The local player sits in the middle when <= 5, or first when > 5 (e.g. Arena 16/18 players).
+  const others = lobby.members.filter((m) => m.summonerId !== lobby.localMember.summonerId);
+  const ordered: (LobbyMember | null)[] = [...others, ...Array.from({ length: Math.max(0, size - lobby.members.length) }, () => null)];
+  const insertAt = compact ? 0 : Math.floor((size - 1) / 2);
+  ordered.splice(insertAt, 0, lobby.localMember);
+  const searching = search?.searchState === "Searching";
+  const canFind = lobby.canStartActivity && lobby.localMember.allowedStartActivity;
+  const isQuickPlay = !!(lobby.gameConfig.showQuickPlaySlotSelection || lobby.gameConfig.queueId === 480 || lobby.gameConfig.queueId === 490);
+  const isLeader = lobby.localMember.isLeader;
+  const isOpenParty = (lobby.partyType ?? "").toLowerCase() === "open";
+  const invitedMembersToSave: SavedLobbyMember[] = others
+    .filter((m) => !m.isBot && m.summonerId > 0)
+    .map((m) => ({
+      summonerId: m.summonerId,
+      puuid: m.puuid,
+      name: nameOf(m) ?? String(m.summonerId),
+    }));
+
+  const switchableQueues = useMemo(
+    () =>
+      (queues ?? [])
+        .filter(
+          (q) =>
+            q.queueAvailability === "Available" &&
+            !q.isCustom &&
+            q.isVisible !== false &&
+            !isTft(q) &&
+            q.gameMode !== "JADE" &&
+            (q.gameSelectCategory === "kPvP" || q.gameSelectCategory === "kVersusAI"),
+        )
+        .sort((a, b) => (b.gameSelectPriority ?? 0) - (a.gameSelectPriority ?? 0)),
+    [queues],
+  );
+
+  async function togglePartyType() {
+    setUpdatingParty(true);
+    const nextType = isOpenParty ? "closed" : "open";
+    const attempts = [
+      () => lcu.put("/lol-lobby/v2/lobby/partyType", nextType),
+      () => lcu.put("/lol-lobby/v2/lobby/partyType", { partyType: nextType }),
+      () => lcu.post("/lol-lobby/v2/lobby/partyType", nextType),
+    ];
+    try {
+      let lastErr: unknown = null;
+      for (const fn of attempts) {
+        try {
+          await fn();
+          lastErr = null;
+          break;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      if (lastErr) throw lastErr;
+    } catch (e) {
+      notify.error(t("Could not update lobby settings"), errorMessage(e));
+    } finally {
+      setUpdatingParty(false);
+    }
+  }
+
+  async function switchQueue(nextId: number) {
+    if (!nextId || nextId === lobby.gameConfig.queueId) return;
+    setUpdatingParty(true);
+    try {
+      const q = switchableQueues.find((x) => x.id === nextId);
+      const qLabel = q ? (queueNames?.get(q.id)?.description || queueNames?.get(q.id)?.name || q.description || q.name) : "";
+      const body = { queueId: nextId };
+      await lcu.post("/lol-lobby/v2/lobby", body);
+      if (qLabel) useLobbySetup.getState().setLastLobby({ label: qLabel, body });
+    } catch (e) {
+      notify.error(t("Could not switch queue"), errorMessage(e));
+    } finally {
+      setUpdatingParty(false);
+    }
+  }
+
+  return (
+    <div className="lol-panel overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hex-line px-5 py-3">
+        <div className="flex items-center gap-3">
+          {mapArt && <img src={mapArt} alt="" className="h-9 w-9 object-contain" />}
+          <div>
+            <div className="font-display text-[15px] font-bold uppercase tracking-client text-gold-1">{english(title)}</div>
+            <div className="text-[11px] text-grey-faint">{t("{n}/{max} players", { n: lobby.members.length, max: lobby.gameConfig.maxLobbySize })}</div>
+          </div>
+        </div>
+
+        {!searching && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={updatingParty || busy}
+              onClick={() => setSaveDialogOpen(true)}
+              title={t("Save this lobby (queue, positions, and party members) to recreate later")}
+              className="lol-btn-ghost lol-btn-sm"
+            >
+              <Bookmark size={12} /> {t("Save lobby")}
+            </button>
+            {isLeader && lobby.partyType !== undefined && (
+              <button
+                type="button"
+                disabled={updatingParty || busy}
+                onClick={() => void togglePartyType()}
+                title={t("Toggle open or invite-only party")}
+                className="lol-btn-ghost lol-btn-sm"
+              >
+                {isOpenParty ? <Unlock size={12} className="text-[#7fe39a]" /> : <Lock size={12} className="text-gold-2" />}
+                {isOpenParty ? t("Open party") : t("Closed party")}
+              </button>
+            )}
+            {isLeader && switchableQueues.length > 0 && (
+              <Select
+                size="sm"
+                className="w-48"
+                disabled={updatingParty || busy}
+                aria-label={t("Switch queue")}
+                value={String(lobby.gameConfig.queueId)}
+                onChange={(v) => void switchQueue(Number(v))}
+                options={switchableQueues.map((q) => ({
+                  value: String(q.id),
+                  label: queueNames?.get(q.id)?.description || queueNames?.get(q.id)?.name || q.description || q.name,
+                }))}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      <SaveMatchmadeLobbyDialog
+        open={saveDialogOpen}
+        initialName={title}
+        queueId={lobby.gameConfig.queueId}
+        mapId={lobby.gameConfig.mapId}
+        gameMode={lobby.gameConfig.gameMode}
+        modeLabel={title}
+        teamSize={lobby.gameConfig.maxTeamSize || lobby.gameConfig.maxLobbySize || 5}
+        partyType={lobby.partyType !== undefined ? (isOpenParty ? "open" : "closed") : undefined}
+        localPosition={lobby.localMember.firstPositionPreference}
+        localSecondPosition={lobby.localMember.secondPositionPreference}
+        invitedMembers={invitedMembersToSave}
+        onClose={() => setSaveDialogOpen(false)}
+      />
+
+      <div
+        className={
+          compact
+            ? "grid max-h-[540px] grid-cols-2 gap-2.5 overflow-y-auto p-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+            : "grid gap-3 p-5"
+        }
+        // Cards keep the client's width; a 2-player lobby shows two cards in the middle, not two halves of the row.
+        style={compact ? undefined : { gridTemplateColumns: `repeat(${size}, minmax(0, 210px))`, justifyContent: "center" }}
+      >
+        {/* A player joining fills their slot with a soft rise; the others slide to their new places. */}
+        {ordered.slice(0, size).map((m, i) => (
+          <motion.div
+            key={m ? `m${m.summonerId}` : `empty-${i}`}
+            layout={reduceMotion ? false : "position"}
+            initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.3, ease: EASE, layout: { duration: 0.35, ease: EASE } }}
+          >
+            {m ? (
+              <MemberCard
+                member={m}
+                name={nameOf(m)}
+                local={m.summonerId === lobby.localMember.summonerId}
+                canManage={isLeader && !searching}
+                showPositions={lobby.gameConfig.showPositionSelector && !isQuickPlay}
+                rankQueue={lobby.gameConfig.queueId === 440 ? "RANKED_FLEX_SR" : "RANKED_SOLO_5x5"}
+                compact={compact}
+              />
+            ) : (
+              <EmptySlot onInvite={onInvite} compact={compact} />
+            )}
+          </motion.div>
+        ))}
+      </div>
+
+      {isQuickPlay && <QuickPlaySlots lobby={lobby} />}
+
+      {/* Bottom bar: leave on the left, Find Match in the middle. */}
+      {/* Leave lobby on the left, the main button in the middle, auto-accept on the right
+          (in columns, so a narrow window can't make them overlap). */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-hex-line bg-hex-black/50 px-5 py-4">
+        <button className="lol-btn-ghost h-10 justify-self-start" onClick={onLeave} disabled={busy}>
+          <LogOut size={13} /> {t("Leave lobby")}
+        </button>
+        {searching ? (
+          <div className="flex items-center gap-4">
+            <div className="text-center">
+              <div className="font-display text-[13px] font-bold uppercase tracking-client text-gold-1">{t("In queue")}</div>
+              <div className="text-[12px] text-grey-1">
+                {mmss(search?.timeInQueue ?? 0)}
+                {search?.estimatedQueueTime !== undefined && <span className="text-grey-faint"> · {t("Estimated {time}", { time: mmss(search.estimatedQueueTime) })}</span>}
+              </div>
+            </div>
+            <button className="lol-btn" disabled={busy} onClick={onStop}>
+              <X size={12} /> {t("Stop queue")}
+            </button>
+          </div>
+        ) : (
+          <button className="lol-btn-play min-w-[260px] text-[15px]" disabled={busy || !canFind} onClick={onFind} title={canFind ? undefined : t("Waiting for the lobby to be ready.")}>
+            {busy ? <Spinner size={14} /> : t("Find match")}
+          </button>
+        )}
+        <div className="justify-self-end">
+          <AutoAcceptToggle />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The same setting as in Champion Select, for queues with a match-found prompt. */
+function AutoAcceptToggle() {
+  const autoAccept = useAutomation((s) => s.autoAccept);
+  const set = useAutomation((s) => s.set);
+  return <Toggle compact checked={autoAccept} onChange={(v) => set({ autoAccept: v })} label={t("Auto-accept matches")} />;
+}

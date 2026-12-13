@@ -1,0 +1,6 @@
+packages:
+  - "."
+
+# esbuild (used by Vite) runs a small install script to set up its binary.
+allowBuilds:
+  esbuild: true

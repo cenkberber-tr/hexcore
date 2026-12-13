@@ -1,0 +1,874 @@
+// Store: the client's catalog by category, this week's sales and the Mythic
+// Shop, with search, filters and a cart that buys several items in one go
+// (lib/store.ts), without opening the client's heavy store window.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Check, ChevronLeft, Clock, Eye, Search, ShoppingCart } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { openChampion, openSkin } from "@/lib/links";
+import { RequiresClient } from "@/components/league";
+import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
+import { useChampions } from "@/hooks/useGameData";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { isMultiClick, noShiftTextSelect, useRangeSelect } from "@/hooks/useRangeSelect";
+import { championIconUrl, lcuAssetUrl, profileIconUrl, skinSplashUrl } from "@/lib/assets";
+import { errorMessage, formatNumber } from "@/lib/format";
+import { useGameData, useSkinNames } from "@/lib/gameData";
+import { useSessionState } from "@/stores/sessionState";
+import {
+  buyAll,
+  CATALOG_TYPE,
+  lineQuantity,
+  toStoreItems,
+  type CatalogItem,
+  type Currency,
+  type Sale,
+  LOOT_CATALOG_PATH,
+  EMPORIUM_CATALOG_PATH,
+  toEmporiumItems,
+  toFeaturedItems,
+  type FeaturedPage,
+  type EmporiumCatalogItem,
+  type EmporiumGroup,
+  toLootItems,
+  type LootCatalogItem,
+  type StoreCategory,
+  type StoreItem,
+} from "@/lib/store";
+import { useNav, useNavState } from "@/stores/navigation";
+import { cartTotals, useStoreCart } from "@/stores/storeCart";
+import { CURRENCY_ICON } from "@/shell/StoreSubNav";
+import { storeTabOf, type StoreTab } from "./storeTabs";
+import { PurchaseDialog, UnlockedDialog, type TileArt } from "./PurchaseDialog";
+import { notify } from "@/stores/notifications";
+import { EssenceHelper } from "./EssencePage";
+import { localeTag, t, tk } from "@/i18n";
+import { DURATION, FadeSwitch, useTransition } from "@/components/motion";
+import { english } from "@/components/EnglishWords";
+
+
+/** The categories on a tab's left (the client's diamond list); empty for tabs without one. */
+type CategoryId = StoreCategory | "E_ALL" | "E_ADDON" | "E_LOOT" | "E_SKIN" | "E_CHROMA" | "E_HELPER";
+const TAB_CATEGORIES: Record<StoreTab, { id: CategoryId; label: string }[]> = {
+  FEATURED: [],
+  CHAMPIONS: [
+    { id: "CHAMPION", label: tk("Champions") },
+    { id: "STATSTONE", label: tk("Eternals") },
+  ],
+  SKINS: [
+    { id: "CHAMPION_SKIN", label: tk("Skins") },
+    { id: "RECOLOR", label: tk("Chromas") },
+  ],
+  LOOT: [{ id: "LOOT", label: tk("Loot") }],
+  ACCESSORIES: [
+    { id: "EMOTE", label: tk("Emotes") },
+    { id: "WARD_SKIN", label: tk("Ward skins") },
+    { id: "SUMMONER_ICON", label: tk("Summoner icons") },
+  ],
+  // The client's lists, plus Hexcore's Blue Essence Helper (what to spend it on, what is coming).
+  EMPORIUM: [
+    { id: "E_ALL", label: tk("All") },
+    { id: "E_ADDON", label: tk("Accessories") },
+    { id: "E_LOOT", label: tk("Loot") },
+    { id: "E_SKIN", label: tk("Skins") },
+    { id: "E_CHROMA", label: tk("Chromas") },
+    { id: "E_HELPER", label: tk("Blue Essence Helper") },
+  ],
+};
+const EMPORIUM_GROUP: Partial<Record<CategoryId, EmporiumGroup>> = { E_ADDON: "addon", E_LOOT: "loot", E_SKIN: "skin", E_CHROMA: "chroma" };
+const CATALOG_CATEGORIES: StoreCategory[] = ["CHAMPION", "STATSTONE", "CHAMPION_SKIN", "RECOLOR", "EMOTE", "WARD_SKIN", "SUMMONER_ICON"];
+
+/** The tick boxes under the sort, per tab, as in the client. */
+type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "sale" | "be";
+const FILTER_LABEL: Record<Filter, string> = {
+  assassin: tk("Assassin"),
+  fighter: tk("Fighter"),
+  mage: tk("Mage"),
+  marksman: tk("Marksman"),
+  support: tk("Support"),
+  tank: tk("Tank"),
+  ownedChampion: tk("Owned champion"),
+  ownedSkin: tk("Owned skin"),
+  sale: tk("On sale"),
+  be: tk("Buyable with Blue Essence"),
+};
+const ROLES: Filter[] = ["assassin", "fighter", "mage", "marksman", "support", "tank"];
+const TAB_FILTERS: Record<StoreTab, Filter[]> = {
+  FEATURED: [],
+  CHAMPIONS: [...ROLES, "sale", "be"],
+  SKINS: ["ownedChampion", "sale", "be"],
+  LOOT: ["be"],
+  ACCESSORIES: ["sale", "be"],
+  EMPORIUM: ["ownedChampion", "ownedSkin"],
+};
+
+/** The client's sort list: each order both ways. */
+type Sort = "new" | "old" | "rpHigh" | "rpLow" | "beHigh" | "beLow" | "az" | "za";
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "new", label: tk("Release date ↓") },
+  { value: "old", label: tk("Release date ↑") },
+  { value: "rpHigh", label: tk("Price (RP) ↓") },
+  { value: "rpLow", label: tk("Price (RP) ↑") },
+  { value: "beHigh", label: tk("Price (Blue Essence) ↓") },
+  { value: "beLow", label: tk("Price (Blue Essence) ↑") },
+  { value: "az", label: tk("Alphabetical ↓") },
+  { value: "za", label: tk("Alphabetical ↑") },
+];
+const PAGE = 48;
+/** The client opens the Emporium on its most expensive items. */
+const DEFAULT_SORT: Partial<Record<StoreTab, Sort>> = { EMPORIUM: "beHigh" };
+
+const currencyName = (c: Currency) => (c === "IP" ? t("Blue Essence") : c === "ME" ? t("Mythic Essence") : "RP");
+
+/**
+ * Sale discount in percent, from the regular and sale price (the sales list's
+ * own "discount" field was 0 for every item on patch 16.23).
+ */
+function discount(item: StoreItem): number {
+  for (const c of ["RP", "IP"] as const) {
+    const was = item.regular?.[c];
+    const now = item.prices[c];
+    if (was && now && now < was) return Math.round((1 - now / was) * 100);
+  }
+  return 0;
+}
+
+/** "6 h." / "3 d." until a date, like the client's tiles; nothing once it is past. */
+function timeLeft(iso: string | undefined): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso) - Date.now();
+  if (!(ms > 0)) return null;
+  const h = Math.ceil(ms / 3_600_000);
+  return h < 48 ? t("{n} h.", { n: h }) : t("{n} d.", { n: Math.floor(h / 24) });
+}
+
+function TilePrice({ item, currency }: { item: StoreItem; currency: Currency }) {
+  const now = item.prices[currency];
+  if (!now) return null;
+  const was = item.regular?.[currency];
+  return (
+    <span className="flex items-center gap-[4px] whitespace-nowrap">
+      <img src={CURRENCY_ICON[currency]} alt="" className="h-[12px] w-[12px]" draggable={false} />
+      {formatNumber(now)}
+      {was && was !== now && <span className="text-[11px] font-normal italic text-grey-2 line-through">{formatNumber(was)}</span>}
+    </span>
+  );
+}
+
+/** A store tile like the client's: the picture fills it, name and price at the bottom, sale and time left on top. */
+function StoreTile({
+  item,
+  name,
+  index,
+  art,
+  onOpen,
+  onPreview,
+  onMulti,
+}: {
+  item: StoreItem;
+  name: string;
+  index: number;
+  art: TileArt;
+  onOpen: () => void;
+  onPreview: (() => void) | null;
+  /** Ctrl/Shift + click: add to or take out of the cart instead of opening the item. */
+  onMulti: (e: MouseEvent | KeyboardEvent, viaCartButton?: boolean) => void;
+}) {
+  const line = useStoreCart((s) => s.lines.get(item.key));
+  const busy = useStoreCart((s) => !!s.buying);
+  const inCart = !!line;
+  const count = line ? lineQuantity(line) : 0;
+  const img = art.src;
+  const cover = art.cover;
+  const preview = onPreview;
+  const off = item.regular ? discount(item) : 0;
+  const left = item.regular || item.category === "EMPORIUM" ? timeLeft(item.saleEnds) : null;
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, delay: Math.min(index % PAGE, 16) * 0.018, ease: [0.22, 1, 0.36, 1] }}
+      // Opens the purchase window, as in the client; owned items only show their art.
+      aria-disabled={item.owned}
+      onMouseDown={noShiftTextSelect}
+      onClick={(e) => {
+        if (item.owned) return onPreview?.();
+        if (busy) return;
+        if (isMultiClick(e)) return onMulti(e);
+        onOpen();
+      }}
+      className={`group relative block aspect-square w-full overflow-hidden border bg-[#010a13] text-left transition-[border-color,box-shadow] duration-200 ${
+        inCart ? "border-gold-1 shadow-[inset_0_0_0_1px_#f0e6d2]" : "border-[#3c3c41] hover:border-gold-4"
+      } ${item.owned ? "cursor-default" : ""}`}
+    >
+      {!cover && <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(10,200,185,0.14),transparent_62%)]" />}
+      <GameImage
+        src={img}
+        alt={name}
+        className={`absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04] ${cover ? "object-cover" : "object-contain p-[14%] pb-[26%]"} ${
+          item.owned ? "opacity-45 saturate-[0.5]" : ""
+        }`}
+      />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#010a13] via-[#010a13]/75 to-transparent" />
+      {off > 0 && (
+        <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">-{off}%</span>
+      )}
+      <span className="absolute right-[7px] top-[7px] flex items-center gap-[5px]">
+        {left && !inCart && (
+          <span className="flex items-center gap-[4px] rounded-full bg-[#010a13]/85 px-[7px] py-[1px] text-[11px] font-bold text-[#f0e6d2]">
+            <Clock size={11} /> {left}
+          </span>
+        )}
+        {inCart && (
+          <motion.span
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-gold-1 px-[5px] text-[11px] font-bold text-[#010a13]"
+          >
+            {count > 1 ? `×${count}` : <Check size={12} strokeWidth={3} />}
+          </motion.span>
+        )}
+      </span>
+      {!item.owned && !busy && (
+        <span
+          role="button"
+          tabIndex={0}
+          title={inCart ? t("Remove from cart") : t("Add to cart")}
+          aria-label={inCart ? t("Remove from cart") : t("Add to cart")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMulti(e, true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            e.stopPropagation();
+            onMulti(e, true);
+          }}
+          className={`absolute ${left || inCart ? "top-[32px]" : "top-[7px]"} ${preview ? "right-[36px]" : "right-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-[#010a13]/85 text-gold-1 opacity-0 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100`}
+        >
+          <ShoppingCart size={12} />
+        </span>
+      )}
+      {preview && (
+        <span
+          role="button"
+          tabIndex={0}
+          title={t("Show the art")}
+          aria-label={t("Show the art")}
+          onClick={(e) => {
+            e.stopPropagation();
+            preview();
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            e.stopPropagation();
+            preview();
+          }}
+          className={`absolute right-[7px] ${left || inCart ? "top-[32px]" : "top-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-[#010a13]/85 text-gold-1 opacity-0 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100`}
+        >
+          <Eye size={12} />
+        </span>
+      )}
+      <span className="absolute inset-x-[8px] bottom-[8px] flex flex-col items-center gap-[2px] text-center">
+        <span className="line-clamp-2 text-[13px] leading-[16px] text-[#f0e6d2] [text-shadow:0_1px_2px_#000]">{name}</span>
+        {item.owned ? (
+          <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-teal-soft">{t("Owned")}</span>
+        ) : (
+          <span className="flex flex-wrap items-center justify-center gap-x-[10px] text-[13px] font-bold text-[#f0e6d2]">
+            <TilePrice item={item} currency="RP" />
+            <TilePrice item={item} currency="IP" />
+            <TilePrice item={item} currency="ME" />
+          </span>
+        )}
+      </span>
+    </motion.button>
+  );
+}
+
+interface SkinData {
+  id: number;
+  name: string;
+  tilePath?: string;
+  contentId?: string;
+  chromas?: { id: number; name: string; chromaPath?: string; contentId?: string }[];
+}
+
+function Store() {
+  const walletQ = useLcuQuery<Record<string, number>>('/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence","lol_mythic_essence"]');
+  const salesQ = useLcuQuery<Sale[]>("/lol-store/v1/catalog/sales");
+  const lootQ = useLcuQuery<LootCatalogItem[]>(LOOT_CATALOG_PATH);
+  const emporiumQ = useLcuQuery<EmporiumCatalogItem[]>(EMPORIUM_CATALOG_PATH);
+  const featuredQ = useLcuQuery<FeaturedPage>("/lol-store/v1/featured");
+  const champQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION");
+  const skinQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION_SKIN");
+  const iconQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/SUMMONER_ICON");
+  const wardQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/WARD_SKIN");
+  const emoteQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/EMOTE");
+  const stoneQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/STATSTONE");
+  const { data: skinData } = useGameData<Record<string, SkinData>>("skins.json");
+  const champions = useChampions();
+  const skinNames = useSkinNames();
+
+  // The sub-tab lives in navigation history (the sub-tab row sets it), so Back returns to it.
+  const tab = storeTabOf(useNav((s) => s.view.storeTab));
+  // A Featured banner that was opened (its items), kept in history so Back closes it.
+  const [bannerId, setBannerId] = useNavState<number | null>("storeBanner", null);
+  // Another page can open the Store with a search in it (Loot Manager → "Unlock champion").
+  const [query, setQuery] = useState(() => (useNav.getState().view.storeSearch as string | undefined) ?? "");
+  const [sortBy, setSortBy] = useSessionState<Partial<Record<StoreTab, Sort>>>("store.sort", {});
+  const [showOwned, setShowOwned] = useSessionState("store.showOwned", false);
+  const [categoryBy, setCategoryBy] = useSessionState<Partial<Record<StoreTab, CategoryId>>>("store.category", {});
+  const [filtersBy, setFiltersBy] = useSessionState<Partial<Record<StoreTab, Filter[]>>>("store.filters", {});
+  const [shown, setShown] = useState(PAGE);
+  // The purchase window's item, and the "Item unlocked!" window's after a purchase.
+  const [buying, setBuying] = useState<StoreItem | null>(null);
+  const [unlocked, setUnlocked] = useState<StoreItem | null>(null);
+  // The last ones stay drawn while their window closes.
+  const lastBuy = useRef<StoreItem | null>(null);
+  const lastUnlocked = useRef<StoreItem | null>(null);
+  if (buying) lastBuy.current = buying;
+  if (unlocked) lastUnlocked.current = unlocked;
+  const shownBuy = buying ?? lastBuy.current;
+  const shownUnlocked = unlocked ?? lastUnlocked.current;
+  const cart = useStoreCart();
+  useEffect(() => setShown(PAGE), [tab]);
+
+  const categories = TAB_CATEGORIES[tab];
+  const category = categoryBy[tab] ?? categories[0]?.id;
+  const filters = filtersBy[tab] ?? [];
+  const sort = sortBy[tab] ?? DEFAULT_SORT[tab] ?? "new";
+  const setSort = (v: Sort) => setSortBy((m) => ({ ...m, [tab]: v }));
+
+  const rowsBy: Record<string, CatalogItem[] | undefined> = {
+    CHAMPION: champQ.data,
+    CHAMPION_SKIN: skinQ.data,
+    SUMMONER_ICON: iconQ.data,
+    WARD_SKIN: wardQ.data,
+    EMOTE: emoteQ.data,
+    STATSTONE: stoneQ.data,
+  };
+
+  // Chromas can only be bought for a skin you own, like in the client.
+  const chromaParent = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const s of Object.values(skinData ?? {})) for (const c of s.chromas ?? []) m.set(c.id, s.id);
+    return m;
+  }, [skinData]);
+  const ownedSkins = useMemo(() => new Set((skinQ.data ?? []).filter((s) => s.owned).map((s) => s.itemId)), [skinQ.data]);
+  const ownedChampions = useMemo(() => new Set((champQ.data ?? []).filter((c) => c.owned).map((c) => c.itemId)), [champQ.data]);
+  // The Featured page's items; ownership from the catalog lists where the page leaves it out.
+  const featured = useMemo(() => {
+    const m = toFeaturedItems(featuredQ.data?.catalog ?? []);
+    for (const [k, i] of m)
+      if (!i.owned && ((i.category === "CHAMPION" && ownedChampions.has(i.itemId)) || ((i.category === "CHAMPION_SKIN" || i.category === "RECOLOR") && ownedSkins.has(i.itemId))))
+        m.set(k, { ...i, owned: true });
+    return m;
+  }, [featuredQ.data, ownedChampions, ownedSkins]);
+
+  const all = useMemo(() => {
+    const sales = salesQ.data ?? [];
+    const m = new Map<StoreCategory, StoreItem[]>();
+    for (const c of CATALOG_CATEGORIES) {
+      let items = toStoreItems(c, rowsBy[CATALOG_TYPE[c]] ?? [], sales);
+      if (c === "RECOLOR") items = items.filter((i) => ownedSkins.has(chromaParent.get(i.itemId) ?? -1));
+      m.set(c, items);
+    }
+    const locale = localeTag() === "tr-TR" ? "tr_TR" : "en_US";
+    m.set("LOOT", toLootItems(lootQ.data ?? [], locale));
+    // The Emporium's items, owned or not as the catalog lists of the same kind say.
+    const ownedBy = new Set(
+      [skinQ.data, iconQ.data, wardQ.data, emoteQ.data].flatMap((rows) => (rows ?? []).filter((r) => r.owned).map((r) => `${r.inventoryType}:${r.itemId}`)),
+    );
+    m.set(
+      "EMPORIUM",
+      toEmporiumItems(emporiumQ.data ?? [], locale).map((i) => (ownedBy.has(`${i.inventoryType}:${i.itemId}`) ? { ...i, owned: true } : i)),
+    );
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salesQ.data, lootQ.data, emporiumQ.data, champQ.data, skinQ.data, iconQ.data, wardQ.data, emoteQ.data, stoneQ.data, ownedSkins, chromaParent]);
+
+  // An item another page asked to open (e.g. a skin on the LoL home page): its purchase window, once it is loaded.
+  const wanted = useNav((s) => s.view.storeItem) as string | undefined;
+  useEffect(() => {
+    if (!wanted) return;
+    const item = [...all.values()].flat().find((i) => i.key === wanted);
+    if (!item) return;
+    setBuying(item);
+    useNav.getState().setView("storeItem", null, false);
+  }, [wanted, all]);
+
+  // Pictures from the client's own catalog lists, by item (emotes, wards, chromas have none in the store catalog).
+  const catalogImage = useMemo(() => {
+    const m = new Map<string, string>();
+    // Chromas: the champion wearing it (the client's chroma tiles), not the catalog's cropped splash.
+    for (const sk of Object.values(skinData ?? {})) for (const c of sk.chromas ?? []) if (c.chromaPath) m.set(`CHAMPION_SKIN:${c.id}`, c.chromaPath);
+    for (const rows of [iconQ.data, wardQ.data, emoteQ.data, skinQ.data]) for (const r of rows ?? []) {
+      const path = r.tilePath || r.imagePath;
+      if (path && !m.has(`${r.inventoryType}:${r.itemId}`)) m.set(`${r.inventoryType}:${r.itemId}`, path);
+    }
+    return m;
+  }, [iconQ.data, wardQ.data, emoteQ.data, skinQ.data, skinData]);
+
+  const nameOf = (i: StoreItem) =>
+    i.category === "CHAMPION"
+      ? (champions?.get(i.itemId)?.name ?? i.name)
+      : i.category === "CHAMPION_SKIN" || i.category === "RECOLOR" || i.emporium === "skin" || i.emporium === "chroma"
+        ? (skinNames?.get(i.itemId) ?? i.name)
+        : i.name;
+
+  // "Volibear - Başlangıç Serisi" → Volibear's id, for Eternals' pictures and roles.
+  const championByName = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of champQ.data ?? []) m.set(c.name.toLocaleLowerCase(localeTag()), c.itemId);
+    return m;
+  }, [champQ.data]);
+  const eternalChampion = (i: StoreItem) =>
+    i.category === "STATSTONE" ? championByName.get(i.name.split(" - ")[0]!.trim().toLocaleLowerCase(localeTag())) : undefined;
+  /** The champion an item belongs to (champions, their skins and chromas, Eternals). */
+  const championOf = (i: StoreItem): number | undefined =>
+    i.category === "CHAMPION"
+      ? i.itemId
+      : i.category === "CHAMPION_SKIN" || i.emporium === "skin"
+        ? Math.floor(i.itemId / 1000)
+        : i.category === "RECOLOR" || i.emporium === "chroma"
+          ? Math.floor((chromaParent.get(i.itemId) ?? 0) / 1000) || undefined
+          : eternalChampion(i);
+
+  /** The picture a tile and the purchase windows show. */
+  const artOf = (i: StoreItem): TileArt => {
+    const skinId = i.category === "CHAMPION" ? i.itemId * 1000 : i.category === "CHAMPION_SKIN" ? i.itemId : i.skinId;
+    // Champions and skins use the centred splash art: the catalog's tiles are crops
+    // in which the champion is often off to the side or cut off.
+    if (skinId !== undefined) return { src: skinSplashUrl(skinId), cover: true };
+    // Loot and Emporium pictures come as full https addresses (CloudFront); emotes,
+    // wards, icons and chromas from the client's catalog lists; Eternals show their champion.
+    const own = catalogImage.get(`${i.inventoryType}:${i.itemId}`);
+    const src =
+      (i.image?.startsWith("https://") ? i.image : null) ??
+      (own ? lcuAssetUrl(own) : null) ??
+      lcuAssetUrl(i.image) ??
+      (i.inventoryType === "SUMMONER_ICON" ? profileIconUrl(i.itemId) : null) ??
+      (eternalChampion(i) ? championIconUrl(eternalChampion(i)!) : null);
+    // Bundle pictures are full artwork, like splash art.
+    return { src, cover: i.subInventoryType === "finisher" || i.category === "BUNDLE" };
+  };
+  /** Champions, skins and chromas (on their skin) open in Champion Info; closing it comes back here. */
+  const previewOf = (i: StoreItem): (() => void) | null => {
+    if (i.category === "CHAMPION") return () => openChampion(i.itemId);
+    if (i.category === "CHAMPION_SKIN" || i.emporium === "skin") return () => openSkin(i.itemId);
+    const parent = i.category === "RECOLOR" ? (i.skinId ?? chromaParent.get(i.itemId)) : i.emporium === "chroma" ? chromaParent.get(i.itemId) : undefined;
+    return parent ? () => openSkin(parent) : null;
+  };
+
+  const list = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase(localeTag());
+    const roles = filters.filter((f) => ROLES.includes(f));
+    const base =
+      tab === "FEATURED"
+        ? CATALOG_CATEGORIES.flatMap((c) => (all.get(c) ?? []).filter((i) => i.regular))
+        : tab === "EMPORIUM"
+          ? (all.get("EMPORIUM") ?? []).filter((i) => !EMPORIUM_GROUP[category!] || i.emporium === EMPORIUM_GROUP[category!])
+          : category
+            ? (all.get(category as StoreCategory) ?? [])
+            : [];
+    /** The skin a chroma belongs to (or the skin itself), for "Owned skin". */
+    const skinOf = (i: StoreItem) =>
+      i.category === "RECOLOR" || i.emporium === "chroma" ? chromaParent.get(i.itemId) : i.category === "CHAMPION_SKIN" || i.emporium === "skin" ? i.itemId : undefined;
+    // Items without the sorted currency go last, whichever way.
+    const price = (i: StoreItem, c: Currency, high: boolean) => i.prices[c] ?? (high ? -1 : Number.MAX_SAFE_INTEGER);
+    return base
+      .filter((i) => showOwned || !i.owned)
+      .filter((i) => !q || nameOf(i).toLocaleLowerCase(localeTag()).includes(q))
+      .filter((i) => !filters.includes("sale") || !!i.regular)
+      .filter((i) => !filters.includes("be") || !!i.prices.IP)
+      .filter((i) => !filters.includes("ownedChampion") || ownedChampions.has(championOf(i) ?? -1))
+      .filter((i) => !filters.includes("ownedSkin") || ownedSkins.has(skinOf(i) ?? -1))
+      .filter((i) => {
+        if (!roles.length) return true;
+        const have = champions?.get(championOf(i) ?? -1)?.roles.map((r) => r.toLowerCase()) ?? [];
+        return roles.some((r) => have.includes(r));
+      })
+      .sort((a, b) => {
+        if (tab === "FEATURED" && sort === "new") return discount(b) - discount(a) || b.releaseDate - a.releaseDate;
+        switch (sort) {
+          case "old":
+            return a.releaseDate - b.releaseDate;
+          case "rpHigh":
+            return price(b, "RP", true) - price(a, "RP", true);
+          case "rpLow":
+            return price(a, "RP", false) - price(b, "RP", false);
+          case "beHigh":
+            return price(b, "IP", true) - price(a, "IP", true);
+          case "beLow":
+            return price(a, "IP", false) - price(b, "IP", false);
+          case "az":
+            return nameOf(a).localeCompare(nameOf(b), localeTag());
+          case "za":
+            return nameOf(b).localeCompare(nameOf(a), localeTag());
+          default:
+            return b.releaseDate - a.releaseDate;
+        }
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, tab, category, query, sort, showOwned, filters, champions, skinNames, ownedChampions, ownedSkins, chromaParent]);
+
+  const wallet: Record<Currency, number> = { IP: walletQ.data?.lol_blue_essence ?? 0, RP: walletQ.data?.RP ?? 0, ME: walletQ.data?.lol_mythic_essence ?? 0 };
+  const lines = [...cart.lines.values()];
+
+  // Ctrl/Shift multi-select over the grid's buyable tiles, in the order shown.
+  const pickOrder = useMemo(() => list.slice(0, shown).filter((i) => !i.owned), [list, shown]);
+  const byKey = useMemo(() => new Map([...featured.values(), ...list].map((i) => [i.key, i])), [featured, list]);
+  const multi = useRangeSelect<string>(
+    pickOrder.map((i) => i.key),
+    (key) => cart.lines.has(key),
+    (keys, on) =>
+      useStoreCart.getState().setMany(
+        keys.flatMap((k) => {
+          const i = byKey.get(k);
+          return i ? [{ item: i, label: nameOf(i) }] : [];
+        }),
+        on,
+      ),
+  );
+  /** A tile's Ctrl/Shift click, or its cart button (which also adds one more of a stackable item). */
+  const multiClick = (i: StoreItem) => (e: MouseEvent | KeyboardEvent, viaCartButton?: boolean) => {
+    if (viaCartButton && !e.shiftKey) {
+      multi.setAnchor(i.key);
+      useStoreCart.getState().toggle(i, nameOf(i));
+    } else multi.click(e, i.key);
+  };
+  const { total, units } = cartTotals(lines);
+
+  const refetchAll = () =>
+    Promise.all([walletQ.refetch(), champQ.refetch(), skinQ.refetch(), iconQ.refetch(), wardQ.refetch(), emoteQ.refetch(), stoneQ.refetch(), emporiumQ.refetch(), featuredQ.refetch()]);
+
+  async function buy() {
+    cart.setConfirm(false);
+    const ok: string[] = [];
+    const failed: string[] = [];
+    let lastError = "";
+    cart.setBuying({ done: 0, total: units });
+    await buyAll(lines, (l, err) => {
+      const label = lines.find((x) => x.item.key === l.item.key)?.label ?? l.item.name;
+      if (err) {
+        failed.push(label);
+        lastError = errorMessage(err);
+      } else ok.push(label);
+      const b = useStoreCart.getState().buying;
+      if (b) cart.setBuying({ ...b, done: b.done + 1 });
+    });
+    cart.setBuying(null);
+    cart.clear();
+    await refetchAll();
+    if (ok.length) notify.success(t("Bought {n} items", { n: ok.length }), ok.join(", "));
+    if (failed.length) notify.error(t("Could not buy {n} items", { n: failed.length }), `${failed.join(", ")}: ${lastError}`);
+  }
+
+  const error = walletQ.error ?? champQ.error ?? skinQ.error;
+  if (error) return <InlineError message={error} />;
+  const loading = !walletQ.data || !champQ.data || !skinQ.data || !iconQ.data || !wardQ.data || !emoteQ.data || !stoneQ.data;
+  const sideless = tab === "FEATURED";
+
+  const grid = loading ? (
+    <div className="flex h-60 items-center justify-center">
+      <Spinner size={26} />
+    </div>
+  ) : list.length === 0 ? (
+    <div className="flex h-40 items-center justify-center text-[13px] text-grey-faint">{t("Nothing to show.")}</div>
+  ) : (
+    <>
+      <div className={`grid gap-[10px] ${sideless ? "grid-cols-5" : "grid-cols-4"}`}>
+        {list.slice(0, shown).map((i, n) => (
+          <StoreTile key={i.key} item={i} name={nameOf(i)} index={n} art={artOf(i)} onOpen={() => setBuying(i)} onPreview={previewOf(i)} onMulti={multiClick(i)} />
+        ))}
+      </div>
+      {list.length > shown && (
+        <div className="flex justify-center pt-[16px]">
+          <button className="lol-btn-ghost lol-btn-sm" onClick={() => setShown((n) => n + PAGE)}>
+            {t("Show more ({n} left)", { n: list.length - shown })}
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    // The client's store starts 40px in, in line with its sub-tabs.
+    <div className="pl-[24px]">
+      <FadeSwitch id={tab}>
+        {sideless ? (
+          <Featured
+            page={featuredQ.data}
+            items={featured}
+            bannerId={bannerId}
+            onBanner={setBannerId}
+            onSale={list}
+            tile={(i, n) => <StoreTile key={i.key} item={i} name={nameOf(i)} index={n} art={artOf(i)} onOpen={() => setBuying(i)} onPreview={previewOf(i)} onMulti={multiClick(i)} />}
+            more={grid}
+          />
+        ) : (
+          <div className="grid grid-cols-[176px_minmax(0,1fr)] items-start gap-[22px]">
+            {/* The filter column, as in the client: categories, search, owned, sort, tick boxes. */}
+            <aside className="sticky top-0 flex flex-col">
+              {categories.length > 1 && (
+                <>
+                  <div className="flex flex-col">
+                    {categories.map((c) => {
+                      const active = c.id === category;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setCategoryBy((m) => ({ ...m, [tab]: c.id }));
+                            setShown(PAGE);
+                          }}
+                          className={`flex min-h-[26px] items-center gap-[10px] py-[3px] pl-[6px] text-left font-display text-[12px] font-bold uppercase tracking-[0.07em] transition-colors duration-150 ${
+                            active ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"
+                          }`}
+                        >
+                          <span className={`h-[7px] w-[7px] shrink-0 rotate-45 border transition-colors duration-200 ${active ? "border-gold-2 bg-gold-2" : "border-gold-4"}`} />
+                          {english(t(c.label))}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="my-[12px] border-t border-hex-line" />
+                </>
+              )}
+              <label className="flex h-[30px] items-center gap-[6px] border border-[#3c3c41] bg-[#010a13] px-[8px] focus-within:border-gold-4">
+                <Search size={12} className="shrink-0 text-grey-1" />
+                <input
+                  className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-grey-2"
+                  placeholder={t("Search")}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setShown(PAGE);
+                  }}
+                />
+              </label>
+              <label className="mt-[8px] flex items-center gap-[8px] text-[12px] text-[#a09b8c]">
+                <input type="checkbox" checked={showOwned} onChange={(e) => setShowOwned(e.target.checked)} />
+                {t("Show owned")}
+              </label>
+              <div className="my-[12px] border-t border-hex-line" />
+              <Select size="sm" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((o) => ({ value: o.value, label: t(o.label) }))} aria-label={t("Sort")} />
+              {TAB_FILTERS[tab].length > 0 && (
+                <div className="mt-[8px] flex flex-col">
+                  {TAB_FILTERS[tab].map((f) => (
+                    <label key={f} className="flex h-[30px] items-center gap-[8px] border-b border-hex-line/60 text-[12px] text-[#a09b8c] last:border-b-0 hover:text-gold-1">
+                      <input
+                        type="checkbox"
+                        checked={filters.includes(f)}
+                        onChange={(e) => {
+                          setFiltersBy((m) => ({ ...m, [tab]: e.target.checked ? [...filters, f] : filters.filter((x) => x !== f) }));
+                          setShown(PAGE);
+                        }}
+                      />
+                      {t(FILTER_LABEL[f])}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <p className="mt-[12px] text-[11px] leading-[15px] text-grey-2">{t("Ctrl + click adds an item to the cart, Shift + click everything between two items.")}</p>
+              {category === "RECOLOR" && <p className="mt-[12px] text-[11px] text-grey-2">{t("Chromas are listed for skins you own, as in the client.")}</p>}
+              {category === "LOOT" && <p className="mt-[12px] text-[11px] text-grey-2">{t("Loot is bought one item at a time, the same way the client buys it; each item is checked with the client right before buying.")}</p>}
+            </aside>
+            <FadeSwitch id={`${category}`} className="min-w-0">
+              {category === "E_HELPER" ? <EssenceHelper /> : grid}
+            </FadeSwitch>
+          </div>
+        )}
+      </FadeSwitch>
+
+      <PurchaseDialog
+        item={buying}
+        name={shownBuy ? nameOf(shownBuy) : ""}
+        art={shownBuy ? artOf(shownBuy) : { src: null, cover: false }}
+        wallet={wallet}
+        onClose={() => setBuying(null)}
+        onPreview={buying && previewOf(buying) ? () => {
+          const go = previewOf(buying)!;
+          setBuying(null);
+          go();
+        } : undefined}
+        onBought={(i) => {
+          setBuying(null);
+          setUnlocked(i);
+          void refetchAll();
+        }}
+      />
+      <UnlockedDialog
+        item={unlocked}
+        name={shownUnlocked ? nameOf(shownUnlocked) : ""}
+        art={shownUnlocked ? artOf(shownUnlocked) : { src: null, cover: false }}
+        onClose={() => setUnlocked(null)}
+      />
+      <ConfirmDialog open={cart.confirm} title={t("Buy {n} items?", { n: units })} confirmLabel={t("Buy")} onCancel={() => cart.setConfirm(false)} onConfirm={() => void buy()}>
+        <div className="flex flex-col gap-2 text-left">
+          <p>{lines.map((l) => `${l.label}${lineQuantity(l) > 1 ? ` ×${lineQuantity(l)}` : ""} (${formatNumber(l.price * lineQuantity(l))} ${currencyName(l.currency)})`).join(", ")}</p>
+          <p>
+            {(["IP", "RP", "ME"] as const)
+              .filter((c) => total[c] > 0)
+              .map((c) => t("{cost} {currency} (left after: {left}). ", { cost: formatNumber(total[c]), currency: currencyName(c), left: formatNumber(wallet[c] - total[c]) }))
+              .join("")}
+            {t("Store purchases can't be undone; Riot refunds only through its own refund system.")}
+          </p>
+        </div>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+export default function StorePage() {
+  return (
+    <>
+      <PageHeader title={t("Store")} />
+      <RequiresClient>
+        <Store />
+      </RequiresClient>
+    </>
+  );
+}
+
+/** Featured sections shown under the banner, in this order, with the client's headings. */
+const FEATURED_SECTIONS: { id: string; label: string }[] = [
+  { id: "topseller", label: tk("Top sellers") },
+  { id: "popular", label: tk("Most popular") },
+];
+
+/**
+ * The Featured tab, laid out like the client's: the banner carousel with the
+ * newest items beside it, then the client's sections, then everything on sale.
+ * A banner opens the items it advertises.
+ */
+function Featured({
+  page,
+  items,
+  bannerId,
+  onBanner,
+  onSale,
+  tile,
+  more,
+}: {
+  page: FeaturedPage | undefined;
+  items: Map<string, StoreItem>;
+  bannerId: number | null;
+  onBanner: (id: number | null) => void;
+  onSale: StoreItem[];
+  tile: (i: StoreItem, index: number) => React.ReactNode;
+  more: React.ReactNode;
+}) {
+  const pick = (refs: { inventoryType: string; itemId: number }[] | undefined) =>
+    (refs ?? []).map((r) => items.get(`${r.inventoryType}:${r.itemId}`)).filter((i): i is StoreItem => !!i);
+  const banners = (page?.carousel?.banners ?? []).filter((b) => b.imgUrl);
+  const section = (id: string) => pick(page?.featuredSections?.find((s) => s.sectionId === id)?.callouts);
+  const banner = bannerId !== null ? banners.find((b) => b.id === bannerId) : undefined;
+
+  if (banner) {
+    const list = pick(banner.items);
+    return (
+      <div className="flex flex-col gap-[14px]">
+        <button type="button" onClick={() => onBanner(null)} className="flex w-fit items-center gap-[6px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-[#cdbe91] transition-colors hover:text-gold-1">
+          <ChevronLeft size={14} /> {t("Featured")}
+        </button>
+        <img src={banner.imgUrl.startsWith("//") ? `https:${banner.imgUrl}` : banner.imgUrl} alt="" className="h-[180px] w-full border border-[#3c3c41] object-cover" draggable={false} />
+        {list.length ? <div className="grid grid-cols-5 gap-[10px]">{list.map((i, n) => tile(i, n))}</div> : <p className="text-[13px] text-grey-faint">{t("Nothing to show.")}</p>}
+      </div>
+    );
+  }
+
+  const side = [...section("whatsnew"), ...section("featured")].slice(0, 4);
+  return (
+    <div className="flex flex-col gap-[22px]">
+      {(banners.length > 0 || side.length > 0) && (
+        <div className="grid grid-cols-5 gap-[10px]">
+          <div className="col-span-3 row-span-2">
+            <Carousel banners={banners} onOpen={(b) => (b.items?.length ? onBanner(b.id) : undefined)} />
+          </div>
+          {side.map((i, n) => tile(i, n))}
+        </div>
+      )}
+      {FEATURED_SECTIONS.map((s) => {
+        const list = section(s.id).slice(0, 10);
+        if (!list.length) return null;
+        return (
+          <section key={s.id} className="flex flex-col gap-[10px]">
+            <h2 className="font-display text-[14px] font-bold uppercase tracking-[0.08em] text-gold-1">{t(s.label)}</h2>
+            <div className="grid grid-cols-5 gap-[10px]">{list.map((i, n) => tile(i, n))}</div>
+          </section>
+        );
+      })}
+      {onSale.length > 0 && (
+        <section className="flex flex-col gap-[10px]">
+          <h2 className="font-display text-[14px] font-bold uppercase tracking-[0.08em] text-gold-1">{t("On sale")}</h2>
+          {more}
+        </section>
+      )}
+    </div>
+  );
+}
+
+type Banner = NonNullable<NonNullable<FeaturedPage["carousel"]>["banners"]>[number];
+
+/** The client's banner carousel: turns every 8 seconds (not while the pointer is on it), numbered pages bottom right. */
+function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) => void }) {
+  const [index, setIndex] = useState(0);
+  const [hover, setHover] = useState(false);
+  const fade = useTransition(DURATION.size);
+  useEffect(() => {
+    if (hover || banners.length < 2) return;
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % banners.length), 8000);
+    return () => window.clearInterval(id);
+  }, [hover, banners.length]);
+  const b = banners[index % Math.max(1, banners.length)];
+  return (
+    <div
+      className="group relative h-full w-full overflow-hidden border border-[#3c3c41] bg-[#010a13]"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      <AnimatePresence initial={false}>
+        {b && (
+          <motion.button
+            key={b.id}
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+            onClick={() => onOpen(b)}
+            className={`absolute inset-0 ${b.items?.length ? "cursor-pointer" : "cursor-default"}`}
+          >
+            <img
+              src={b.imgUrl.startsWith("//") ? `https:${b.imgUrl}` : b.imgUrl}
+              alt=""
+              draggable={false}
+              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+            />
+          </motion.button>
+        )}
+      </AnimatePresence>
+      {banners.length > 1 && (
+        <div className="absolute bottom-[12px] right-[12px] flex gap-[6px]">
+          {banners.map((x, n) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={() => setIndex(n)}
+              aria-label={String(n + 1)}
+              className={`flex h-[22px] w-[22px] items-center justify-center border text-[11px] font-bold transition-colors duration-200 ${
+                n === index ? "border-gold-1 bg-[#010a13]/80 text-gold-1" : "border-[#3c3c41] bg-[#010a13]/70 text-grey-1 hover:border-gold-4"
+              }`}
+            >
+              {n + 1}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

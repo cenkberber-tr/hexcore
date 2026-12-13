@@ -1,0 +1,220 @@
+// The client's right-click menu on a friend, in its order: Invite to Game,
+// Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report.
+// Items that can't be used now stay in the list, dimmed, as in the client.
+// Gift and Report need the client's own store and report screens: dimmed.
+//
+// Motion: the menu scales in from the cursor and keeps inside the window.
+
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { Ban, CircleAlert, Eye, Gift, MessageSquare, StickyNote, UserRound, UsersRound } from "lucide-react";
+import { Checkbox, ConfirmDialog } from "@/components/ui";
+import { DURATION, useTransition } from "@/components/motion";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { errorMessage } from "@/lib/format";
+import { lcu } from "@/lib/lcu";
+import type { Friend } from "@/lib/types";
+import { openChatWith } from "@/stores/chat";
+import { useNav } from "@/stores/navigation";
+import { notify } from "@/stores/notifications";
+import { t } from "@/i18n";
+
+const friendPath = (f: Friend) => `/lol-chat/v1/friends/${encodeURIComponent(f.id)}`;
+const riotId = (f: Friend) => `${f.gameName}#${f.gameTag}`;
+const inLeague = (f: Friend) => f.availability !== "offline" && f.availability !== "mobile" && f.productName === "League of Legends";
+
+function Item({ icon, label, danger, disabled, onClick }: { icon: ReactNode; label: string; danger?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-[36px] w-full items-center gap-[12px] px-[14px] text-left text-[13px] transition-colors duration-100 enabled:hover:bg-[#1e2328] disabled:cursor-default disabled:opacity-40 ${
+        danger ? "text-[#e84057]" : "text-[#f0e6d2]"
+      }`}
+    >
+      <span className={`flex w-[18px] shrink-0 justify-center ${danger ? "text-[#e84057]" : "text-[#cdbe91]"}`}>{icon}</span>
+      {label}
+    </button>
+  );
+}
+
+export interface MenuAt {
+  friend: Friend;
+  x: number;
+  y: number;
+}
+
+export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: 0, top: 0 });
+  const [noteFor, setNoteFor] = useState<Friend | null>(null);
+  const [note, setNote] = useState("");
+  const [removeFor, setRemoveFor] = useState<Friend | null>(null);
+  const [block, setBlock] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { data: lobby } = useLcuQuery<unknown>("/lol-lobby/v2/lobby", { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
+  const pop = useTransition(DURATION.micro);
+
+  // Keep the menu inside the window: it opens up or left of the cursor near an edge.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!at || !el) return;
+    const EDGE = 6;
+    setPos({
+      left: Math.max(EDGE, Math.min(at.x, window.innerWidth - el.offsetWidth - EDGE)),
+      top: Math.max(EDGE, Math.min(at.y, window.innerHeight - el.offsetHeight - EDGE)),
+    });
+  }, [at]);
+
+  useLayoutEffect(() => {
+    if (!at) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [at, onClose]);
+
+  const f = at?.friend;
+  const run = (fn: () => void) => () => {
+    onClose();
+    fn();
+  };
+
+  async function act(fn: () => Promise<unknown>, ok: string, fail: string, name: string) {
+    setBusy(true);
+    try {
+      await fn();
+      notify.success(ok, name);
+      return true;
+    } catch (e) {
+      notify.error(fail, errorMessage(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const playing = f?.lol?.gameStatus === "inGame";
+  const canInvite = !!f && !!lobby && inLeague(f) && !f.lol?.gameStatus?.match(/inGame|championSelect|inQueue/);
+
+  return (
+    <>
+      {createPortal(
+        <AnimatePresence>
+          {at && f && (
+            <motion.div
+              ref={ref}
+              key={f.id + at.x + at.y}
+              role="menu"
+              style={{ left: pos.left, top: pos.top }}
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98, transition: { duration: DURATION.micro * 0.7 } }}
+              transition={pop}
+              onContextMenu={(e) => e.preventDefault()}
+              className="fixed z-[150] w-[236px] origin-top-left border border-[#785a28] bg-[#010a13] py-[2px] shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
+            >
+              <Item
+                icon={<UsersRound size={16} />}
+                label={t("Invite to Game")}
+                disabled={!canInvite}
+                onClick={run(() => void act(() => lcu.post("/lol-lobby/v2/lobby/invitations", [{ toSummonerId: f.summonerId }]), t("Invite sent"), t("Invite failed"), riotId(f)))}
+              />
+              <Item icon={<MessageSquare size={16} />} label={t("Send Message")} onClick={run(() => void openChatWith(f.id))} />
+              <Item
+                icon={<Eye size={16} />}
+                label={t("Spectate")}
+                disabled={!playing}
+                onClick={run(
+                  () =>
+                    void lcu
+                      .post("/lol-spectator/v1/spectate/launch", { allowObserveMode: "ALL", dropInSpectateGameId: f.gameName, gameQueueType: "", puuid: f.puuid })
+                      .catch((e) => notify.error(t("Couldn't start spectating"), errorMessage(e))),
+                )}
+              />
+              <Item
+                icon={<UserRound size={16} />}
+                label={t("View Profile")}
+                onClick={run(() => {
+                  // The player's profile Overview, as the client opens it.
+                  const nav = useNav.getState();
+                  if (nav.page !== "profile") nav.go("profile");
+                  useNav.getState().setView("player", { puuid: f.puuid, riotId: riotId(f) });
+                })}
+              />
+              <Item icon={<Gift size={16} />} label={t("Gift")} disabled onClick={onClose} />
+              <Item
+                icon={<StickyNote size={16} />}
+                label={f.note ? t("Edit Note") : t("Add Note")}
+                onClick={run(() => {
+                  setNote(f.note ?? "");
+                  setNoteFor(f);
+                })}
+              />
+              <Item
+                icon={<Ban size={16} />}
+                label={t("Remove/Block Friend")}
+                danger
+                onClick={run(() => {
+                  setBlock(false);
+                  setRemoveFor(f);
+                })}
+              />
+              <Item icon={<CircleAlert size={16} />} label={t("Report")} danger disabled onClick={onClose} />
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+      <ConfirmDialog
+        open={noteFor !== null}
+        title={noteFor ? t("Note for {name}", { name: riotId(noteFor) }) : ""}
+        confirmLabel={t("Save")}
+        busy={busy}
+        onCancel={() => setNoteFor(null)}
+        onConfirm={() => {
+          if (!noteFor) return;
+          const text = note.trim();
+          void act(() => lcu.put(friendPath(noteFor), { note: text }), text ? t("Note saved") : t("Note removed"), t("Could not save the note"), riotId(noteFor)).then(
+            (ok) => ok && setNoteFor(null),
+          );
+        }}
+      >
+        <input className="lol-input" maxLength={200} value={note} autoFocus onChange={(e) => setNote(e.target.value)} placeholder={t("Note")} />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={removeFor !== null}
+        title={removeFor ? t("Remove {name}?", { name: riotId(removeFor) }) : ""}
+        confirmLabel={block ? t("Remove and block") : t("Remove")}
+        danger
+        busy={busy}
+        onCancel={() => setRemoveFor(null)}
+        onConfirm={() => {
+          const r = removeFor;
+          if (!r) return;
+          void act(
+            async () => {
+              await lcu.del(friendPath(r));
+              if (block) await lcu.post("/lol-chat/v1/blocked-players", { puuid: r.puuid, summonerId: r.summonerId, gameName: r.gameName, gameTag: r.gameTag });
+            },
+            block ? t("Removed and blocked") : t("Friend removed"),
+            t("Could not remove friend"),
+            riotId(r),
+          ).then((ok) => ok && setRemoveFor(null));
+        }}
+      >
+        <p className="mb-3 text-[13px] text-grey-1">{t("They are taken off your friend list. You can add them again later.")}</p>
+        <Checkbox checked={block} onChange={setBlock} label={t("Also block: they can't message you or invite you")} />
+      </ConfirmDialog>
+    </>
+  );
+}
