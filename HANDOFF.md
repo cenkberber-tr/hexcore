@@ -1,12 +1,80 @@
-# HANDOFF — where Hexcore stands (2026-12-12)
+# HANDOFF — where Hexcore stands (2026-12-13, evening)
 
-Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). This file is
-the current state and what comes next.
+Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
+is the current state and what comes next; everything below it is the record of earlier work.
 
-## Current state
+## Start here
 
-- **0.1.0.** `git init` done, nothing committed yet. Crate `hexcore`, identifier
-  `app.hexcore.desktop`, storage names `hexcore.*`, account export format `hexcore-accounts`.
+### Git
+- Work is on branch **`lobby-leftovers`** (cut from `main` at 901657b): the "Game over" strip
+  removed, the end-of-game screen, and this file. Not merged into `main`.
+- `main` is 7 commits ahead of `origin/main`. Nothing since 0.1.0 has been pushed: the work exists
+  only on this computer until the maintainer says to push.
+- Commit, merge, push and publish only when the maintainer asks, each time. The repo is public.
+- `C:\Users\Cenk\Desktop\Hexcore-pengu` is an unused folder; leave it alone.
+
+### Done since 0.1.0 (all unreleased)
+- Play: client-style game select, party lobby and Play button; Arena teams, custom lobby,
+  Swiftplay picks, drag to invite.
+- **Hexcore runs inside the client** through Pengu Loader; this is now the main way to use it. Its
+  own window is for signing in and for when it is detached. `src-tauri/src/bridge.rs` and `pengu.rs`,
+  `src/lib/clientBridge.ts` (Hexcore's side), `src/host/clientHost.ts` (`?host=client`, the frame's
+  side), `pengu/hexcore-bridge/index.js` (the plugin). The frame copies saved state from the app, so
+  new persisted stores must use `@/stores/persist`.
+- In the client: the top bar moves the client's window; F5 / Ctrl+R reload only Hexcore's UI.
+- **End-of-game screen** (`src/features/postgame/`, `src/lib/postGame.ts`, `src/stores/postGame.ts`),
+  shown in phase `EndOfGame`: header, scoreboard, advanced details (Stats, Graphs), chat, leave,
+  Play Again. Going to another page puts it away; the Play button brings it back.
+  - Checked in the browser preview with a real ARAM: Mayhem match's data; Arena and Summoner's Rift
+    were made up from that same data. Checks: typecheck clean, 273/273 tests, i18n 2810 keys with
+    0 missing / 0 unused, `pnpm build` OK.
+  - **Not checked:** a live `/lol-end-of-game/v1/eog-stats-block` (its fields come from the client's
+    schema and scripts), × and Play Again in the client, the row menu's requests, the replay button,
+    challenge crystals, S-grade lines, the party count, and the dev sample button itself.
+  - To try it: dev app › Champion Select page › "Sample end of game" ("Örnek oyun sonu"). × and
+    Play Again only close the sample, but the row menu sends real requests.
+
+### To do, in order
+1. Maintainer tries the end-of-game screen (the sample, then after a real game); fix what they report.
+2. **Honor voting** (phase `PreEndOfGame`): inside the client Hexcore covers the client's honor screen
+   and shows nothing in its place, so the player has to hide Hexcore to vote. Build it. Needs a
+   screenshot.
+3. "Progress" tab ("İlerleme") of the end-of-game screen. Needs a screenshot.
+4. In-game screen (what Hexcore shows while a game runs).
+5. Merge `lobby-leftovers` into `main` when the maintainer asks.
+6. Still to check by hand: the Quit dialog from the tray, and the window painting only partly after
+   the administrator (UAC) prompt, if it happens again.
+7. Release **0.2.0**, with approval only: the version in three files, notes in `src/lib/changelog.ts`,
+   then in a real build check client mode and the production CSP. Compare the installer with the one
+   in `bundle/nsis` before uploading.
+8. Older open items: "Not done yet / open decisions" and the unticked boxes in the list below.
+
+### Rules the maintainer has set (besides CLAUDE.md)
+- Page reviews: make the changes and run the checks; the maintainer tests in the app and reports.
+- Never buy, gift, craft or reroll while testing; no real invites or messages to friends; don't clear
+  chats or change chat folders.
+- Never queue, and never let a test champion select become a game: leave it with
+  `POST /lol-lobby-team-builder/champ-select/v1/session/quit` (`cancel-champ-select` does not stop it).
+- The client may be opened for tests through Hexcore's Quick Sign-in; never type passwords.
+- Never print the client's auth token or the signing key; don't call Riot's servers with the user's
+  token outside the client. Administrator prompts are the maintainer's to approve.
+- No Riot or LoL logos, no WAD or game file patching, no TFT or Classic content.
+- Controls in one row share one height; keep layouts aligned.
+
+### Useful to know
+- The client's own layout, strings and art can be read from CommunityDragon:
+  `raw.communitydragon.org/latest/plugins/rcp-fe-lol-postgame/global/default/` (also
+  `rcp-fe-lol-match-history`, `-parties`, `-champ-select`). Use its wording for the Turkish copy.
+- The maintainer's client screenshots are usually 1600×900: multiply by 0.8 for our 1280×720 pixels.
+- Restarting `pnpm tauri dev` also closes a client that Hexcore started.
+- Browser preview (`pnpm dev`) has no client: the sign-in cover lies over the app and makes it `inert`.
+- With Reduce motion on, a view holding a framer `layoutId` was seen to stay mounted after its exit
+  under `AnimatePresence`; measure the rail instead (see `AdvancedDetails.tsx`).
+
+## Earlier state, in detail (written 2026-12-12 and the morning of 2026-12-13)
+
+- **0.1.0** is published. Crate `hexcore`, identifier `app.hexcore.desktop`, storage names
+  `hexcore.*`, account export format `hexcore-accounts`.
 - **Client shell** (`src/shell/`), measured from client screenshots at 1280×720:
   - `TopNav` (82px): chamfered Play button, text tabs "LoL" and Tools with a sliding underline,
     icon tabs (Missions, Profile, Collection, Loot, Store) with the client's gold column and notch,
@@ -98,12 +166,6 @@ the current state and what comes next.
    shown anywhere yet.
 6. The profile hover card could not be checked with simulated mouse moves; check it by hand.
 7. `docs/SECURITY.md` and `docs/KULLANIM.md` still describe the old layout.
-
-## What to work on next
-
-Go page by page with the maintainer's screenshots: move each page's contents to where the client
-shows the same thing (e.g. the Collection page's own tabs become Collection sub-tabs, Match History
-looks like the client's), each with the shared motion pieces.
 
 ## Maintainer's list (2026-12-12)
 
