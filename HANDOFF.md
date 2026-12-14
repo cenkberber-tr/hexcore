@@ -1,19 +1,20 @@
-# HANDOFF — where Hexcore stands (2026-12-13, evening)
+# HANDOFF — where Hexcore stands (2026-12-14)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
 is the current state and what comes next; everything below it is the record of earlier work.
 
 ## Start here
 
-### Git
-- Work is on branch **`lobby-leftovers`** (cut from `main` at 901657b): the "Game over" strip
-  removed, the end-of-game screen, and this file. Not merged into `main`.
-- `main` and `lobby-leftovers` were both pushed to `origin` on 2026-12-13. No release was made: the
-  published version is still 0.1.0.
+### Git and releases
+- All work is on **`main`**, pushed to `origin`. The `lobby-leftovers` branch was merged and is gone.
+- Published: **0.1.0** (2026-12-13), **0.1.1** and **0.1.2** (2026-12-14). Only `v0.1.0` is tagged
+  locally; `git fetch --tags` brings the other two from GitHub.
+- 0.1.1 carried new features, so by the versioning rule (CLAUDE.md) it should have been 0.2.0. It is
+  published, so leave it; the next release with features is **0.2.0**.
 - Commit, merge, push and publish only when the maintainer asks, each time. The repo is public.
 - `C:\Users\Cenk\Desktop\Hexcore-pengu` is an unused folder; leave it alone.
 
-### Done since 0.1.0 (all unreleased)
+### Done since 0.1.0
 - Play: client-style game select, party lobby and Play button; Arena teams, custom lobby,
   Swiftplay picks, drag to invite.
 - **Hexcore runs inside the client** through Pengu Loader; this is now the main way to use it. Its
@@ -22,32 +23,38 @@ is the current state and what comes next; everything below it is the record of e
   side), `pengu/hexcore-bridge/index.js` (the plugin). The frame copies saved state from the app, so
   new persisted stores must use `@/stores/persist`.
 - In the client: the top bar moves the client's window; F5 / Ctrl+R reload only Hexcore's UI.
-- **End-of-game screen** (`src/features/postgame/`, `src/lib/postGame.ts`, `src/stores/postGame.ts`),
-  shown in phase `EndOfGame`: header, scoreboard, advanced details (Stats, Graphs), chat, leave,
-  Play Again. Going to another page puts it away; the Play button brings it back.
-  - Checked in the browser preview with a real ARAM: Mayhem match's data; Arena and Summoner's Rift
-    were made up from that same data. Checks: typecheck clean, 273/273 tests, i18n 2810 keys with
-    0 missing / 0 unused, `pnpm build` OK.
-  - **Not checked:** a live `/lol-end-of-game/v1/eog-stats-block` (its fields come from the client's
-    schema and scripts), × and Play Again in the client, the row menu's requests, the replay button,
-    challenge crystals, S-grade lines, the party count, and the dev sample button itself.
-  - To try it: dev app › Champion Select page › "Sample end of game" ("Örnek oyun sonu"). × and
-    Play Again only close the sample, but the row menu sends real requests.
+- **End-of-game screen** (`src/features/postgame/`, `src/lib/postGame.ts`), phase `EndOfGame`.
+  Not checked live: `/lol-end-of-game/v1/eog-stats-block`, × and Play Again in the client, the row
+  menu's requests, replays, challenge crystals.
+- **Honor voting** (`src/features/honor/`, `src/lib/honor.ts`), phase `PreEndOfGame`, and the
+  **in-game / reconnect screens** (`src/features/ingame/`, `src/lib/inGame.ts`).
+- **Champion select**: champion, pick-order and position swaps (`champselect/swaps.ts`, `SwapUi.tsx`)
+  and the ARAM: Mayhem champion cards (`CardSelect.tsx`, CSS frame, no flip). Not tested live with
+  teammates.
+- **Collection, compared 1:1 with the client** (2026-12-13/14): Champions (summary box, eternals,
+  mastery banners), Skins, Emotes (wheel on its disc, saved wheels above it, place an emote in either
+  order, Esc cancels) and Runes (`runes/RuneInventory.tsx`: the client's card gallery with path
+  filter, count, Create New and delete mode; the editor covers the page column through
+  `components/PageCover.tsx`, with the path's construct art). Unowned emotes can't be equipped: the
+  server empties the slot (tested and put back).
+- **Fonts** (0.1.2): the client's Beaufort and Spiegel load from CommunityDragon in every build
+  (`src/clientFonts.ts`), with Montserrat / Source Sans 3 as offline fallbacks. Open decision: they
+  are Riot's licensed fonts (not bundled, fetched at run time); before 0.1.2 they were dev-only.
 
 ### To do, in order
-1. Maintainer tries the end-of-game screen (the sample, then after a real game); fix what they report.
-2. **Honor voting** (phase `PreEndOfGame`): inside the client Hexcore covers the client's honor screen
-   and shows nothing in its place, so the player has to hide Hexcore to vote. Build it. Needs a
-   screenshot.
+1. Collection tabs still to compare with the client: Spells, Items, Icons, Wards, Chromas,
+   Finishers. The Champions tab's summary box and selects changed the shared `TotalPanel` /
+   controls, which those tabs also use.
+2. The maintainer tries honor voting, the in-game screens and the end-of-game screen after real
+   games; fix what they report.
 3. "Progress" tab ("İlerleme") of the end-of-game screen. Needs a screenshot.
-4. In-game screen (what Hexcore shows while a game runs).
-5. Merge `lobby-leftovers` into `main` when the maintainer asks.
-6. Still to check by hand: the Quit dialog from the tray, and the window painting only partly after
+4. Style debt, to agree on before starting: about 1100 hard-coded colour classes (109 colours) to
+   named colours; about 1400 pixel text sizes to a small named scale; very large files
+   (`externalProfile.ts` 4000 lines, `PlayerLookupPage.tsx`, `PlayerProfileWidgets.tsx`) split when
+   those pages are worked on.
+5. Still to check by hand: the Quit dialog from the tray, and the window painting only partly after
    the administrator (UAC) prompt, if it happens again.
-7. Release **0.2.0**, with approval only: the version in three files, notes in `src/lib/changelog.ts`,
-   then in a real build check client mode and the production CSP. Compare the installer with the one
-   in `bundle/nsis` before uploading.
-8. Older open items: "Not done yet / open decisions" and the unticked boxes in the list below.
+6. Older open items: "Not done yet / open decisions" and the unticked boxes in the list below.
 
 ### Rules the maintainer has set (besides CLAUDE.md)
 - Page reviews: make the changes and run the checks; the maintainer tests in the app and reports.
@@ -73,7 +80,7 @@ is the current state and what comes next; everything below it is the record of e
 
 ## Earlier state, in detail (written 2026-12-12 and the morning of 2026-12-13)
 
-- **0.1.0** is published. Crate `hexcore`, identifier `app.hexcore.desktop`, storage names
+- **0.1.0** was published 2026-12-13. Crate `hexcore`, identifier `app.hexcore.desktop`, storage names
   `hexcore.*`, account export format `hexcore-accounts`.
 - **Client shell** (`src/shell/`), measured from client screenshots at 1280×720:
   - `TopNav` (82px): chamfered Play button, text tabs "LoL" and Tools with a sliding underline,

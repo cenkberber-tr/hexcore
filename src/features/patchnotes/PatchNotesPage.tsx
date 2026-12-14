@@ -193,6 +193,14 @@ function Reader({ list }: { list: PatchEntry[] }) {
   const [notes, setNotes] = useSessionState("patchnotes.devNotes", true);
   const [listQ, setListQ] = useState("");
   const current = list.find((p) => p.path === path) ?? list[0]!;
+  // Asked for one patch (the patch number at the bottom of the social column): pick it once.
+  const [wantPatch, setWantPatch] = useSessionState<string | null>("patchnotes.wantPatch", null);
+  useEffect(() => {
+    if (!wantPatch) return;
+    const hit = list.find((p) => p.patch === wantPatch);
+    if (hit) setPath(hit.path);
+    setWantPatch(null);
+  }, [wantPatch, list, setPath, setWantPatch]);
   // Reading the newest notes clears the menu's "New" badge.
   useEffect(() => {
     if (current === list[0] && current.patch) usePatchSeen.getState().markSeen(current.patch);

@@ -36,6 +36,7 @@ import { SOCIAL_W } from "./metrics";
 import { PartyStatusCard } from "./PartyStatusCard";
 import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
 import { useVersionNotes } from "@/stores/versionNotes";
+import { openPatchNotes } from "@/lib/links";
 
 function folderName(g: FriendGroup): string {
   if (g.name === "**Default" || g.id === 0) return t("General");
@@ -423,8 +424,18 @@ function BottomBar() {
       </BarButton>
       {/* What is left is split in two: the game patch centred in one half, Hexcore's version
           (which opens its notes) in the other. */}
-      <span className="flex h-[28px] flex-1 items-center justify-center font-display text-[11px] font-bold text-grey-2" title={shownPatch ? t("Game patch") : undefined}>
-        {shownPatch}
+      <span className="flex h-[28px] flex-1 items-center justify-center">
+        {shownPatch && (
+          <button
+            type="button"
+            onClick={() => openPatchNotes(shownPatch)}
+            title={t("Patch {patch} notes", { patch: shownPatch })}
+            aria-label={t("Patch {patch} notes", { patch: shownPatch })}
+            className="px-[4px] font-display text-[11px] font-bold text-grey-2 transition-colors duration-150 hover:text-gold-1"
+          >
+            {shownPatch}
+          </button>
+        )}
       </span>
       <span className="flex h-[28px] flex-1 items-center justify-center">
         <button

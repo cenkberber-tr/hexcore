@@ -62,6 +62,15 @@ export function openSkin(skinId: number): void {
   openChampion(Math.floor(skinId / 1000), skinId);
 }
 
+/** One patch's notes ("26.24", as the client writes it); the newest if that patch has none yet. */
+export function openPatchNotes(patch: string): void {
+  setSessionValue("patchnotes.tab", "read");
+  setSessionValue("patchnotes.path", null);
+  setSessionValue("patchnotes.query", "");
+  setSessionValue("patchnotes.wantPatch", patch);
+  useNav.getState().go("patch-notes");
+}
+
 /** The latest patch notes, filtered to one champion or item by name. */
 export function openPatchNotesFor(name: string): void {
   setSessionValue("patchnotes.tab", "read");
