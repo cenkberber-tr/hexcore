@@ -7,8 +7,8 @@
  * (src-tauri/src/bridge.rs), asks where Hexcore's UI is and lays it over the whole client in a
  * frame (`?host=client`; the UI's calls go to Hexcore through the same bridge). When Hexcore
  * quits, the client's own screens are reloaded, as they were before it came; when it starts
- * again, it is laid over them again. It also reports the game flow phase and shows Hexcore's
- * short notices.
+ * again, it is laid over them again. It also reports the game flow phase, shows Hexcore's
+ * short notices, and plays the client's button sounds for what is pressed in Hexcore.
  */
 const PORT = 47310;
 let ws = null;
@@ -158,6 +158,139 @@ const CSS = `
 .hexcore-toast.in{opacity:1;transform:translate(-50%,0)}
 `;
 
+/* ---- Sounds ---- */
+
+// Two things, both through the client's own audio (its files, channels and volumes):
+// 1. Short sounds are kept once loaded, and the ones Hexcore names are loaded ahead. The client
+//    loads and decodes a file each time it plays it (measured: 7 to 17 ms; kept ones 0 to 5 ms).
+// 2. Hexcore's UI asks for a button's sound when the button is pressed. Where both would play the
+//    same sound for one event, whoever starts first plays it and the other one is skipped.
+// Anything unexpected leaves the client's audio as it is.
+const SAME_EVENT_MS = 3000;
+const SOUND_FILE = /^\/(fe|lol-game-data)\/[\w\-./%() ]+\.ogg$/;
+/** Decoded sound kept at most (a few minutes of effects; long music is never kept). */
+const KEEP_SECONDS = 240;
+let audio = null;
+/** For the development log: whether the audio could be reached. */
+let audioState = "waiting";
+let waitingLoads = [];
+const buffers = new Map();
+let keptSeconds = 0;
+const startedByClient = new Map();
+const startedByHexcore = new Map();
+/** The client's last sound that was skipped because Hexcore already plays it. */
+let skippedClient = { url: "", at: 0 };
+
+const isDevUi = () => (frameEl()?.dataset.url ?? "").startsWith("http://localhost:");
+function soundLog(entry) {
+  if (isDevUi()) send({ type: "sound-log", ...entry });
+}
+
+function hookAudio(api) {
+  if (audio) return;
+  const channel = api.getChannel("sfx-ui");
+  const proto = channel && Object.getPrototypeOf(channel.createSound(""));
+  if (!proto || typeof proto.play !== "function" || typeof proto._loadAudioFile !== "function") return;
+  const loadFile = proto._loadAudioFile;
+  const play = proto.play;
+  proto._loadAudioFile = function (url) {
+    const kept = buffers.get(url);
+    if (kept) return kept;
+    const loading = loadFile.call(this, url);
+    buffers.set(url, loading);
+    loading.then(
+      (buffer) => {
+        if (buffer.duration > 12 || keptSeconds + buffer.duration > KEEP_SECONDS) buffers.delete(url);
+        else keptSeconds += buffer.duration;
+      },
+      () => buffers.delete(url),
+    );
+    return loading;
+  };
+  proto.play = function (options) {
+    const url = this.get("url");
+    const now = Date.now();
+    const mine = this.hexcore === true;
+    const other = (mine ? startedByClient : startedByHexcore).get(url) ?? 0;
+    const skip = now - other < SAME_EVENT_MS && !this.get("isLoop");
+    if (skip) {
+      // One event, one skip: the next time counts again.
+      (mine ? startedByClient : startedByHexcore).delete(url);
+      if (!mine) skippedClient = { url, at: now };
+      soundLog({ url, by: mine ? "hexcore" : "client", skipped: true, after: now - other });
+      return Promise.resolve(this);
+    }
+    (mine ? startedByHexcore : startedByClient).set(url, now);
+    if (isDevUi()) {
+      const asked = this.askedAt ?? now;
+      const started = () => {
+        this.off("play", started);
+        soundLog({ url, by: mine ? "hexcore" : "client", at: now, wait: Date.now() - asked });
+      };
+      this.on("play", started);
+    }
+    return play.call(this, options);
+  };
+  audio = api;
+  audioState = "ready";
+  for (const urls of waitingLoads) loadAhead(urls);
+  waitingLoads = [];
+}
+
+function loadAhead(urls) {
+  if (!audio) {
+    waitingLoads.push(urls);
+    return;
+  }
+  for (const url of urls) {
+    if (typeof url !== "string" || !SOUND_FILE.test(url) || buffers.has(url)) continue;
+    audio.getChannel("sfx-ui").createSound(url).ready().catch(() => {});
+  }
+}
+
+function playNow(channelName, url, askedAt) {
+  const channel = audio?.getChannel(channelName);
+  if (!channel || !SOUND_FILE.test(url)) return;
+  const sound = channel.createSound(url);
+  sound.hexcore = true;
+  sound.askedAt = askedAt;
+  // Pressed again while its sound still plays: the client gives a second copy of a playing file no
+  // output, so the first one stops and it starts over.
+  const again = (channel.playingSounds ?? []).filter((s) => s.hexcore && s.get("url") === url);
+  // Before a champion's voice the client stops everything on that channel, ours included, and then
+  // plays its own copy, which is skipped: the line was cut off. So a stop waits a moment to see
+  // whether it was for that; if so, the line plays on. Any other stop stops it.
+  const stop = sound.stop;
+  const ended = Promise.all(again.map((s) => s.stopNow?.().catch(() => {})))
+    .then(() => sound.play())
+    .then((s) => s?.dispose())
+    .catch(() => {});
+  if (typeof stop !== "function") return;
+  sound.stopNow = () => stop.call(sound);
+  sound.stop = (...args) =>
+    new Promise((resolve) => {
+      const asked = Date.now();
+      setTimeout(() => {
+        if (skippedClient.url === url && skippedClient.at >= asked) ended.then(() => resolve(sound));
+        else resolve(stop.apply(sound, args));
+      }, 0);
+    });
+}
+
+function onUiMessage(e) {
+  const m = e.data;
+  if (!frameEl() || e.source !== frameEl().contentWindow || m?.type !== "hexcore-sound") return;
+  try {
+    if (Array.isArray(m.load)) {
+      soundLog({ state: audioState, load: m.load.length });
+      loadAhead(m.load);
+    }
+    if (Array.isArray(m.play)) playNow(String(m.play[0]), String(m.play[1]), Number(m.at));
+  } catch {
+    /* the client's audio changed: no sound from Hexcore */
+  }
+}
+
 let lastPhase = null;
 
 // Pengu may load plugins into frames too (Hexcore's UI frame included): only the client's own
@@ -171,6 +304,19 @@ export function init(context) {
   if (!TOP || window.__hexcoreBridge) return;
   window.__hexcoreBridge = true;
   active = true;
+  try {
+    context.rcp?.postInit("rcp-fe-audio", (api) => {
+      try {
+        hookAudio(api);
+        if (!audio) audioState = "the client's audio has changed";
+      } catch (e) {
+        audioState = String(e); // the client's audio stays as it is
+      }
+    });
+  } catch (e) {
+    audioState = String(e); // no hook: the client's sounds play as always
+  }
+  window.addEventListener("message", onUiMessage);
   context.socket.observe("/lol-gameflow/v1/gameflow-phase", (e) => {
     lastPhase = e.data;
     send({ type: "phase", phase: e.data });

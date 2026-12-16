@@ -35,6 +35,7 @@ export function StoreSubNav() {
           <button
             key={x.id}
             type="button"
+            data-sound="textClick"
             onClick={() => {
               // The active tab again: back to its start (closes an opened Featured banner).
               if (active) useNav.getState().setView("storeBanner", null);
@@ -77,6 +78,7 @@ function CartButton() {
     <div ref={ref} className="relative ml-auto flex items-center">
       <button
         type="button"
+        data-sound="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className={`flex h-[28px] items-center gap-[7px] border-2 bg-[#1e2328] px-[14px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-1 transition-colors duration-150 hover:border-gold-2 ${

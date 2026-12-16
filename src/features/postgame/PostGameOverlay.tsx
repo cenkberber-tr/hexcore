@@ -6,12 +6,15 @@ import { lazy, Suspense, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { isTauri, subscribe } from "@/lib/lcu";
+import { lpChange, type LpNotification } from "@/lib/lpChange";
 import { fromEogBlock, type EogBlock } from "@/lib/postGame";
 import type { GameflowPhase, GameflowSession } from "@/lib/types";
 import { SOCIAL_W } from "@/shell/metrics";
 import { useNav } from "@/stores/navigation";
 import { usePostGame, type PostGamePlace } from "@/stores/postGame";
 
+const LP_CHANGE = "/lol-ranked/v1/current-lp-change-notification";
 const Screen = lazy(() => import("./PostGameScreen"));
 
 /** Teamfight Tactics ends on a screen of its own, which Hexcore has no content for. */
@@ -33,6 +36,7 @@ export function PostGameOverlay() {
   const over = phase === "EndOfGame";
   const { data: block } = useLcuQuery<EogBlock>(over ? "/lol-end-of-game/v1/eog-stats-block" : null, { refetchOn: ["/lol-end-of-game/v1/eog-stats-block"], retry: false });
   const { data: session } = useLcuQuery<GameflowSession>(over ? "/lol-gameflow/v1/session" : null, { refetchOn: ["/lol-gameflow/v1/session"], retry: false });
+  const { data: lp } = useLcuQuery<LpNotification>(over ? LP_CHANGE : null, { refetchOn: [LP_CHANGE], retry: false });
   const sample = usePostGame((s) => (import.meta.env.DEV ? s.sample : null));
   const left = usePostGame((s) => s.leftGameId);
 
@@ -40,6 +44,11 @@ export function PostGameOverlay() {
   const game = sample?.game ?? live;
   const gameId = game?.gameId ?? null;
   const show = !!game && left !== gameId;
+
+  // The LP arrives a little after the screen does.
+  useEffect(() => {
+    if (isTauri()) void subscribe([LP_CHANGE]).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     usePostGame.getState().setOpen(show);
@@ -69,7 +78,7 @@ export function PostGameOverlay() {
           style={{ right: SOCIAL_W }}
         >
           <Suspense fallback={<div className="h-full w-full bg-[#010a13]" />}>
-            <Screen game={game} place={sample?.place ?? placeOf(session, game.result === "victory")} sample={!!sample} />
+            <Screen game={game} place={sample?.place ?? placeOf(session, game.result === "victory")} lp={lpChange(sample ? sample.lp : lp, { gameId: game.gameId, won: game.result === "victory", lossPrevented: game.lossPrevented })} sample={!!sample} />
           </Suspense>
         </motion.div>
       )}

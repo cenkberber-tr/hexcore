@@ -188,7 +188,7 @@ export function WindowControls() {
   const signingIn = useAccountLogin((s) => !!s.busyId);
   const w = isTauri() ? getCurrentWindow() : null;
   return (
-    <div className="flex items-center">
+    <div className="flex items-center" data-sound="social">
       {/* Where the client has "?": Accounts (About is in Settings). A second click closes them,
           except while an account is signing in from the list. */}
       <button
@@ -207,7 +207,7 @@ export function WindowControls() {
         <ControlIcon name="settings" size={17} />
       </button>
       {/* Inside the client this is the client's close button: Hexcore asks, then both close. */}
-      <button className={`${CONTROL} hover:!text-[#ff8a8a]`} onClick={() => (CLIENT_HOST ? askQuit() : void w?.close())} aria-label={t("Close")} title={t("Close")}>
+      <button data-sound="social" className={`${CONTROL} hover:!text-[#ff8a8a]`} onClick={() => (CLIENT_HOST ? askQuit() : void w?.close())} aria-label={t("Close")} title={t("Close")}>
         <ControlIcon name="close" />
       </button>
     </div>

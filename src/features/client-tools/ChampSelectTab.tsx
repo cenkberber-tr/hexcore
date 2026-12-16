@@ -134,7 +134,7 @@ function useCountdown(
 
     const tick = () => {
       const msLeft = Math.max(0, end - Date.now());
-      const sec = Math.max(0, Math.ceil(msLeft / 1000));
+      const sec = Math.max(0, Math.floor(msLeft / 1000));
       if (sec !== lastSec) {
         lastSec = sec;
         setLeft(sec);

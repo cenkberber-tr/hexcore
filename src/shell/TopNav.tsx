@@ -18,6 +18,7 @@ import { VideoLayers } from "@/components/VideoLayers";
 import { GameImage } from "@/components/ui";
 import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
+import { playSound } from "@/lib/sounds";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
 import { lcu, subscribe, isTauri } from "@/lib/lcu";
@@ -34,6 +35,7 @@ import { notify } from "@/stores/notifications";
 import type { CardPlayer } from "./PlayerHoverCard";
 import { usePlayerHover } from "./PlayerHover";
 import { DebugButton } from "./DebugDialog";
+import { ServiceStatus } from "@/features/status/ServiceStatus";
 
 /** Stands in for your card while the client hasn't said who you are (nothing is hovered then). */
 const EMPTY_PLAYER: CardPlayer = { puuid: "", gameName: "", gameTag: "", icon: 0, availability: "offline" };
@@ -60,14 +62,26 @@ function useSection(): SectionId {
 /** The client's own Play button pictures and videos (rcp-fe-lol-static-assets). */
 const STATIC_ASSETS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default";
 type PlayVideo = "intro" | "hoverLoop" | "hoverOutro" | "release";
-const PLAY_VIDEOS: Record<PlayVideo, string> = {
-  intro: "play-button-enabled-intro",
-  hoverLoop: "play-button-hover-loop",
-  hoverOutro: "play-button-hover-outro",
-  release: "play-button-release",
+type PlayVariant = "play" | "party";
+const PLAY_VIDEOS: Record<PlayVariant, Record<PlayVideo, string>> = {
+  play: {
+    intro: "play-button-enabled-intro",
+    hoverLoop: "play-button-hover-loop",
+    hoverOutro: "play-button-hover-outro",
+    release: "play-button-release",
+  },
+  party: {
+    intro: "lobby-button-intro",
+    hoverLoop: "lobby-button-hover-loop",
+    hoverOutro: "lobby-button-hover-outro",
+    release: "lobby-button-release",
+  },
 };
-const PLAY_VIDEO_NAMES = Object.keys(PLAY_VIDEOS) as PlayVideo[];
-const PLAY_PICTURES = ["play-button-default", "play-button-hover", "play-button-disabled"] as const;
+const PLAY_VARIANTS = Object.keys(PLAY_VIDEOS) as PlayVariant[];
+const PLAY_VIDEO_NAMES = Object.keys(PLAY_VIDEOS.play) as PlayVideo[];
+const PLAY_PICTURES = ["play-button-default", "play-button-hover", "play-button-lobby-default", "play-button-lobby-hover", "play-button-disabled"] as const;
+/** The phases in which the client's button is the way back to the party (its service:play-button). */
+const PARTY_PHASES = ["Lobby", "Matchmaking", "ReadyCheck", "ChampSelect"];
 
 /**
  * The Play button as the client builds it (patcher-play-button, 162x40): its frame, the
@@ -75,7 +89,8 @@ const PLAY_PICTURES = ["play-button-default", "play-button-hover", "play-button-
  * frames line up with the picture), the client's videos with
  * transparency: a light-up when it becomes usable, a glow that loops at once on hover and
  * fades out on leave, and a burst on click. Our own logo sits on the left in place of the
- * client's. With Reduce motion only the pictures change.
+ * client's. With Reduce motion only the pictures change. While the player is in a party it
+ * becomes the client's Party button, with its own pictures, videos and sounds.
  */
 function PlayButton() {
   const active = useSection() === "play";
@@ -86,6 +101,7 @@ function PlayButton() {
   const inGamePhase = phase !== undefined && inGameModeOf(phase) !== null;
   const canRestoreInGame = inGameDismissed && (inGamePhase || inGameSample);
   const enabled = (connected && !inGamePhase) || canRestoreInGame;
+  const variant: PlayVariant = !canRestoreInGame && PARTY_PHASES.includes(phase ?? "") ? "party" : "play";
   // On the Play pages the button rests greyed out (after its click burst), as in the client;
   // leaving them brings it back to life with the light-up. If the in-game screen was tucked away,
   // Play stays lit so clicking it returns to the match.
@@ -95,10 +111,10 @@ function PlayButton() {
   const [video, setVideo] = useState<PlayVideo | null>(null);
   const hovering = useRef(false);
 
-  // Lights up each time it becomes usable; going to the Play pages lets the click burst finish.
+  // Lights up each time it becomes usable or changes between Play and Party; going to the Play pages lets the click burst finish.
   useEffect(() => {
     setVideo((cur) => (live ? "intro" : enabled && cur === "release" ? cur : null));
-  }, [live, enabled]);
+  }, [live, enabled, variant]);
   function ended(name: PlayVideo) {
     setVideo((cur) => {
       if (cur !== name) return cur;
@@ -111,6 +127,7 @@ function PlayButton() {
 
   function press() {
     if (!live) return;
+    playSound(variant);
     if (!reduceMotion) setVideo("release");
     if (canRestoreInGame) {
       useInGame.getState().setDismissed(false);
@@ -123,19 +140,23 @@ function PlayButton() {
   const grey = !enabled || (active && !canRestoreInGame && !bursting);
   // On the Play pages the picture under the click burst is already the greyed one: the burst
   // ends on that same shape, so nothing of the lit arrow shows while it fades out.
-  const picture = grey || (active && !canRestoreInGame && enabled) ? "play-button-disabled" : hover ? "play-button-hover" : "play-button-default";
+  const picture = grey || (active && !canRestoreInGame && enabled) ? "play-button-disabled" : `play-button-${variant === "party" ? "lobby-" : ""}${hover ? "hover" : "default"}`;
   const buttonLabel = canRestoreInGame
     ? phase === "Reconnect" || phase === "FailedToLaunch"
       ? t("Reconnect")
       : t("In Game")
-    : t("Play");
+    : variant === "party"
+      ? t("Party")
+      : t("Play");
   return (
     <div className="flex h-full items-center pl-[40px]">
       <div
+        data-sound="none"
         className="group relative h-[40px] w-[162px]"
         onMouseEnter={() => {
           hovering.current = true;
           setHover(true);
+          if (live) playSound(`${variant}Hover`);
           // The bright hover loop starts at once (the client's hover intro is a dim second before
           // it), cutting the light-up short; only the click burst finishes first.
           if (live) setVideo((cur) => (cur === "release" ? cur : "hoverLoop"));
@@ -155,7 +176,7 @@ function PlayButton() {
             style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, opacity: (name === "play-button-frame-disabled") === grey ? 1 : 0 }}
           />
         ))}
-        {/* The three pictures stacked, crossfading between states. */}
+        {/* The pictures stacked, crossfading between states. */}
         {PLAY_PICTURES.map((name) => (
           <span
             key={name}
@@ -164,16 +185,18 @@ function PlayButton() {
             style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, opacity: name === picture ? 1 : 0 }}
           />
         ))}
-        {!reduceMotion && (
-          <VideoLayers
-            names={PLAY_VIDEO_NAMES}
-            src={(name) => `${STATIC_ASSETS}/videos/${PLAY_VIDEOS[name]}.webm`}
-            current={video}
-            loop={(name) => name === "hoverLoop"}
-            onEnded={ended}
-            className="pointer-events-none absolute left-[20px] top-[-9px] h-[58px] w-[146px] max-w-none"
-          />
-        )}
+        {!reduceMotion &&
+          PLAY_VARIANTS.map((v) => (
+            <VideoLayers
+              key={v}
+              names={PLAY_VIDEO_NAMES}
+              src={(name) => `${STATIC_ASSETS}/videos/${PLAY_VIDEOS[v][name]}.webm`}
+              current={v === variant ? video : null}
+              loop={(name) => name === "hoverLoop"}
+              onEnded={(name) => v === variant && ended(name)}
+              className="pointer-events-none absolute left-[20px] top-[-9px] h-[58px] w-[146px] max-w-none"
+            />
+          ))}
         {/* Our logo, in the client's place for its own; a click on it works as Play. */}
         <button
           type="button"
@@ -200,7 +223,11 @@ function PlayButton() {
               grey || (active && !canRestoreInGame && enabled) ? "text-[#3c3c41] duration-500" : "text-[#f0e6d2] duration-200"
             }`}
           >
-            {buttonLabel}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span key={buttonLabel} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12, ease: EASE }}>
+                {buttonLabel}
+              </motion.span>
+            </AnimatePresence>
           </span>
         </button>
       </div>
@@ -218,6 +245,7 @@ function TextTab({ id }: { id: SectionId }) {
   return (
     <button
       type="button"
+      data-sound="tab"
       onClick={() => openSection(id)}
       className={`relative flex h-full items-center font-display text-[14px] font-bold uppercase tracking-[0.06em] transition-colors duration-150 ${
         active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
@@ -247,6 +275,7 @@ function IconTab({ id, icon, lucide: Lucide }: { id: SectionId; icon?: string; l
   return (
     <button
       type="button"
+      data-sound="tab"
       onClick={() => openSection(id)}
       title={connected ? label : t("{page} · Needs the client", { page: label })}
       aria-label={label}
@@ -404,7 +433,7 @@ function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined
   const text = chat?.statusMessage || t(PRESENCE_TEXT[presence]);
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="group relative block h-[16px] w-full overflow-hidden text-left text-[12px]" aria-label={t("Change status")}>
+      <button type="button" data-sound="statusMenu" onClick={() => setOpen((o) => !o)} className="group relative block h-[16px] w-full overflow-hidden text-left text-[12px]" aria-label={t("Change status")}>
         <span className={`presence-${presence} absolute inset-0 flex items-center gap-1 transition-all duration-200 ${profileHover ? "-translate-y-full opacity-0" : ""}`}>
           <span className="presence-dot shrink-0" />
           <span className="truncate">{text}</span>
@@ -600,9 +629,12 @@ export function TopNav() {
     <header {...drag} onMouseDown={dragFromGap} className={`top-nav relative z-30 flex shrink-0 items-stretch justify-end ${bare ? "top-nav-bare" : ""}`} style={{ height: TOP_H }}>
       <div ref={leftRef} className={`flex min-w-0 flex-1 items-stretch transition-opacity duration-300 ${bare ? "opacity-0" : ""}`}>
       <PlayButton />
-      <div className="ml-[36px] flex items-stretch gap-[24px]">
-        <TextTab id="home" />
-        <TextTab id="tools" />
+      <div className="ml-[36px] flex items-stretch">
+        <ServiceStatus />
+        <div className="flex items-stretch gap-[24px]">
+          <TextTab id="home" />
+          <TextTab id="tools" />
+        </div>
       </div>
       <div {...drag} className="flex-1" />
       <div className="flex items-stretch">

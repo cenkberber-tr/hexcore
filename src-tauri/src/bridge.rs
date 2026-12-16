@@ -100,6 +100,11 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                             // The in-client view is turned off: the plugin's greeting goes
                             // unanswered, so it opens no frame.
                             Some("hello") if !frame_enabled() => continue,
+                            // Development only: when each sound was asked for and started.
+                            Some("sound-log") => {
+                                log::debug!("sound: {text}");
+                                continue;
+                            }
                             // Hexcore's UI is up inside the client: the app's own window (the
                             // sign-in screen) steps back to the tray.
                             Some("ui-hello") if !is_ui => {
@@ -181,6 +186,12 @@ pub fn broadcast(message: Value) {
 /// Plugins and frames connected now.
 pub fn connected() -> usize {
     CONNECTED.load(Ordering::SeqCst)
+}
+
+/// Whether the view inside the client is wanted but not up yet.
+#[tauri::command]
+pub fn client_view_missing() -> bool {
+    frame_enabled() && !in_client()
 }
 
 /// Turns Hexcore's view inside the client on or off; off, the app's own window comes back.

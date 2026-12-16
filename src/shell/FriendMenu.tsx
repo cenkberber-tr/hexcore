@@ -33,6 +33,7 @@ function Item({ icon, label, danger, disabled, onClick }: { icon: ReactNode; lab
     <button
       type="button"
       role="menuitem"
+      data-sound="social"
       disabled={disabled}
       onClick={onClick}
       className={`flex h-[36px] w-full items-center gap-[12px] px-[14px] text-left text-[13px] transition-colors duration-100 enabled:hover:bg-[#1e2328] disabled:cursor-default disabled:opacity-40 ${

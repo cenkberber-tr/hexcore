@@ -41,7 +41,9 @@ is the current state and what comes next; everything below it is the record of e
   (`src/clientFonts.ts`), with Montserrat / Source Sans 3 as offline fallbacks. Open decision: they
   are Riot's licensed fonts (not bundled, fetched at run time); before 0.1.2 they were dev-only.
 
-### Since 0.1.2, not released yet (2026-12-14 to 16)
+### 0.2.0, in progress, not released (since 2026-12-14)
+- The version files and the notes (`src/lib/changelog.ts`) are on 0.2.0; add a note there for every
+  change players will notice.
 - Champion select: the corner has Hexcore tools, chat and a friends list (no way back to the pages);
   over a draft the list can't accept invites or join lobbies (`shell/partyLock.ts`). The tools
   drawer uses a compact `PickAdvisor`. Skin carousel as in the client, greyed swap button, instant
@@ -53,6 +55,36 @@ is the current state and what comes next; everything below it is the record of e
 - Customize › Icons: sort and filter by colour (`lib/iconColors.ts`, read once and kept).
 - Honor: a click sends the vote at once, as the client does. The log of a real game shows the server
   sends the results (`honor/post-game-ceremony`) only when the ballot is closed (all votes or Next).
+- **Sounds** (trial): buttons pressed in Hexcore play the client's own sounds through the plugin
+  (`lib/sounds.ts`, "Sounds" in `pengu/hexcore-bridge/index.js`): Match Found, game select, lobby,
+  champion select. The plugin keeps short sounds loaded and skips the second of two plays of one
+  event. Only inside the client. Measured: 0 to 20 ms from press to start. In a real custom
+  draft the client's own turn and ban sounds and the lock-in sound came 40 to 55 ms after its
+  session event, so they stay its own; the voice line came 0.9 s after it, so Hexcore plays it.
+  The client stops that channel before its own copy, so the plugin lets our line play on then.
+  The client gives a second copy of a playing file no output: pressed again, ours starts over.
+  The countdown ticks come from Hexcore with the number (the client's came up to 0.33 s after it),
+  and the number is rounded down as in the client (it was one too high).
+  In development the
+  app's log has a `sound:` line for every sound (who asked, when, how long it waited).
+- **Draft opening** (`champselect/PositionIntro.tsx`, `positionPins.ts`): the client's map, lane paths
+  and position pins at the start of planning, with its videos, places and times; the pins' sounds
+  come with them. It lasts 5.4 s (the client's about 8) and a click skips it; then the map stays
+  dimmed behind the grid until a champion is on. The lobby loads the videos (Summoner's Rift only).
+  The videos play once: when the map comes back (the bans start) it is still. The pins run on the
+  client's clock (it starts 0.39 s into planning), since our screen came up 0.65 s after its.
+- **Grid order** (`champselect/heldOrder.ts`): a first order early (kept matches, or 3 s in), the final
+  one when everything has loaded, and no change while the pointer is over the grid. The mark at the
+  grid's top right turns while loading, then shows a tick.
+- **Play button**: the client's sounds (`sfx-nav-button-play-*`), and its Party variant ("Grup") while the
+  phase is Lobby, Matchmaking, ReadyCheck or ChampSelect, with its own pictures, videos and sounds.
+- **Interface sounds** (`lib/interfaceSounds.ts`): one page-wide listener gives every control the sound
+  the client's own has. A control that plays its own sound needs `data-sound="none"`; any other name
+  from `lib/sounds.ts` overrides the one it would get.
+- Plugin changes reach the client only when its page reloads after the app has written the file:
+  start the app, then restart it once more.
+- Fixed: Hexcore started while the client was open stayed in its own window (the plugin's greeting
+  came before the UI listened; `client_view_missing`).
 - Checked in the browser with a made-up client, not live: accepting a real invite, joining a real
   open lobby, and the friends list in a real draft.
 
@@ -169,7 +201,61 @@ is the current state and what comes next; everything below it is the record of e
   call that sends a gift (its Gift Center talks to Riot's store server directly), so Hexcore
   has no gift flow. Maintainer's decision (2026-12-12): no gift button for now.
 
+- **Penalty notices** (2026-12-16): `lib/accountNotices.ts` turns the client's answers (leaver
+  buster, player behaviour, remedy) into notices, `features/notices/AccountNotices.tsx` shows them
+  one at a time, never from Match Found to the end of the game. OK tells the client. Penalty cards,
+  behaviour warnings, suspensions and the Community Pact are never marked as read by Hexcore: it
+  points to the client's own page. Seen only with samples (Debug › Penalty notices); open question:
+  the client's own copy of a notice probably stays open under Hexcore.
+
+- **Muting in champion select** (2026-12-16): `features/champselect/mutes.ts`
+  (`/lol-champ-select/v1/toggle-player-muted`, list in `muted-players`), the button on a teammate's
+  row (`TeamColumn.tsx`), the mark on the portrait. Players are matched by any id, the obfuscated ones
+  too (ranked hides names; the chat now shows the player's alias there). A muted player's messages,
+  old ones included, leave the chat until unmuted. The "is muted" line is drawn by Hexcore; the client
+  posts it to the room as a "celebration" message. Tried only with a mocked client. The client has a
+  report button beside it (`csr_*` texts); Hexcore has none.
+
+- **LP after a ranked game** (2026-12-16): `lib/lpChange.ts` reads
+  `/lol-ranked/v1/current-lp-change-notification` (only when its gameId is the finished game's),
+  `features/postgame/LpChange.tsx` shows it in the end-of-game header. The client shows it on its
+  Progression tab; move it there once Hexcore has that tab (needs a screenshot). Tried only with a
+  mocked client. The Aegis of Valor (LP bonus or protection) is described in plain words: the
+  client's own term for it wasn't found.
+- **Party voice** (`features/voice/`, `lib/voice.ts`): the client's microphone button and panel
+  (`/lol-premade-voice/v1`), in the social column's bar and in champion select's corner; connect,
+  who is in, speaking glow, mute and volume per player, own microphone. Its settings are Settings ›
+  Client › Voice. The Riot Client carries the sound. Team voice is off in the client
+  (`lol.client_settings.team_voice`), so it isn't here. The data comes from the events themselves
+  (`useLive`): levels change too often for a debounced refetch. The patch and version now stand on
+  two lines to make room. Debug › Voice chat is a sample that sends nothing. Tried only with a
+  mocked client: no real channel was joined, and whether the `self/…` settings calls are kept was
+  not checked (the client's own settings page writes through `/lol-settings` instead).
+- **Recently played players** (`lib/recentPlayers.ts`, `hooks/useRecentPlayers.ts`): the client's list
+  (`/lol-match-history/v1/recently-played-summoners`) in its two places: Add friend (without friends,
+  blocked players and those with a request; the ones you honored first; right-click for the menu) and
+  the party's invite window. Riot's own switches for each place are honoured; `RecentlyPlayedDisabled`
+  in `LcuSocial` is on but the client's code never reads it. No real request or invite was sent.
+- **Service status** (`lib/serviceStatus.ts`, `features/status/ServiceStatus.tsx`): the client's button
+  between Play and the tabs, shown only while Riot has messages (`/lol-service-status/v1/ticker-messages`)
+  or the client is closing for maintenance (`/lol-shutdown/v1/notification`, with a countdown). Opens
+  by itself when red, but not in champion select or a game. Sample in the Debug window (press again to
+  end it). Not seen with a real message yet.
+
+- **Level-up celebrations** (`lib/celebrations.ts`, `features/celebrations/`): champion mastery,
+  overall challenge level and honor, on the client's full-screen frame with its own art, videos and
+  timing, one at a time and only in the phases the client shows each. Smaller honor news is a toast.
+  Notices are taken from the websocket event, as the client under Hexcore marks a challenge one seen
+  at once; shown ones are remembered (`hexcore.celebrations`). Hexcore acknowledges honor and
+  challenge ones on OK. No sound of ours: the client should play its own underneath (not heard yet).
+  The client's lottie extras are left out. "Level-up celebrations" in the Debug window is a sample
+  that sends nothing. Tried only with a mocked client, not with a real level-up.
+
 ## Not done yet / open decisions
+
+**Differences from the client, found in its own scripts (2026-12-16), nothing decided yet:**
+- To do, put off by the maintainer (2026-12-17): the end-of-game Progression tab ("İlerleme"). It needs
+  a screenshot of the client's own tab after a real game; the LP change then moves there.
 
 1. **Branding** (2026-12-13): the Hexcore mark is a hextech core of our own (gold-framed blue
    facets round a glowing hexagon; no Riot runes or logos): `src/assets/logo.svg` (app icon, Play

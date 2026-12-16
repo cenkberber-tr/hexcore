@@ -21,6 +21,7 @@ import { clearSeasons, savedSeasonCount } from "@/lib/matchStore";
 import { clearSeasonDetailsCache } from "@/lib/seasonMatchLoader";
 import { usePastNamesArchive } from "@/stores/pastNamesArchive";
 import { CACHE_LIMITS, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
+import { VoiceSettingsTab } from "@/features/voice/VoiceSettingsTab";
 import { UpdatePanel } from "./UpdatePanel";
 import { matchClientWindow } from "@/lib/bringForward";
 import { CLIENT_HOST } from "@/host/clientHost";
@@ -608,6 +609,7 @@ const NAV: { group: string; items: { id: SettingsSection; label: string }[] }[] 
       { id: "client", label: tk("General") },
       { id: "champselect", label: tk("Champion select") },
       { id: "social", label: tk("Friends") },
+      { id: "voice", label: tk("Voice") },
     ],
   },
   { group: tk("About"), items: [{ id: "about", label: tk("About") }] },
@@ -687,6 +689,7 @@ export function SettingsDialog() {
             {section === "client" && <ClientTab />}
             {section === "champselect" && <ChampSelectSettingsTab />}
             {section === "social" && <SocialTab />}
+            {section === "voice" && <VoiceSettingsTab />}
             {section === "privacy" && <PrivacyTab />}
             {section === "about" && <AboutTab />}
           </FadeSwitch>

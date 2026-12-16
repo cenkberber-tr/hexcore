@@ -147,6 +147,7 @@ export function ReceivedInvites() {
                           {canAccept && (
                             <button
                               type="button"
+                              data-sound="acceptInvite"
                               onClick={() => void answer(inv, "accept")}
                               disabled={!!busy}
                               title={t("Accept")}

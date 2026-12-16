@@ -31,10 +31,14 @@ import { BottomBar, useSpellIcons } from "./BottomBar";
 import { ChampionGrid, type Suggestion } from "./ChampionGrid";
 import { Finalization } from "./Finalization";
 import { Header } from "./Header";
+import type { OrderSource } from "./heldOrder";
 import { CardSelect } from "./CardSelect";
-import { liveCalls, MAYHEM_CARDS, phaseMessage, useClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
+import { playSound } from "@/lib/sounds";
+import { liveCalls, MAYHEM_CARDS, phaseMessage, phaseTimeLeft, tickSound, useClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
+import { PositionMap, usePositionIntro } from "./PositionIntro";
 import { OPEN_STATES, useSwaps } from "./swaps";
 import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
+import { samePlayer, senderIds, useMutes } from "./mutes";
 import { AllyColumn, EnemyColumn } from "./TeamColumn";
 import { ToolsDrawer } from "./ToolsDrawer";
 
@@ -72,7 +76,15 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const names = useSummoners(session.myTeam.map((p) => p.summonerId ?? 0));
   const nameOf = (p: ChampSelectPlayer) => p.gameName || (p.summonerId ? names.get(p.summonerId)?.gameName : undefined) || "";
   const { left, done } = useClock(session.timer);
+  // With the number, not at the client's own moment: it looks at its clock three times a second,
+  // so its tick came up to a third of a second after the number (the plugin skips that one).
+  useEffect(() => {
+    const tick = left === null ? null : tickSound(left, view.phase, view.turn, !!session.allowSubsetChampionPicks);
+    if (tick) playSound(tick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
   const spells = useSpellIcons();
+  const mutes = useMutes(session.localPlayerCellId, sample);
   const advice = usePickAdvice({ session, queueId, gameMode, mapId });
   const banSuggestions = useBanSuggestions(session, view.turn === "ban");
   const [drawer, setDrawer] = useSessionState<boolean>("champselect.drawerOpen", false);
@@ -85,6 +97,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const me = view.me;
   const myChamp = me ? me.championId || me.championPickIntent || 0 : 0;
   const myLane = normalizeLane(me?.assignedPosition);
+  const intro = usePositionIntro(!!me?.assignedPosition, view.phase, phaseTimeLeft(session.timer, Date.now(), Date.now()), session.timer?.totalTimeInPhase ?? 0);
   const laneOpponentId = myLane ? advice.enemyIds.find((id) => advice.enemyLanes.get(id) === myLane) : undefined;
   const buildMode: "ranked" | "aram" | null = advice.isRift ? "ranked" : advice.modeFilter === "aram" || advice.modeFilter === "mayhem" ? "aram" : null;
 
@@ -128,9 +141,11 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#010a13] text-[#a09b8c]">
+      {/* The map with everyone's lane: the draft's opening, then dimmed until a champion is on. */}
+      <PositionMap team={session.myTeam} local={session.localPlayerCellId} intro={intro} shown={intro.playing || (bgChamp === 0 && !final && (view.planning || view.phase === "BAN_PICK"))} />
       {/* The background: the champion you're on, dimmed; red light over everything in a ban. */}
       <AnimatePresence initial={false}>
-        {bgChamp > 0 && (
+        {bgChamp > 0 && !intro.playing && (
           <motion.div key={bgSkin} initial={{ opacity: 0 }} animate={{ opacity: final ? 0.35 : 0.28 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="pointer-events-none absolute inset-0">
             <GameImage src={skinSplashUrl(bgSkin)} alt="" className={`h-full w-full object-cover ${final ? "scale-105 blur-[6px]" : ""}`} />
           </motion.div>
@@ -167,6 +182,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         local={session.localPlayerCellId}
         nameOf={nameOf}
         spellIcon={spells.icon}
+        mutes={mutes}
         view={view}
         champs={champs}
         left={left}
@@ -197,7 +213,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
       {/* Crossfaded, not one after the other: a lock shows the next view at once. */}
       <AnimatePresence initial={false}>
-        {final ? (
+        {intro.playing && !final ? null : final ? (
           <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
           </motion.div>
@@ -207,7 +223,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
           </motion.div>
         ) : (
           <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
-            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={pickSuggestions} bans={banSuggestions} offered={offered} />
+            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -226,9 +242,10 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         toolsOpen={drawer}
         onTools={() => setDrawer(!drawer)}
         senderName={(m) => {
-          const p = session.myTeam.find((x) => x.summonerId && x.summonerId === m.fromSummonerId);
-          return p ? nameOf(p) : "";
+          const p = session.myTeam.find((x) => samePlayer(x, senderIds(m)));
+          return p ? nameOf(p) || p.playerAlias || "" : "";
         }}
+        mutes={mutes}
       />
 
       <ToolsDrawer
@@ -311,7 +328,7 @@ function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSe
 }
 
 /** Hexcore's ban suggestions: the champions that beat you most this season, then your ban list. */
-function useBanSuggestions(session: ChampSelectSession, active: boolean): Suggestion[] {
+function useBanSuggestions(session: ChampSelectSession, active: boolean): OrderSource<Suggestion> {
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   const { data: region } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
   const banList = useAutomation((s) => s.banChampions);
@@ -322,7 +339,7 @@ function useBanSuggestions(session: ChampSelectSession, active: boolean): Sugges
     void loadPlayerSeasonDetails({ puuid: me.puuid, gameName: me.gameName, tagLine: me.tagLine, platformId: region?.region || "TR1" }, { signal: ctrl.signal, onUpdate: (s) => setSnap(s) });
     return () => ctrl.abort();
   }, [active, me?.puuid, me?.gameName, me?.tagLine, region?.region]);
-  return useMemo(() => {
+  const items = useMemo(() => {
     const out: Suggestion[] = banThreats(snap?.details ?? [], [me?.puuid, snap?.opggPuuid], 3)
       .slice(0, 10)
       .map((x) => ({ championId: x.championId, note: t("Against it {wr} · {w}W {l}L", { wr: formatPercent(Math.round(x.winRate)), w: x.wins, l: x.games - x.wins }) }));
@@ -330,4 +347,5 @@ function useBanSuggestions(session: ChampSelectSession, active: boolean): Sugges
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap?.details, snap?.opggPuuid, me?.puuid, banList, session.gameId]);
+  return { items, loading: active && !!snap?.loading, fromDisk: !!snap?.fromDisk };
 }

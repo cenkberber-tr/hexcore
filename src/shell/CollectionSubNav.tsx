@@ -22,6 +22,8 @@ export function CollectionSubNav() {
           <button
             key={x.id}
             type="button"
+            data-sound="textClick"
+            aria-current={on ? "page" : undefined}
             onClick={() => {
               const nav = useNav.getState();
               if (x.page !== "collection") nav.go(x.page);

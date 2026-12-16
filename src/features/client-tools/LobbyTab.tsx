@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { createPortal } from "react-dom";
 import { ChevronDown, RotateCcw, Search, X } from "lucide-react";
 import { motion } from "framer-motion";
-import { ChampionIcon, queueName } from "@/components/league";
+import { ChampionIcon, queueName, RoundChampionIcon } from "@/components/league";
 import { ConfirmDialog, InlineError, Spinner, useEscape } from "@/components/ui";
 import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
 import { useFullPlayScreen } from "@/stores/playScreen";
@@ -16,11 +16,15 @@ import { useQueueNames } from "@/lib/gameData";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useChampions, useSummoners } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { errorMessage } from "@/lib/format";
+import { useRecentPlayers } from "@/hooks/useRecentPlayers";
+import { errorMessage, timeAgo } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { FRIEND_DRAG_TYPE, readDraggedFriend } from "@/lib/friendDrag";
+import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, GameQueue, Lobby, LobbyMember, SearchState } from "@/lib/types";
 import { notify } from "@/stores/notifications";
+import { loadChampSelectScreen } from "../champselect/ChampSelectOverlay";
+import { loadPositionIntro } from "../champselect/PositionIntro";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { useNav } from "@/stores/navigation";
 import { t, tk } from "@/i18n";
@@ -44,6 +48,9 @@ function inviteRank(f: Friend): number {
   return 0;
 }
 
+/** Who an invitation goes to: a friend, or someone from your last games. */
+type Invitee = Pick<Friend, "summonerId" | "gameName" | "gameTag">;
+
 function useLobbyInvites(lobby: Lobby) {
   const champions = useChampions();
   const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
@@ -58,7 +65,7 @@ function useLobbyInvites(lobby: Lobby) {
 
   const notInvited = candidates.filter((f) => !invited.has(f.summonerId));
 
-  async function invite(f: Friend) {
+  async function invite(f: Invitee) {
     setPending(f.summonerId);
     try {
       await lcu.post("/lol-lobby/v2/lobby/invitations", [{ toSummonerId: f.summonerId }]);
@@ -86,7 +93,7 @@ function useLobbyInvites(lobby: Lobby) {
     }
   }
 
-  return { champions, candidates, invited, notInvited, pending, invite, inviteAll };
+  return { friends, champions, candidates, invited, notInvited, pending, invite, inviteAll };
 }
 
 function InviteFriendRow({
@@ -130,6 +137,30 @@ function InviteFriendRow({
           onClick={() => onInvite(f)}
         >
           {pending === f.summonerId ? <Spinner size={12} /> : t("Invite")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A player of your last games: the champion they had, and when. Whether they are online isn't known. */
+function InviteRecentRow({ p, champion, isInvited, busy, disabled, onInvite }: { p: RecentPlayer; champion?: string; isInvited: boolean; busy: boolean; disabled: boolean; onInvite: () => void }) {
+  const ago = timeAgo(Date.parse(p.gameCreationDate));
+  return (
+    <div className="flex items-center gap-3 border-b border-hex-line px-4 py-2 last:border-0">
+      <RoundChampionIcon id={p.championId} size={28} ring={1} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13px] text-gold-1">
+          {p.gameName}
+          <span className="text-grey-faint">#{p.tagLine}</span>
+        </div>
+        <div className="truncate text-[11px] text-grey-faint">{champion ? `${champion} · ${ago}` : ago}</div>
+      </div>
+      {isInvited ? (
+        <span className="text-[11px] uppercase tracking-wider text-teal-soft">{t("Invited")}</span>
+      ) : (
+        <button type="button" className="lol-btn-ghost lol-btn-sm" disabled={disabled} onClick={onInvite}>
+          {busy ? <Spinner size={12} /> : t("Invite")}
         </button>
       )}
     </div>
@@ -232,7 +263,11 @@ function LobbyInvitePanel({
 }
 
 function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lobby; onClose: () => void }) {
-  const { champions, candidates, invited, notInvited, pending, invite, inviteAll } = useLobbyInvites(lobby);
+  const { friends, champions, candidates, invited, notInvited, pending, invite, inviteAll } = useLobbyInvites(lobby);
+  // The client's "Recently Played" group. Friends are in the list above it (or not online).
+  const hidden = useMemo(() => new Set([...(friends ?? []), ...lobby.members].map((x) => x.puuid)), [friends, lobby.members]);
+  const recent = useRecentPlayers("invite_dialog", open, hidden);
+  const recentList = [...recent.honored, ...recent.played];
   const [query, setQuery] = useState("");
   const [confirmInviteAll, setConfirmInviteAll] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -247,14 +282,9 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
   }, [open]);
 
   const q = query.trim().toLocaleLowerCase("tr");
-  const filtered = q
-    ? candidates.filter(
-        (f) =>
-          f.gameName.toLocaleLowerCase("tr").includes(q) ||
-          f.gameTag.toLocaleLowerCase("tr").includes(q) ||
-          `${f.gameName}#${f.gameTag}`.toLocaleLowerCase("tr").includes(q),
-      )
-    : candidates;
+  const matches = (name: string, tag: string) => `${name}#${tag}`.toLocaleLowerCase("tr").includes(q);
+  const filtered = candidates.filter((f) => matches(f.gameName, f.gameTag));
+  const recentShown = recentList.filter((p) => matches(p.gameName, p.tagLine));
   const pendingCount = lobby.invitations.filter((i) => i.state === "Pending").length;
 
   return createPortal(
@@ -272,7 +302,7 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
                 </button>
               </div>
 
-              {candidates.length > 0 && (
+              {candidates.length + recentList.length > 0 && (
                 <div className="flex items-center gap-2 border-b border-hex-line bg-hex-black/60 px-4 py-2.5">
                   <Search size={14} className="shrink-0 text-gold-3" />
                   <input
@@ -280,7 +310,7 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("Search friends…")}
+                    placeholder={t("Search players…")}
                     className="w-full bg-transparent text-[12.5px] text-gold-1 placeholder:text-grey-faint focus:outline-none"
                   />
                   {query && (
@@ -292,10 +322,10 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
               )}
 
               <div className="min-h-[140px] flex-1 overflow-y-auto">
-                {candidates.length === 0 ? (
+                {candidates.length === 0 && !q ? (
                   <div className="p-6 text-center text-[12px] text-grey-faint">{t("No friends are online right now.")}</div>
-                ) : filtered.length === 0 ? (
-                  <div className="p-6 text-center text-[12px] text-grey-faint">{t("No friends match.")}</div>
+                ) : filtered.length + recentShown.length === 0 ? (
+                  <div className="p-6 text-center text-[12px] text-grey-faint">{t("No players match.")}</div>
                 ) : (
                   filtered.map((f) => (
                     <InviteFriendRow
@@ -308,6 +338,24 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
                       onInvite={(x) => void invite(x)}
                     />
                   ))
+                )}
+                {recentShown.length > 0 && (
+                  <>
+                    <div className="flex h-[30px] items-center border-y border-hex-line bg-[#1e2328]/60 px-4 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">
+                      {t("Recently played")} ({recentShown.length})
+                    </div>
+                    {recentShown.map((p) => (
+                      <InviteRecentRow
+                        key={p.puuid}
+                        p={p}
+                        champion={champions?.get(p.championId)?.name}
+                        isInvited={invited.has(p.summonerId)}
+                        busy={pending === p.summonerId}
+                        disabled={!lobby.localMember.allowedInviteOthers || pending !== null}
+                        onInvite={() => void invite({ summonerId: p.summonerId, gameName: p.gameName, gameTag: p.tagLine })}
+                      />
+                    ))}
+                  </>
                 )}
               </div>
 
@@ -437,6 +485,12 @@ export function LobbyTab() {
     refetchOn: ["/lol-lobby/v2/lobby"],
     enabled: !!lobby,
   });
+  // Summoner's Rift drafts open with the map and everyone's lane: ready before champion select.
+  const rift = lobby?.gameConfig.mapId === 11;
+  useEffect(() => {
+    void loadChampSelectScreen();
+    if (rift) loadPositionIntro();
+  }, [rift]);
   const names = useSummoners(lobby?.members.map((m) => m.summonerId) ?? []);
   const queueNames = useQueueNames();
   const { data: maps } = useLcuQuery<LobbyMap[]>("/lol-maps/v2/maps");

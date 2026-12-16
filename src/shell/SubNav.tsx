@@ -40,6 +40,8 @@ export function SubNav() {
           <button
             key={p.id}
             type="button"
+            data-sound="textClick"
+            aria-current={active ? "page" : undefined}
             onClick={() => {
               // A searched player's Overview and Match History keep showing that player.
               const searched = useNav.getState().view.player as SearchedPlayer | undefined;

@@ -88,21 +88,57 @@ export function phaseMessage(v: DraftView, session: ChampSelectSession, nameOf: 
   return { text: tk("Waiting for other players"), mine: false };
 }
 
+/**
+ * Time left in the phase at `now`, as the client counts it: what was left when the timer was made,
+ * less the time since (both by this computer's clock). A timer without that moment, or one that
+ * makes no sense against our clock, counts from when it arrived.
+ */
+export function phaseTimeLeft(timer: ChampSelectSession["timer"], now: number, arrived: number): number {
+  const left = timer?.adjustedTimeLeftInPhase ?? 0;
+  const made = timer?.internalNowInEpochMs;
+  const sane = !!made && made <= arrived + 1000 && arrived - made <= Math.max(timer?.totalTimeInPhase ?? 0, left) + 1000;
+  return Math.max(0, left - (now - (sane ? made : arrived)));
+}
+
+/** Whole seconds shown: rounded down, as in the client ("10" while 10.0 to 10.9 s are left). */
+export const shownSeconds = (ms: number) => Math.floor(ms / 1000);
+
 /** Seconds left in the phase, ticking, and how far through it is (0..1). */
 export function useClock(timer: ChampSelectSession["timer"]): { left: number | null; done: number } {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, []);
-  // The client sends the time left once, against its own clock; anchor it to when it arrived.
-  const anchor = useRef<{ key: string; end: number }>({ key: "", end: 0 });
+  const arrival = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   const key = `${timer?.phase}:${timer?.internalNowInEpochMs}:${timer?.adjustedTimeLeftInPhase}`;
-  if (anchor.current.key !== key) anchor.current = { key, end: Date.now() + (timer?.adjustedTimeLeftInPhase ?? 0) };
+  if (arrival.current.key !== key) arrival.current = { key, at: Date.now() };
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  useEffect(() => {
+    // Every quarter second for the bar, and right when the number changes.
+    let id = 0;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      const ms = phaseTimeLeft(timerRef.current, at, arrival.current.at);
+      id = window.setTimeout(tick, ms > 0 ? Math.min(250, (ms % 1000) + 2) : 250);
+    };
+    tick();
+    return () => window.clearTimeout(id);
+  }, [key]);
   const total = timer?.totalTimeInPhase ?? 0;
   if (!timer || total <= 0) return { left: null, done: 0 };
-  const ms = Math.max(0, anchor.current.end - now);
-  return { left: Math.ceil(ms / 1000), done: Math.min(1, 1 - ms / total) };
+  const ms = phaseTimeLeft(timer, Math.max(now, arrival.current.at), arrival.current.at);
+  return { left: shownSeconds(ms), done: Math.min(1, 1 - ms / total) };
+}
+
+/**
+ * The tick for the number now shown, by the client's rules: the last 5 s of planning, the last
+ * 10 s of finalization, and the last 10 s of your own ban or pick (a softer one for the last 5 s
+ * where you pick from a few champions).
+ */
+export function tickSound(left: number, phase: string, turn: Turn, fewChampions: boolean): "tick" | "tickSmall" | null {
+  if ((phase === "PLANNING" && left <= 5) || (phase === "FINALIZATION" && left <= 10)) return "tickSmall";
+  if (phase !== "BAN_PICK") return null;
+  if (fewChampions) return left <= 5 ? "tickSmall" : null;
+  return left <= 10 && (turn === "ban" || turn === "pick") ? "tick" : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +211,7 @@ function sampleSession(stage: Stage, mine: { intent: number; ban: number; banDon
     theirTeam,
     actions: [banRound, pickRound],
     bans: { myTeamBans: bansDone ? [...SAMPLE_ALLY_BANS, mine.ban].filter((x) => x > 0) : [], theirTeamBans: bansDone ? SAMPLE_ENEMY_BANS : [], numBans: 6 },
-    timer: { phase: stage === "BAN" || stage === "PICK" ? "BAN_PICK" : stage, adjustedTimeLeftInPhase: Math.max(0, STAGE_MS[stage]! - (Date.now() - since)), internalNowInEpochMs: since, totalTimeInPhase: STAGE_MS[stage] },
+    timer: { phase: stage === "BAN" || stage === "PICK" ? "BAN_PICK" : stage, adjustedTimeLeftInPhase: STAGE_MS[stage]!, internalNowInEpochMs: since, totalTimeInPhase: STAGE_MS[stage] },
     isCustomGame: false,
     showQuitButton: false,
     benchEnabled: false,
@@ -259,7 +295,7 @@ export function useSampleMayhem(): { session: ChampSelectSession; calls: ChampSe
       theirTeam,
       actions: [[{ id: 1, actorCellId: local, championId: mine.pick, type: "pick", completed: mine.done, isInProgress: !mine.done }]],
       bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 },
-      timer: { phase: stage, adjustedTimeLeftInPhase: Math.max(0, 30_000 - (Date.now() - since)), internalNowInEpochMs: since, totalTimeInPhase: 30_000 },
+      timer: { phase: stage, adjustedTimeLeftInPhase: 30_000, internalNowInEpochMs: since, totalTimeInPhase: 30_000 },
       isCustomGame: false,
       showQuitButton: false,
       benchEnabled: true,

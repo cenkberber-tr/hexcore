@@ -104,6 +104,8 @@ export interface PostGame {
   teams: PostTeam[];
   /** The local player's wins and losses in this queue, as the client counts them. */
   record: { wins: number; losses: number } | null;
+  /** A loss that costs no LP. */
+  lossPrevented?: boolean;
 }
 
 interface EogPlayer {
@@ -129,6 +131,8 @@ interface EogPlayer {
 }
 
 export interface EogBlock {
+  /** The result doesn't count (a loss the servers took back). */
+  invalid?: boolean;
   gameId: number;
   gameLength: number;
   endOfGameTimestamp?: number;
@@ -226,6 +230,7 @@ export function fromEogBlock(b: EogBlock): PostGame {
     teams,
     // The client shows the record even at 0 - 0.
     record: me ? { wins, losses } : null,
+    lossPrevented: !!b.invalid && !mine?.won,
   };
 }
 

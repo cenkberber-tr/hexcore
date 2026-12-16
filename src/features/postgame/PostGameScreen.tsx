@@ -14,6 +14,7 @@ import type { ReplayGame } from "@/hooks/useReplay";
 import { lcuAssetUrl } from "@/lib/assets";
 import { duration, errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
+import type { LpChange as Change } from "@/lib/lpChange";
 import { playersOf, type PostGame, type PostResult } from "@/lib/postGame";
 import type { ReplayConfiguration } from "@/lib/replays";
 import { useNav } from "@/stores/navigation";
@@ -23,6 +24,7 @@ import { t, tk } from "@/i18n";
 import { RoomChat } from "../champselect/BottomBar";
 import { FindMatchButton } from "../client-tools/PlayScreen";
 import { AdvancedDetails } from "./AdvancedDetails";
+import { LpChange } from "./LpChange";
 import { ReplayRound, RoundButton } from "./RoundButton";
 import { Scoreboard } from "./Scoreboard";
 
@@ -87,7 +89,7 @@ interface MasteryUpdates {
   memberGrades?: { puuid: string; championId: number; grade: string }[];
 }
 
-export default function PostGameScreen({ game, place, sample }: { game: PostGame; place: PostGamePlace; sample: boolean }) {
+export default function PostGameScreen({ game, place, lp, sample }: { game: PostGame; place: PostGamePlace; lp: Change | null; sample: boolean }) {
   const [details, setDetails] = useState(false);
   const [busy, setBusy] = useState(false);
   const champs = useChampions();
@@ -174,6 +176,7 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
             <CopyId id={game.gameId} />
           </p>
         </div>
+        {lp && <LpChange change={lp} />}
         <div className="ml-[12px] flex shrink-0 items-center">
           {config && replayGame && config.isReplaysEnabled && <ReplayRound game={replayGame} config={config} />}
           <AnimatePresence initial={false}>

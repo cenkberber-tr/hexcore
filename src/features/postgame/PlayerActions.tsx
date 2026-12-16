@@ -1,4 +1,4 @@
-// The end-of-game scoreboard's row menu, in the client's order: Invite to Party, Add Friend, View
+// The end-of-game scoreboard's row menu, also on recently played players, in the client's order: Invite to Party, Add Friend, View
 // Profile, Block, Report. What can't be used now stays in the list, dimmed; Report needs the
 // client's own screen.
 //
@@ -19,13 +19,16 @@ import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
+/** Who the menu is about. */
+export type ActionsPlayer = Pick<PostPlayer, "puuid" | "summonerId" | "name" | "tag" | "local">;
+
 export interface ActionsAt {
-  player: PostPlayer;
+  player: ActionsPlayer;
   x: number;
   y: number;
 }
 
-const riotId = (p: PostPlayer) => (p.tag ? `${p.name}#${p.tag}` : p.name);
+const riotId = (p: ActionsPlayer) => (p.tag ? `${p.name}#${p.tag}` : p.name);
 
 function Item({ icon, label, danger, disabled, onClick }: { icon: ReactNode; label: string; danger?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
@@ -44,10 +47,11 @@ function Item({ icon, label, danger, disabled, onClick }: { icon: ReactNode; lab
   );
 }
 
-export function PlayerActions({ at, onClose }: { at: ActionsAt | null; onClose: () => void }) {
+/** `onLeave`: "View Profile" is leaving for another page (a dialog under the menu closes). */
+export function PlayerActions({ at, onClose, onLeave, onBlocked }: { at: ActionsAt | null; onClose: () => void; onLeave?: () => void; onBlocked?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
-  const [blockFor, setBlockFor] = useState<PostPlayer | null>(null);
+  const [blockFor, setBlockFor] = useState<ActionsPlayer | null>(null);
   const [busy, setBusy] = useState(false);
   const pop = useTransition(DURATION.micro);
   const { data: lobby } = useLcuQuery<unknown>("/lol-lobby/v2/lobby", { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
@@ -66,18 +70,23 @@ export function PlayerActions({ at, onClose }: { at: ActionsAt | null; onClose: 
   useLayoutEffect(() => {
     if (!at) return;
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Escape closes the menu only, not a dialog under it: taken before the dialog hears it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
     window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onClose);
     return () => {
       window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onClose);
     };
   }, [at, onClose]);
 
-  async function act(fn: () => Promise<unknown>, ok: string, fail: string, p: PostPlayer) {
+  async function act(fn: () => Promise<unknown>, ok: string, fail: string, p: ActionsPlayer) {
     setBusy(true);
     try {
       await fn();
@@ -132,6 +141,7 @@ export function PlayerActions({ at, onClose }: { at: ActionsAt | null; onClose: 
                 label={t("View Profile")}
                 disabled={!p.puuid}
                 onClick={run(() => {
+                  onLeave?.();
                   const nav = useNav.getState();
                   if (nav.page !== "profile") nav.go("profile");
                   useNav.getState().setView("player", p.local ? undefined : { puuid: p.puuid, riotId: riotId(p) });
@@ -155,7 +165,11 @@ export function PlayerActions({ at, onClose }: { at: ActionsAt | null; onClose: 
           const b = blockFor;
           if (!b) return;
           void act(() => lcu.post("/lol-chat/v1/blocked-players", { puuid: b.puuid, summonerId: b.summonerId, gameName: b.name, gameTag: b.tag }), t("Player blocked"), t("Could not block the player"), b).then(
-            (ok) => ok && setBlockFor(null),
+            (ok) => {
+              if (!ok) return;
+              setBlockFor(null);
+              onBlocked?.();
+            },
           );
         }}
       >

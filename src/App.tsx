@@ -1,6 +1,8 @@
 import { PlayerHoverLayer } from "@/shell/PlayerHover";
 import { startClientBridge } from "@/lib/clientBridge";
 import { CLIENT_HOST } from "@/host/clientHost";
+import { installInterfaceSounds } from "@/lib/interfaceSounds";
+import { loadSounds } from "@/lib/sounds";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PageCoverSlot } from "@/components/PageCover";
 import { TOP_H } from "@/shell/metrics";
@@ -22,8 +24,11 @@ import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
+import { CelebrationOverlay } from "@/features/celebrations/CelebrationOverlay";
 import { ReadyCheckOverlay } from "@/features/readycheck/ReadyCheckOverlay";
 import { DebugDialog } from "@/shell/DebugDialog";
+import { VoicePanel } from "@/features/voice/VoicePanel";
+import { AccountNotices } from "@/features/notices/AccountNotices";
 import { HonorOverlay } from "@/features/honor/HonorOverlay";
 import { InGameOverlay } from "@/features/ingame/InGameOverlay";
 import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
@@ -174,6 +179,11 @@ function useParked(): boolean {
 export default function App() {
   useLcuBridge();
   const parked = useParked();
+  // Inside the client only (nothing plays in Hexcore's own window).
+  useEffect(() => {
+    loadSounds();
+    return installInterfaceSounds();
+  }, []);
   const champSelectShown = useChampSelectShown();
   useFollowChampSelect();
   const page = useNav((s) => s.page);
@@ -255,6 +265,7 @@ export default function App() {
     <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
       {!CLIENT_HOST && <Engine />}
       {!CLIENT_HOST && <ClientAttachPrompt />}
+      <AccountNotices />
       <QuitDialog />
       {!parked && (
       <>
@@ -282,6 +293,7 @@ export default function App() {
             <PageCoverSlot />
             {/* Champion select draws its own (over the draft), as the client does. */}
             {!champSelectShown && <ChatWindow />}
+            {!champSelectShown && <VoicePanel />}
           </div>
           <div className="flex" style={{ paddingTop: TOP_H }}>
             <SocialPanel />
@@ -291,6 +303,7 @@ export default function App() {
         <PostGameOverlay />
         <HonorOverlay />
         <ChampSelectOverlay />
+        <CelebrationOverlay />
         <ReadyCheckOverlay />
         {/* One hover card for every player row (the social column and champion select's list). */}
         <PlayerHoverLayer />

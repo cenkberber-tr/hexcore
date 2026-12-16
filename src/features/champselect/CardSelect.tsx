@@ -7,6 +7,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { EASE } from "@/components/motion";
 import { errorMessage } from "@/lib/format";
+import { playChampionVoice, playSound } from "@/lib/sounds";
 import { skinSplashUrl } from "@/lib/assets";
 import type { ChampionSummary } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -35,8 +36,10 @@ export function CardSelect({ ids, view, champs, calls }: { ids: number[]; view: 
     const action = view.myPick;
     if (chosen !== null || !action) return;
     setChosen(id);
+    playSound("cardSelect");
     try {
       await calls.lock(action, id);
+      playChampionVoice(id);
     } catch (e) {
       setChosen(null);
       notify.error(t("Could not lock in"), errorMessage(e));
@@ -91,7 +94,10 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
         scale: { duration: 0.167, ease: [0.17, 0.17, 0, 1] },
       }}
       className={`relative h-[299px] w-[186px] ${live ? "cursor-pointer" : "pointer-events-none"}`}
-      onMouseEnter={() => setHover(true)}
+      onMouseEnter={() => {
+        setHover(true);
+        if (live) playSound("cardHover");
+      }}
       onMouseLeave={() => setHover(false)}
       // On press, not release: the pick goes out a click's length sooner, and a press that
       // slides a little while the card grows still counts.

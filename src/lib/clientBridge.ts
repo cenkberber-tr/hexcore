@@ -41,7 +41,16 @@ export function startClientBridge(): () => void {
       if (m.type === "phase" && typeof m.phase === "string") useClientBridge.setState({ phase: m.phase });
     }),
   ];
-  void invoke<number>("bridge_status").then((n) => useClientBridge.setState({ connected: n })).catch(() => undefined);
+  // With the client open, the plugin connects within a moment of Hexcore starting, before these
+  // listeners are up: its greeting went unheard and Hexcore stayed in its own window. Once
+  // they are, a plugin already connected is told where the UI is (one that knows ignores it).
+  void Promise.all(offs)
+    .then(() => invoke<number>("bridge_status"))
+    .then((n) => {
+      useClientBridge.setState({ connected: n });
+      if (n > 0) return invoke<boolean>("client_view_missing").then((missing) => (missing ? sendUiUrl() : undefined));
+    })
+    .catch(() => undefined);
   return () => offs.forEach((p) => void p.then((off) => off()));
 }
 
@@ -59,18 +68,20 @@ function reply(to: string, m: BridgeMessage) {
   void sendToClient({ ...m, to });
 }
 
+/** Tells the plugin where Hexcore's UI is; it opens it over the client. */
+async function sendUiUrl() {
+  const base = await invoke<string | null>("client_ui_url").catch(() => null);
+  const url = `${base ?? `${window.location.origin}/`}?host=client&sys=${encodeURIComponent(navigator.language)}`;
+  await sendToClient({ type: "ui-url", url });
+}
+
 /** Handles a message from a client-side frame; false when it isn't one. */
 function serveClientUi(m: BridgeMessage): boolean {
   const from = typeof m.from === "string" ? m.from : "";
   if (m.type === "hello") {
     // The plugin asks where the UI is: the app serves it on loopback (the dev server in
     // development), in client mode.
-    void invoke<string | null>("client_ui_url")
-      .catch(() => null)
-      .then((base) => {
-        const url = `${base ?? `${window.location.origin}/`}?host=client&sys=${encodeURIComponent(navigator.language)}`;
-        void sendToClient({ type: "ui-url", url });
-      });
+    void sendUiUrl();
     return false;
   }
   if (!from) return false;

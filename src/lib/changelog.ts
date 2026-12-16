@@ -15,6 +15,32 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.2.0",
+    notes: [
+      tk("Game invites show at the top of the social column, where you can accept or decline them."),
+      tk("Join a friend's open lobby straight from the friends list."),
+      tk("The client's Match Found screen, with Accept and Decline."),
+      tk("Chat with friends during champion select from the new chat and friends buttons."),
+      tk("Messages in champion select and after the game appear the moment you send them."),
+      tk("In a party, the Play button becomes Party and takes you back to it."),
+      tk("Champion select opens with the map and everyone's lane, as in the client."),
+      tk("Champions keep their places in champion select while your matches load, and a mark shows when they are in."),
+      tk("Talk with your party in the client's voice chat, from its button under the friends list."),
+      tk("Champion mastery, challenge and honor level-ups are celebrated as in the client."),
+      tk("See Riot's service messages in the top bar, like outages and maintenance."),
+      tk("Add players from your recent games as friends, or invite them to your party."),
+      tk("Mute a teammate in champion select from their row, as in the client."),
+      tk("The end-of-game screen shows the LP you won or lost and your new rank."),
+      tk("Leaver warnings, penalties and feedback on your reports show in Hexcore."),
+      tk("The skin carousel works like the client's and also shows skins you don't own."),
+      tk("Lobby members stand in the client's order, with you in the middle, and invited players show by name."),
+      tk("Sort and filter summoner icons by colour in Customize."),
+      tk("Tabs, buttons, menus, chat, Match Found and champion select play the client's sounds the moment you press them."),
+      tk("Hexcore shows inside the client again when it is started while the client is open."),
+      tk("Hexcore no longer says the client is closed after a short connection error."),
+    ],
+  },
+  {
     version: "0.1.2",
     notes: [
       tk("Load the client's Beaufort and Spiegel fonts in release builds so typography matches the client."),

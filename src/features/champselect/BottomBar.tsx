@@ -16,12 +16,14 @@ import { applyBestRunes, setCurrentPage, type RunePage } from "@/lib/runes";
 import type { ChampSelectPlayer } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useChat } from "@/stores/chat";
+import { withNotices, type ChatNotice, type MessageSender, type Mutes } from "./mutes";
 import { ChatWindow, useUnreadCount } from "@/shell/ChatWindow";
 import { SOCIAL_W } from "@/shell/metrics";
 import { BarButton, SocialPanel } from "@/shell/SocialPanel";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { localeTag, t } from "@/i18n";
 import { RuneEditDialog } from "../client-tools/RuneEditDialog";
+import { VoiceButton, VoicePanel } from "../voice/VoicePanel";
 import type { ChampSelectCalls } from "./model";
 
 interface SpellInfo {
@@ -53,6 +55,7 @@ export function BottomBar({
   toolsOpen,
   onTools,
   senderName,
+  mutes,
 }: {
   me: ChampSelectPlayer | undefined;
   championId: number;
@@ -67,7 +70,8 @@ export function BottomBar({
   toolsOpen: boolean;
   onTools: () => void;
   /** A chat message's sender, from champion select's players. */
-  senderName: (m: { fromSummonerId?: number }) => string;
+  senderName: (m: MessageSender) => string;
+  mutes: Mutes;
 }) {
   const chatOpen = useChat((s) => s.open);
   const unread = useUnreadCount();
@@ -88,21 +92,22 @@ export function BottomBar({
   }, [friendsOpen]);
   return (
     <>
-      <RoomChat sample={sample} senderName={senderName} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] w-[316px]" />
+      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={mutes.notices} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] w-[316px]" />
       <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
       {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} calls={calls} sample={sample} />}
-      <span aria-hidden className="absolute left-[890px] top-[683px] h-px w-[100px] bg-[#3c3c41]" />
-      <button type="button" onClick={onQuit} className="lol-btn absolute left-[1010px] top-[664px] h-[37px] w-[124px] justify-center">
+      <span aria-hidden className="absolute left-[890px] top-[683px] h-px w-[60px] bg-[#3c3c41]" />
+      <button type="button" onClick={onQuit} className="lol-btn absolute left-[970px] top-[664px] h-[37px] w-[124px] justify-center">
         {quitLabel === t("Quit") ? null : <DoorOpen size={13} />}
         {quitLabel}
       </button>
-      {/* The client's corner: chat and the friends list (so you can talk to friends during
+      {/* The client's corner: chat, voice and the friends list (so you can talk to friends during
           the draft), with Hexcore's tools first. */}
       <div className="absolute right-[22px] top-[666px] flex h-[32px] items-center gap-[2px]">
         <BarButton label={t("Hexcore tools")} active={toolsOpen} onClick={onTools} count={0}>
           <Sparkles size={15} />
         </BarButton>
         <BarButton label={t("Chat")} active={chatOpen} onClick={() => useChat.getState().toggle()} count={unread} sprite="chat_button" />
+        <VoiceButton />
         <span ref={friendsButton}>
           <BarButton label={t("Friends")} active={friendsOpen} onClick={() => setFriendsOpen((o) => !o)} count={0}>
             <Users size={15} />
@@ -126,6 +131,7 @@ export function BottomBar({
       </AnimatePresence>
       <div className="pointer-events-none absolute bottom-[62px] top-0 w-[548px] [&>*]:pointer-events-auto" style={{ right: friendsOpen ? 22 + SOCIAL_W + 10 : 22 }}>
         <ChatWindow />
+        <VoicePanel />
       </div>
     </>
   );
@@ -285,13 +291,15 @@ export interface Conversation {
   id: string;
   type: string;
 }
-export interface Message {
+export interface Message extends MessageSender {
   id: string;
   body: string;
   fromId: string;
-  fromSummonerId?: number;
   type: string;
+  timestamp?: string;
 }
+
+const NO_NOTICES: ChatNotice[] = [];
 
 /**
  * A group room's chat (champion select, the party lobby): the room's last lines over the
@@ -306,6 +314,8 @@ export function RoomChat({
   prompt,
   lead,
   notes = [],
+  hides,
+  notices = NO_NOTICES,
   log,
 }: {
   sample?: boolean;
@@ -320,6 +330,10 @@ export function RoomChat({
   lead?: ReactNode;
   /** Lines the app adds under the messages (the end-of-game screen's grades). */
   notes?: string[];
+  /** Messages left out (muted players). */
+  hides?: (m: Message) => boolean;
+  /** Lines the app adds between the messages, by their time. */
+  notices?: ChatNotice[];
   /**
    * The log's height at rest and while the chat is in use. With it, the log grows upward on a
    * click or Enter and shows the room's history, as the end-of-game chat does in the client.
@@ -340,10 +354,11 @@ export function RoomChat({
   useEffect(() => settleSent(path, ids), [path, ids]);
   // What you sent shows at once, as your own line, until the client's list holds it.
   const sent = useSentLines(path, ids);
-  const lines = [
-    ...(messages ?? []).filter((m) => m.type === "groupchat" || m.type === "chat"),
-    ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: me?.id ?? "", type: "groupchat" })),
-  ].slice(log ? -60 : -7);
+  const written = [
+    ...(messages ?? []).filter((m) => (m.type === "groupchat" || m.type === "chat") && !hides?.(m)),
+    ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: me?.id ?? "", type: "groupchat", timestamp: l.timestamp })),
+  ];
+  const lines = withNotices(written, notices).slice(log ? -60 : -7);
   const quiet = usePendingChat((s) => s.shown);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -393,7 +408,11 @@ export function RoomChat({
         {/* Pushes a short log to the bottom while still letting a long one scroll. */}
         {log && <span aria-hidden className="mt-auto" />}
         <AnimatePresence initial={false}>
-          {lines.map((m) => (
+          {lines.map((m) => "key" in m ? (
+            <motion.div key={m.key} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#fabe0a]`}>
+              {m.body}
+            </motion.div>
+          ) : (
             <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#a09b8c]`}>
               {(() => {
                 const who = m.fromId === me?.id ? (me?.gameName ?? "") : senderName(m);

@@ -6,7 +6,8 @@
 // the text says so.
 //
 // Sizes and art are the client's own (CSS and files from its navigation and static-assets
-// plugins). The client underneath plays the sounds; Hexcore adds none (they would play twice).
+// plugins). Match Found, hover and the two buttons sound from here (lib/sounds.ts; the plugin keeps
+// the client from playing Match Found twice); the ring's own sounds come from the client underneath.
 //
 // Motion: the screen fades in and out, the page behind it dimmed and slightly blurred (the blur
 // fades with it); the ring's videos come from the client.
@@ -20,6 +21,7 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
+import { playSound } from "@/lib/sounds";
 import type { GameflowSession } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -160,7 +162,10 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
   const queue = session?.gameData?.queue;
   const perTeam = queue?.maximumParticipantListSize;
 
+  useEffect(() => playSound("matchFound"), []);
+
   const reply = async (accept: boolean) => {
+    playSound(accept ? "accept" : "decline");
     if (onReply) return onReply(accept);
     setBusy(true);
     try {
@@ -233,11 +238,12 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
           starts 20px down; a button centres its content, so it is aligned to the top here. DECLINE is
           the client's 32px flat button: the pair is placed from the bottom, so a taller one lifted
           ACCEPT! out of the frame's plate (its gold top line is at 432px). */}
-      <div className="absolute bottom-[-11px] left-[calc(50%-150px)] flex w-[300px] flex-col items-center">
+      <div data-sound="none" className="absolute bottom-[-11px] left-[calc(50%-150px)] flex w-[300px] flex-col items-center">
         <button
           type="button"
           disabled={responded || busy}
           onClick={() => void reply(true)}
+          onMouseEnter={() => !responded && !busy && playSound("acceptHover")}
           className="group relative flex h-[70px] w-[212px] items-start justify-center bg-contain bg-center bg-no-repeat pt-[20px] text-center font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[#a3c7c7] enabled:hover:text-[#cdfafa] disabled:cursor-default disabled:text-[#5c5b57]"
           style={{ backgroundImage: `url(${responded ? ART.acceptDisabled : ART.accept})` }}
         >

@@ -32,7 +32,7 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 - **Araçlar:** Senaryo Oluşturucu, Discord durumu, Şampiyon Bilgileri ve Gelişmiş.
 - Sağdaki simge sekmeleri: **Oyuncu Arama**, **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Üretim, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel**.
 - **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Maç Geçmişi, Dereceli ve Özelleştir.
-- Sağ sütunda arkadaşlar ve sohbet; altta görevler, Discord ve sürüm.
+- Sağ sütunda arkadaşlar ve sohbet; altta görevler, sesli sohbet, Discord ve sürüm.
 - Sağ üstteki hesap düğmesi **Hesaplar** penceresini, çark **Ayarlar**'ı açar.
 
 Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Maç Geçmişi Profil › Maç Geçmişi, Profil Özeti Oyuncu Arama).

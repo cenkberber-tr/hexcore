@@ -70,6 +70,8 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
   const { champions: ddChamps } = useDDragonChampions();
 
   const [snapshot, setSnapshot] = useState<SeasonDetailsSnapshot>({ details: [], sources: [], loading: false, scannedCount: 0 });
+  /** The season loader has answered at least once. */
+  const [seasonStarted, setSeasonStarted] = useState(false);
   const [hoveringId, setHoveringId] = useState<number | null>(null);
   const [lockingId, setLockingId] = useState<number | null>(null);
   const [period, setPeriod] = useSessionState<PerformancePeriod>("pickAdvisor.period", "season");
@@ -124,11 +126,15 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
         {
           force,
           onUpdate: (snap) => {
-            if (!ctrl.signal.aborted) setSnapshot(snap);
+            if (ctrl.signal.aborted) return;
+            setSnapshot(snap);
+            setSeasonStarted(true);
           },
           signal: ctrl.signal,
         },
-      );
+      )
+        .catch(() => undefined)
+        .finally(() => setSeasonStarted(true));
     };
     triggerLoad.current = run;
     run(false);
@@ -349,6 +355,8 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
     enemyLanes,
     hasPatchData: !!allMeta,
     intelLoading: intelLoading > 0,
+    /** Anything the suggestions are made of is still on its way. */
+    dataLoading: !!me?.puuid && (!seasonStarted || snapshot.loading || intelLoading > 0),
     isPrep: !!draftPrep?.onPickChampion,
     myPickAction,
     canHover,

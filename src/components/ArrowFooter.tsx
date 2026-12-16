@@ -8,6 +8,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Spinner } from "@/components/ui";
 import { useReduceMotion } from "@/components/motion";
+import { playSound } from "@/lib/sounds";
 import { useLang } from "@/i18n";
 
 const SHARED = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default";
@@ -138,11 +139,18 @@ export function ArrowFooter({
 
       <button
         type="button"
+        data-sound="none"
         disabled={closeDisabled}
-        onClick={onClose}
+        onClick={() => {
+          playSound("quit");
+          onClose();
+        }}
         title={closeLabel}
         aria-label={closeLabel}
-        onMouseEnter={() => setCloseHover(true)}
+        onMouseEnter={() => {
+          setCloseHover(true);
+          playSound("quitHover");
+        }}
         onMouseLeave={() => (setCloseHover(false), setCloseDown(false))}
         onMouseDown={() => setCloseDown(true)}
         onMouseUp={() => setCloseDown(false)}
@@ -163,12 +171,17 @@ export function ArrowFooter({
       <button
         ref={confirmRef}
         type="button"
+        data-sound="none"
         disabled={off}
         onClick={() => {
           setBurst(true);
+          playSound("confirm");
           onConfirm();
         }}
-        onMouseEnter={() => setHover(true)}
+        onMouseEnter={() => {
+          setHover(true);
+          playSound("confirmHover");
+        }}
         onMouseLeave={() => (setHover(false), setDown(false))}
         onMouseDown={() => setDown(true)}
         onMouseUp={() => setDown(false)}

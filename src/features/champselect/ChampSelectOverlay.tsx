@@ -9,7 +9,9 @@ import { useGameflow } from "@/hooks/useGameflow";
 import { useNav } from "@/stores/navigation";
 import { useSampleChampSelect } from "./model";
 
-const Live = lazy(() => import("./ChampSelectScreen").then((m) => ({ default: m.LiveChampSelectScreen })));
+/** Also called from the lobby, so the screen's code is there when champion select starts. */
+export const loadChampSelectScreen = () => import("./ChampSelectScreen");
+const Live = lazy(() => loadChampSelectScreen().then((m) => ({ default: m.LiveChampSelectScreen })));
 const Sample = lazy(() => import("./ChampSelectScreen").then((m) => ({ default: m.SampleChampSelectScreen })));
 
 /** Whether champion select covers the window: the shell's chat window steps back for its own. */

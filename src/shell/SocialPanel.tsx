@@ -4,8 +4,8 @@
 // the friend, a right-click the client's friend menu (FriendMenu).
 //
 // A friend with unread messages gets the client's highlight and gold count.
-// The bottom bar has the chat and missions buttons with their counts and the
-// game patch, written as the client writes it (16.24 → "26.24").
+// The bottom bar has the chat and missions buttons with their counts, the voice
+// button and the game patch, written as the client writes it (16.24 → "26.24").
 //
 // Motion: folders open and close with Collapse, rows slide to their new place
 // when a friend's status moves them, and status colours ease.
@@ -26,6 +26,7 @@ import { notify } from "@/stores/notifications";
 import type { Friend, FriendGroup, Lobby } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
+import { playSound } from "@/lib/sounds";
 import { openChatWith, useChat } from "@/stores/chat";
 import { useConversations, useUnreadCount } from "./ChatWindow";
 import { FriendMenu, type MenuAt } from "./FriendMenu";
@@ -42,6 +43,7 @@ import { useGameflow } from "@/hooks/useGameflow";
 import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openPatchNotes } from "@/lib/links";
+import { VoiceButton } from "@/features/voice/VoicePanel";
 
 function folderName(g: FriendGroup): string {
   if (g.name === "**Default" || g.id === 0) return t("General");
@@ -205,6 +207,7 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       onContextMenu={(e) => {
         e.preventDefault();
         leave();
+        playSound("social");
         onMenu({ friend: f, x: e.clientX, y: e.clientY });
       }}
       data-friend-row
@@ -298,7 +301,9 @@ function FolderView({
         onClick={onToggle}
         onContextMenu={(e) => {
           e.preventDefault();
-          if (custom) onFolderMenu(folder.group!, e.clientX, e.clientY);
+          if (!custom) return;
+          playSound("social");
+          onFolderMenu(folder.group!, e.clientX, e.clientY);
         }}
         className="mb-[5px] flex h-[26px] w-full items-center gap-[7px] pl-[10px] font-display text-[12px] font-bold uppercase tracking-[0.06em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
       >
@@ -334,32 +339,40 @@ export function BarButton({
   label,
   active,
   disabled,
+  disabledTitle,
   onClick,
   count,
   sprite,
+  sound,
   children,
 }: {
   label: string;
   active?: boolean;
   disabled?: boolean;
+  /** Why it is off, when that isn't the closed client. */
+  disabledTitle?: string;
   onClick: () => void;
   count: number;
-  /** The client's own button art: 38 x 32 frames (normal, hover, pressed, then the same toggled). */
+  /** The client's own button art: 38 x 32 frames (normal, hover, pressed, then the same toggled).
+   *  A name among the social column's pictures, or a whole URL. */
   sprite?: string;
+  /** Its press sound, when not the social column's (lib/interfaceSounds). */
+  sound?: string;
   children?: ReactNode;
 }) {
   const base = active ? 96 : 0;
   return (
     <button
       type="button"
+      data-sound={sound}
       onClick={onClick}
       disabled={disabled}
-      title={disabled ? t("{page} · Needs the client", { page: label }) : label}
+      title={disabled ? (disabledTitle ?? t("{page} · Needs the client", { page: label })) : label}
       aria-label={label}
       style={
         sprite
           ? ({
-              backgroundImage: `url(${SOCIAL_ART}/${sprite}.png)`,
+              backgroundImage: `url(${sprite.startsWith("https:") ? sprite : `${SOCIAL_ART}/${sprite}.png`})`,
               "--y": `${-base}px`,
               "--y-hover": `${-base - 32}px`,
               "--y-down": `${-base - 64}px`,
@@ -387,7 +400,7 @@ function DiscordMark() {
   );
 }
 
-/** The bar at the bottom of the social column: chat and missions with their counts, then the patch. */
+/** The bar at the bottom of the social column: chat and missions with their counts, voice, then the patch. */
 function BottomBar() {
   const [version, setVersion] = useState("dev");
   useEffect(() => {
@@ -407,14 +420,14 @@ function BottomBar() {
   const shownPatch = patchLabel(patch);
   return (
     <div className="flex h-[42px] shrink-0 items-center gap-[4px] px-[2px] pb-[3px] pt-[7px]">
-      <BarButton label={t("Chat")} active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
+      <BarButton label={t("Chat")} sound="none" active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
       <BarButton label={t("Missions")} active={page === "missions"} disabled={!connected} onClick={() => go("missions")} count={newMissions} sprite="mission_tracker_button" />
+      <VoiceButton />
       <BarButton label={t("Discord Presence")} active={page === "discord"} onClick={() => go("discord")} count={0}>
         <DiscordMark />
       </BarButton>
-      {/* What is left is split in two: the game patch centred in one half, Hexcore's version
-          (which opens its notes) in the other. */}
-      <span className="flex h-[28px] flex-1 items-center justify-center">
+      {/* In what is left, the game patch over Hexcore's version (each opens its notes). */}
+      <div className="flex h-[32px] min-w-0 flex-1 flex-col items-center justify-center gap-[2px] leading-[13px]">
         {shownPatch && (
           <button
             type="button"
@@ -426,8 +439,6 @@ function BottomBar() {
             {shownPatch}
           </button>
         )}
-      </span>
-      <span className="flex h-[28px] flex-1 items-center justify-center">
         <button
           type="button"
           onClick={() => useVersionNotes.getState().show()}
@@ -437,7 +448,7 @@ function BottomBar() {
         >
           {version}
         </button>
-      </span>
+      </div>
     </div>
   );
 }
@@ -704,7 +715,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
 
   return (
     <PartyLockContext.Provider value={lock}>
-    <aside className="social-panel flex shrink-0 flex-col border-l border-[#141c22]" style={{ width: SOCIAL_W }}>
+    <aside data-sound="social" className="social-panel flex shrink-0 flex-col border-l border-[#141c22]" style={{ width: SOCIAL_W }}>
       {!draft && <PartyStatusCard />}
       <ReceivedInvites />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">

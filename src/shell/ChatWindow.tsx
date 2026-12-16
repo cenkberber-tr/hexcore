@@ -371,6 +371,7 @@ export function ChatWindow() {
       {open && (
         <motion.div
           key="chat"
+          data-sound="social"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
@@ -399,7 +400,7 @@ export function ChatWindow() {
                     {(current.gameName || friend?.gameName) ?? ""} #{current.gameTag || friend?.gameTag}
                   </div>
                 </div>
-                <button type="button" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
+                <button type="button" data-sound="none" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
                   <Minus size={15} />
                 </button>
                 <ChatSettings conv={current} />
@@ -413,7 +414,7 @@ export function ChatWindow() {
             // No chats yet: the window still opens, with how to start one.
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex h-[52px] shrink-0 items-center justify-end border-b border-hex-line pr-2">
-                <button type="button" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
+                <button type="button" data-sound="none" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
                   <Minus size={15} />
                 </button>
               </div>

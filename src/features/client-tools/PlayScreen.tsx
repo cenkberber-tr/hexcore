@@ -20,6 +20,7 @@ import { LEVEL_FRAME, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankEmblemUrl 
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { useChallengeTexts, useGameData, useQueueNames } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
+import { playSound } from "@/lib/sounds";
 import type { GameQueue, Lobby, LobbyMember, RankedStats, SearchState } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useAutomation } from "@/stores/automation";
@@ -563,7 +564,11 @@ export function GameTypeCard({
     <div className={`relative mt-[30px] flex shrink-0 flex-col items-stretch text-left ${compact ? "w-[180px]" : lower ? "mr-[10px] w-[239px] last:mr-0" : "w-[185px]"}`}>
       <button
         type="button"
-        onClick={onPick}
+        data-sound="none"
+        onClick={() => {
+          if (!active) playSound("mapClick");
+          onPick();
+        }}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
         className={`group relative h-[230px] cursor-pointer ${compact ? "w-[170px]" : "w-[185px]"}`}
@@ -1821,7 +1826,12 @@ export function PartyLobby({
             <div className="flex w-[150px] justify-end pr-[15px]">
               <button
                 type="button"
-                onClick={searching ? onStop : onLeave}
+                data-sound="none"
+                onClick={() => {
+                  playSound("quit");
+                  (searching ? onStop : onLeave)();
+                }}
+                onMouseEnter={() => !busy && playSound("quitHover")}
                 disabled={busy}
                 title={searching ? t("Stop queue") : t("Leave lobby")}
                 aria-label={searching ? t("Stop queue") : t("Leave lobby")}
@@ -2310,13 +2320,18 @@ export function FindMatchButton({ enabled, label, busy, title, onClick }: { enab
       <span aria-hidden className="pointer-events-none absolute right-[-110px] top-0 h-[28px] w-[122px] -scale-x-100 bg-cover" style={{ backgroundImage: `url(${PARTIES}/footer-wing.png)` }} />
       <button
         type="button"
+        data-sound="none"
         disabled={!enabled}
         title={title}
         onClick={() => {
           setClicked(true);
+          playSound("findMatch");
           onClick();
         }}
-        onMouseEnter={() => setHover(true)}
+        onMouseEnter={() => {
+          setHover(true);
+          if (enabled) playSound("findMatchHover");
+        }}
         onMouseLeave={() => (setHover(false), setDown(false))}
         onMouseDown={() => setDown(true)}
         onMouseUp={() => setDown(false)}

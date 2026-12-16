@@ -1,7 +1,15 @@
 // The client's own champion select art (rcp-fe-lol-champ-select), from CommunityDragon.
 const CS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-champ-select/global/default";
 
+const SRU = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/content/src/leagueclient/gamemodeassets/classic_sru/img";
+/** The client names the map's sides by where they are: blue plays from the south. */
+const SIDE = { blue: "south", red: "north" } as const;
+
 export const CS_ART = {
+  mute: `${CS}/images/summoner-object/button-mute.svg`,
+  muteHover: `${CS}/images/summoner-object/button-mute-hover.svg`,
+  unmute: `${CS}/images/summoner-object/button-unmute.svg`,
+  unmuteHover: `${CS}/images/summoner-object/button-unmute-hover.svg`,
   linework: `${CS}/images/summoner-object/linework-horiz.png`,
   banGlow: `${CS}/images/team-bans/cs_banbg.png`,
   splashMask: `${CS}/images/background/center-splash-mask.png`,
@@ -20,5 +28,10 @@ export const CS_ART = {
   ringInner: `${CS}/images/champion-ring/ring-splash-inner-left.png`,
   ringOuter: `${CS}/images/champion-ring/ring-splash-outer-left.png`,
   banIcon: `${CS}/images/team-bans/cs_banicon.png`,
+  positionMap: (side: "blue" | "red") => `${SRU}/map-${SIDE[side]}.png`,
+  mapIntro: (side: "blue" | "red") => `${CS}/video/position-assignment-intro/map-${SIDE[side]}-intro.webm`,
+  lanePath: (side: "blue" | "red", lane: string) => `${CS}/video/position-assignment/path_${SIDE[side]}_${lane === "middle" ? "mid" : lane === "bottom" ? "bot" : lane}.webm`,
+  pinIntro: (me: boolean) => `${CS}/video/position-assignment/${me ? "pin_me_intro" : "pin_intro"}(fixed).webm`,
+  pin: (me: boolean) => `${CS}/images/position-assignment/${me ? "pin_me" : "pin"}.png`,
   position: (lane: string) => `${CS}/svg/position-${lane}.svg`,
 } as const;

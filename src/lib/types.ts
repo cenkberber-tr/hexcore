@@ -257,8 +257,13 @@ export interface ChampSelectPlayer {
   spell1Id?: number;
   spell2Id?: number;
   team?: number;
+  isAutofilled?: boolean;
   /** Skin (or chroma) picked for the champion, e.g. 99007. */
   selectedSkinId?: number;
+  /** Where names are hidden (ranked): stand-ins for the real ids, and the name shown instead. */
+  obfuscatedSummonerId?: number;
+  obfuscatedPuuid?: string;
+  playerAlias?: string;
 }
 
 export interface ChampSelectAction {

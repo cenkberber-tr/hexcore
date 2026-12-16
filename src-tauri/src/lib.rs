@@ -81,6 +81,7 @@ pub fn run() {
             pengu::client_integration_attach,
             pengu::client_integration_detach,
             bridge::client_view_set,
+            bridge::client_view_missing,
             tray::app_quit,
             window::client_window_drag,
             bridge::client_ui_url,

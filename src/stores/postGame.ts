@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { LpNotification } from "@/lib/lpChange";
 import type { PostGame } from "@/lib/postGame";
 
 /** What a sample needs beyond the game itself (live games read it from the client's session). */
@@ -17,7 +18,7 @@ interface PostGameStore {
   open: boolean;
   setOpen: (open: boolean) => void;
   /** The dev app's sample: your last match, as the end-of-game screen would show it. */
-  sample: { game: PostGame; place: PostGamePlace } | null;
+  sample: { game: PostGame; place: PostGamePlace; lp?: LpNotification } | null;
   setSample: (s: PostGameStore["sample"]) => void;
 }
 

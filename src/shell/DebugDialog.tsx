@@ -15,8 +15,12 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { useSampleChampSelect } from "@/features/champselect/model";
 import { startHonorSample } from "@/features/honor/sample";
 import { startInGameSample } from "@/features/ingame/sample";
+import { useCelebrationSample } from "@/features/celebrations/useCelebrations";
+import { useNoticeSample } from "@/features/notices/AccountNotices";
+import { useStatusSample } from "@/features/status/ServiceStatus";
 import { startPostGameSample } from "@/features/postgame/sample";
 import { useReadyCheckSample } from "@/features/readycheck/ReadyCheckOverlay";
+import { useVoiceStore } from "@/features/voice/useVoice";
 import type { InGameMode } from "@/lib/inGame";
 import { notify } from "@/stores/notifications";
 import { t, tk } from "@/i18n";
@@ -80,6 +84,10 @@ export function DebugDialog() {
           <Action onClick={run(() => useReadyCheckSample.getState().start())}>{t("Match Found")}</Action>
           <Action onClick={run(() => startPostGameSample())}>{t("End of game")}</Action>
           <Action onClick={run(() => startHonorSample())}>{t("Honor voting")}</Action>
+          <Action onClick={run(() => useNoticeSample.getState().start())}>{t("Penalty notices")}</Action>
+          <Action onClick={run(() => useVoiceStore.getState().startSample())}>{t("Voice chat")}</Action>
+          <Action onClick={run(() => useStatusSample.getState().toggle())}>{t("Service status")}</Action>
+          <Action onClick={run(() => useCelebrationSample.getState().start())}>{t("Level-up celebrations")}</Action>
         </Group>
 
         <Group title={t("In-game screen")}>

@@ -27,6 +27,8 @@ export async function startPostGameSample() {
   usePostGame.getState().setLeft(null);
   usePostGame.getState().setSample({
     game,
+    // Made up: the client only tells the change of a game that has just ended.
+    lp: { gameId: game.gameId, notifyReason: "NONE", tier: "EMERALD", division: "III", leaguePoints: won ? 61 : 22, leaguePointsDelta: won ? 23 : -17 },
     place: { mapName: map?.name, mapIcon: won ? map?.assets["icon-victory"] : (map?.assets["icon-defeat-v2"] ?? map?.assets["icon-defeat"]), queueId: detail.queueId },
   });
 }
