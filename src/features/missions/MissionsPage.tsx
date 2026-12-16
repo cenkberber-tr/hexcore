@@ -2,7 +2,7 @@
 // mastery…) with progress, rewards and time left, on one page; below them the
 // ones already completed while their event runs, and the ones about to start.
 // Read-only: GET /lol-missions/v1/missions (checked on patch 16.23).
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { CalendarClock, CheckCircle2, ChevronDown, ScrollText } from "lucide-react";
 import { RequiresClient } from "@/components/league";
@@ -253,6 +253,8 @@ function FoldPanel({ title, count, storageKey, children }: { title: string; coun
 }
 
 function Missions() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { data, error, loading } = useLcuQuery<Mission[]>("/lol-missions/v1/missions", { refetchOn: ["/lol-missions/v1/missions"] });
   const [group, setGroup] = useSessionState<GroupId | "all">("missions.group", "all");
   const reduceMotion = useReduceMotion();
@@ -325,7 +327,7 @@ function Missions() {
               >
                 {activeGroup === g.id && (
                   <motion.span
-                    layoutId="missions-group-filter"
+                    layoutId={`missions-group-filter-${rail}`}
                     className="absolute -inset-px border border-gold-3 bg-gold-6"
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE }}
                   />

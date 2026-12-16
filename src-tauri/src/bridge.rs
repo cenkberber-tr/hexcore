@@ -33,6 +33,13 @@ pub fn in_client() -> bool {
     UI_FRAMES.load(Ordering::SeqCst) > 0
 }
 
+/// Whether Hexcore's UI is up inside the client: the app's own (hidden) window then shows nothing
+/// and asks the client for nothing, so the client isn't asked everything twice.
+#[tauri::command]
+pub fn bridge_in_client() -> bool {
+    in_client()
+}
+
 fn outbox() -> &'static broadcast::Sender<String> {
     OUTBOX.get_or_init(|| broadcast::channel(64).0)
 }
@@ -101,6 +108,7 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                                 if let Some(w) = app.get_webview_window("main") {
                                     let _ = w.hide();
                                 }
+                                let _ = app.emit_to("main", "bridge://in-client", true);
                             }
                             _ => {}
                         }
@@ -188,7 +196,7 @@ pub fn client_view_set(app: AppHandle, on: bool) -> Result<(), String> {
     }
     broadcast(serde_json::json!({ "type": if on { "view-on" } else { "view-off" } }));
     if !on {
-        crate::tray::show_main(&app);
+        crate::tray::show_main_window(&app);
     }
     Ok(())
 }

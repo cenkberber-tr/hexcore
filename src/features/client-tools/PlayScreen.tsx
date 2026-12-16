@@ -8,13 +8,14 @@
 // Queue grouping comes from each queue's gameSelectCategory / gameSelectModeGroup /
 // gameSelectPriority (/lol-game-queues/v1/queues, patch 16.23). Position picks:
 // PUT /lol-lobby/v2/lobby/members/localMember/position-preferences.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { english } from "@/components/EnglishWords";
 import { ArrowDownUp, Bookmark, Check, Crown, Dumbbell, GraduationCap, Lock, Play, Plus, Search, Shuffle, Terminal, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { ConfirmDialog, GameImage, Spinner, Toggle, useEscape } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { centredOrder } from "@/lib/partyOrder";
 import { LEVEL_FRAME, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankEmblemUrl } from "@/lib/assets";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { useChallengeTexts, useGameData, useQueueNames } from "@/lib/gameData";
@@ -31,7 +32,7 @@ import { VideoLayers } from "@/components/VideoLayers";
 import { ArrowFooter } from "@/components/ArrowFooter";
 import { localeTag, t, tk, useLang } from "@/i18n";
 import { useNav } from "@/stores/navigation";
-import { usePlayScreen } from "@/stores/playScreen";
+import { useFullPlayScreen } from "@/stores/playScreen";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE, FadeSwitch, Pop, useReduceMotion } from "@/components/motion";
 
@@ -167,6 +168,8 @@ const GROUP_LABEL: Record<string, string> = {
  * and so does a mode confirmed here (the party moves to it).
  */
 export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { data: queues } = useLcuQuery<QueueInfo[]>("/lol-game-queues/v1/queues");
   const { data: maps } = useLcuQuery<MapInfo[]>("/lol-maps/v2/maps");
   const names = useQueueNames();
@@ -265,10 +268,7 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
 
   const lang = useLang();
   const nav = useNav();
-  useEffect(() => {
-    usePlayScreen.setState({ shown: true });
-    return () => usePlayScreen.setState({ shown: false });
-  }, []);
+  useFullPlayScreen();
   const mapOf = (q: QueueInfo | undefined) =>
     q && ((maps ?? []).find((x) => x.id === q.mapId && x.gameMode === q.gameMode) ?? (maps ?? []).find((x) => x.id === q.mapId));
   // Training modes have entries of their own; another mode's art on the same map would be wrong.
@@ -304,7 +304,7 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
               )}
               {category === c.id && (
                 <motion.span
-                  layoutId="play-category-underline"
+                  layoutId={`play-category-underline-${rail}`}
                   className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80"
                   transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 38 }}
                 />
@@ -701,6 +701,8 @@ function AdvancedQueuePanel({
   queues: QueueInfo[] | undefined;
   names: Map<number, { name: string; description: string }> | null | undefined;
 }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -989,7 +991,7 @@ function AdvancedQueuePanel({
             >
               {onlyAvailable && (
                 <motion.span
-                  layoutId="advanced-queue-filter"
+                  layoutId={`advanced-queue-filter-${rail}`}
                   className="absolute -inset-px border border-gold-3 bg-gold-6"
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: EASE }}
                 />
@@ -1005,7 +1007,7 @@ function AdvancedQueuePanel({
             >
               {!onlyAvailable && (
                 <motion.span
-                  layoutId="advanced-queue-filter"
+                  layoutId={`advanced-queue-filter-${rail}`}
                   className="absolute -inset-px border border-gold-3 bg-gold-6"
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: EASE }}
                 />
@@ -1570,10 +1572,7 @@ export function PartyLobby({
   const reduceMotion = useReduceMotion();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   // Full page like the game select: no sub-tabs, header or padding.
-  useEffect(() => {
-    usePlayScreen.setState({ shown: true });
-    return () => usePlayScreen.setState({ shown: false });
-  }, []);
+  useFullPlayScreen();
 
   const partySize = Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length);
   const compact = partySize > 5;
@@ -1583,9 +1582,7 @@ export function PartyLobby({
   const size = compact || partySize < 2 ? partySize : 5;
   // The local player sits in the middle when <= 5, or first when > 5 (e.g. Arena 16/18 players).
   const others = lobby.members.filter((m) => m.summonerId !== lobby.localMember.summonerId);
-  const ordered: (LobbyMember | null)[] = [...others, ...Array.from({ length: Math.max(0, size - lobby.members.length) }, () => null)];
-  const insertAt = compact ? 0 : Math.floor((size - 1) / 2);
-  ordered.splice(insertAt, 0, lobby.localMember);
+  const ordered = compact ? [lobby.localMember, ...others, ...Array.from({ length: Math.max(0, size - lobby.members.length) }, () => null)] : centredOrder(lobby.localMember, others, size);
   const searching = search?.searchState === "Searching";
   const canFind = lobby.canStartActivity && lobby.localMember.allowedStartActivity;
   const isQuickPlay = !!(lobby.gameConfig.showQuickPlaySlotSelection || lobby.gameConfig.queueId === 480 || lobby.gameConfig.queueId === 490);
@@ -1945,12 +1942,21 @@ function useMemberLook(member: LobbyMember, rankQueue: string | null): MemberLoo
 
 /** The member's icon in their crest: a ranked crest, the level frame, or a plain gold ring. */
 function MemberCrest({ iconId, crest }: { iconId: number; crest: CrestLook }) {
-  if (crest?.kind === "ranked") return <SummonerIcon id={iconId} size={82} tier={crest.tier} division={crest.division} />;
-  const size = 82;
+  // SummonerIcon centres its crest 13px lower in its box than the two below.
+  if (crest?.kind === "ranked")
+    return (
+      <div className="-mt-[13px]">
+        <SummonerIcon id={iconId} size={82} tier={crest.tier} division={crest.division} />
+      </div>
+    );
+  // The name starts 74px under the crest's centre. The 21 level frames end 0.28 to 0.395 of their
+  // width below it (measured from the art), so at this size the longest one (theme 21) still
+  // ends above the name's letters.
+  const size = crest?.kind === "prestige" ? 70 : 82;
   const frameW = (size * 1.04) / LEVEL_FRAME.hole;
   return (
-    <div className="relative flex items-center justify-center" style={{ width: Math.round(size * 2.25), height: size + 36 }}>
-      <div className="relative" style={{ width: size, height: size, marginTop: 10 }}>
+    <div className="relative flex items-start justify-center" style={{ width: Math.round(82 * 2.25), height: 82 + 36 }}>
+      <div className="relative" style={{ width: size, height: size, marginTop: 10 + (82 - size) / 2 }}>
         <GameImage src={profileIconUrl(iconId)} alt={t("Summoner icon")} className={`h-full w-full rounded-full bg-hex-black ${crest ? "" : "ring-2 ring-gold-3"}`} />
         {crest?.kind === "prestige" && (
           <img

@@ -14,6 +14,7 @@ import { Minus, Settings, X } from "lucide-react";
 import { Checkbox, ConfirmDialog, GameImage } from "@/components/ui";
 import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { profileIconUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu, subscribe } from "@/lib/lcu";
@@ -113,9 +114,22 @@ function ConversationRow({ c, friend, active, onClick, onClose }: { c: Conversat
 }
 
 function Messages({ id, myId }: { id: string; myId: string | undefined }) {
-  const { data } = useLcuQuery<ChatMessage[]>(messagesPath(id), { refetchOn: [CONVERSATIONS], retry: false });
+  const path = messagesPath(id);
+  // Chat is live: a message shows as soon as the client has it (no gathering of events).
+  const { data } = useLcuQuery<ChatMessage[]>(path, { refetchOn: [CONVERSATIONS], retry: false, debounce: 30 });
+  const ids = useMemo(() => new Set((data ?? []).map((m) => m.id)), [data]);
+  useEffect(() => settleSent(path, ids), [path, ids]);
+  // What you sent shows at once, as your own bubble, until the client's list holds it.
+  const sent = useSentLines(path, ids);
+  const quiet = usePendingChat((s) => s.shown);
   // Only what people wrote: system lines ("joined_room"…) are hidden, as in the client.
-  const list = useMemo(() => (data ?? []).filter((m) => m.type === "chat"), [data]);
+  const list = useMemo(
+    () => [
+      ...(data ?? []).filter((m) => m.type === "chat"),
+      ...sent.map((l): ChatMessage => ({ id: l.key, body: l.body, fromId: myId ?? "", timestamp: l.timestamp, type: "chat" })),
+    ],
+    [data, sent, myId],
+  );
   const scroller = useRef<HTMLDivElement>(null);
   // The first batch is history: it appears without sliding in.
   const seen = useRef<Set<string> | null>(null);
@@ -143,7 +157,7 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
         // The first message of a run gets the bubble's tail, as in the client.
         const first = divider || m.fromId !== prevFrom;
         prevFrom = m.fromId;
-        const fresh = !seen.current?.has(m.id);
+        const fresh = !seen.current?.has(m.id) && !quiet.has(m.id);
         return (
           <div key={m.id}>
             {divider && dateLines && (
@@ -185,23 +199,21 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
 
 function Composer({ id }: { id: string }) {
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   // preventScroll: focusing while the window rises made the whole page jump up and back.
   useEffect(() => input.current?.focus({ preventScroll: true }), [id]);
   async function send(e: FormEvent) {
     e.preventDefault();
     const body = text.trim();
-    if (!body || busy) return;
-    setBusy(true);
+    if (!body) return;
+    // The box empties and the bubble shows at once; the client is told in the background.
+    setText("");
+    input.current?.focus({ preventScroll: true });
     try {
-      await lcu.post(messagesPath(id), { body, type: "chat" });
-      setText("");
+      await sendChat(messagesPath(id), body, "chat");
     } catch (err) {
+      setText((now) => now || body);
       notify.error(t("Message not sent"), errorMessage(err));
-    } finally {
-      setBusy(false);
-      input.current?.focus({ preventScroll: true });
     }
   }
   return (
@@ -338,13 +350,14 @@ export function ChatWindow() {
     for (const c of convs) if (((c.unreadMessageCount ?? 0) > 0 || c.lastMessage) && !ids.includes(c.id)) shown.push(c);
     return shown;
   }, [convs, ids, byId]);
-  const current = list.find((c) => c.id === active) ?? null;
+  // The chat button opens the window with no chat picked: the newest one shows.
+  const current = list.find((c) => c.id === active) ?? list[0] ?? null;
   const friend = current ? byId.get(current.id) : undefined;
 
   // Reading a chat tells the client, which clears its unread count.
   useEffect(() => {
-    if (open && active) void lcu.put(`${CONVERSATIONS}/active`, { id: active }).catch(() => undefined);
-  }, [open, active]);
+    if (open && current) void lcu.put(`${CONVERSATIONS}/active`, { id: current.id }).catch(() => undefined);
+  }, [open, current?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -355,7 +368,7 @@ export function ChatWindow() {
 
   return (
     <AnimatePresence>
-      {open && current && (
+      {open && (
         <motion.div
           key="chat"
           initial={{ opacity: 0, y: 24 }}
@@ -373,28 +386,43 @@ export function ChatWindow() {
           />
           <div className="w-[200px] shrink-0 overflow-y-auto border-r border-hex-line">
             {list.map((c) => (
-              <ConversationRow key={c.id} c={c} friend={byId.get(c.id)} active={c.id === active} onClick={() => select(c.id)} onClose={() => drop(c.id)} />
+              <ConversationRow key={c.id} c={c} friend={byId.get(c.id)} active={c.id === current?.id} onClick={() => select(c.id)} onClose={() => drop(c.id)} />
             ))}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-hex-line pl-3 pr-2">
-              <GameImage src={friend ? profileIconUrl(friend.icon) : null} alt="" className="h-[30px] w-[30px] shrink-0 rounded-full border border-gold-5 bg-hex-black" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] text-gold-1">{current.gameName || friend?.gameName}</div>
-                <div className="truncate text-[12px] text-grey-2">
-                  {(current.gameName || friend?.gameName) ?? ""} #{current.gameTag || friend?.gameTag}
+          {current ? (
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-hex-line pl-3 pr-2">
+                <GameImage src={friend ? profileIconUrl(friend.icon) : null} alt="" className="h-[30px] w-[30px] shrink-0 rounded-full border border-gold-5 bg-hex-black" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] text-gold-1">{current.gameName || friend?.gameName}</div>
+                  <div className="truncate text-[12px] text-grey-2">
+                    {(current.gameName || friend?.gameName) ?? ""} #{current.gameTag || friend?.gameTag}
+                  </div>
                 </div>
+                <button type="button" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
+                  <Minus size={15} />
+                </button>
+                <ChatSettings conv={current} />
               </div>
-              <button type="button" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
-                <Minus size={15} />
-              </button>
-              <ChatSettings conv={current} />
+              <FadeSwitch id={current.id} className="flex min-h-0 flex-1 flex-col">
+                <Messages id={current.id} myId={me?.id} />
+                <Composer id={current.id} />
+              </FadeSwitch>
             </div>
-            <FadeSwitch id={current.id} className="flex min-h-0 flex-1 flex-col">
-              <Messages id={current.id} myId={me?.id} />
-              <Composer id={current.id} />
-            </FadeSwitch>
-          </div>
+          ) : (
+            // No chats yet: the window still opens, with how to start one.
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex h-[52px] shrink-0 items-center justify-end border-b border-hex-line pr-2">
+                <button type="button" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
+                  <Minus size={15} />
+                </button>
+              </div>
+              <div className="flex flex-1 flex-col items-center justify-center gap-[6px] px-6 text-center">
+                <span className="font-display text-[12px] font-bold uppercase tracking-[0.08em] text-[#a09b8c]">{t("No conversations")}</span>
+                <span className="text-[12px] text-[#5b5a56]">{t("Click a friend in the social column to start a chat.")}</span>
+              </div>
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

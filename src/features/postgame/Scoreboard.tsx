@@ -14,6 +14,7 @@ import { GameImage } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
+import { useSmoothImage } from "@/lib/smoothImage";
 import { augmentLabel, type ClientAugment } from "@/lib/augments";
 import { stripTags } from "@/lib/ddragon";
 import { formatNumber } from "@/lib/format";
@@ -194,7 +195,8 @@ function Row({
   const enter = useTransition(DURATION.size, { delay: Math.min(index, 12) * 0.03 });
   const runes = !withAugments && showsRunes(game.gameMode);
   const bar = player.local ? "#fabe0a" : team.mine ? "#0a96aa" : "#be1e37";
-  const art = (player.splash && lcuAssetUrl(player.splash)) || skinSplashUrl(player.championId * 1000);
+  // Scaled down smoothly to the row's size: drawn straight, the big splash came out jagged.
+  const art = useSmoothImage((player.splash && lcuAssetUrl(player.splash)) || skinSplashUrl(player.championId * 1000), 200);
   const shop = matchQueueToShopId(queueId, game.gameMode);
   const s = player.stats;
   const openItem = (id: number) => (e: MouseEvent) => {

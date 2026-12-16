@@ -1,3 +1,4 @@
+import { PlayerHoverLayer } from "@/shell/PlayerHover";
 import { startClientBridge } from "@/lib/clientBridge";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -20,7 +21,9 @@ import { ClientAttachPrompt } from "@/features/settings/ClientAttachPrompt";
 import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
-import { ChampSelectOverlay } from "@/features/champselect/ChampSelectOverlay";
+import { ChampSelectOverlay, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
+import { ReadyCheckOverlay } from "@/features/readycheck/ReadyCheckOverlay";
+import { DebugDialog } from "@/shell/DebugDialog";
 import { HonorOverlay } from "@/features/honor/HonorOverlay";
 import { InGameOverlay } from "@/features/ingame/InGameOverlay";
 import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
@@ -36,6 +39,7 @@ import { startAutoUpdateChecks } from "@/stores/update";
 import { showNotesAfterUpdate } from "@/stores/versionNotes";
 import { VersionNotes } from "@/shell/VersionNotes";
 import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "@/lib/lcu";
 import { useDiscordPresence } from "@/hooks/useDiscordPresence";
@@ -58,7 +62,6 @@ const ProfileMatchesPage = lazy(() => import("@/features/profile/ProfileMatches"
 const ClientToolsPage = lazy(() => import("@/features/client-tools/ClientToolsPage"));
 const LobbyPage = lazy(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.LobbyPage })));
 const ChampSelectPage = lazy(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.ChampSelectPage })));
-const FriendsPage = lazy(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.FriendsPage })));
 const ChampionsPage = lazy(() => import("@/features/champions/ChampionsPage"));
 const PlayerLookupPage = lazy(() => import("@/features/lookup/PlayerLookupPage"));
 const LootPage = lazy(() => import("@/features/loot/LootPage"));
@@ -98,8 +101,6 @@ function Page({ id }: { id: PageId }) {
       return <LobbyPage />;
     case "champselect":
       return <ChampSelectPage />;
-    case "friends":
-      return <FriendsPage />;
     case "champions":
       return <ChampionsPage />;
     case "player-lookup":
@@ -148,8 +149,32 @@ function Engine() {
   return null;
 }
 
+/**
+ * Whether this is Hexcore's own window while Hexcore shows inside the client. The window is
+ * hidden then, and its pages and overlays are taken down so the client isn't asked everything
+ * twice (once per UI); the Engine stays. They come back when the window shows again.
+ */
+function useParked(): boolean {
+  const [parked, setParked] = useState(false);
+  useEffect(() => {
+    if (CLIENT_HOST || !isTauri()) return;
+    let alive = true;
+    void invoke<boolean>("bridge_in_client")
+      .then((v) => alive && setParked(v))
+      .catch(() => undefined);
+    const off = listen<boolean>("bridge://in-client", (e) => setParked(e.payload));
+    return () => {
+      alive = false;
+      void off.then((u) => u());
+    };
+  }, []);
+  return parked;
+}
+
 export default function App() {
   useLcuBridge();
+  const parked = useParked();
+  const champSelectShown = useChampSelectShown();
   useFollowChampSelect();
   const page = useNav((s) => s.page);
   // The LoL tab: the client's left menu beside the page, the open page's picture behind both.
@@ -180,11 +205,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Ctrl+R (and F5): window back to its default size and centered, then the UI is reloaded.
-    // Inside the client only the UI there reloads: Hexcore's own window stays in the tray.
+    // F5, the only key shortcut (the rest are in the dev app's Debug window): window back to its
+    // default size and centered, then the UI is reloaded. Inside the client only the UI there
+    // reloads: Hexcore's own window stays in the tray. Ctrl+R does nothing (the webview's own
+    // reload is blocked too).
     const onKey = (e: KeyboardEvent) => {
-      const reload = (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") || e.key === "F5";
-      if (!reload) return;
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        return;
+      }
+      if (e.key !== "F5") return;
       e.preventDefault();
       if (isTauri() && !CLIENT_HOST) void invoke("window_reset").catch(() => window.location.reload());
       else window.location.reload();
@@ -203,27 +233,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Back: mouse back button, Alt+Left, or Backspace outside text fields.
-    const typing = (t: EventTarget | null) =>
-      t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+    // Back: the mouse's back button (no key: F5 is the only key shortcut).
     const onMouse = (e: MouseEvent) => {
       if (e.button === 3) {
         e.preventDefault();
         useNav.getState().back();
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.altKey && e.key === "ArrowLeft") || (e.key === "BrowserBack") || (e.key === "Backspace" && !typing(e.target))) {
-        e.preventDefault();
-        useNav.getState().back();
-      }
-    };
     window.addEventListener("mouseup", onMouse);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mouseup", onMouse);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("mouseup", onMouse);
   }, []);
 
   // Under the sign-in screen the shell takes no clicks, keys or focus (inert; React 18 has no prop for it).
@@ -238,6 +256,8 @@ export default function App() {
       {!CLIENT_HOST && <Engine />}
       {!CLIENT_HOST && <ClientAttachPrompt />}
       <QuitDialog />
+      {!parked && (
+      <>
       {/* Keyed on language so every string re-renders through t() when it changes. */}
       {/* The client's layout: top bar, then the page (with its sub-tabs) beside the social column. */}
       {/* The top bar lies over the page column like the client's: see-through and blurred, the
@@ -260,7 +280,8 @@ export default function App() {
               </div>
             </div>
             <PageCoverSlot />
-            <ChatWindow />
+            {/* Champion select draws its own (over the draft), as the client does. */}
+            {!champSelectShown && <ChatWindow />}
           </div>
           <div className="flex" style={{ paddingTop: TOP_H }}>
             <SocialPanel />
@@ -270,6 +291,10 @@ export default function App() {
         <PostGameOverlay />
         <HonorOverlay />
         <ChampSelectOverlay />
+        <ReadyCheckOverlay />
+        {/* One hover card for every player row (the social column and champion select's list). */}
+        <PlayerHoverLayer />
+        <DebugDialog />
         <SettingsDialog />
         <AccountsDialog />
         <Toasts />
@@ -279,6 +304,8 @@ export default function App() {
         <VanguardPrompt />
       </div>
       <ClientClosedScreen />
+      </>
+      )}
       <Splash />
     </MotionConfig>
   );

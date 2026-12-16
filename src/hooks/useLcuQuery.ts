@@ -4,6 +4,8 @@ import { errorMessage } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
 
 const RETRY_DELAYS = [1500, 3000, 6000];
+/** After the retries, a path that still fails transiently is asked again this often. */
+const HEAL_DELAY = 5000;
 
 // GETs in flight, by path. Many components ask for the same endpoint at once
 // (a page and its panels mounting together, or all of them reacting to one
@@ -34,6 +36,8 @@ interface Options {
   enabled?: boolean;
   /** Retry 404/5xx a few times (default). Turn off where 404 means "nothing there". */
   retry?: boolean;
+  /** How long a burst of events is gathered before one refetch (ms, 250 by default). */
+  debounce?: number;
 }
 
 /**
@@ -41,7 +45,7 @@ interface Options {
  * WebSocket events (debounced), so pages stay live without polling.
  */
 export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuery<T> {
-  const { refetchOn, enabled = true, retry = true } = opts;
+  const { refetchOn, enabled = true, retry = true, debounce = 250 } = opts;
   const connected = useConnection((s) => s.status.state === "connected");
   const epoch = useConnection((s) => s.epoch);
   const addListener = useConnection((s) => s.addListener);
@@ -52,6 +56,8 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
   // When the last change we care about happened: a shared request that started
   // before it may hold old data, so it is not joined.
   const changedAt = useRef(0);
+  const healTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(healTimer.current), []);
 
   const active = connected && enabled && path !== null;
 
@@ -76,11 +82,23 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
       } catch (e) {
         if (id !== reqId.current) return;
         const status = e instanceof LcuError ? (e.status ?? 0) : 0;
-        const transient = retry && (status >= 500 || status === 404);
+        // A busy client (a game starting or ending) answers late or with errors for a while.
+        const transient = retry && (status >= 500 || status === 404 || status === 0);
         if (transient && attempt < RETRY_DELAYS.length) {
           await new Promise((r) => setTimeout(r, RETRY_DELAYS[attempt]));
           if (id !== reqId.current) return;
           continue;
+        }
+        if (transient) {
+          // Still failing: keep what was shown and try again now and then. Dropping it, as
+          // before, left the player card on "The client is closed" after a game until the
+          // next event for that path, which may never come.
+          setError(errorMessage(e));
+          window.clearTimeout(healTimer.current);
+          healTimer.current = window.setTimeout(() => {
+            if (id === reqId.current) void loadRef.current(false);
+          }, HEAL_DELAY);
+          break;
         }
         // Drop stale data so a vanished resource (left lobby, ended game) isn't shown.
         setData(undefined);
@@ -90,6 +108,8 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
     }
     if (id === reqId.current) setLoading(false);
   }, [active, path, retry]);
+  const loadRef = useRef(load);
+  loadRef.current = load;
   const refetch = useCallback(() => load(true), [load]);
 
   useEffect(() => {
@@ -98,6 +118,8 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
       setData(undefined);
       setError(null);
     }
+    // A pending quiet retry belongs to the path and connection it was made for.
+    return () => window.clearTimeout(healTimer.current);
   }, [active, connected, epoch, load]);
 
   const key = refetchOn?.join("|") ?? "";
@@ -109,13 +131,13 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
       if (!prefixes.some((p) => e.uri.startsWith(p))) return;
       changedAt.current = performance.now();
       clearTimeout(timer);
-      timer = setTimeout(() => void load(false), 250);
+      timer = setTimeout(() => void load(false), debounce);
     });
     return () => {
       off();
       clearTimeout(timer);
     };
-  }, [active, key, addListener, load]);
+  }, [active, key, addListener, load, debounce]);
 
   return { data, error, loading, refetch };
 }

@@ -78,7 +78,8 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
   const role = champ?.roles?.[0];
   const splash = bravery ? `${CS}/images/background/bravery-splash-background.png` : skinSplashUrl(id * 1000);
   const live = state === "open" && !disabled;
-  const lift = hover && live;
+  // The chosen card answers the click at once (lifted and lit) while the client locks it in.
+  const lift = (hover && live) || state === "chosen";
   return (
     <motion.div
       // A short rise in, one after another; the chosen card stays, the others fade.
@@ -92,7 +93,9 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
       className={`relative h-[299px] w-[186px] ${live ? "cursor-pointer" : "pointer-events-none"}`}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      onClick={live ? onPick : undefined}
+      // On press, not release: the pick goes out a click's length sooner, and a press that
+      // slides a little while the card grows still counts.
+      onPointerDown={live ? (e) => e.button === 0 && onPick() : undefined}
       role="button"
       aria-label={name}
     >

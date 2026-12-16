@@ -9,18 +9,18 @@
 //  - remove bot: DELETE …/custom/bots/bot/{botUuid}/{teamId}.
 //  - switching teams through /lol-lobby/v2/lobby/team/{team} was refused (400),
 //    so it's left to the client.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Bookmark, Bot, Check, Compass, Crown, Lock, Play, SlidersHorizontal, Trash2, Unlock, UserMinus, UserPlus, Users } from "lucide-react";
 import { ChampionIcon, queueName } from "@/components/league";
 import { motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { Modal } from "@/components/Modal";
 import { ArrowFooter } from "@/components/ArrowFooter";
-import { usePlayScreen } from "@/stores/playScreen";
+import { useFullPlayScreen } from "@/stores/playScreen";
 import { RoomChat } from "../champselect/BottomBar";
 import { profileIconUrl } from "@/lib/assets";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, Select, Spinner } from "@/components/ui";
-import { useChampions } from "@/hooks/useGameData";
+import { useChampions, useSummoners } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
@@ -825,10 +825,7 @@ export function CustomLobbyTeams({
   const [clearingBots, setClearingBots] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   // Full page like the party lobby: no sub-tabs.
-  useEffect(() => {
-    usePlayScreen.setState({ shown: true });
-    return () => usePlayScreen.setState({ shown: false });
-  }, []);
+  useFullPlayScreen();
 
   const champions = useChampions();
   const queueNames = useQueueNames();
@@ -1103,6 +1100,8 @@ export function CustomLobbyTeams({
 
   // The lobby's own owner shows up as an accepted invitation; the client leaves them out.
   const pending = lobby.invitations.filter((i) => (i.state === "Pending" || i.state === "Accepted") && i.toSummonerId !== lobby.localMember.summonerId);
+  // The client often sends invitations without the name: it is looked up by summoner id.
+  const inviteeNames = useSummoners(pending.map((i) => i.toSummonerId ?? 0));
   const spectators = lobby.gameConfig.customSpectators ?? [];
   const maxSpectators = (lobby.gameConfig as { maxLobbySpectatorCount?: number }).maxLobbySpectatorCount ?? 4;
   const roundBtn =
@@ -1177,7 +1176,7 @@ export function CustomLobbyTeams({
           {pending.map((i) => (
             <div key={i.invitationId ?? i.toSummonerId} className="flex h-[30px] items-center gap-[10px] px-[14px] text-[14px] text-[#f0e6d2]">
               {i.state === "Accepted" ? <Check size={15} className="shrink-0" /> : <Spinner size={12} />}
-              <span className="truncate">{i.toSummonerName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
+              <span className="truncate">{i.toSummonerName || inviteeNames.get(i.toSummonerId ?? 0)?.gameName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
             </div>
           ))}
         </div>

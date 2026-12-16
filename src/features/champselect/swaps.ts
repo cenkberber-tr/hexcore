@@ -66,6 +66,11 @@ export const liveSwapCalls: SwapCalls = {
 export interface SwapState {
   /** What each teammate's cell offers now, by kind. */
   available: Map<number, { type: SwapType; id: number }[]>;
+  /**
+   * Teammates the client lists for a champion trade that can't happen now (one of you doesn't
+   * own the other's champion, or they are busy): their row shows the button greyed out.
+   */
+  blocked: Set<number>;
   ongoing: { type: SwapType; swap: OngoingSwap } | null;
   calls: SwapCalls;
 }
@@ -80,6 +85,8 @@ function useLiveSwaps(on: boolean): SwapState {
   const oPos = useLcuQuery<OngoingSwap>(on ? ONGOING.POSITION : null, opts(ONGOING.POSITION));
   return useMemo(() => {
     const available = new Map<number, { type: SwapType; id: number }[]>();
+    const blocked = new Set<number>();
+    for (const s of Array.isArray(champ.data) ? champ.data : []) if (s.state !== "AVAILABLE") blocked.add(s.cellId);
     const lists: [SwapType, SwapSlot[] | undefined][] = [
       ["CHAMPION", champ.data],
       ["PICK_ORDER", order.data],
@@ -97,7 +104,8 @@ function useLiveSwaps(on: boolean): SwapState {
       ["POSITION", oPos.data],
     ];
     const found = ongoingList.find(([, s]) => s && typeof s.id === "number" && s.id >= 0 && s.state);
-    return { available, ongoing: found ? { type: found[0], swap: found[1]! } : null, calls: liveSwapCalls };
+    for (const cell of available.keys()) blocked.delete(cell);
+    return { available, blocked, ongoing: found ? { type: found[0], swap: found[1]! } : null, calls: liveSwapCalls };
   }, [champ.data, order.data, pos.data, oChamp.data, oOrder.data, oPos.data]);
 }
 
@@ -130,11 +138,18 @@ function useSampleSwaps(on: boolean, phase: string, local: number, cells: number
     },
   };
   const available = new Map<number, { type: SwapType; id: number }[]>();
+  const blocked = new Set<number>();
   if (on && !ongoing) {
     const types: SwapType[] = phase === "PLANNING" ? ["POSITION"] : phase === "BAN_PICK" ? ["PICK_ORDER", "POSITION"] : phase === "FINALIZATION" ? ["CHAMPION", "POSITION"] : [];
-    for (const c of cells) if (c !== local) available.set(c, types.map((type, i) => ({ type, id: (i + 1) * 1000 + c })));
+    // In the sample the last teammate can't trade, to show the greyed button.
+    const others = cells.filter((c) => c !== local);
+    const stuck = phase === "FINALIZATION" ? others[others.length - 1] : undefined;
+    for (const c of others) {
+      if (c === stuck) blocked.add(c);
+      else available.set(c, types.map((type, i) => ({ type, id: (i + 1) * 1000 + c })));
+    }
   }
-  return { available, ongoing, calls };
+  return { available, blocked, ongoing, calls };
 }
 
 /** Swaps for the screen: the client's, or the sample's in the dev app. */

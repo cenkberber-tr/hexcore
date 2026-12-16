@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { usePageActive } from "@/components/PageActive";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { TOP_H } from "@/shell/metrics";
 import { createPortal } from "react-dom";
 import { motion, PresenceContext, useIsPresent } from "framer-motion";
@@ -430,6 +429,8 @@ export function ChampionDetail({
   next?: DDChampion | null;
   onGo?: (c: DDChampion) => void;
 }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const [detail, setDetail] = useState<DDChampionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(initialSkinNum ? "skins" : "abilities");
@@ -489,18 +490,6 @@ export function ChampionDetail({
     setSkinNum(0);
     setPanelHidden(false);
   }
-  const pageActive = usePageActive();
-  useEffect(() => {
-    if (!onGo || !pageActive) return;
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      if (e.key === "ArrowLeft" && prev) onGo(prev);
-      else if (e.key === "ArrowRight" && next) onGo(next);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onGo, prev, next, pageActive]);
   const fav = favs.includes(champ.id);
   const tabLabel = (id: Tab) =>
     id === "skins"
@@ -589,16 +578,16 @@ export function ChampionDetail({
             <div className="mr-1 flex items-center gap-1.5">
               {(
                 [
-                  [prev, ChevronLeft, t("Previous: {name}", { name: prev?.name ?? "" }), "←"],
-                  [next, ChevronRight, t("Next: {name}", { name: next?.name ?? "" }), "→"],
+                  [prev, ChevronLeft, t("Previous: {name}", { name: prev?.name ?? "" })],
+                  [next, ChevronRight, t("Next: {name}", { name: next?.name ?? "" })],
                 ] as const
-              ).map(([c, Icon, label, key], i) => (
+              ).map(([c, Icon, label], i) => (
                 <button
                   key={i}
                   type="button"
                   disabled={!c}
                   onClick={() => c && onGo(c)}
-                  title={c ? `${label} (${key})` : undefined}
+                  title={c ? label : undefined}
                   aria-label={label}
                   className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-gold-4 bg-hex-black/80 text-gold-2 transition-colors hover:border-gold-2 hover:text-gold-1 disabled:opacity-30 disabled:hover:border-gold-4"
                 >
@@ -717,7 +706,7 @@ export function ChampionDetail({
             {(["abilities", "stats", "skins", "lore"] as const).map((id) => (
               <button key={id} className="lol-tab pt-3" data-active={tab === id} onClick={() => setTab(id)}>
                 {tabLabel(id)}
-                {tab === id && <motion.span layoutId="champion-tab" className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: SIZE_DURATION, ease: EASE }} />}
+                {tab === id && <motion.span layoutId={`champion-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: SIZE_DURATION, ease: EASE }} />}
               </button>
             ))}
           </div>

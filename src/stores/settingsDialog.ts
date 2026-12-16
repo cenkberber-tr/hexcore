@@ -2,7 +2,7 @@
 // top-right corner), not as a page of their own.
 import { create } from "zustand";
 
-export type SettingsSection = "general" | "client" | "privacy" | "about";
+export type SettingsSection = "general" | "hexcore" | "privacy" | "client" | "champselect" | "social" | "about";
 
 interface SettingsDialog {
   open: boolean;

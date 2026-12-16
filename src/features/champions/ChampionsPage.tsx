@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
 import { patchLabel } from "@/lib/items";
@@ -56,6 +56,8 @@ const DIFF_LABEL = { easy: tk("Low"), medium: tk("Moderate"), hard: tk("High") }
 
 
 export default function ChampionsPage() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { ctx, champions, error } = useDDragonChampions();
   const { champions: favs, toggleChampion, skins: favSkins, toggleSkin } = useFavorites();
   const skinNames = useSkinNames();
@@ -176,7 +178,7 @@ export default function ChampionsPage() {
               >
                 {role === r && (
                   <motion.span
-                    layoutId="champions-role-filter"
+                    layoutId={`champions-role-filter-${rail}`}
                     className="absolute -inset-px border border-gold-3 bg-gold-6"
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE }}
                   />

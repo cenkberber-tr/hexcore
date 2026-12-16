@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { noShiftTextSelect, useRangeSelect } from "@/hooks/useRangeSelect";
 import { createPortal } from "react-dom";
 import { Box, ExternalLink, Check, Plus, CheckSquare, CircleUserRound, Flame, Gem, LayoutGrid, Search, Smile, Sparkles, Swords, VenetianMask, X } from "lucide-react";
@@ -744,6 +744,8 @@ function BulkDisenchantDialog({ items, open, onClose, onDone }: { items: LootIte
 /* ---------------------------------------------------------------- */
 
 function Loot() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { data: rawData, error, loading, refetch } = useLcuQuery<LootItem[]>("/lol-loot/v1/player-loot", { refetchOn: ["/lol-loot/v1/player-loot"] });
   // Owned champions, kept live: buying a champion (here or in the client) changes them.
   const ownedQ = useLcuQuery<{ id: number; ownership?: { owned?: boolean } }[]>("/lol-champions/v1/owned-champions-minimal", {
@@ -964,7 +966,7 @@ function Loot() {
                     onClick={() => setCategory(c.id)}
                   >
                     {category === c.id && (
-                      <motion.span layoutId="loot-category-rail" className="absolute inset-y-[6px] left-[3px] w-[3px] bg-gold-3" transition={{ duration: DURATION.size, ease: EASE }} />
+                      <motion.span layoutId={`loot-category-rail-${rail}`} className="absolute inset-y-[6px] left-[3px] w-[3px] bg-gold-3" transition={{ duration: DURATION.size, ease: EASE }} />
                     )}
                     {CATEGORY_ART[c.id] ? (
                       <span

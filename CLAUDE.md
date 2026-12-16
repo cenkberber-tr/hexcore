@@ -24,8 +24,14 @@ anything, ask where the real client puts it. The maintainer sends client screens
   window buttons), `SubNav` (sub-tabs), `SocialPanel` (friend folders). `sections.ts` says which
   top tab and sub-tab every page sits under; a test checks every page is placed once.
 - Pages written before the shell still render inside it and are restyled one by one.
-- Window sizes are the client's 1024×576, 1280×720, 1600×900 plus our full screen (Settings ›
-  General › Window size; `window_set_size` falls back to the largest size that fits the screen).
+- Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › Hexcore › Window size;
+  `window_set_size` falls back to the largest size that fits the screen). No full screen: Hexcore
+  mostly runs inside the client's window.
+- Quitting (the X, the tray's Quit) closes Hexcore only, as Rose does: the client stays open, the
+  Pengu plugin reloads the client's own screens, and lays Hexcore over them again when it starts.
+- Keys: F5 (reload the UI) is the only shortcut for now. Development-only actions (samples of
+  champion select, Match Found, in-game, end of game, honor) go in the Debug window
+  (`src/shell/DebugDialog.tsx`, the dev app's bug button in the top left corner), never on a key.
 - Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
   `openSettings()` from the gear and "?" buttons), not a page.
 
@@ -70,7 +76,7 @@ the version notes dialog, which opens on the new version after an update); a tes
 
 - `src/shell/`: the client-style frame (see above).
 - `src/features/<page>/`: one folder per page (`accounts`, `champions`, `client-tools` (lobby,
-  champion select, friends), `collection`, `customization`, `dashboard`, `discord`, `items`,
+  champion select), `collection`, `customization`, `dashboard`, `discord`, `items`,
   `lookup`, `loot`, `matches`, `missions`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`).
 - `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
   (SummonerIcon, ChampionIcon, RequiresClient), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),

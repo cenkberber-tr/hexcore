@@ -1,6 +1,7 @@
 // Hexcore's own tools in champion select, in a drawer over the enemy column: the pick advisor
 // (for your team, the enemy team and your lane), matchup tips, items for your champion,
 // automation and hidden teammates. Opened from the bottom bar's sparkle button.
+import { useId } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, X } from "lucide-react";
 import { EASE, FadeSwitch } from "@/components/motion";
@@ -49,6 +50,8 @@ export function ToolsDrawer({
   mapId?: number;
   sample: boolean;
 }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const [tab, setTab] = useSessionState<Tab>("champselect.drawerTab", "advice");
   const risk = tab === "automation" ? AUTOMATION_RISK_TEXT : tab === "reveal" ? REVEAL_RISK_TEXT : null;
   return (
@@ -70,7 +73,7 @@ export function ToolsDrawer({
                 className={`relative flex-1 whitespace-nowrap px-[4px] font-display text-[11px] font-bold uppercase tracking-[0.05em] transition-colors duration-200 ${tab === x.id ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
               >
                 {t(x.label)}
-                {tab === x.id && <motion.span layoutId="cs-drawer-rail" transition={{ duration: 0.25, ease: EASE }} className="absolute inset-x-[8px] bottom-0 h-[2px] bg-[#c8aa6e]" />}
+                {tab === x.id && <motion.span layoutId={`cs-drawer-rail-${rail}`} transition={{ duration: 0.25, ease: EASE }} className="absolute inset-x-[8px] bottom-0 h-[2px] bg-[#c8aa6e]" />}
               </button>
             ))}
             <button type="button" onClick={onClose} aria-label={t("Close")} className="flex w-[34px] items-center justify-center text-[#a09b8c] hover:text-[#f0e6d2]">
@@ -87,8 +90,8 @@ export function ToolsDrawer({
             <FadeSwitch id={tab}>
               {tab === "advice" ? (
                 <div className="flex flex-col gap-[12px]">
-                  <TopPicks advice={advice} />
-                  <PickAdvisor advice={advice} />
+                  <TopPicks advice={advice} compact />
+                  <PickAdvisor advice={advice} compact />
                 </div>
               ) : tab === "matchup" ? (
                 <MatchupTips myChampionId={myChampionId} enemyIds={session.theirTeam.map((p) => p.championId)} laneOpponentId={advice.isRift ? laneOpponentId : undefined} lane={advice.isRift ? myLane : null} />

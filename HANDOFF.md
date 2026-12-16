@@ -1,4 +1,4 @@
-# HANDOFF — where Hexcore stands (2026-12-14)
+# HANDOFF — where Hexcore stands (2026-12-16)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
 is the current state and what comes next; everything below it is the record of earlier work.
@@ -22,7 +22,7 @@ is the current state and what comes next; everything below it is the record of e
   `src/lib/clientBridge.ts` (Hexcore's side), `src/host/clientHost.ts` (`?host=client`, the frame's
   side), `pengu/hexcore-bridge/index.js` (the plugin). The frame copies saved state from the app, so
   new persisted stores must use `@/stores/persist`.
-- In the client: the top bar moves the client's window; F5 / Ctrl+R reload only Hexcore's UI.
+- In the client: the top bar moves the client's window; F5 reloads only Hexcore's UI.
 - **End-of-game screen** (`src/features/postgame/`, `src/lib/postGame.ts`), phase `EndOfGame`.
   Not checked live: `/lol-end-of-game/v1/eog-stats-block`, × and Play Again in the client, the row
   menu's requests, replays, challenge crystals.
@@ -40,6 +40,21 @@ is the current state and what comes next; everything below it is the record of e
 - **Fonts** (0.1.2): the client's Beaufort and Spiegel load from CommunityDragon in every build
   (`src/clientFonts.ts`), with Montserrat / Source Sans 3 as offline fallbacks. Open decision: they
   are Riot's licensed fonts (not bundled, fetched at run time); before 0.1.2 they were dev-only.
+
+### Since 0.1.2, not released yet (2026-12-14 to 16)
+- Champion select: the corner has Hexcore tools, chat and a friends list (no way back to the pages);
+  over a draft the list can't accept invites or join lobbies (`shell/partyLock.ts`). The tools
+  drawer uses a compact `PickAdvisor`. Skin carousel as in the client, greyed swap button, instant
+  chat (`stores/pendingChat.ts`), also at the end of game.
+- Social panel: game invites (`shell/ReceivedInvites.tsx`, measured from the client) and the join
+  button on a friend's open lobby.
+- Lobby: members stand from the centre outwards (`lib/partyOrder.ts`), invitees by name, crests
+  centred 214px down the banner and clear of the name.
+- Customize › Icons: sort and filter by colour (`lib/iconColors.ts`, read once and kept).
+- Honor: a click sends the vote at once, as the client does. The log of a real game shows the server
+  sends the results (`honor/post-game-ceremony`) only when the ballot is closed (all votes or Next).
+- Checked in the browser with a made-up client, not live: accepting a real invite, joining a real
+  open lobby, and the friends list in a real draft.
 
 ### To do, in order
 1. Collection tabs still to compare with the client: Spells, Items, Icons, Wards, Chromas,
@@ -124,8 +139,9 @@ is the current state and what comes next; everything below it is the record of e
     line ("+ chest", orange essence, keys, chests even at 0, then our Select / Disenchant all as
     icon buttons); the item menu is 250px. The client's Sanctum (Sunak) is left out on purpose:
     it spends bought currency. Mythic Shop is its own page ("mythic-shop").
-- **Window sizes** 1024×576 / 1280×720 / 1600×900 / full screen, saved in settings; the UI zoom
-  is 0.8 / 1 / 1.25, and in full screen it fits the monitor. All four tested in the running app.
+- **Window sizes** 1024×576 / 1280×720 / 1600×900, saved in settings; the UI zoom is 0.8 / 1 /
+  1.25. Full screen was removed on 2026-12-14 (Hexcore runs inside the client's window); an old
+  "full" setting opens at 1600×900.
 - **Settings modal** like the client's: "HEXCORE / GENERAL" header, left section list with a
   sliding rail, Restore defaults at the top right, OK on the bottom edge.
 - **Motion system**: `DURATION`, `useTransition`, `applyReduceMotion` in `motion.tsx`; `Modal`
@@ -186,7 +202,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
       last season's rank in its own column. TFT and Double Up left out.
 - [x] Top bar: drop the Missions and Profile icon tabs (profile = the player card, missions = the
       bottom bar button).
-- [x] Ctrl+Up / Ctrl+Down step through the four window sizes, as in the client.
+- [x] F5 is the only key shortcut for now; every development action (samples, reload, reset window) is in the dev app's Debug window (bug button, top left corner).
 - [x] Player card: hovering the status line opens the status menu (client), not "View profile".
 - [x] Overview: the gap by the social column was the reserved scrollbar strip; full-bleed pages
       (`FULL_BLEED` in `App.tsx`: profile pages, loot, home event pages) no longer reserve it.

@@ -1,7 +1,7 @@
 // Items: every item in the shop with its current stats, a build maker with
 // total stats and gold value, and how items changed patch by patch.
 // Data: Riot's Data Dragon (item.json per patch), no client needed.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Check, FlaskConical, History, Play, Plus, Save, ScrollText, Search, X } from "lucide-react";
 import { openPatchNotesFor } from "@/lib/links";
@@ -1009,6 +1009,8 @@ interface PatchSection {
 }
 
 function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; keep: (id: string, item: DDItem) => boolean; shop: Item[]; byId: Map<string, Item>; version: string; locale: string }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const [versions, setVersions] = useState<string[] | null>(null);
   const [startSel, setStartSel] = useSessionState<string | null>("items.changesStart", null);
   const [endSel, setEndSel] = useSessionState<string | null>("items.changesEnd", null);
@@ -1229,7 +1231,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
                   >
                     {active && (
                       <motion.span
-                        layoutId="item-changes-preset"
+                        layoutId={`item-changes-preset-${rail}`}
                         className="absolute -inset-px border border-gold-3 bg-gold-6"
                         transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE }}
                       />
@@ -1259,7 +1261,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
                 >
                   {viewMode === m.id && (
                     <motion.span
-                      layoutId="item-changes-view"
+                      layoutId={`item-changes-view-${rail}`}
                       className="absolute inset-0 border border-gold-4/70 bg-gold-6/80"
                       transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: EASE }}
                     />

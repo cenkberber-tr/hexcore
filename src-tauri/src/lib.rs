@@ -17,16 +17,12 @@ mod window;
 use std::sync::Arc;
 
 use lcu::manager::LcuManager;
-use tauri::Manager;
 use tauri_plugin_log::{Target, TargetKind};
 
-/// Bring the existing main window to the front (used when a second copy is launched).
+/// Bring the existing Hexcore to the front (used when a second copy is launched): inside the
+/// client when it shows there, its own window otherwise.
 fn focus_main(app: &tauri::AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-    }
+    tray::show_main(app);
 }
 
 pub fn run() {
@@ -79,6 +75,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             bridge::bridge_send,
             bridge::bridge_status,
+            bridge::bridge_in_client,
             pengu::client_integration_status,
             pengu::client_integration_dismiss,
             pengu::client_integration_attach,

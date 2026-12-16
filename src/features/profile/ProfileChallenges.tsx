@@ -8,7 +8,7 @@
 // Searching, sorting by something other than group, or picking a level shows
 // the category's challenges as one grid of cards.
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Search, X } from "lucide-react";
 import { RequiresClient } from "@/components/league";
@@ -339,6 +339,8 @@ function Ring({ summary, crystal }: { summary?: ChallengeSummary; crystal?: Chal
 }
 
 function CategoryNav({ value, onChange }: { value: CategoryKey; onChange: (k: CategoryKey) => void }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   return (
     <nav className="mt-[18px] mr-[28px] flex flex-col">
       {CATEGORIES.map((c) => {
@@ -353,7 +355,7 @@ function CategoryNav({ value, onChange }: { value: CategoryKey; onChange: (k: Ca
             >
               {active && (
                 <motion.span
-                  layoutId="challenge-category-rail"
+                  layoutId={`challenge-category-rail-${rail}`}
                   className="absolute inset-0 border-l-2 border-gold-3 bg-gradient-to-r from-[#1e2328] to-transparent"
                   transition={{ duration: DURATION.size, ease: EASE }}
                 />

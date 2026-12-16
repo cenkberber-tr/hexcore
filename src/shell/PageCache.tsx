@@ -109,7 +109,9 @@ function PageView({ id, visible, render }: { id: PageId; visible: boolean; rende
             that isn't part of its layout (overflow-y: clip, not hidden: sticky still works
             and nothing becomes a scroll box), and the page's rise runs on an inner box. */}
         <div className={`${full ? "h-full" : "px-6 py-5"} [overflow-y:clip]`}>
-          <div ref={inner} className={`${full ? "h-full" : ""} ${reduceMotion ? "" : FULL_BLEED.has(id) ? "animate-page-fade" : "animate-page-in"}`}>
+          {/* Pages with their own full picture (and Create Lobby's game select) only fade in: a
+              rise there also slid their tab rails, which framer measured mid-rise. */}
+          <div ref={inner} className={`${full ? "h-full" : ""} ${reduceMotion ? "" : FULL_BLEED.has(id) || (id === "lobby" && gameSelect) ? "animate-page-fade" : "animate-page-in"}`}>
             <ErrorBoundary>
               <Suspense
                 fallback={

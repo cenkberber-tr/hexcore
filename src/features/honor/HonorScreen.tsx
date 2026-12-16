@@ -316,14 +316,13 @@ export default function HonorScreen({
         <WindowControls />
       </div>
 
-      {/* Ceremony background */}
+      {/* Ceremony background: the video plays once and stays on its last frame, as in the client. */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {!reduceMotion && !videoFailed ? (
           <video
             src={HONOR_ASSETS.bgVideo}
             poster={HONOR_ASSETS.bgStatic}
             autoPlay
-            loop
             muted
             playsInline
             onError={() => setVideoFailed(true)}

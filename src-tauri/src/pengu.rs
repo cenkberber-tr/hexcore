@@ -199,6 +199,6 @@ pub async fn client_integration_detach(app: AppHandle) -> Result<(), String> {
         }
     }
     crate::bridge::broadcast(serde_json::json!({ "type": "detach" }));
-    crate::tray::show_main(&app);
+    crate::tray::show_main_window(&app);
     Ok(())
 }

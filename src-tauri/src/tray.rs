@@ -32,6 +32,31 @@ impl Default for TrayState {
 }
 
 pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
+    // Hexcore is shown inside the client: its own window stays away (two Hexcores on screen
+    // otherwise). The client comes to the front instead, with Hexcore's layer showing.
+    if crate::bridge::in_client() {
+        show_in_client(app);
+        return;
+    }
+    show_main_window(app);
+}
+
+/// The client forward, with Hexcore's layer over it.
+fn show_in_client<R: Runtime>(app: &AppHandle<R>) {
+    crate::bridge::broadcast(serde_json::json!({ "type": "show-frame" }));
+    let manager = app.state::<std::sync::Arc<crate::lcu::manager::LcuManager>>().inner().clone();
+    tauri::async_runtime::spawn(async move {
+        if let Some(client) = manager.client() {
+            let _ = client.request("POST", "/riotclient/ux-show", None).await;
+        }
+    });
+}
+
+/// Hexcore's own window to the front, whatever shows inside the client (for when Hexcore is
+/// leaving the client: the view turned off, or detached).
+pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
+    // Its UI wakes up again (it idles while Hexcore shows inside the client).
+    let _ = app.emit_to("main", "bridge://in-client", false);
     if let Some(w) = app.get_webview_window("main") {
         let was_hidden = !w.is_visible().unwrap_or(true);
         let _ = w.unminimize();
@@ -69,7 +94,9 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
-            "quit" => request_quit(app),
+            // Quit from the tray closes Hexcore at once, like other tray apps; the client stays
+            // open and its own screens come back (the plugin reloads them).
+            "quit" => app.exit(0),
             id @ ("queue" | "lobby" | "accounts") => {
                 // Accounts opens a page, so the window comes up for it.
                 if id == "accounts" {
@@ -117,16 +144,10 @@ pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
     let _ = app.emit("quit-requested", serde_json::json!({ "inClient": in_client }));
 }
 
-/// Quits Hexcore; with `close_client`, the client is closed first through its own quit call
-/// (it signs out gracefully, as its own Exit does).
+/// Quits Hexcore only. The client stays open: the plugin inside it sees Hexcore go and reloads
+/// the client's own screens, and connects again when Hexcore starts.
 #[tauri::command]
-pub async fn app_quit(app: AppHandle, close_client: bool) {
-    if close_client {
-        let manager = app.state::<std::sync::Arc<crate::lcu::manager::LcuManager>>().inner().clone();
-        if let Some(client) = manager.client() {
-            let _ = client.request("POST", "/process-control/v1/process/quit", None).await;
-        }
-    }
+pub async fn app_quit(app: AppHandle) {
     // A moment for the answer to reach the UI that asked.
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     app.exit(0);

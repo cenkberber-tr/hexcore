@@ -7,7 +7,7 @@
 // A row selects the player; a double click (or the banner's button) opens their
 // profile in Overview. Everything comes from the client (its own server).
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Clock, HelpCircle } from "lucide-react";
 import { RequiresClient } from "@/components/league";
@@ -189,6 +189,8 @@ function Banner({ tier, row, name }: { tier: ApexTier; row?: LadderEntry; name?:
 }
 
 function Ranked() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { data: stats } = useLcuQuery<RankedStats>("/lol-ranked/v1/current-ranked-stats", { refetchOn: ["/lol-ranked/v1/current-ranked-stats"] });
   const { data: season } = useLcuQuery<Season>("/lol-seasons/v1/season/product/LOL", { retry: false });
   const [queue, setQueue] = useSessionState<LadderQueue | null>("profile.ranked.queue", null);
@@ -297,7 +299,7 @@ function Ranked() {
             >
               {tierName(tr)}
               {tier === tr && (
-                <motion.span layoutId="ranked-tier-rail" className="absolute inset-x-0 -bottom-px h-[2px] bg-[#c8aa6e]" transition={{ duration: DURATION.size, ease: EASE }} />
+                <motion.span layoutId={`ranked-tier-rail-${rail}`} className="absolute inset-x-0 -bottom-px h-[2px] bg-[#c8aa6e]" transition={{ duration: DURATION.size, ease: EASE }} />
               )}
             </button>
           ))}

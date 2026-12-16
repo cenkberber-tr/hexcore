@@ -6,16 +6,18 @@
 // (profile, ranked stats, challenge summary). The background is their profile
 // background, or the champion they are playing while in game.
 //
-// Motion: the card pops in (Pop, by the caller); the in-game timer ticks.
+// Everything the card fetches is loaded in one go (`loadCardDetails`), the background picture
+// included, before the card is shown: nothing appears or moves after it is on screen. Details
+// are kept for a minute, so hovering the same player again opens the card at once.
+//
+// Motion: PlayerHover fades the card in and out; the in-game timer ticks.
 
 import { useEffect, useState } from "react";
 import { Megaphone, NotebookPen, Users } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { useChampions } from "@/hooks/useGameData";
-import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcu } from "@/lib/lcu";
 import { challengeArtUrl, rankMiniCrestUrl, skinSplashUrl } from "@/lib/assets";
-import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { formatRank, isRanked, tierName } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { t } from "@/i18n";
@@ -44,19 +46,22 @@ interface Party {
   open: boolean;
   /** The members' PUUIDs, as presence lists them. */
   members: string[];
+  /** The party's id, which an open party is joined by. */
+  partyId: string | null;
 }
 
 /** The lobby a player is in, from presence ("pty" is a JSON string). */
 export function partyOf(lol: CardPlayer["lol"]): Party | null {
   if (!lol?.gameStatus?.startsWith("hosting_") || !lol.pty) return null;
   try {
-    const p = JSON.parse(lol.pty) as { maxPlayers?: number; queueId?: number; summoners?: unknown[]; summonerPuuids?: unknown[]; isPartyOpen?: boolean };
+    const p = JSON.parse(lol.pty) as { partyId?: string; maxPlayers?: number; queueId?: number; summoners?: unknown[]; summonerPuuids?: unknown[]; isPartyOpen?: boolean };
     return {
       size: p.summoners?.length ?? 1,
       max: p.maxPlayers ?? 5,
       queueId: p.queueId ?? Number(lol.queueId ?? -1),
       open: !!p.isPartyOpen && lol.ptyType === "open",
       members: (p.summonerPuuids ?? []).filter((x): x is string => typeof x === "string" && x.length > 0),
+      partyId: typeof p.partyId === "string" && p.partyId ? p.partyId : null,
     };
   } catch {
     return null;
@@ -93,26 +98,107 @@ export function useActivity(p: CardPlayer): { text: string; inGame: boolean; sin
   return { text: p.statusMessage || t(PRESENCE_TEXT[presenceOf(p)]), inGame: false };
 }
 
-/** Names for a lobby's members (the client answers one PUUID at a time). */
-function useMemberNames(puuids: string[] | null): string[] {
-  const key = puuids?.join(",") ?? "";
-  const [names, setNames] = useState<{ key: string; list: string[] }>({ key: "", list: [] });
-  useEffect(() => {
-    if (!key) return;
-    let alive = true;
-    void Promise.all(
-      key.split(",").map((id) =>
-        lcu
-          .get<{ gameName?: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(id)}`)
-          .then((x) => x.gameName ?? "")
-          .catch(() => ""),
-      ),
-    ).then((list) => alive && setNames({ key, list: list.filter(Boolean) }));
-    return () => {
-      alive = false;
-    };
-  }, [key]);
-  return names.key === key ? names.list : [];
+/** What the card shows beyond presence, loaded before it opens. */
+export interface CardDetails {
+  /** The skin whose splash is the background (profile background, top mastery, or the champion in game). */
+  skin?: number;
+  regalia?: string;
+  best?: { tier?: string; division?: string; queueType?: string };
+  summary?: { overallChallengeLevel?: string; totalChallengeScore?: number; title?: { name?: string } };
+  titleName?: string;
+  memberNames: string[];
+}
+
+const DETAILS_TTL = 60_000;
+const detailsCache = new Map<string, { at: number; value: CardDetails }>();
+const detailsPending = new Map<string, Promise<CardDetails>>();
+let titlesOnce: Promise<Record<string, { name: string }> | null> | null = null;
+
+const get = <T,>(path: string): Promise<T | undefined> => lcu.get<T>(path).catch(() => undefined);
+
+/** Resolves once the picture has loaded (or failed, or taken too long), so it shows with the card. */
+function preload(url: string, wait = 1500): Promise<void> {
+  return new Promise((done) => {
+    const img = new Image();
+    const end = () => done();
+    img.onload = end;
+    img.onerror = end;
+    window.setTimeout(end, wait);
+    img.src = url;
+  });
+}
+
+/** Presence fields that decide what has to be fetched: details are cached under them. */
+function needsOf(p: CardPlayer) {
+  const lol = p.lol ?? {};
+  const party = partyOf(lol);
+  return {
+    stats: !lol.rankedLeagueTier && !lol.challengeCrystalLevel && !!p.puuid,
+    title: lol.playerTitleSelected ?? "",
+    champ: lol.gameStatus === "inGame" && lol.championId ? Number(lol.championId) : 0,
+    members: party && party.members.length > 1 ? party.members : [],
+  };
+}
+
+export function cardDetailsKey(p: CardPlayer): string {
+  const n = needsOf(p);
+  return [p.mine ? "me" : p.puuid, n.stats ? 1 : 0, n.title, n.champ, n.members.join(",")].join("|");
+}
+
+async function fetchCardDetails(p: CardPlayer): Promise<CardDetails> {
+  const n = needsOf(p);
+  const enc = encodeURIComponent(p.puuid);
+  const [profile, ranked, summary, titles, names] = await Promise.all([
+    p.mine || p.puuid
+      ? get<{ backgroundSkinId?: number; regalia?: string }>(p.mine ? "/lol-summoner/v1/current-summoner/summoner-profile" : `/lol-summoner/v1/summoner-profile?puuid=${enc}`)
+      : undefined,
+    n.stats ? get<{ highestRankedEntrySR?: CardDetails["best"] }>(`/lol-ranked/v1/ranked-stats/${enc}`) : undefined,
+    n.stats ? get<CardDetails["summary"]>(p.mine ? "/lol-challenges/v1/summary-player-data/local-player" : `/lol-challenges/v1/summary-player-data/player/${enc}`) : undefined,
+    n.title ? (titlesOnce ??= lcu.get<Record<string, { name: string }>>("/lol-challenges/v2/titles/all").catch(() => ((titlesOnce = null), null))) : null,
+    // The client answers one PUUID at a time.
+    Promise.all(n.members.map((id) => get<{ gameName?: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(id)}`).then((x) => x?.gameName ?? ""))),
+  ]);
+  // No background chosen: the client shows their highest-mastery champion.
+  let skin = n.champ ? n.champ * 1000 : profile?.backgroundSkinId || undefined;
+  if (!skin && (p.mine || p.puuid)) {
+    const mastery = await get<{ championId: number; championPoints: number }[]>(
+      p.mine ? "/lol-champion-mastery/v1/local-player/champion-mastery" : `/lol-champion-mastery/v1/${enc}/champion-mastery`,
+    );
+    const top = mastery?.reduce<{ championId: number; championPoints: number } | null>((a, m) => (!a || m.championPoints > a.championPoints ? m : a), null);
+    if (top) skin = top.championId * 1000;
+  }
+  if (skin) await preload(skinSplashUrl(skin));
+  return {
+    skin,
+    regalia: profile?.regalia,
+    best: ranked?.highestRankedEntrySR,
+    summary,
+    titleName: n.title ? titles?.[n.title]?.name : undefined,
+    memberNames: names.filter(Boolean),
+  };
+}
+
+/** The details if they are loaded and fresh, else null. */
+export function cachedCardDetails(key: string): CardDetails | null {
+  const hit = detailsCache.get(key);
+  return hit && Date.now() - hit.at < DETAILS_TTL ? hit.value : null;
+}
+
+/** Loads a player's details once, however many ask at the same time. */
+export function loadCardDetails(p: CardPlayer): Promise<CardDetails> {
+  const key = cardDetailsKey(p);
+  const hit = cachedCardDetails(key);
+  if (hit) return Promise.resolve(hit);
+  let pending = detailsPending.get(key);
+  if (!pending) {
+    pending = fetchCardDetails(p).then((value) => {
+      detailsCache.set(key, { at: Date.now(), value });
+      detailsPending.delete(key);
+      return value;
+    });
+    detailsPending.set(key, pending);
+  }
+  return pending;
 }
 
 function useElapsed(since: number | undefined): string | null {
@@ -127,34 +213,19 @@ function useElapsed(since: number | undefined): string | null {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The card itself, 392px wide as in the client at 1280×720; `notch` puts the pointer on its right edge at that height. */
-export function PlayerHoverCard({ p, notch }: { p: CardPlayer; notch: number }) {
+/**
+ * The card itself, 392px wide as in the client at 1280×720; `notch` puts the pointer on its right
+ * edge at that height. `d` is what `loadCardDetails` returned for this player.
+ */
+export function PlayerHoverCard({ p, notch, d }: { p: CardPlayer; notch: number; d: CardDetails }) {
   const lol = p.lol ?? {};
   const presence = presenceOf(p);
-  const enc = encodeURIComponent(p.puuid);
-  const { data: profile, loading: profileLoading } = useLcuQuery<{ backgroundSkinId?: number; regalia?: string }>(
-    p.mine ? "/lol-summoner/v1/current-summoner/summoner-profile" : p.puuid ? `/lol-summoner/v1/summoner-profile?puuid=${enc}` : null,
-    { retry: false },
-  );
-  const { data: titles } = useLcuQuery<Record<string, { name: string }>>(lol.playerTitleSelected ? "/lol-challenges/v2/titles/all" : null, { retry: false });
-  // No presence details (offline): ask the client for them.
-  const needStats = !lol.rankedLeagueTier && !lol.challengeCrystalLevel && !!p.puuid;
-  const { data: rankedStats } = useLcuQuery<{ highestRankedEntrySR?: { tier?: string; division?: string; queueType?: string } }>(
-    needStats ? `/lol-ranked/v1/ranked-stats/${enc}` : null,
-    { retry: false },
-  );
-  const { data: summary } = useLcuQuery<{ overallChallengeLevel?: string; totalChallengeScore?: number; title?: { name?: string } }>(
-    needStats ? (p.mine ? "/lol-challenges/v1/summary-player-data/local-player" : `/lol-challenges/v1/summary-player-data/player/${enc}`) : null,
-    { retry: false },
-  );
   const activity = useActivity(p);
   const elapsed = useElapsed(activity.inGame ? activity.since : undefined);
 
-  const champ = activity.inGame && lol.championId ? Number(lol.championId) : 0;
-  // No background chosen: the client shows their highest-mastery champion.
-  const background = useProfileBackground(p.mine ? null : p.puuid || null, profile?.backgroundSkinId, !!profile && !profileLoading && (p.mine || !!p.puuid));
-  const skin = champ ? champ * 1000 : background;
-  const best = rankedStats?.highestRankedEntrySR;
+  const skin = d.skin;
+  const best = d.best;
+  const summary = d.summary;
   const tier = lol.rankedLeagueTier ?? (best?.tier && best.tier !== "NONE" ? best.tier : undefined);
   const division = lol.rankedLeagueDivision ?? best?.division;
   const rankQueue = lol.rankedLeagueQueue ?? best?.queueType;
@@ -162,7 +233,7 @@ export function PlayerHoverCard({ p, notch }: { p: CardPlayer; notch: number }) 
   let crestType = 2;
   let prestige = 1;
   try {
-    const regalia = JSON.parse(lol.regalia ?? profile?.regalia ?? "{}") as { crestType?: number; selectedPrestigeCrest?: number };
+    const regalia = JSON.parse(lol.regalia ?? d.regalia ?? "{}") as { crestType?: number; selectedPrestigeCrest?: number };
     crestType = regalia.crestType ?? 2;
     prestige = regalia.selectedPrestigeCrest || 1;
   } catch {
@@ -170,12 +241,12 @@ export function PlayerHoverCard({ p, notch }: { p: CardPlayer; notch: number }) 
   }
   // The client falls back to the level frame for a ranked crest without a rank.
   const levelFrame = crestType === 1 || (crestType === 2 && !ranked);
-  const title = lol.playerTitleSelected ? titles?.[lol.playerTitleSelected]?.name : summary?.title?.name || undefined;
+  const title = lol.playerTitleSelected ? d.titleName : summary?.title?.name || undefined;
   const crystal = lol.challengeCrystalLevel ?? summary?.overallChallengeLevel;
   const points = lol.challengePoints ?? (summary?.totalChallengeScore !== undefined ? String(summary.totalChallengeScore) : undefined);
   const party = partyOf(p.lol);
   // The lobby's members by name, under the activity as the client lists them.
-  const memberNames = useMemberNames(party && party.members.length > 1 ? party.members : null);
+  const memberNames = d.memberNames;
   const message = p.statusMessage?.trim();
   const apex = tier === "MASTER" || tier === "GRANDMASTER" || tier === "CHALLENGER";
   const offline = presence === "offline";

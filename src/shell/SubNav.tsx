@@ -3,6 +3,7 @@
 // tab that is clicked. Hidden for sections with a single page. Profile ›
 // Overview has the client's player search at the right end (ProfileSearch).
 
+import { useId } from "react";
 import { motion } from "framer-motion";
 import { useTransition } from "@/components/motion";
 import { useNav } from "@/stores/navigation";
@@ -15,6 +16,8 @@ import { CollectionSubNav } from "./CollectionSubNav";
 import { SECTIONS, sectionOf } from "./sections";
 
 export function SubNav() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const page = useNav((s) => s.page);
   const go = useNav((s) => s.go);
   const sectionId = sectionOf(page);
@@ -48,7 +51,7 @@ export function SubNav() {
             }`}
           >
             {t(p.label)}
-            {active && <motion.span layoutId={`sub-rail-${sectionId}`} transition={slide} className="absolute inset-x-0 bottom-[2px] h-[2px] bg-gold-1/80" />}
+            {active && <motion.span layoutId={`sub-rail-${sectionId}-${rail}`} transition={slide} className="absolute inset-x-0 bottom-[2px] h-[2px] bg-gold-1/80" />}
           </button>
         );
       })}

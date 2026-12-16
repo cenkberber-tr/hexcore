@@ -2,7 +2,8 @@
 // is in champion select, as the client's own screen does (top bar and social column hidden).
 // The dev app can open a sample draft from the Champion Select page.
 import { AnimatePresence, motion } from "framer-motion";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
+import { create } from "zustand";
 import { EASE } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useNav } from "@/stores/navigation";
@@ -11,12 +12,19 @@ import { useSampleChampSelect } from "./model";
 const Live = lazy(() => import("./ChampSelectScreen").then((m) => ({ default: m.LiveChampSelectScreen })));
 const Sample = lazy(() => import("./ChampSelectScreen").then((m) => ({ default: m.SampleChampSelectScreen })));
 
+/** Whether champion select covers the window: the shell's chat window steps back for its own. */
+export const useChampSelectShown = create<boolean>(() => false);
+
 export function ChampSelectOverlay() {
   const page = useNav((s) => s.page);
   const { phase } = useGameflow();
   const sample = useSampleChampSelect((s) => s.on) && import.meta.env.DEV;
   const live = phase === "ChampSelect";
   const show = page === "champselect" && (live || sample);
+  useLayoutEffect(() => {
+    useChampSelectShown.setState(show, true);
+    return () => useChampSelectShown.setState(false, true);
+  }, [show]);
   return (
     <AnimatePresence>
       {show && (

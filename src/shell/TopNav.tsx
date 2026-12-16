@@ -7,19 +7,16 @@
 // slide from tab to tab; colours ease on hover; wallet amounts roll in when
 // they change; hovering the player card opens a profile card.
 
-import { CLIENT_HOST } from "@/host/clientHost";
 import { inGameModeOf } from "@/lib/inGame";
 import { useInGame } from "@/stores/inGame";
 import { usePostGame } from "@/stores/postGame";
-import { useSettings, WINDOW_SIZES, type WindowSize } from "@/stores/settings";
-import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, History, Plus, UserRound, type LucideIcon } from "lucide-react";
 import { AppLogo } from "@/components/layout/AppLogo";
 import { VideoLayers } from "@/components/VideoLayers";
 import { GameImage } from "@/components/ui";
-import { DURATION, EASE, Pop, useReduceMotion, useTransition } from "@/components/motion";
+import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
@@ -34,7 +31,12 @@ import { SECTIONS, sectionOf, type SectionId } from "./sections";
 import { presenceOf, PRESENCE_TEXT, type ChatMe, type Presence } from "./presence";
 import { errorMessage } from "@/lib/format";
 import { notify } from "@/stores/notifications";
-import { PlayerHoverCard, type CardPlayer } from "./PlayerHoverCard";
+import type { CardPlayer } from "./PlayerHoverCard";
+import { usePlayerHover } from "./PlayerHover";
+import { DebugButton } from "./DebugDialog";
+
+/** Stands in for your card while the client hasn't said who you are (nothing is hovered then). */
+const EMPTY_PLAYER: CardPlayer = { puuid: "", gameName: "", gameTag: "", icon: 0, availability: "offline" };
 import { SOCIAL_W, TOP_H } from "./metrics";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -460,23 +462,31 @@ function PlayerCard() {
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { refetchOn: ["/lol-summoner/v1/current-summoner"] });
   const { data: chat } = useLcuQuery<ChatMe & Omit<CardPlayer, "availability" | "statusMessage" | "lol">>("/lol-chat/v1/me", { refetchOn: ["/lol-chat/v1/me"] });
   const presence = chat ? presenceOf(chat) : "online";
-  const [hover, setHover] = useState(false);
-  const timer = useRef<number>();
-  // A short delay both ways, so passing over the card doesn't flash it.
-  const hoverTo = (on: boolean) => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setHover(on), on ? 250 : 120);
-  };
-  useEffect(() => () => window.clearTimeout(timer.current), []);
   const ready = connected && !!me;
+  // Your own card goes through the same hover as the friends' (PlayerHover): left of this block,
+  // the card's top a little under the icon's middle and its pointer near its top, as measured on
+  // the client.
+  const block = useRef<HTMLDivElement>(null);
+  const card = useMemo<CardPlayer | null>(
+    () =>
+      me
+        ? { ...(chat ?? {}), puuid: me.puuid, gameName: me.gameName, gameTag: me.tagLine, icon: chat?.icon || me.profileIconId, availability: chat?.availability ?? "chat", lol: chat?.lol, mine: true }
+        : null,
+    [me, chat],
+  );
+  const hoverMe = usePlayerHover("me", card ?? EMPTY_PLAYER, () => {
+    const left = block.current?.getBoundingClientRect().left ?? window.innerWidth;
+    return { right: Math.round(window.innerWidth - left + 10), top: 34, notch: 14 };
+  });
+  const hoverTo = (on: boolean) => (on ? hoverMe.onMouseEnter() : hoverMe.onMouseLeave());
+  const hover = hoverMe.active;
   const openProfile = () => {
-    window.clearTimeout(timer.current);
-    setHover(false);
+    hoverMe.close();
     useNav.getState().go("profile");
   };
   // No line between the wallet and the player card: the social column's border starts under the bar.
   return (
-    <div className="relative flex h-full shrink-0" style={{ width: SOCIAL_W }}>
+    <div ref={block} className="relative flex h-full shrink-0" style={{ width: SOCIAL_W }}>
       <div className="absolute right-[4px] top-[4px] z-10">
         <WindowControls />
       </div>
@@ -525,15 +535,6 @@ function PlayerCard() {
           </motion.div>
         )}
       </AnimatePresence>
-      {ready && (
-        <Pop show={hover} className="pointer-events-none absolute right-[calc(100%+10px)] top-[34px] z-[150]">
-          {/* Measured on the client: the card's top a little under the icon's middle, the pointer near its top. */}
-          <PlayerHoverCard
-            notch={14}
-            p={{ ...(chat ?? {}), puuid: me.puuid, gameName: me.gameName, gameTag: me.tagLine, icon: chat?.icon || me.profileIconId, availability: chat?.availability ?? "chat", lol: chat?.lol, mine: true }}
-          />
-        </Pop>
-      )}
     </div>
   );
 }
@@ -573,34 +574,9 @@ function YourShopTab() {
 
 // ---------------------------------------------------------------------------
 
-/** Ctrl+Up / Ctrl+Down step through the window sizes that fit this screen, as in the client. */
-function useSizeKeys() {
-  useEffect(() => {
-    if (!isTauri()) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-      e.preventDefault();
-      void (async () => {
-        const list = await invoke<{ size: WindowSize; fits: boolean }[]>("window_sizes").catch(() => null);
-        const usable = WINDOW_SIZES.filter((v) => list?.find((o) => o.size === v)?.fits !== false);
-        const at = usable.indexOf(useSettings.getState().windowSize);
-        const next = usable[Math.max(0, Math.min(usable.length - 1, at + (e.key === "ArrowUp" ? 1 : -1)))];
-        if (!next || next === useSettings.getState().windowSize) return;
-        const used = await invoke<WindowSize>("window_set_size", { size: next }).catch(() => null);
-        if (used) useSettings.getState().set("windowSize", used);
-      })();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-}
-
 export function TopNav() {
-  useSizeKeys();
-  // The bar moves the window, except in full screen, which stays over the whole screen.
-  // (Inside the client the bar moves the client's window, whatever Hexcore's own size is.)
-  const full = useSettings((s) => s.windowSize === "full") && !CLIENT_HOST;
-  const drag = full ? {} : { "data-tauri-drag-region": true };
+  // The bar moves the window (inside the client, the client's window).
+  const drag = { "data-tauri-drag-region": true };
   const postGame = usePostGame((s) => s.open);
   const inGame = useInGame((s) => s.open);
   const bare = postGame || inGame;
@@ -611,7 +587,7 @@ export function TopNav() {
   // Any empty spot in the bar's top half moves the window too (the drag region attribute only
   // covers the element it sits on, not the gaps around the tabs, wallet and player card).
   const dragFromGap = (e: ReactMouseEvent<HTMLElement>) => {
-    if (full || e.button !== 0 || !isTauri()) return;
+    if (e.button !== 0 || !isTauri()) return;
     if (e.clientY - e.currentTarget.getBoundingClientRect().top > TOP_H / 2) return;
     const target = e.target as Element;
     // Tauri already drags from the elements marked as drag regions.
@@ -646,6 +622,7 @@ export function TopNav() {
       </div>
       </div>
       <PlayerCard />
+      <DebugButton />
     </header>
   );
 }

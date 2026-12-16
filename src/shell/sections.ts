@@ -6,7 +6,7 @@
 import { tk } from "@/i18n";
 import type { PageId } from "@/stores/navigation";
 
-export type SectionId = "play" | "home" | "tools" | "missions" | "profile" | "lookup" | "collection" | "loot" | "store" | "yourshop" | "social";
+export type SectionId = "play" | "home" | "tools" | "missions" | "profile" | "lookup" | "collection" | "loot" | "store" | "yourshop";
 
 export interface Section {
   label: string;
@@ -73,7 +73,6 @@ export const SECTIONS: Record<SectionId, Section> = {
   store: { label: tk("Store"), pages: [{ id: "store", label: tk("Store") }] },
   // The client's Your Shop: an icon tab left of Collection, lit only while the event is open.
   yourshop: { label: tk("Your Shop"), pages: [{ id: "yourshop", label: tk("Your Shop") }] },
-  social: { label: tk("Social"), pages: [{ id: "friends", label: tk("Friends") }] },
 };
 
 const BY_PAGE = new Map<PageId, SectionId>(

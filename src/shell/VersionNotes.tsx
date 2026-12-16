@@ -1,6 +1,7 @@
 // The version notes dialog: every release on the left (newest first), the chosen one's notes
 // on the right (src/lib/changelog.ts). Opened from Hexcore's version at the bottom of the
 // social column, and on the first start after an update (stores/versionNotes.ts).
+import { useId } from "react";
 import { motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
 import { FadeSwitch, useTransition } from "@/components/motion";
@@ -9,6 +10,8 @@ import { useVersionNotes } from "@/stores/versionNotes";
 import { t } from "@/i18n";
 
 export function VersionNotes({ installed }: { installed: string }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { open, version, select, hide } = useVersionNotes();
   const slide = useTransition(0.24);
   const release = CHANGELOG.find((r) => r.version === version) ?? CHANGELOG[0]!;
@@ -33,7 +36,7 @@ export function VersionNotes({ installed }: { installed: string }) {
                   active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
                 }`}
               >
-                {active && <motion.span layoutId="version-notes-rail" transition={slide} className="absolute inset-y-[6px] left-0 w-[2px] bg-gold-2" />}
+                {active && <motion.span layoutId={`version-notes-rail-${rail}`} transition={slide} className="absolute inset-y-[6px] left-0 w-[2px] bg-gold-2" />}
                 {r.version}
                 {r.version === installed && <span className="h-[6px] w-[6px] rotate-45 bg-gold-3" title={t("Installed")} />}
               </button>

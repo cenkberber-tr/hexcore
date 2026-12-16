@@ -40,7 +40,6 @@ export function useClientClosedScreen() {
 export function ClientClosedScreen() {
   const shown = useClientClosedScreen();
   const fade = useTransition(DURATION.morph);
-  const full = useSettings((s) => s.windowSize === "full");
   // Signed in from here: the accounts list belonged to this screen, so it leaves with it.
   const wasShown = useRef(shown);
   useEffect(() => {
@@ -54,7 +53,7 @@ export function ClientClosedScreen() {
   }, [shown, accountsOpen]);
   // The empty top strip moves the window, like the top bar it stands in for.
   const drag = (e: ReactMouseEvent<HTMLElement>) => {
-    if (full || e.button !== 0 || !isTauri() || (e.target as Element).closest("button, label, a")) return;
+    if (e.button !== 0 || !isTauri() || (e.target as Element).closest("button, label, a")) return;
     e.preventDefault();
     void getCurrentWindow().startDragging();
   };

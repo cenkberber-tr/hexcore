@@ -1,8 +1,8 @@
 // Champion select over the whole window, laid out like the client's: the phase and timer at
 // the top, your team on the left, the enemy on the right, the champion grid (or, once you
 // lock in, your splash and skins) in the middle, chat and loadout along the bottom. Hexcore's
-// suggestions sit in the grid and its tools in a drawer; "Back to Hexcore" shows the app again
-// (the Play button brings champion select back).
+// suggestions sit in the grid and its tools in a drawer; the corner's chat and friends buttons
+// open the chat window and friends list over the draft, as in the client.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Dices } from "lucide-react";
@@ -172,7 +172,10 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         left={left}
         extra={(p) => {
           const options = swapOptionsFor(swaps, p.cellId, session.localPlayerCellId);
-          return options.length ? <SwapButton options={options} name={nameOf(p) || (p.championId ? (champs?.get(p.championId)?.name ?? "") : "")} busy={swapOpen} onRequest={(type, id) => requestSwap(swaps, type, id)} /> : null;
+          const name = nameOf(p) || (p.championId ? (champs?.get(p.championId)?.name ?? "") : "");
+          if (options.length) return <SwapButton options={options} name={name} busy={swapOpen} onRequest={(type, id) => requestSwap(swaps, type, id)} />;
+          // Listed for a trade the client won't allow now: the button stays, greyed.
+          return p.cellId !== session.localPlayerCellId && p.championId > 0 && swaps.blocked.has(p.cellId) ? <SwapButton options={[]} name={name} busy={false} onRequest={async () => {}} /> : null;
         }}
       />
       <EnemyColumn
@@ -192,17 +195,18 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
       <SwapPrompt swaps={swaps} team={session.myTeam} actions={view.actions} champs={champs} nameOf={nameOf} />
 
-      <AnimatePresence mode="wait" initial={false}>
+      {/* Crossfaded, not one after the other: a lock shows the next view at once. */}
+      <AnimatePresence initial={false}>
         {final ? (
-          <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+          <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
           </motion.div>
         ) : cards ? (
-          <motion.div key="cards" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+          <motion.div key="cards" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <CardSelect ids={cards} view={view} champs={champs} calls={calls} />
           </motion.div>
         ) : (
-          <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+          <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={pickSuggestions} bans={banSuggestions} offered={offered} />
           </motion.div>
         )}
@@ -221,7 +225,6 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         onQuit={() => (sample ? leave() : setDodge(true))}
         toolsOpen={drawer}
         onTools={() => setDrawer(!drawer)}
-        onLeave={leave}
         senderName={(m) => {
           const p = session.myTeam.find((x) => x.summonerId && x.summonerId === m.fromSummonerId);
           return p ? nameOf(p) : "";

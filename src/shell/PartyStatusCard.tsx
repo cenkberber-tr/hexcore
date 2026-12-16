@@ -3,7 +3,7 @@
 // map, a pip for each place, the queue's name) and, while searching, the queue
 // timer with the estimate and an X that stops the search. A click opens the lobby.
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Collapse, useReduceMotion } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -29,19 +29,27 @@ function mapBadge(mapId: number): string {
   return `${PARTIES}/map_rgm.png`;
 }
 
-/** Seconds in queue, counted on between the client's updates. */
+/**
+ * Seconds in queue: the client's own count, carried on between its updates. The count restarts
+ * from the client's value whenever a search starts or the client reports a new one; before, it
+ * ran on from the last report before the search (time spent in the lobby), so the timer could
+ * start at 2:00.
+ */
 function useQueueSeconds(search: SearchState | undefined, searching: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   const [base, setBase] = useState({ value: 0, at: Date.now() });
-  useEffect(() => {
-    setBase({ value: search?.timeInQueue ?? 0, at: Date.now() });
-  }, [search?.timeInQueue]);
+  const reported = searching ? (search?.timeInQueue ?? 0) : 0;
+  useLayoutEffect(() => {
+    const at = Date.now();
+    setBase({ value: reported, at });
+    setNow(at);
+  }, [reported, searching]);
   useEffect(() => {
     if (!searching) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [searching]);
-  return searching ? base.value + Math.max(0, Math.floor((now - base.at) / 1000)) : 0;
+  return searching ? Math.floor(base.value) + Math.max(0, Math.floor((now - base.at) / 1000)) : 0;
 }
 
 export function PartyStatusCard() {

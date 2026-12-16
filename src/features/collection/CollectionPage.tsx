@@ -5,9 +5,9 @@
 // Emotes add the emote wheel, which can be changed here
 // (PATCH /lol-loadouts/v4/loadouts/{id}, account scope); Spells shows the
 // summoner spells. Runes and Items are pages of their own.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { RequiresClient } from "@/components/league";
 import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import { useAllSkins } from "@/components/pickers";
@@ -22,7 +22,8 @@ import { openChampion, openSkin } from "@/lib/links";
 import { notify } from "@/stores/notifications";
 import { useEmoteWheels } from "@/stores/emoteWheels";
 import { localeTag, t, tk } from "@/i18n";
-import { DURATION, FadeSwitch, useTransition } from "@/components/motion";
+import { DURATION, FadeSwitch, useReduceMotion, useTransition } from "@/components/motion";
+import { PageBackdrop } from "@/components/PageBackdrop";
 import { useSessionState } from "@/stores/sessionState";
 import { collectionTabOf } from "./collectionTabs";
 
@@ -686,6 +687,8 @@ interface Loadout {
 }
 
 function EmotesTab() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { data: catalog } = useGameData<{ id: number; name: string; inventoryIcon?: string }[]>("summoner-emotes.json");
   const owned = useOwned("EMOTE");
   const loadoutQ = useLcuQuery<Loadout[]>("/lol-loadouts/v4/loadouts/scope/account");
@@ -871,7 +874,7 @@ function EmotesTab() {
               className={`relative pb-[5px] font-display text-[13px] font-bold tracking-[0.03em] transition-colors duration-150 ${view === v ? "text-[#f0e6d2]" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
             >
               {v === "wheel" ? t("Emote Wheel") : t("Reactions")}
-              {view === v && <motion.span layoutId="emote-view" transition={swap} className="absolute inset-x-0 bottom-0 h-[2px] bg-[#c8aa6e]" />}
+              {view === v && <motion.span layoutId={`emote-view-${rail}`} transition={swap} className="absolute inset-x-0 bottom-0 h-[2px] bg-[#c8aa6e]" />}
             </button>
           ))}
         </div>
@@ -1108,11 +1111,21 @@ interface Spell {
   iconPath: string;
 }
 
-/** Summoner spells: a grid of icons and, under it, the picked spell's level, modes, text and cooldown. */
+const COLLECTIONS_ART = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default";
+
+/**
+ * Summoner spells, laid out like the client's (rcp-fe-lol-collections .summoner-spells-root-component):
+ * 57px icons in rows of four, a line, the picked spell's name, level, modes, text and cooldown, and
+ * the spell's own video behind the whole page column (it plays once; the button by the name replays it).
+ */
 function SpellsTab() {
   const { data, error } = useGameData<Spell[]>("summoner-spells.json");
+  const { data: me } = useLcuQuery<{ summonerLevel: number }>("/lol-summoner/v1/current-summoner", { refetchOn: ["/lol-summoner/v1/current-summoner"] });
   const [picked, setPicked] = useSessionState<number>("collection.spells.picked", SPELL_ORDER[0]!);
   const swap = useTransition(DURATION.fade);
+  const reduce = useReduceMotion();
+  const [playing, setPlaying] = useState(false);
+  const [run, setRun] = useState(0);
   const spells = useMemo(() => (data ? SPELL_ORDER.map((id) => data.find((s) => s.id === id)).filter((s): s is Spell => !!s) : null), [data]);
   if (!spells) return <Loading error={error} />;
   const spell = spells.find((s) => s.id === picked) ?? spells[0]!;
@@ -1120,45 +1133,96 @@ function SpellsTab() {
     .filter((m) => spell.gameModes.includes(m))
     .map((m) => t(SPELL_MODES[m]!))
     .sort((a, b) => a.localeCompare(b, localeTag()));
+  const locked = (s: Spell) => !!me && s.summonerLevel > me.summonerLevel;
   return (
-    <div className="flex h-[calc(100vh-168px)] min-h-[470px] gap-[44px] pt-[6px]">
-      <aside className="flex w-[384px] shrink-0 flex-col">
-        <div className="grid grid-cols-4 gap-x-[22px] gap-y-[14px]">
-          {spells.map((s, n) => (
-            <SpellButton key={s.id} spell={s} index={n} active={s.id === spell.id} onClick={() => setPicked(s.id)} />
-          ))}
-        </div>
-        <div className="mt-[22px] border-t border-[#3c3c41] pt-[18px]">
-          <motion.div key={spell.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={swap}>
-            <h2 className="font-display text-[22px] font-bold text-[#f0e6d2]">{spell.name}</h2>
-            <div className="mt-[2px] font-display text-[11px] font-bold uppercase tracking-[0.06em] text-[#a09b8c]">{t("Summoner level {n}", { n: spell.summonerLevel })}</div>
-            {modes.length > 0 && <div className="mt-[14px] text-[12px] text-grey-2">{modes.join(", ")}</div>}
-            <p className="mt-[10px] text-[13px] leading-relaxed text-grey-1">{spell.description}</p>
-            <div className="mt-[10px] text-[12px] text-grey-2">{t("Cooldown: {n} seconds", { n: spell.cooldown })}</div>
+    <div className="ml-[10px] mt-[2px] select-none">
+      {/* The spell's video, 1055 x 720 from the column's top-left like the client's, under its mask. */}
+      <PageBackdrop>
+        <AnimatePresence initial={false}>
+          <motion.div key={`${spell.id}-${run}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.5 }} className="absolute left-0 top-0 h-[720px] w-[1055px]">
+            <video
+              src={`${COLLECTIONS_ART}/video/spells/spells_${spell.id}.webm`}
+              autoPlay={!reduce}
+              muted
+              playsInline
+              onPlay={() => setPlaying(true)}
+              onEnded={() => setPlaying(false)}
+              onError={() => setPlaying(false)}
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-cover bg-no-repeat" style={{ backgroundImage: "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-champion-details/global/default/cdp-backdrop-mask.png)" }} />
           </motion.div>
-        </div>
-      </aside>
-      <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden">
-        <div className="absolute h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(10,200,185,0.14)_0%,rgba(1,10,19,0)_70%)]" />
-        <motion.div key={spell.id} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={swap} className="relative">
-          <GameImage src={lcuAssetUrl(spell.iconPath)} alt={spell.name} className="h-[150px] w-[150px] border-2 border-[#785a28] shadow-[0_0_40px_rgba(0,0,0,0.6)]" />
-        </motion.div>
+        </AnimatePresence>
+      </PageBackdrop>
+
+      <div className="-ml-[3px] mt-[1px] flex w-[442px] flex-wrap">
+        {spells.map((s, n) => (
+          <SpellButton key={s.id} spell={s} index={n} active={s.id === spell.id} locked={locked(s)} onClick={() => s.id !== spell.id && (setPicked(s.id), setPlaying(false))} />
+        ))}
       </div>
+      <div className="mt-[17px] h-px w-[400px] bg-[#f0e6d2] opacity-25" />
+      <motion.div key={spell.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={swap}>
+        <div className="flex">
+          <div className="w-[352px]">
+            <div className="relative h-[45px]">
+              <h2 className="absolute bottom-0 font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{spell.name}</h2>
+            </div>
+            <div className="h-[19px] font-display text-[14px] font-bold leading-[19px] tracking-[0.05em] text-[#a09b8c]">{t("Summoner level {n}", { n: spell.summonerLevel })}</div>
+          </div>
+          <button
+            type="button"
+            disabled={playing}
+            onClick={() => (setRun((r) => r + 1), setPlaying(true))}
+            aria-label={t("Replay")}
+            title={t("Replay")}
+            className="relative left-[4px] top-[18px] h-[50px] w-[50px] bg-[length:100%] bg-center bg-no-repeat transition-[filter] disabled:cursor-default enabled:hover:brightness-125"
+            style={{ backgroundImage: `url(${COLLECTIONS_ART}/images/spells/button-replay-${playing ? "disabled" : "normal"}.png)` }}
+          />
+        </div>
+        <div className="relative h-[33px]">
+          <span className="absolute bottom-0 text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{modes.join(", ")}</span>
+        </div>
+        <div className="mt-[16px] w-[319px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+          <p>{spell.description}</p>
+          <p className="mt-[10px]">{t("Cooldown: {n} seconds", { n: spell.cooldown })}</p>
+        </div>
+      </motion.div>
     </div>
   );
 }
 
-function SpellButton({ spell, index, active, onClick }: { spell: Spell; index: number; active: boolean; onClick: () => void }) {
+/** .collection-spell-icon-container: the icon in a 2px frame (gold when picked), the name under it. */
+function SpellButton({ spell, index, active, locked, onClick }: { spell: Spell; index: number; active: boolean; locked: boolean; onClick: () => void }) {
   const enter = useTransition(DURATION.fade, { delay: index * 0.02 });
   return (
-    <motion.button type="button" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={enter} onClick={onClick} className="group flex flex-col items-center gap-[6px]">
-      <GameImage
-        src={lcuAssetUrl(spell.iconPath)}
-        alt={spell.name}
-        className={`h-[58px] w-[58px] border-2 transition-[border-color,box-shadow] duration-150 ${active ? "border-gold-1 shadow-[0_0_10px_rgba(200,170,110,0.5)]" : "border-[#3c3c41] group-hover:border-gold-3"}`}
-      />
-      <span className={`text-[12px] transition-colors duration-150 ${active ? "text-[#f0e6d2]" : "text-grey-1 group-hover:text-[#f0e6d2]"}`}>{spell.name}</span>
-    </motion.button>
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={enter} className="relative mr-[45px]">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        title={locked ? t("Unlocks at summoner level {n}", { n: spell.summonerLevel }) : spell.name}
+        className="group block border-2 border-transparent"
+        style={active ? { borderImage: "linear-gradient(0deg,#c8aa6e 0,#c89b3c 44%,#a07b32 59%,#785a28) 1" } : undefined}
+      >
+        <GameImage
+          src={lcuAssetUrl(spell.iconPath)}
+          alt={spell.name}
+          className={`block h-[61px] w-[61px] border border-[#3c3c41] p-[1px] transition-[opacity,filter] duration-150 group-hover:brightness-[1.3] ${
+            locked ? "opacity-30 group-hover:opacity-40" : active ? "opacity-100" : "opacity-80 group-hover:opacity-100"
+          }`}
+        />
+      </button>
+      {locked && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute left-[20px] top-[-12px] h-[25px] w-[25px] bg-[length:25px] bg-center bg-no-repeat"
+          style={{ backgroundImage: `url(${COLLECTIONS_ART}/images/spells/icon-lock-small.png)` }}
+        />
+      )}
+      <div className={`relative h-[34px] w-full text-[12px] leading-[16px] tracking-[0.1em] transition-colors duration-150 ${active ? "text-[#f0e6d2]" : "text-[#a09b8c]"}`}>
+        <span className="absolute left-1/2 top-[10px] min-w-[90px] -translate-x-1/2 text-center">{spell.name}</span>
+      </div>
+    </motion.div>
   );
 }
 

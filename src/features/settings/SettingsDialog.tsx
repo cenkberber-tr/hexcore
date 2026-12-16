@@ -1,7 +1,7 @@
 // Settings, as a dialog over the page like the client's: sections on the left,
 // "Hexcore / <section>" on top with Restore defaults, OK at the bottom. Every
 // change applies at once; OK only closes the dialog.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { getVersion, getTauriVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { notify } from "@/stores/notifications";
 import { useNav, type PageId } from "@/stores/navigation";
+import { useAutomation } from "@/stores/automation";
 import { useSettingsDialog, type SettingsSection } from "@/stores/settingsDialog";
 import { MULTI_SEARCH_SITES, toMultiSearchSite } from "@/lib/external";
 import { clearSeasons, savedSeasonCount } from "@/lib/matchStore";
@@ -48,8 +49,12 @@ const LANGUAGES: { id: LanguagePref; label: string }[] = [
   { id: "en", label: "English" },
 ];
 
-/** Windows integration: start with Windows, close to tray, data folders. */
-function AppPanel() {
+/**
+ * Settings › Hexcore › Hexcore's own window: where it opens when the client is closed, or when it
+ * isn't shown inside the client. Its size, on top, Windows startup, the tray, and coming over the
+ * client in champion select (only when it isn't inside the client already).
+ */
+function WindowPanel() {
   const s = useSettings();
   const [autostart, setAutostart] = useState<boolean | null>(null);
 
@@ -68,7 +73,14 @@ function AppPanel() {
   }
 
   return (
-    <Panel title={t("Application")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+    <Panel title={t("Hexcore's window")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+      <WindowSizeRow />
+      <Toggle
+        label={t("Always on top")}
+        detail={t("Keep Hexcore above other windows. A game in full screen still covers it.")}
+        checked={s.alwaysOnTop}
+        onChange={(v) => s.set("alwaysOnTop", v)}
+      />
       <Toggle
         label={t("Start with Windows")}
         detail={t("Open Hexcore when you sign in to Windows. It's listed in Task Manager under Startup apps.")}
@@ -81,6 +93,25 @@ function AppPanel() {
         checked={s.closeToTray}
         onChange={(v) => s.set("closeToTray", v)}
       />
+      <Collapse open={!CLIENT_HOST}>
+        <Toggle
+          label={t("Bring Hexcore forward in champion select")}
+          detail={t("The client comes to the front when champion select starts; Hexcore's window then comes back over it.")}
+          checked={s.raiseOnChampSelect}
+          onChange={(v) => s.set("raiseOnChampSelect", v)}
+        />
+        <Collapse open={s.raiseOnChampSelect}>
+          <Toggle
+            label={t("Sit over the client")}
+            detail={t("Coming forward, Hexcore also moves to where the client's window is, and takes its size when it's one of the client's sizes.")}
+            checked={s.matchClientWindow}
+            onChange={(v) => {
+              s.set("matchClientWindow", v);
+              if (v) void matchClientWindow();
+            }}
+          />
+        </Collapse>
+      </Collapse>
     </Panel>
   );
 }
@@ -104,7 +135,7 @@ function goTo(page: PageId) {
   useNav.getState().go(page);
 }
 
-/** Settings › General › Window size: the client's three sizes and full screen. */
+/** Settings › Hexcore › Window size: the client's three sizes. */
 function WindowSizeRow() {
   const size = useSettings((s) => s.windowSize);
   const [fits, setFits] = useState<Partial<Record<WindowSize, boolean>>>({});
@@ -130,7 +161,7 @@ function WindowSizeRow() {
         className="w-36"
         value={size}
         onChange={(v) => void change(v as WindowSize)}
-        options={WINDOW_SIZES.map((v) => ({ value: v, label: v === "full" ? t("Windowed full screen") : v.replace("x", " x "), disabled: fits[v] === false }))}
+        options={WINDOW_SIZES.map((v) => ({ value: v, label: v.replace("x", " x "), disabled: fits[v] === false }))}
       />
     </Row>
   );
@@ -184,52 +215,41 @@ function CachePanel() {
   );
 }
 
+/** Settings › General: language, look, updates and memory. */
 function GeneralTab() {
   const s = useSettings();
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4">
-        <Panel title={t("Language")} bodyClassName="flex gap-2 p-4">
-          {LANGUAGES.map((l) => (
-            <button key={l.id} className="lol-card flex-1 px-3 py-2.5 text-center text-[13px]" data-selected={s.language === l.id} onClick={() => s.set("language", l.id)}>
-              {l.id === "auto" ? t(l.label) : l.label}
-            </button>
-          ))}
-        </Panel>
-        <Panel title={t("Appearance")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-          <WindowSizeRow />
-          <Toggle
-            label={t("Always on top")}
-            detail={t("Keep Hexcore above other windows. A game in full screen still covers it.")}
-            checked={s.alwaysOnTop}
-            onChange={(v) => s.set("alwaysOnTop", v)}
-          />
-          <Toggle label={t("Reduce motion")} detail={t("Turn off page and dialog animations.")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
-          <Toggle
-            label={t("Animated background")}
-            detail={t("The drifting smoke video from the client's loot screen, behind every page. Off while Reduce motion is on.")}
-            checked={s.backgroundVideo}
-            onChange={(v) => s.set("backgroundVideo", v)}
-          />
-          <Toggle
-            label={t("4K splash art")}
-            detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site, when it has them. Also switched on the champion card.")}
-            checked={s.hdSplash}
-            onChange={(v) => s.set("hdSplash", v)}
-          />
-        </Panel>
-        <CachePanel />
-      </div>
-      <div className="flex flex-col gap-4">
-        {/* Updates first: the menu's "Update" badge leads here. */}
-        <UpdatePanel />
-        <AppPanel />
-      </div>
+      <Panel title={t("Language")} bodyClassName="flex gap-2 p-4">
+        {LANGUAGES.map((l) => (
+          <button key={l.id} className="lol-card flex-1 px-3 py-2.5 text-center text-[13px]" data-selected={s.language === l.id} onClick={() => s.set("language", l.id)}>
+            {l.id === "auto" ? t(l.label) : l.label}
+          </button>
+        ))}
+      </Panel>
+      {/* Updates near the top: the menu's "Update" badge leads here. */}
+      <UpdatePanel />
+      <Panel title={t("Appearance")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+        <Toggle label={t("Reduce motion")} detail={t("Turn off page and dialog animations.")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
+        <Toggle
+          label={t("Animated background")}
+          detail={t("The drifting smoke video from the client's loot screen, behind every page. Off while Reduce motion is on.")}
+          checked={s.backgroundVideo}
+          onChange={(v) => s.set("backgroundVideo", v)}
+        />
+        <Toggle
+          label={t("4K splash art")}
+          detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site, when it has them. Also switched on the champion card.")}
+          checked={s.hdSplash}
+          onChange={(v) => s.set("hdSplash", v)}
+        />
+      </Panel>
+      <CachePanel />
     </div>
   );
 }
 
-/** Settings › Client: Hexcore inside the client (Pengu Loader and our plugin), and the way out. */
+/** Settings › Hexcore: Hexcore inside the client (Pengu Loader and our plugin), and the way out. */
 function ClientIntegrationPanel() {
   const [state, setState] = useState<ClientIntegration | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -305,100 +325,122 @@ function ClientIntegrationPanel() {
   );
 }
 
-function ClientTab() {
-  const s = useSettings();
-  // Inside the client Hexcore is already where the client is: the options that bring its own
-  // window over the client are for when it runs on its own.
-  const inClient = CLIENT_HOST;
+/** Settings › Hexcore: how Hexcore sits with the client, and its own window. */
+function HexcoreTab() {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4">
-        <Panel title={t("Client")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-          <Toggle
-            label={t("Detect the client automatically")}
-            detail={t("Search for the client in the background and connect when it starts.")}
-            checked={s.autoDetect}
-            onChange={(v) => s.set("autoDetect", v)}
-          />
-          <Toggle
-            label={t("Client connection")}
-            detail={t("Notify when the client connects or disconnects.")}
-            checked={s.notifyOnConnection}
-            onChange={(v) => s.set("notifyOnConnection", v)}
-          />
-          <Toggle
-            label={t("Game phase changes")}
-            detail={t("Notify on lobby, queue, champion select and game start.")}
-            checked={s.notifyOnPhase}
-            onChange={(v) => s.set("notifyOnPhase", v)}
-          />
-          <Toggle
-            label={t("Open Champion Select when it starts")}
-            detail={t("When champion select starts in the client, the app switches to its Champion Select page, whatever page you are on.")}
-            checked={s.followChampSelect}
-            onChange={(v) => s.set("followChampSelect", v)}
-          />
-          <Collapse open={!inClient}>
-            <Toggle
-              label={t("Bring Hexcore forward in champion select")}
-              detail={t("The client comes to the front when champion select starts; Hexcore's window then comes back over it.")}
-              checked={s.raiseOnChampSelect}
-              onChange={(v) => s.set("raiseOnChampSelect", v)}
-            />
-            <Collapse open={s.raiseOnChampSelect}>
-              <Toggle
-                label={t("Sit over the client")}
-                detail={t("Coming forward, Hexcore also moves to where the client's window is, and takes its size when it's one of the client's sizes.")}
-                checked={s.matchClientWindow}
-                onChange={(v) => {
-                  s.set("matchClientWindow", v);
-                  if (v) void matchClientWindow();
-                }}
-              />
-            </Collapse>
-          </Collapse>
-        </Panel>
-        <ClientIntegrationPanel />
-        <Panel title={t("Discord")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-          <Toggle label={t("Show your client status on Discord")} checked={s.discordRpc} onChange={(v) => s.set("discordRpc", v)} />
-          <Row title={t("More Discord options")} detail={t("The rank shown, your own Discord app and a preview are on the Discord page.")}>
-            <button className="lol-btn-ghost lol-btn-sm" onClick={() => goTo("discord")}>
-              {t("Open")}
-            </button>
-          </Row>
-        </Panel>
-      </div>
-      <div className="flex flex-col gap-4">
-        <Panel title={t("Champion select")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-          <Toggle
-            label={t("Show hidden teammates")}
-            detail={t("Lists your teammates' Riot IDs during champion select.")}
-            checked={s.revealTeamNames}
-            onChange={(v) => s.set("revealTeamNames", v)}
-          />
-          <Toggle
-            label={t("Search the team automatically")}
-            detail={t("Opens the whole team in Player Lookup once per champion select.")}
-            checked={s.autoMultiSearch}
-            onChange={(v) => s.set("autoMultiSearch", v)}
-          />
-          <Row title={t("Multi-search site")} detail={t("Where the team's multi-search opens.")}>
-            <Select
-              size="sm"
-              className="w-32"
-              value={s.multiSearchSite}
-              onChange={(v) => s.set("multiSearchSite", toMultiSearchSite(v))}
-              options={MULTI_SEARCH_SITES.map((x) => ({ value: x.id, label: x.label }))}
-            />
-          </Row>
-          <Row title={t("Automation")} detail={t("Auto accept, ban, pick, spells, runes and chat are set up in Champion Select.")}>
-            <button className="lol-btn-ghost lol-btn-sm" onClick={() => goTo("champselect")}>
-              {t("Open")}
-            </button>
-          </Row>
-        </Panel>
-      </div>
+      <ClientIntegrationPanel />
+      <WindowPanel />
     </div>
+  );
+}
+
+/** Settings › Client: finding the client, what to be told about it, and Discord. */
+function ClientTab() {
+  const s = useSettings();
+  return (
+    <div className="flex flex-col gap-4">
+      <Panel title={t("Connection")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+        <Toggle
+          label={t("Detect the client automatically")}
+          detail={t("Search for the client in the background and connect when it starts.")}
+          checked={s.autoDetect}
+          onChange={(v) => s.set("autoDetect", v)}
+        />
+        <Toggle
+          label={t("Open Champion Select when it starts")}
+          detail={t("When champion select starts in the client, the app switches to its Champion Select page, whatever page you are on.")}
+          checked={s.followChampSelect}
+          onChange={(v) => s.set("followChampSelect", v)}
+        />
+      </Panel>
+      <Panel title={t("Notifications")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+        <Toggle
+          label={t("Client connection")}
+          detail={t("Notify when the client connects or disconnects.")}
+          checked={s.notifyOnConnection}
+          onChange={(v) => s.set("notifyOnConnection", v)}
+        />
+        <Toggle
+          label={t("Game phase changes")}
+          detail={t("Notify on lobby, queue, champion select and game start.")}
+          checked={s.notifyOnPhase}
+          onChange={(v) => s.set("notifyOnPhase", v)}
+        />
+      </Panel>
+      <Panel title={t("Discord")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+        <Toggle label={t("Show your client status on Discord")} checked={s.discordRpc} onChange={(v) => s.set("discordRpc", v)} />
+        <Row title={t("More Discord options")} detail={t("The rank shown, your own Discord app and a preview are on the Discord page.")}>
+          <button className="lol-btn-ghost lol-btn-sm" onClick={() => goTo("discord")}>
+            {t("Open")}
+          </button>
+        </Row>
+      </Panel>
+    </div>
+  );
+}
+
+/** Settings › Champion select: the team, multi-search, and where automation is set up. */
+function ChampSelectSettingsTab() {
+  const s = useSettings();
+  return (
+    <Panel title={t("Champion select")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+      <Toggle
+        label={t("Show hidden teammates")}
+        detail={t("Lists your teammates' Riot IDs during champion select.")}
+        checked={s.revealTeamNames}
+        onChange={(v) => s.set("revealTeamNames", v)}
+      />
+      <Toggle
+        label={t("Search the team automatically")}
+        detail={t("Opens the whole team in Player Lookup once per champion select.")}
+        checked={s.autoMultiSearch}
+        onChange={(v) => s.set("autoMultiSearch", v)}
+      />
+      <Row title={t("Multi-search site")} detail={t("Where the team's multi-search opens.")}>
+        <Select
+          size="sm"
+          className="w-32"
+          value={s.multiSearchSite}
+          onChange={(v) => s.set("multiSearchSite", toMultiSearchSite(v))}
+          options={MULTI_SEARCH_SITES.map((x) => ({ value: x.id, label: x.label }))}
+        />
+      </Row>
+      <Row title={t("Automation")} detail={t("Auto accept, ban, pick, spells, runes and chat are set up in Champion Select.")}>
+        <button className="lol-btn-ghost lol-btn-sm" onClick={() => goTo("champselect")}>
+          {t("Open")}
+        </button>
+      </Row>
+    </Panel>
+  );
+}
+
+/** Settings › Friends: game invites from others (see useAutomationEngine). */
+function SocialTab() {
+  const action = useAutomation((s) => s.inviteAction);
+  const set = useAutomation((s) => s.set);
+  const options: { id: typeof action; label: string }[] = [
+    { id: "off", label: t("Ask me") },
+    { id: "accept", label: t("Accept") },
+    { id: "decline", label: t("Decline") },
+  ];
+  return (
+    <Panel title={t("Incoming game invites")} bodyClassName="flex flex-col gap-3 p-4">
+      <div className="grid grid-cols-3 gap-2">
+        {options.map((o) => (
+          <button key={o.id} className="lol-card px-2 py-2 text-center text-[12px]" data-selected={action === o.id} onClick={() => set({ inviteAction: o.id })}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <FadeSwitch id={action} className="text-[12px] text-grey-faint">
+        {action === "accept"
+          ? t("Invites are accepted as soon as they arrive, except while you're in queue, champion select or a game.")
+          : action === "decline"
+            ? t("Invites are declined as soon as they arrive.")
+            : t("Invites show up in the client as usual.")}
+      </FadeSwitch>
+    </Panel>
   );
 }
 
@@ -553,17 +595,27 @@ function LicensesPanel() {
 
 const NAV: { group: string; items: { id: SettingsSection; label: string }[] }[] = [
   {
-    group: tk("Hexcore"),
+    group: tk("Application"),
     items: [
       { id: "general", label: tk("General") },
-      { id: "client", label: tk("Client") },
+      { id: "hexcore", label: "Hexcore" },
       { id: "privacy", label: tk("Privacy") },
+    ],
+  },
+  {
+    group: tk("Client"),
+    items: [
+      { id: "client", label: tk("General") },
+      { id: "champselect", label: tk("Champion select") },
+      { id: "social", label: tk("Friends") },
     ],
   },
   { group: tk("About"), items: [{ id: "about", label: tk("About") }] },
 ];
 
 function SectionNav() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const section = useSettingsDialog((s) => s.section);
   const setSection = useSettingsDialog((s) => s.setSection);
   const slide = useTransition(0.24);
@@ -583,7 +635,7 @@ function SectionNav() {
                   active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
                 }`}
               >
-                {active && <motion.span layoutId="settings-nav-rail" transition={slide} className="absolute left-0 inset-y-[6px] w-[2px] bg-gold-2" />}
+                {active && <motion.span layoutId={`settings-nav-rail-${rail}`} transition={slide} className="absolute left-0 inset-y-[6px] w-[2px] bg-gold-2" />}
                 <span className="truncate">{t(it.label)}</span>
               </button>
             );
@@ -631,7 +683,10 @@ export function SettingsDialog() {
         <div className="min-w-0 flex-1 overflow-y-auto py-5 pl-6 pr-3 [scrollbar-gutter:stable]">
           <FadeSwitch id={section}>
             {section === "general" && <GeneralTab />}
+            {section === "hexcore" && <HexcoreTab />}
             {section === "client" && <ClientTab />}
+            {section === "champselect" && <ChampSelectSettingsTab />}
+            {section === "social" && <SocialTab />}
             {section === "privacy" && <PrivacyTab />}
             {section === "about" && <AboutTab />}
           </FadeSwitch>

@@ -148,7 +148,10 @@ export function Pop({
       {show && (
         <motion.div
           initial={reduceMotion ? false : fade ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          // A fade moves nothing: no transform at all, and the layer kept for its whole life, so
+          // text and thin lines (a card's pointer) don't shift when the fade ends.
+          animate={fade ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+          style={fade ? { willChange: "opacity" } : undefined}
           exit={
             reduceMotion || instant
               ? { opacity: 0, transition: { duration: 0 } }

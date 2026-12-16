@@ -4,8 +4,8 @@ import { toMultiSearchSite, type MultiSearchSite } from "@/lib/external";
 
 export type LanguagePref = "auto" | "en" | "tr";
 
-/** The client's three window sizes, plus full screen (which the client doesn't have). */
-export const WINDOW_SIZES = ["1024x576", "1280x720", "1600x900", "full"] as const;
+/** The client's three window sizes. */
+export const WINDOW_SIZES = ["1024x576", "1280x720", "1600x900"] as const;
 export type WindowSize = (typeof WINDOW_SIZES)[number];
 
 export interface Settings {
@@ -34,7 +34,7 @@ export interface Settings {
   multiSearchSite: MultiSearchSite;
   /** Champion card: load 4K splash art from Nerfplz (off by default; a third-party site). */
   hdSplash: boolean;
-  /** Window size, like the client's Settings › General › Window size; "full" is full screen. */
+  /** Window size, like the client's Settings › General › Window size; the client's three. */
   windowSize: WindowSize;
   /** Keep the window above other windows. */
   alwaysOnTop: boolean;
@@ -96,12 +96,14 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: "hexcore.settings",
-      version: 2,
+      version: 3,
       // Keys added later are filled from the defaults; an unknown multi-search site falls back to OP.GG.
       migrate: (old, version) => {
         const s = { ...defaults, ...(old as object) } as Settings;
         // Version 2: "Sit over the client" starts off (it was saved as on while it defaulted on).
         if (version < 2) s.matchClientWindow = false;
+        // Version 3: full screen is gone (Hexcore runs inside the client's window); the largest size instead.
+        if (!(WINDOW_SIZES as readonly string[]).includes(s.windowSize)) s.windowSize = "1600x900";
         return { ...s, multiSearchSite: toMultiSearchSite(s.multiSearchSite) } as unknown as SettingsStore;
       },
     },

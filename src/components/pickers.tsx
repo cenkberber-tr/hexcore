@@ -10,7 +10,8 @@ import { isRealChampionId } from "@/lib/champions";
 import type { CurrentSummoner, InventoryItem, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
 import { GameImage, InlineError, Spinner } from "./ui";
-import { t } from "@/i18n";
+import { COLOR_FAMILIES, FAMILY_SWATCH, colorSortKey, familyOf, useIconColors, type ColorFamily } from "@/lib/iconColors";
+import { t, tk } from "@/i18n";
 
 const PAGE = 120;
 
@@ -103,6 +104,20 @@ function ScopeSwitch({ value, onChange, favCount }: { value: Scope; onChange: (s
 // Case-folding that works for both languages (Turkish İ/ı and English I/i).
 const norm = (s: string) => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/\p{M}/gu, "");
 
+const FAMILY_LABEL: Record<ColorFamily, string> = {
+  red: tk("Red"),
+  orange: tk("Orange"),
+  yellow: tk("Yellow"),
+  green: tk("Green"),
+  cyan: tk("Turquoise"),
+  blue: tk("Blue"),
+  purple: tk("Purple"),
+  pink: tk("Pink"),
+  white: tk("White"),
+  grey: tk("Grey"),
+  black: tk("Black"),
+};
+
 export function IconPicker({ value, onPick, banner }: { value: number; onPick: (id: number) => void; banner?: ReactNode }) {
   const catalog = useIconCatalog();
   const owned = useOwnedIconIds();
@@ -111,8 +126,11 @@ export function IconPicker({ value, onPick, banner }: { value: number; onPick: (
   // Opens on what you own, as the maintainer asked; "All" is one click away.
   const [scope, setScope] = useState<Scope>("owned");
   const [limit, setLimit] = useState(PAGE);
+  // Colour: a family to keep, and/or the rainbow order. Both need each icon's colour, read once.
+  const [family, setFamily] = useState<ColorFamily | null>(null);
+  const [byColor, setByColor] = useState(false);
 
-  const icons = useMemo(() => {
+  const matching = useMemo(() => {
     const list = (catalog.data ?? []).filter((i) => i.id >= 0);
     const q = norm(query.trim());
     return list
@@ -126,6 +144,16 @@ export function IconPicker({ value, onPick, banner }: { value: number; onPick: (
       )
       .sort((a, b) => b.id - a.id);
   }, [catalog.data, owned, favs, scope, query]);
+  const colorOn = byColor || family !== null;
+  const matchingIds = useMemo(() => matching.map((i) => i.id), [matching]);
+  const { colors, missing } = useIconColors(matchingIds, colorOn);
+  const icons = useMemo(() => {
+    if (!colorOn) return matching;
+    const list = family ? matching.filter((i) => colors[i.id] && familyOf(colors[i.id]!) === family) : matching;
+    if (!byColor) return list;
+    const key = (id: number) => (colors[id] ? colorSortKey(colors[id]!) : Number.MAX_SAFE_INTEGER);
+    return [...list].sort((a, b) => key(a.id) - key(b.id) || b.id - a.id);
+  }, [matching, colors, colorOn, family, byColor]);
 
   if (catalog.error) return <InlineError message={catalog.error} />;
   if (!catalog.data)
@@ -152,6 +180,44 @@ export function IconPicker({ value, onPick, banner }: { value: number; onPick: (
         </div>
         <ScopeSwitch value={scope} onChange={(s) => (setScope(s), setLimit(PAGE))} favCount={favs.length} />
         <span className="w-24 shrink-0 text-right text-[12px] tabular-nums text-grey-faint">{t("{n} icons", { n: icons.length })}</span>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-[6px]">
+        <button
+          type="button"
+          onClick={() => setByColor((v) => !v)}
+          aria-pressed={byColor}
+          className={`h-[26px] border px-[10px] font-display text-[11px] font-semibold uppercase tracking-client transition-colors ${
+            byColor ? "border-gold-3 bg-gold-6 text-gold-1" : "border-grey-3 bg-hex-black text-grey-1 hover:text-gold-1"
+          }`}
+        >
+          {t("Sort by colour")}
+        </button>
+        <span className="mx-[4px] h-[18px] w-px bg-grey-3" />
+        {COLOR_FAMILIES.map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => (setFamily((cur) => (cur === f ? null : f)), setLimit(PAGE))}
+            aria-pressed={family === f}
+            title={t(FAMILY_LABEL[f])}
+            aria-label={t(FAMILY_LABEL[f])}
+            className={`h-[22px] w-[22px] rounded-full border-2 transition-[transform,border-color] duration-150 hover:scale-110 ${
+              family === f ? "scale-110 border-gold-1" : "border-[#3c3c41]"
+            }`}
+            style={{ backgroundColor: FAMILY_SWATCH[f] }}
+          />
+        ))}
+        {family && (
+          <button type="button" onClick={() => setFamily(null)} className="ml-[2px] text-[11px] text-grey-2 underline-offset-2 hover:text-gold-1 hover:underline">
+            {t("Clear")}
+          </button>
+        )}
+        {colorOn && missing > 0 && (
+          <span className="ml-auto flex items-center gap-[6px] text-[11px] tabular-nums text-grey-faint">
+            <Spinner size={11} />
+            {t("Reading colours… {n} left", { n: missing })}
+          </span>
+        )}
       </div>
       {banner}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">

@@ -2,7 +2,7 @@
 // count, Create New, delete mode) over the rune page cards, and a page opens in the client's
 // editor over the whole page column, its path's picture behind it. Sizes come from the client's
 // own stylesheet (rcp-fe-lol-collections: .inventory-*, .perks-body, construct) at 1280 x 720.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { ConfirmDialog, GameImage, InlineError, Spinner } from "@/components/ui";
@@ -53,6 +53,8 @@ function PathGlyph({ id, size, color, small, className = "" }: { id: number | "a
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 export function RuneInventory() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const pagesQ = useLcuQuery<RunePage[]>("/lol-perks/v1/pages", { refetchOn: ["/lol-perks/v1/pages", "/lol-perks/v1/currentpage"] });
   const invQ = useLcuQuery<Inventory>("/lol-perks/v1/inventory", { refetchOn: ["/lol-perks/v1/pages"] });
   const stylesQ = useGameData<{ styles: PerkStyle[] }>("perkstyles.json");
@@ -139,7 +141,7 @@ export function RuneInventory() {
                   className={`relative flex h-[26px] w-[42px] items-center justify-center transition-opacity duration-150 ${active ? "opacity-100" : "opacity-70 hover:opacity-100"}`}
                 >
                   <PathGlyph id={id} size={24} />
-                  {active && <motion.span layoutId="rune-filter-rail" transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-[#c89b3c]" />}
+                  {active && <motion.span layoutId={`rune-filter-rail-${rail}`} transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-[#c89b3c]" />}
                 </button>
               );
             })}

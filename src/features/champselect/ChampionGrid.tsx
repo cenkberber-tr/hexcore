@@ -2,7 +2,7 @@
 // and the Ban / Lock In button under it. Hexcore adds its suggestions: "Recommended" sorts by
 // the pick advisor (for your team, the enemy team and your lane), and in a ban the champions
 // you struggle against and your ban list come first, each marked on its tile.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search } from "lucide-react";
 import { Select, Spinner } from "@/components/ui";
@@ -66,7 +66,17 @@ export function ChampionGrid({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const selected = banning ? (view.myBan?.championId ?? 0) : view.myPick ? view.myPick.championId || view.me?.championPickIntent || 0 : 0;
+  const shown = banning ? (view.myBan?.championId ?? 0) : view.myPick ? view.myPick.championId || view.me?.championPickIntent || 0 : 0;
+  // A click shows at once; the client's answer catches up a moment later.
+  const [picked, setPicked] = useState<number | null>(null);
+  if (picked !== null && shown === picked) setPicked(null);
+  const actionId = action?.id;
+  const [pickedFor, setPickedFor] = useState(actionId);
+  if (pickedFor !== actionId) {
+    setPickedFor(actionId);
+    setPicked(null);
+  }
+  const selected = picked ?? shown;
   const suggestions = banning ? bans : picks;
   const rank = useMemo(() => new Map(suggestions.map((s, i) => [s.championId, i])), [suggestions]);
   const noteOf = useMemo(() => new Map(suggestions.map((s) => [s.championId, s.note])), [suggestions]);
@@ -95,9 +105,11 @@ export function ChampionGrid({
 
   async function hover(id: number) {
     if (!canAct || !action || busy || unavailable(id)) return;
+    setPicked(id);
     try {
       await calls.hover(action, id);
     } catch (e) {
+      setPicked(null);
       notify.error(banning ? t("Could not select the ban") : t("Could not select the champion"), errorMessage(e));
     }
   }
@@ -117,14 +129,6 @@ export function ChampionGrid({
       setBusy(false);
     }
   }
-  // Enter locks in, as in the client.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !(e.target instanceof HTMLInputElement) && selected && view.turn && view.turn !== "intent") void lock();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
 
   const lockable = canAct && view.turn !== "intent" && selected > 0 && !unavailable(selected);
   return (

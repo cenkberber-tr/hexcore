@@ -4,7 +4,7 @@
 // "Choose your champions" window: the two picks on the left (position, runes, spells) and a
 // champion grid with lane filters, sort and search on the right, its cosmetics on the last tab.
 // Picks are saved with PUT /lol-lobby/v1/lobby/members/localMember/player-slots.
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, Sparkles } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
@@ -271,6 +271,8 @@ export function QuickPlayPicker({ lobby, open, start, onClose }: { lobby: Lobby;
 }
 
 function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onClose: () => void }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const q = useQuickPlay(lobby);
   const [active, setActive] = useState<0 | 1>(start);
   const [tab, setTab] = useState<"champions" | "cosmetics">("champions");
@@ -367,7 +369,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                 className={`relative h-full font-display text-[13px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 ${tab === k ? "text-gold-1" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
               >
                 {k === "champions" ? t("Champions") : t("Cosmetics")}
-                {tab === k && <motion.span layoutId="qp-tab" className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-3" />}
+                {tab === k && <motion.span layoutId={`qp-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-3" />}
               </button>
             ))}
           </div>

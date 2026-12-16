@@ -3,7 +3,7 @@
 // has no Quit button), then Hexcore's own buttons: its tools and the way back to the app.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeftToLine, DoorOpen, PenLine, Send, Sparkles, Wand2 } from "lucide-react";
+import { DoorOpen, PenLine, Send, Sparkles, Users, Wand2 } from "lucide-react";
 import { MorphSource, useMorph } from "@/components/MorphDialog";
 import { GameImage, Select, Spinner } from "@/components/ui";
 import { EASE, Pop } from "@/components/motion";
@@ -12,10 +12,14 @@ import { lcuAssetUrl } from "@/lib/assets";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { lcu } from "@/lib/lcu";
 import { applyBestRunes, setCurrentPage, type RunePage } from "@/lib/runes";
 import type { ChampSelectPlayer } from "@/lib/types";
 import { notify } from "@/stores/notifications";
+import { useChat } from "@/stores/chat";
+import { ChatWindow, useUnreadCount } from "@/shell/ChatWindow";
+import { SOCIAL_W } from "@/shell/metrics";
+import { BarButton, SocialPanel } from "@/shell/SocialPanel";
+import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { localeTag, t } from "@/i18n";
 import { RuneEditDialog } from "../client-tools/RuneEditDialog";
 import type { ChampSelectCalls } from "./model";
@@ -48,7 +52,6 @@ export function BottomBar({
   onQuit,
   toolsOpen,
   onTools,
-  onLeave,
   senderName,
 }: {
   me: ChampSelectPlayer | undefined;
@@ -63,10 +66,26 @@ export function BottomBar({
   onQuit: () => void;
   toolsOpen: boolean;
   onTools: () => void;
-  onLeave: () => void;
   /** A chat message's sender, from champion select's players. */
   senderName: (m: { fromSummonerId?: number }) => string;
 }) {
+  const chatOpen = useChat((s) => s.open);
+  const unread = useUnreadCount();
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const friendsBox = useRef<HTMLDivElement>(null);
+  const friendsButton = useRef<HTMLSpanElement>(null);
+  // The friends list closes on a click outside it. Its own button toggles it, and its menus and
+  // dialogs (drawn in layers of their own, outside the list) leave it open.
+  useEffect(() => {
+    if (!friendsOpen) return;
+    const close = (e: MouseEvent) => {
+      const el = e.target as Element;
+      if (friendsBox.current?.contains(el) || friendsButton.current?.contains(el) || el.closest?.(".fixed, [role=dialog]")) return;
+      setFriendsOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [friendsOpen]);
   return (
     <>
       <RoomChat sample={sample} senderName={senderName} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] w-[316px]" />
@@ -77,24 +96,38 @@ export function BottomBar({
         {quitLabel === t("Quit") ? null : <DoorOpen size={13} />}
         {quitLabel}
       </button>
-      <div className="absolute left-[1146px] top-[664px] flex h-[37px] border border-[#785a28] bg-[#1e2328]/90">
-        <BarIcon label={t("Hexcore tools")} active={toolsOpen} onClick={onTools}>
-          <Sparkles size={16} />
-        </BarIcon>
-        <span aria-hidden className="w-px bg-[#785a28]" />
-        <BarIcon label={t("Back to Hexcore")} onClick={onLeave}>
-          <ArrowLeftToLine size={16} />
-        </BarIcon>
+      {/* The client's corner: chat and the friends list (so you can talk to friends during
+          the draft), with Hexcore's tools first. */}
+      <div className="absolute right-[22px] top-[666px] flex h-[32px] items-center gap-[2px]">
+        <BarButton label={t("Hexcore tools")} active={toolsOpen} onClick={onTools} count={0}>
+          <Sparkles size={15} />
+        </BarButton>
+        <BarButton label={t("Chat")} active={chatOpen} onClick={() => useChat.getState().toggle()} count={unread} sprite="chat_button" />
+        <span ref={friendsButton}>
+          <BarButton label={t("Friends")} active={friendsOpen} onClick={() => setFriendsOpen((o) => !o)} count={0}>
+            <Users size={15} />
+          </BarButton>
+        </span>
+      </div>
+      {/* The friends list rises above its button, the chat window beside it. */}
+      <AnimatePresence>
+        {friendsOpen && (
+          <motion.div
+            ref={friendsBox}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.18, ease: EASE }}
+            className="absolute bottom-[62px] right-[22px] top-[70px] flex overflow-hidden border border-[#785a28] bg-[#010a13]/[0.97] shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
+          >
+            <SocialPanel draft />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="pointer-events-none absolute bottom-[62px] top-0 w-[548px] [&>*]:pointer-events-auto" style={{ right: friendsOpen ? 22 + SOCIAL_W + 10 : 22 }}>
+        <ChatWindow />
       </div>
     </>
-  );
-}
-
-function BarIcon({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" title={label} aria-label={label} aria-pressed={active} onClick={onClick} className={`flex w-[55px] items-center justify-center transition-colors duration-200 ${active ? "bg-[#c8aa6e]/20 text-[#f0e6d2]" : "text-[#cdbe91] hover:text-[#f0e6d2]"}`}>
-      {children}
-    </button>
   );
 }
 
@@ -273,6 +306,7 @@ export function RoomChat({
   prompt,
   lead,
   notes = [],
+  log,
 }: {
   sample?: boolean;
   senderName: (m: Message) => string;
@@ -286,29 +320,47 @@ export function RoomChat({
   lead?: ReactNode;
   /** Lines the app adds under the messages (the end-of-game screen's grades). */
   notes?: string[];
+  /**
+   * The log's height at rest and while the chat is in use. With it, the log grows upward on a
+   * click or Enter and shows the room's history, as the end-of-game chat does in the client.
+   */
+  log?: { rest: number; open: number };
 }) {
   const { data: convs } = useLcuQuery<Conversation[]>(sample ? null : "/lol-chat/v1/conversations", { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
   const room = (convs ?? []).find(pick);
   const path = room ? `/lol-chat/v1/conversations/${encodeURIComponent(room.id)}/messages` : null;
-  const { data: messages } = useLcuQuery<Message[]>(path, { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
+  // Chat is live: a message shows as soon as the client has it (no gathering of events).
+  const { data: messages } = useLcuQuery<Message[]>(path, { refetchOn: ["/lol-chat/v1/conversations"], retry: false, debounce: 30 });
   const { data: me } = useLcuQuery<{ id: string; gameName?: string }>("/lol-chat/v1/me");
-  const lines = (messages ?? []).filter((m) => m.type === "groupchat" || m.type === "chat").slice(-7);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [focused, setFocused] = useState(false);
+  const open = !!log && focused;
+  const ids = useMemo(() => new Set((messages ?? []).map((m) => m.id)), [messages]);
+  useEffect(() => settleSent(path, ids), [path, ids]);
+  // What you sent shows at once, as your own line, until the client's list holds it.
+  const sent = useSentLines(path, ids);
+  const lines = [
+    ...(messages ?? []).filter((m) => m.type === "groupchat" || m.type === "chat"),
+    ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: me?.id ?? "", type: "groupchat" })),
+  ].slice(log ? -60 : -7);
+  const quiet = usePendingChat((s) => s.shown);
   const scroller = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [lines.length, notes.length]);
+  }, [lines.length, notes.length, open]);
 
   async function send() {
     const body = text.trim();
-    if (!body || !path || sending) return;
+    if (!body || !path) return;
+    // The box empties and the line shows at once; the client is told in the background.
+    setText("");
     setSending(true);
     try {
-      await lcu.post(path, { body, type: "groupchat" });
-      setText("");
+      await sendChat(path, body, "groupchat");
     } catch (e) {
+      setText((now) => now || body);
       notify.error(t("Could not send the message"), errorMessage(e));
     } finally {
       setSending(false);
@@ -316,11 +368,33 @@ export function RoomChat({
   }
 
   return (
-    <div className={`flex flex-col ${className}`}>
-      <div ref={scroller} className="flex h-[118px] flex-col justify-end overflow-hidden pb-[6px] text-[12px] leading-[16px]" style={{ WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 35%)" }}>
+    <div
+      className={`flex flex-col ${className}`}
+      // In use while focus is anywhere inside (the box, or the log being scrolled).
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
+    >
+      <div
+        ref={scroller}
+        tabIndex={log ? -1 : undefined}
+        // A click on the open log keeps the box focused, so typing goes on where it was.
+        onMouseDown={(e) => open && e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}
+        className={`flex flex-col pb-[6px] text-[12px] leading-[16px] outline-none ${
+          log
+            ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-[#463714] bg-[#010a13]/[0.97] px-[8px] backdrop-blur-[2px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
+            : "h-[118px] justify-end overflow-hidden"
+        }`}
+        style={
+          log
+            ? { height: open ? log.open : log.rest, WebkitMaskImage: open ? undefined : "linear-gradient(180deg,transparent 0,#000 35%)" }
+            : { WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 35%)" }
+        }
+      >
+        {/* Pushes a short log to the bottom while still letting a long one scroll. */}
+        {log && <span aria-hidden className="mt-auto" />}
         <AnimatePresence initial={false}>
           {lines.map((m) => (
-            <motion.div key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="truncate text-[#a09b8c]">
+            <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#a09b8c]`}>
               {(() => {
                 const who = m.fromId === me?.id ? (me?.gameName ?? "") : senderName(m);
                 return who ? <span className={m.fromId === me?.id ? "text-[#c8aa6e]" : "text-[#cdbe91]"}>{who}: </span> : null;
@@ -329,7 +403,7 @@ export function RoomChat({
             </motion.div>
           ))}
           {notes.map((n) => (
-            <motion.div key={n} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="truncate text-[#fabe0a]">
+            <motion.div key={n} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#fabe0a]`}>
               {n}
             </motion.div>
           ))}
@@ -344,12 +418,17 @@ export function RoomChat({
             </span>
           )}
           <input
+            ref={input}
             value={text}
-            disabled={!path}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            // A sample's log still opens (to see it); there is nothing to send to.
+            disabled={!path && !(sample && log)}
+            readOnly={!path}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void send()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void send();
+              // Esc puts the chat away again.
+              else if (e.key === "Escape" && log) input.current?.blur();
+            }}
             placeholder={prompt ? undefined : (placeholder ?? (path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : ""))}
             className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#5b5a56]"
           />

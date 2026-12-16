@@ -98,6 +98,7 @@ export function RiotIdInput({
   recent,
   placeholder,
   platform: platformOverride,
+  skipFriends,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -107,6 +108,8 @@ export function RiotIdInput({
   placeholder: string;
   /** Server to suggest names from when League is closed (its own server otherwise). */
   platform?: string;
+  /** Leave friends out (adding a friend: they're on the list already). */
+  skipFriends?: boolean;
 }) {
   const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends");
   const { data: locale } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
@@ -178,7 +181,7 @@ export function RiotIdInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webKey]);
 
-  const suggestions = useMemo<Suggestion[]>(() => {
+  const all = useMemo<Suggestion[]>(() => {
     if (showRecentMode) {
       const metaByFold = new Map<string, Omit<Suggestion, "id" | "source">>();
       const mergeMeta = (id: string, m: Omit<Suggestion, "id" | "source">) => {
@@ -298,6 +301,12 @@ export function RiotIdInput({
     // `checked` re-reads serverCache once a server check finishes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, q.name, showRecentMode, recent, friends, saved, seenPlayers, riot, riotKey, web, webKey, myRegion, checked]);
+
+  const suggestions = useMemo(() => {
+    if (!skipFriends || !friends?.length) return all;
+    const ids = new Set(friends.filter((f) => f.gameName && f.gameTag).map((f) => fold(`${f.gameName}#${f.gameTag}`)));
+    return all.filter((x) => !ids.has(fold(x.id)));
+  }, [all, skipFriends, friends]);
 
   // Riot IDs of saved accounts and friends, whatever source a suggestion was merged under.
   const privateIds = useMemo(() => {
@@ -458,7 +467,7 @@ export function RiotIdInput({
                 ? { left: menuPos.left, top: menuPos.top, bottom: menuPos.bottom, width: menuPos.width }
                 : { left: -9999, top: -9999, visibility: "hidden" }
             }
-            className="fixed z-[110]"
+            className="fixed z-[150]"
           >
             <Pop show={show}>
               <div

@@ -5,9 +5,10 @@
  *
  * Runs inside the client through Pengu Loader. It opens a WebSocket to Hexcore's bridge
  * (src-tauri/src/bridge.rs), asks where Hexcore's UI is and lays it over the whole client in a
- * frame (`?host=client`; the UI's calls go to Hexcore through the same bridge). Hexcore's close
- * button hides the layer and the client's own screens show; the Hexcore button bottom left
- * brings it back. It also reports the game flow phase and shows Hexcore's short notices.
+ * frame (`?host=client`; the UI's calls go to Hexcore through the same bridge). When Hexcore
+ * quits, the client's own screens are reloaded, as they were before it came; when it starts
+ * again, it is laid over them again. It also reports the game flow phase and shows Hexcore's
+ * short notices.
  */
 const PORT = 47310;
 let ws = null;
@@ -24,11 +25,16 @@ function send(message) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
 }
 
+let connected = false;
+
 function setConnected(on) {
+  connected = on;
   const button = buttonEl();
-  if (!button) return;
-  button.dataset.on = on ? "1" : "0";
-  button.title = on ? "Hexcore" : "Hexcore (not connected)";
+  if (button) {
+    button.dataset.on = on ? "1" : "0";
+    button.title = "Hexcore";
+  }
+  layout();
 }
 
 function connect() {
@@ -54,6 +60,11 @@ function connect() {
     if (m.type === "toast" && typeof m.text === "string" && !(frameEl() && shown)) toast(m.text);
     if (m.type === "ui-url" && typeof m.url === "string") openFrame(m.url);
     if (m.type === "client-action") clientAction(m.action);
+    // Hexcore asked to be shown (tray, a second launch): the layer comes back over the client.
+    if (m.type === "show-frame" && frameEl()) {
+      shown = true;
+      layout();
+    }
     // Settings › Client: the view inside the client turned off or on.
     if (m.type === "view-off") {
       frameEl()?.remove();
@@ -72,10 +83,14 @@ function connect() {
   };
   ws.onclose = () => {
     if (detached) return;
+    const hadFrame = !!frameEl();
     setConnected(false);
-    // Hexcore is gone: take the layer away so the client stays usable.
-    frameEl()?.remove();
-    layout();
+    // Hexcore quit: the client's own screens come back as they were before it came (a fresh
+    // load, as Rose does), and the plugin waits there for Hexcore to start again.
+    if (hadFrame) {
+      window.location.reload();
+      return;
+    }
     setTimeout(connect, 3000);
   };
 }
@@ -99,7 +114,9 @@ function layout() {
   const button = buttonEl();
   const visible = !!frame && shown;
   if (frame) frame.classList.toggle("hidden", !shown);
-  if (button) button.style.display = visible ? "none" : "";
+  // The button only while Hexcore runs and its layer is put away: without Hexcore the client
+  // looks as it always does.
+  if (button) button.style.display = visible || !connected ? "none" : "";
 }
 
 // What Hexcore's UI asks of the client (its window buttons), sent through Hexcore.

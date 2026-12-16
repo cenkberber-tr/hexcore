@@ -1,6 +1,7 @@
 // The Collection's sub-tab row, like the client's: Champions · Skins · Emotes ·
 // Runes · Spells · Items · Icons · Wards · Chromas · Finishers. Runes and Items
 // open their own pages; the rest are views of the Collection page.
+import { useId } from "react";
 import { motion } from "framer-motion";
 import { useTransition } from "@/components/motion";
 import { activeCollectionTab, COLLECTION_TABS } from "@/features/collection/collectionTabs";
@@ -8,6 +9,8 @@ import { useNav } from "@/stores/navigation";
 import { t } from "@/i18n";
 
 export function CollectionSubNav() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const page = useNav((s) => s.page);
   const active = activeCollectionTab(page, useNav((s) => s.view.collectionTab));
   const slide = useTransition(0.28);
@@ -32,7 +35,7 @@ export function CollectionSubNav() {
             }`}
           >
             {t(x.label)}
-            {on && <motion.span layoutId="sub-rail-collection" transition={slide} className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80" />}
+            {on && <motion.span layoutId={`sub-rail-collection-${rail}`} transition={slide} className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80" />}
           </button>
         );
       })}

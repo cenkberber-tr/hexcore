@@ -21,11 +21,13 @@ export interface ChampSelectCalls {
 
 export const liveCalls: ChampSelectCalls = {
   hover: (a, id) => lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id }),
+  // One call, as the client makes it: the champion and the lock together. Only if the client
+  // refuses that does it go the long way (select, then complete).
   async lock(a, id) {
-    if (a.championId !== id) await lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id });
     try {
       await lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id, completed: true });
     } catch {
+      if (a.championId !== id) await lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id });
       await lcu.post(`/lol-champ-select/v1/session/actions/${a.id}/complete`);
     }
   },

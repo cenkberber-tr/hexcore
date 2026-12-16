@@ -3,6 +3,7 @@
 // /lol-activity-center/v1/content/client-nav, Patch Notes at the bottom. The
 // selected item shows the page's picture behind it; pages not yet opened carry
 // a dot. Without the client only Overview and Patch Notes are listed.
+import { useId } from "react";
 import { motion } from "framer-motion";
 import { LayoutDashboard, ScrollText } from "lucide-react";
 import type { ReactNode } from "react";
@@ -60,11 +61,13 @@ export function HomeRail() {
 }
 
 function RailItem({ active, onClick, icon, label, picture, unseen }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; picture?: string; unseen?: boolean }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const slide = useTransition(0.28);
   return (
     <button type="button" onClick={onClick} className="group relative flex min-h-[60px] items-center gap-[9px] py-[6px] pl-[35px] pr-[14px] text-left">
       {active && (
-        <motion.span layoutId="home-rail-active" transition={slide} className="absolute inset-y-[3px] left-0 right-0 overflow-hidden">
+        <motion.span layoutId={`home-rail-active-${rail}`} transition={slide} className="absolute inset-y-[3px] left-0 right-0 overflow-hidden">
           {picture ? <img src={picture} alt="" draggable={false} className="h-full w-full object-cover object-left opacity-90" /> : <span className="block h-full w-full bg-gradient-to-r from-[#1e2328] to-transparent" />}
           <span className="absolute inset-0 bg-gradient-to-r from-[#010a13]/30 via-[#010a13]/55 to-transparent" />
           <span className="absolute inset-y-0 left-0 w-[2px] bg-gold-2" />

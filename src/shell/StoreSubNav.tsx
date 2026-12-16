@@ -1,7 +1,7 @@
 // The Store's sub-tab row, like the client's: Featured · Champions · Skins ·
 // Loot · Accessories · Essence Emporium, and at the right end, where the client
 // has "Buy RP", Hexcore's cart (pick items on any tab, buy them together).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { DURATION, useTransition } from "@/components/motion";
@@ -23,6 +23,8 @@ export const CURRENCY_ICON: Record<Currency, string> = {
 const WALLET = '/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence","lol_mythic_essence"]';
 
 export function StoreSubNav() {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const tab = storeTabOf(useNav((s) => s.view.storeTab));
   const slide = useTransition(0.28);
   return (
@@ -44,7 +46,7 @@ export function StoreSubNav() {
           >
             {x.id === "EMPORIUM" && <img src={CURRENCY_ICON.IP} alt="" className="h-[12px] w-[12px]" draggable={false} />}
             {t(x.label)}
-            {active && <motion.span layoutId="sub-rail-store" transition={slide} className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80" />}
+            {active && <motion.span layoutId={`sub-rail-store-${rail}`} transition={slide} className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80" />}
           </button>
         );
       })}

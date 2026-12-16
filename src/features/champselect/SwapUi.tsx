@@ -46,6 +46,8 @@ export function SwapButton({ options, name, busy, onRequest }: { options: { type
     }
   };
   const single = options.length === 1 ? options[0]! : null;
+  const unavailable = options.length === 0;
+  const label = unavailable ? t("Champion not owned") : single ? t(MENU_LABEL[single.type], { name }) : t("Opens the swap menu");
   return (
     <div ref={root} className="relative" onClick={(e) => e.stopPropagation()}>
       <motion.button
@@ -53,11 +55,14 @@ export function SwapButton({ options, name, busy, onRequest }: { options: { type
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2, ease: EASE }}
+        aria-disabled={unavailable || undefined}
         disabled={busy || sending}
-        onClick={() => (single ? void send(single.type, single.id) : setOpen((o) => !o))}
-        title={single ? t(MENU_LABEL[single.type], { name }) : t("Opens the swap menu")}
-        aria-label={single ? t(MENU_LABEL[single.type], { name }) : t("Opens the swap menu")}
-        className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors hover:border-[#c8aa6e] hover:text-[#f0e6d2] disabled:opacity-50"
+        onClick={() => (unavailable ? undefined : single ? void send(single.type, single.id) : setOpen((o) => !o))}
+        title={label}
+        aria-label={label}
+        className={`flex h-[28px] w-[28px] items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
+          unavailable ? "cursor-default border-[#3c3c41] bg-[#1e2328]/70 text-[#5b5a56]" : "border-[#785a28] bg-[#1e2328] text-[#cdbe91] hover:border-[#c8aa6e] hover:text-[#f0e6d2]"
+        }`}
       >
         {sending ? <Spinner size={11} /> : <ArrowLeftRight size={13} />}
       </motion.button>

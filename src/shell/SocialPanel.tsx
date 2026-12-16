@@ -13,27 +13,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type Transition } from "framer-motion";
-import { Users, X } from "lucide-react";
+import { TriangleAlert, Users, X } from "lucide-react";
 import { ConfirmDialog, GameImage } from "@/components/ui";
-import { Collapse, DURATION, Pop, useTransition } from "@/components/motion";
-import { statusText } from "@/features/client-tools/FriendsTab";
+import { Collapse, DURATION, useTransition } from "@/components/motion";
+import { RemoveAllFriendsDialog, statusText } from "./friends";
+import { AddFriendDialog, useFriendRequests } from "./AddFriendDialog";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu } from "@/lib/lcu";
 import { notify } from "@/stores/notifications";
-import type { Friend, FriendGroup } from "@/lib/types";
+import type { Friend, FriendGroup, Lobby } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
 import { openChatWith, useChat } from "@/stores/chat";
 import { useConversations, useUnreadCount } from "./ChatWindow";
 import { FriendMenu, type MenuAt } from "./FriendMenu";
-import { partyOf, PlayerHoverCard, useActivity } from "./PlayerHoverCard";
+import { partyOf, useActivity } from "./PlayerHoverCard";
+import { usePlayerHover } from "./PlayerHover";
 import { t } from "@/i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { SOCIAL_W } from "./metrics";
 import { PartyStatusCard } from "./PartyStatusCard";
+import { ReceivedInvites } from "./ReceivedInvites";
+import { PartyLockContext, partyLock, usePartyLock } from "./partyLock";
+import { useGameflow } from "@/hooks/useGameflow";
 import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openPatchNotes } from "@/lib/links";
@@ -136,60 +141,43 @@ function Count({ n, className = "" }: { n: number; className?: string }) {
 }
 
 /** Where a friend's card opens: left of the social column, its pointer at the row's middle. */
-interface CardAt {
-  right: number;
-  top: number;
-  notch: number;
-}
-
-const CARD_H = 250;
-
-/**
- * Until when moving onto another row opens its card at once: as in the client, once one
- * friend's card is open, sliding up or down the list swaps cards with no delay or fade.
- */
-let warmUntil = 0;
-
 function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (at: MenuAt) => void }) {
   const presence = presenceOf(f);
   const offline = presence === "offline";
   const move = useTransition(0.3);
   const party = partyOf(f.lol);
   const activity = useActivity(f);
-  // Hovering a row for a moment opens the friend's card, as in the client.
-  const [card, setCard] = useState<CardAt | null>(null);
-  // Handed to a neighbour: this card goes at once (the next one still fades in, as in the client).
-  const [instant, setInstant] = useState(false);
-  const timer = useRef<number>();
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const enter = (el: HTMLElement) => {
-    window.clearTimeout(timer.current);
-    const open = () => {
-      const r = el.getBoundingClientRect();
-      const aside = el.closest("aside")?.getBoundingClientRect();
-      const mid = r.top + r.height / 2;
-      // Centred on the row, as in the client.
-      const top = Math.max(8, Math.min(mid - CARD_H / 2, window.innerHeight - CARD_H - 8));
-      setCard({ right: window.innerWidth - (aside?.left ?? r.left) + 12, top, notch: mid - top });
-    };
-    if (Date.now() < warmUntil) open();
-    else timer.current = window.setTimeout(open, 80);
-  };
-  const leave = (to?: EventTarget | null) => {
-    window.clearTimeout(timer.current);
-    // Onto another friend while this card is open: hand over at once.
-    const toRow = to instanceof Element && !!to.closest("[data-friend-row]");
-    if (card && toRow) warmUntil = Date.now() + 400;
-    else if (!toRow) warmUntil = 0;
-    setInstant(toRow);
-    setCard(null);
-  };
-  // The closing card keeps its place while it fades out.
-  const lastCard = useRef<CardAt | null>(null);
-  if (card) lastCard.current = card;
+  // The client's join button on an open lobby (online or away friends only), shown on hover.
+  const lock = usePartyLock();
+  const joinable = !!party?.open && !!party.partyId && !lock.join && party.partyId !== lock.partyId && (presence === "online" || presence === "away");
+  const [joining, setJoining] = useState(false);
+  async function join(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!party?.partyId || joining) return;
+    leave();
+    setJoining(true);
+    try {
+      await lcu.post(`/lol-lobby/v2/party/${encodeURIComponent(party.partyId.replace(/[^a-z0-9-]/gi, ""))}/join`);
+      useNav.getState().go("lobby");
+    } catch (err) {
+      notify.error(t("Could not join the lobby"), errorMessage(err));
+    } finally {
+      setJoining(false);
+    }
+  }
+  // The friend's card (PlayerHover): left of the column, its pointer on this row's middle,
+  // centred on the row and kept inside the window, as in the client.
+  const row = useRef<HTMLButtonElement>(null);
+  const hover = usePlayerHover(f.id, f, (h) => {
+    const r = row.current?.getBoundingClientRect();
+    const aside = row.current?.closest("aside")?.getBoundingClientRect();
+    const mid = r ? r.top + r.height / 2 : 0;
+    const top = Math.round(Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8)));
+    return { right: Math.round(window.innerWidth - (aside?.left ?? r?.left ?? 0) + 12), top, notch: mid - top };
+  });
+  const leave = hover.close;
   // The row can be dragged onto the lobby to invite the friend (framer owns onDragStart, so it's
   // bound natively).
-  const row = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = row.current;
     if (!el || offline || !f.summonerId) return;
@@ -220,14 +208,14 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
         onMenu({ friend: f, x: e.clientX, y: e.clientY });
       }}
       data-friend-row
-      onMouseEnter={(e) => enter(e.currentTarget)}
-      onMouseLeave={(e) => leave(e.relatedTarget)}
+      onMouseEnter={hover.onMouseEnter}
+      onMouseLeave={hover.onMouseLeave}
       className={`group relative flex h-[48px] w-full items-center gap-[7px] pl-[7px] pr-[8px] text-left transition-colors duration-300 ${
-        unread ? "bg-[#2c3a44] hover:bg-[#33434e]" : card ? "bg-[#1e2328]" : "hover:bg-[#1e2328]/70"
+        unread ? "bg-[#2c3a44] hover:bg-[#33434e]" : hover.active ? "bg-[#1e2328]" : "hover:bg-[#1e2328]/70"
       }`}
     >
       {/* An open lobby the friend can be joined in: the client's green edge. */}
-      <span className={`absolute inset-y-0 left-0 w-[3px] bg-[#0acb6c] transition-opacity duration-300 ${party?.open ? "opacity-100" : "opacity-0"}`} />
+      <span className={`absolute inset-y-[5%] left-0 w-[4px] bg-[#1e825a] transition-opacity duration-300 ${party?.open ? "opacity-100" : "opacity-0"}`} />
       <div className="relative shrink-0">
         {/* Offline friends keep their icon's colours, dimmed, as in the client. */}
         {/* Offline: the client dims icon and ring alike and keeps their colours. */}
@@ -267,15 +255,20 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
         </div>
       </div>
       <Count n={unread} className="shrink-0" />
-      {createPortal(
-        <Pop show={!!card} fade instant={instant} className="pointer-events-none fixed z-[150]">
-          {lastCard.current && (
-            <div className="fixed" style={{ right: lastCard.current.right, top: lastCard.current.top }}>
-              <PlayerHoverCard p={f} notch={lastCard.current.notch} />
-            </div>
-          )}
-        </Pop>,
-        document.body,
+      {joinable && (
+        <span
+          role="button"
+          tabIndex={0}
+          title={t("Join lobby")}
+          aria-label={t("Join lobby")}
+          onClick={(e) => void join(e)}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), void join(e as unknown as React.MouseEvent))}
+          className={`h-[30px] w-[30px] shrink-0 bg-contain bg-center bg-no-repeat transition-opacity duration-150 ${
+            joining
+              ? "animate-spin bg-[url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/spinner.png)] opacity-100"
+              : "bg-[url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/icon_open_party_join.png)] opacity-0 hover:bg-[url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/icon_open_party_join_hover.png)] active:bg-[url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/icon_open_party_join_click.png)] group-hover:opacity-100 focus-visible:opacity-100"
+          }`}
+        />
       )}
     </motion.button>
   );
@@ -337,7 +330,7 @@ function patchLabel(v: string | undefined): string | null {
   return m ? `${Number(m[1]) + 10}.${m[2]}` : null;
 }
 
-function BarButton({
+export function BarButton({
   label,
   active,
   disabled,
@@ -409,11 +402,8 @@ function BottomBar() {
   // The client counts new missions that have a place to be shown.
   const { data: missions } = useLcuQuery<MissionLite[]>("/lol-missions/v1/missions", { refetchOn: ["/lol-missions/v1/missions"], retry: false });
   const newMissions = (missions ?? []).filter((m) => m.isNew && m.status !== "DUMMY" && (m.display?.locations?.length ?? 0) > 0).length;
-  const toggleChat = () => {
-    const c = useChat.getState();
-    if (c.open || c.ids.length) c.toggle();
-    else go("friends");
-  };
+  // The chat window opens even with no conversation yet: it lists the client's chats.
+  const toggleChat = () => useChat.getState().toggle();
   const shownPatch = patchLabel(patch);
   return (
     <div className="flex h-[42px] shrink-0 items-center gap-[4px] px-[2px] pb-[3px] pt-[7px]">
@@ -564,7 +554,7 @@ function MenuBox({ on, pop }: { on: boolean; pop: Transition }) {
  * folders off), Riot Mobile, offline friends. The choices are the client's own
  * chat settings, so the client and Hexcore show the same list.
  */
-function SortMenu({ open, anchor, onClose }: { open: boolean; anchor: React.RefObject<HTMLButtonElement>; onClose: () => void }) {
+function SortMenu({ open, anchor, onClose, onRemoveAll }: { open: boolean; anchor: React.RefObject<HTMLButtonElement>; onClose: () => void; onRemoveAll: () => void }) {
   const q = useChatSettings();
   // A choice shows at once and stays while the client applies it: its settings events in
   // between carry passing values (every box flashed on for a moment). The client's values
@@ -643,6 +633,18 @@ function SortMenu({ open, anchor, onClose }: { open: boolean; anchor: React.RefO
             <MenuBox pop={pop} on={!!s.chatGroupOffline} />
             {t("Group offline friends")}
           </button>
+          {/* Not in the client's menu: every friend at once, behind a typed confirmation. */}
+          <span className="mx-[14px] my-[5px] block h-px bg-[#3c3c41]" />
+          <div className="px-[10px] pb-[4px] pt-[2px]">
+            <button
+              type="button"
+              onClick={() => (onClose(), onRemoveAll())}
+              className="flex h-[30px] w-full items-center justify-center gap-[8px] border border-[#e84057]/60 bg-[#e84057]/10 text-[12px] font-bold uppercase tracking-[0.06em] text-[#e84057] transition-colors duration-150 hover:border-[#e84057] hover:bg-[#e84057]/20"
+            >
+              <TriangleAlert size={13} />
+              {t("Remove all friends")}
+            </button>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>,
@@ -650,8 +652,16 @@ function SortMenu({ open, anchor, onClose }: { open: boolean; anchor: React.RefO
   );
 }
 
-export function SocialPanel() {
+/** `draft`: the list opened over champion select; nothing in it leads out of the draft. */
+export function SocialPanel({ draft = false }: { draft?: boolean }) {
+  const { phase } = useGameflow();
+  const { data: lobby } = useLcuQuery<Lobby>(phase === "Lobby" || phase === "Matchmaking" ? "/lol-lobby/v2/lobby" : null, { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
+  const lock = useMemo(() => partyLock(phase, draft, lobby?.partyId ?? null), [phase, draft, lobby?.partyId]);
   const connected = useConnection((s) => s.status.state === "connected");
+  const [adding, setAdding] = useState(false);
+  const [removingAll, setRemovingAll] = useState(false);
+  const { data: allFriends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
+  const incomingRequests = (useFriendRequests().data ?? []).filter((r) => r.direction === "in").length;
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState("");
   const { folders, refetch } = useFolders(filter);
@@ -683,7 +693,6 @@ export function SocialPanel() {
       if (!n.delete(id)) n.add(id);
       return n;
     });
-  const go = useNav((s) => s.go);
   // Without the client the header buttons have nothing to work on: dimmed and off.
   const btn = "flex h-[26px] w-[30px] items-center justify-center text-[#c8aa6e] transition-[color,opacity] duration-150 enabled:hover:text-[#f0e6d2] enabled:active:text-[#463714] disabled:opacity-50";
   const swap = useTransition(DURATION.fade);
@@ -694,8 +703,10 @@ export function SocialPanel() {
   const closeSort = useCallback(() => setSortOpen(false), []);
 
   return (
+    <PartyLockContext.Provider value={lock}>
     <aside className="social-panel flex shrink-0 flex-col border-l border-[#141c22]" style={{ width: SOCIAL_W }}>
-      <PartyStatusCard />
+      {!draft && <PartyStatusCard />}
+      <ReceivedInvites />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">
         <AnimatePresence mode="wait" initial={false}>
           {searching ? (
@@ -716,8 +727,10 @@ export function SocialPanel() {
             <motion.div key="title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-1 items-center justify-between">
               <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{t("Social")}</span>
               <div className="flex">
-                <button type="button" className={btn} onClick={() => go("friends")} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
+                <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
                   <SocialMask name="add_person_mask" />
+                  {/* Requests waiting for an answer, as the client counts them on this button. */}
+                  <Count n={connected ? incomingRequests : 0} className="pointer-events-none absolute -right-[4px] -top-[5px] !h-[13px] !min-w-[14px] !text-[10px]" />
                 </button>
                 <button type="button" className={btn} onClick={() => setNewFolder(true)} title={t("Add folder")} aria-label={t("Add folder")} disabled={!connected}>
                   <SocialMask name="add_folder_mask" />
@@ -769,9 +782,11 @@ export function SocialPanel() {
           )}
         </AnimatePresence>
       </div>
-      <BottomBar />
+      {!draft && <BottomBar />}
       <FriendMenu at={menu} onClose={closeMenu} />
-      <SortMenu open={sortOpen && connected} anchor={sortBtn} onClose={closeSort} />
+      <SortMenu open={sortOpen && connected} anchor={sortBtn} onClose={closeSort} onRemoveAll={() => setRemovingAll(true)} />
+      <AddFriendDialog open={adding && connected} onClose={() => setAdding(false)} />
+      <RemoveAllFriendsDialog friends={allFriends ?? []} open={removingAll && connected} onClose={() => setRemovingAll(false)} />
       <FolderDialog open={newFolder} onClose={() => setNewFolder(false)} onDone={refetch} />
       <FolderDialog open={!!renaming} group={renaming ?? undefined} onClose={() => setRenaming(null)} onDone={refetch} />
       <FolderMenu
@@ -792,5 +807,6 @@ export function SocialPanel() {
         <b className="text-gold-1">{deleting?.name}</b> {t("will be deleted. Friends in it move back to General; nobody is removed.")}
       </ConfirmDialog>
     </aside>
+    </PartyLockContext.Provider>
   );
 }

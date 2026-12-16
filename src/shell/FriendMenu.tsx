@@ -1,14 +1,16 @@
 // The client's right-click menu on a friend, in its order: Invite to Game,
-// Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report.
+// Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report. Hexcore adds
+// "Notify me when available" after View Profile.
 // Items that can't be used now stay in the list, dimmed, as in the client.
 // Gift and Report need the client's own store and report screens: dimmed.
 //
-// Motion: the menu scales in from the cursor and keeps inside the window.
+// Motion: the menu fades in left of and a little under the cursor, as the client's does, and
+// keeps inside the window.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Ban, CircleAlert, Eye, Gift, MessageSquare, StickyNote, UserRound, UsersRound } from "lucide-react";
+import { Ban, Bell, BellOff, CircleAlert, Eye, Gift, MessageSquare, StickyNote, UserRound, UsersRound } from "lucide-react";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -18,6 +20,8 @@ import type { Friend } from "@/lib/types";
 import { openChatWith } from "@/stores/chat";
 import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
+import { useFriendAlerts } from "@/stores/friendAlerts";
+import { toggleFriendAlert } from "./friends";
 import { t } from "@/i18n";
 
 const friendPath = (f: Friend) => `/lol-chat/v1/friends/${encodeURIComponent(f.id)}`;
@@ -58,14 +62,15 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
   const { data: lobby } = useLcuQuery<unknown>("/lol-lobby/v2/lobby", { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
   const pop = useTransition(DURATION.micro);
 
-  // Keep the menu inside the window: it opens up or left of the cursor near an edge.
+  // Where the client puts it: its right edge just left of the cursor, its top a little under it.
+  // Near an edge it stays inside the window.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!at || !el) return;
     const EDGE = 6;
     setPos({
-      left: Math.max(EDGE, Math.min(at.x, window.innerWidth - el.offsetWidth - EDGE)),
-      top: Math.max(EDGE, Math.min(at.y, window.innerHeight - el.offsetHeight - EDGE)),
+      left: Math.max(EDGE, Math.min(at.x - el.offsetWidth - 4, window.innerWidth - el.offsetWidth - EDGE)),
+      top: Math.max(EDGE, Math.min(at.y + 10, window.innerHeight - el.offsetHeight - EDGE)),
     });
   }, [at]);
 
@@ -104,6 +109,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
   }
 
   const playing = f?.lol?.gameStatus === "inGame";
+  const watched = useFriendAlerts((s) => !!f && s.watched.includes(f.puuid));
   const canInvite = !!f && !!lobby && inLeague(f) && !f.lol?.gameStatus?.match(/inGame|championSelect|inQueue/);
 
   return (
@@ -116,9 +122,9 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
               key={f.id + at.x + at.y}
               role="menu"
               style={{ left: pos.left, top: pos.top }}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.98, transition: { duration: DURATION.micro * 0.7 } }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: DURATION.micro * 0.7 } }}
               transition={pop}
               onContextMenu={(e) => e.preventDefault()}
               className="fixed z-[150] w-[236px] origin-top-left border border-[#785a28] bg-[#010a13] py-[2px] shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
@@ -150,6 +156,11 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                   if (nav.page !== "profile") nav.go("profile");
                   useNav.getState().setView("player", { puuid: f.puuid, riotId: riotId(f) });
                 })}
+              />
+              <Item
+                icon={watched ? <BellOff size={16} /> : <Bell size={16} />}
+                label={watched ? t("Stop alerts for this friend") : t("Notify me when available")}
+                onClick={run(() => toggleFriendAlert(f))}
               />
               <Item icon={<Gift size={16} />} label={t("Gift")} disabled onClick={onClose} />
               <Item

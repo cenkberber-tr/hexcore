@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { createPortal } from "react-dom";
 import { ChevronDown, RotateCcw, Search, X } from "lucide-react";
@@ -6,11 +6,12 @@ import { motion } from "framer-motion";
 import { ChampionIcon, queueName } from "@/components/league";
 import { ConfirmDialog, InlineError, Spinner, useEscape } from "@/components/ui";
 import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
+import { useFullPlayScreen } from "@/stores/playScreen";
 import { CustomLobbyTeams } from "./CustomGame";
 import { PartyLobby, PlayScreen, type LobbyHeading } from "./PlayScreen";
 import { lcuAssetUrl } from "@/lib/assets";
 import { DodgeDialog } from "./DodgeDialog";
-import { AlertBell, isPlaying, statusText } from "./FriendsTab";
+import { AlertBell, isPlaying, statusText } from "@/shell/friends";
 import { useQueueNames } from "@/lib/gameData";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useChampions, useSummoners } from "@/hooks/useGameData";
@@ -148,8 +149,12 @@ function LobbyInvitePanel({
   clearing: boolean;
   onClearInvites: () => void;
 }) {
+  // Its own name for each mount: a new mount never slides in from where an old one was.
+  const rail = useId();
   const { champions, candidates, invited, pending, invite } = useLobbyInvites(lobby);
   const pendingInvites = lobby.invitations.filter((i) => i.state === "Pending");
+  // The client often sends invitations without the name: it is looked up by summoner id.
+  const inviteeNames = useSummoners(pendingInvites.map((i) => i.toSummonerId ?? 0));
   const [tab, setTab] = useState<"friends" | "invited">("invited");
   const [open, setOpen] = useState(true);
   const slide = useTransition(0.28);
@@ -171,7 +176,7 @@ function LobbyInvitePanel({
             className={`relative text-[13px] font-bold transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"}`}
           >
             {x.label}
-            {tab === x.id && <motion.span layoutId="lobby-invite-tab" transition={slide} className="absolute inset-x-[-6px] bottom-[-1px] h-[3px] bg-gold-3" />}
+            {tab === x.id && <motion.span layoutId={`lobby-invite-tab-${rail}`} transition={slide} className="absolute inset-x-[-6px] bottom-[-1px] h-[3px] bg-gold-3" />}
           </button>
         ))}
         <button
@@ -214,7 +219,7 @@ function LobbyInvitePanel({
               )}
               {pendingInvites.map((i) => (
                 <div key={i.invitationId ?? i.toSummonerId} className="flex items-center border-b border-hex-line px-4 py-[6px] text-[13px] text-gold-1 last:border-0">
-                  <span className="min-w-0 flex-1 truncate">{i.toSummonerName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
+                  <span className="min-w-0 flex-1 truncate">{i.toSummonerName || inviteeNames.get(i.toSummonerId ?? 0)?.gameName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
                   <span className="ml-2 text-[11px] uppercase tracking-wider text-grey-faint">{t("Pending")}</span>
                 </div>
               ))}
@@ -416,6 +421,16 @@ function lobbyHeading(map: LobbyMap | undefined, queue: { pickMode?: string; det
   };
 }
 
+/**
+ * While the client says whether there is a lobby: an empty full page. Most often it is the game
+ * select, which is a full page; the padded lobby page with its header and sub-tabs showed for
+ * that moment before.
+ */
+function LobbyPending() {
+  useFullPlayScreen();
+  return null;
+}
+
 export function LobbyTab() {
   const { data: lobby, error, notInLobby, loading, refetch: refetchLobby } = useLobby();
   const { data: search } = useLcuQuery<SearchState>("/lol-lobby/v2/lobby/matchmaking/search-state", {
@@ -459,8 +474,7 @@ export function LobbyTab() {
         <PlayScreen />
       </FadeSwitch>
     );
-  if (!lobby)
-    return <div className="flex h-48 items-center justify-center">{loading ? <Spinner size={24} /> : null}</div>;
+  if (!lobby) return loading ? <LobbyPending /> : null;
   if (choosing && !lobby.gameConfig.isCustom)
     return (
       <FadeSwitch id="choose" className="h-full">

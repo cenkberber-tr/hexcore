@@ -226,12 +226,13 @@ export default function PostGameScreen({ game, place, sample }: { game: PostGame
                 senderName={(m) => players.find((p) => p.summonerId === m.fromSummonerId || m.fromId.startsWith(p.puuid))?.name ?? ""}
                 notes={grades}
                 prompt={<EnterPrompt />}
+                log={{ rest: 50, open: 220 }}
                 lead={
                   <span aria-hidden className="mr-[8px] flex h-[18px] items-center border-r border-[#3c3c41] pr-[8px] text-[#5b5a56]">
                     <MessageSquareOff size={14} />
                   </span>
                 }
-                className="pointer-events-none absolute bottom-[27px] left-[37px] w-[318px] [&>div]:h-[50px] [&>label]:pointer-events-auto"
+                className="pointer-events-none absolute bottom-[27px] left-[37px] z-10 w-[318px] [&>label]:pointer-events-auto"
               />
               <div className="absolute bottom-[28px] left-[389px]">
                 <RoundButton label={t("Leave")} size={28} disabled={busy} onClick={() => void leave(false)}>
