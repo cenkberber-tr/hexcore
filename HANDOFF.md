@@ -1,9 +1,75 @@
-# HANDOFF — where Hexcore stands (2026-12-16)
+# HANDOFF — where Hexcore stands (2026-12-19)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
 is the current state and what comes next; everything below it is the record of earlier work.
 
 ## Start here
+
+### Session handoff (2026-12-19): continuing from another Claude account
+The maintainer moved to another Claude account. That account starts with no memory of earlier
+sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read both first.
+
+- **Git:** all work is committed on `main`. The 0.2.0 work is in commit `79c3fe4` ("Voice chat,
+  celebrations, …"), then this note. **Not pushed**: `main` is ahead of `origin/main`. Push only
+  when the maintainer asks; on another computer it must be pushed first to get the work there.
+- **Last checks** (2026-12-17, on `79c3fe4`): `pnpm typecheck` clean, `pnpm test` 337/337 in 58
+  files, `pnpm i18n:check` 3080 keys with none missing or unused, `pnpm build` and
+  `cargo check --no-default-features` clean.
+- **0.2.0 so far** (not released; notes at the top of `src/lib/changelog.ts`): the items under
+  "0.2.0, in progress" below, plus party voice chat (`features/voice/`), account notices for
+  leavers, penalties and report feedback (`features/notices/`, `lib/accountNotices.ts`), muting
+  in champion select (`champselect/mutes.ts`), LP change at the end of game
+  (`postgame/LpChange.tsx`, `lib/lpChange.ts`), recently played players, service status, and
+  mastery, challenge and honor level-up celebrations. Each has an entry near the end of "Earlier
+  state, in detail", just before "Not done yet".
+- **What the maintainer is doing now:** testing in the dev app (`pnpm tauri dev`) and sending
+  screenshots of what is wrong. Fix what they report. Not yet seen with the real client:
+  voice chat, account notices, muting, the LP change, interface sounds, the Play and Party
+  sounds, Match Found's Accept and Decline, the position pins on the client's clock, service
+  status, and the celebrations with their sounds (the client plays its own underneath).
+- **Next from the client comparison:** the end-of-game Progression tab ("İlerleme"), put off by
+  the maintainer until they send a screenshot of the client's tab after a real game; the LP
+  change then moves there. Also offered, not chosen: a Report player button beside mute in
+  champion select.
+- The **Debug window** (the bug button at the top left of the dev app) has samples for most of
+  the new screens (celebrations, service status, voice, notices, Match Found …). They send nothing
+  to the client.
+
+### Earlier session memory, carried over (rules and know-how not written elsewhere)
+- Reply in Turkish with informal "sen", short. The maintainer said not to ask before moving on to
+  the next step of a plan, but each commit, push and release still needs their word.
+- The maintainer is Cenk Berber, GitHub `cenkberber-tr`, repo `cenkberber-tr/hexcore` (public;
+  also the updater's release source). Git's author is already set in the repo's local config.
+- **Testing against the client:** it may be opened through Hexcore's Quick Sign-in, with the
+  account **XLR8** when several are listed. Never type passwords. Also:
+  - Don't touch the app while the maintainer is in queue or in a game.
+  - Don't send friend requests, and never press "Tüm arkadaşları sil" (remove all friends).
+  - Don't use "Ayır" (detach): it needs an administrator prompt.
+  - Read the lockfile (`C:/Program Files/Riot Games/League of Legends/lockfile`) for GETs only,
+    and never print its token.
+  - In the dev app, a Rust rebuild or a restart of `pnpm tauri dev` also closes a client that
+    Hexcore started (a job object kills its children). Reopen the client afterwards.
+- A test champion select must not turn into a game: `cancel-champ-select` only resets the local
+  phase and the game still starts. Leave with `POST /lol-lobby-team-builder/champ-select/v1/session/quit`,
+  or let the pick timer run out, then check the phase stays out of GameStart/InProgress for 60 s.
+- **Testing without the client:** a temporary `mock-preview.html` at the root loads a temporary
+  `src/__mock.tsx`. That file imports `./index.css` and overrides `lcu.get`/`lcu.post` with made-up
+  data. It sets the connection to connected with
+  `useConnection.setState((s) => ({ epoch: s.epoch + 1, status: { ...s.status, state: "connected" } }))`
+  and renders only the component under test. Open `http://localhost:1420/mock-preview.html` in the
+  browser pane at 1280×720, and delete both files afterwards. Nothing real is sent this way.
+- **Releases:** move the version one step in the three files, add notes at the top of
+  `changelog.ts`, run `pnpm release` (signing key `%USERPROFILE%\.tauri\hexcore.key`), upload the
+  three files in `release/<version>/` to a GitHub release `v<version>`. Before uploading, check
+  that the installer matches `src-tauri/target/release/bundle/nsis/Hexcore_<version>_x64-setup.exe`.
+  An old "Hexcore Test" installer once went up by mistake. Only with the maintainer's go-ahead.
+- **Pengu plugin:** its source `pengu/hexcore-bridge/index.js` is copied in at every app start;
+  the client picks it up only when its page reloads after that, so start the app, then restart it
+  once more. The plugin only displays and passes shortcuts and sounds; automation stays in Hexcore.
+- The client's own scripts, strings and art are on CommunityDragon
+  (`raw.communitydragon.org/latest/plugins/rcp-fe-lol-*`). Its Turkish wording is the model for
+  `tr.json`.
+
 
 ### Git and releases
 - All work is on **`main`**, pushed to `origin`. The `lobby-leftovers` branch was merged and is gone.
