@@ -5,59 +5,20 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowRight, Check, ChevronDown, ExternalLink, History, Search, Star, UserRound } from "lucide-react";
-import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { readSeason } from "@/lib/matchStore";
-import type { CurrentSummoner } from "@/lib/types";
 import { EmptyState, GameImage, InlineError, PageHeader, Panel, Select, Spinner, Tabs } from "@/components/ui";
 import { useDDragonChampions } from "@/hooks/useDDragon";
 import { useItems } from "@/hooks/useItems";
-import { loadItems } from "@/lib/items";
-import { openChampion } from "@/lib/links";
-import { openItemInCatalog } from "@/components/Loadout";
-import { changeBlocks, entityKey, getPatch, listPatches, rankParts, safeImage, type ChangeBlock, type ChangeLine, type PatchDoc, type PatchEntry } from "@/lib/patchNotes";
-import { errorMessage } from "@/lib/format";
+import { changeBlocks, entityKey, rankParts, safeImage, type ChangeBlock, type ChangeLine, type PatchDoc, type PatchEntry } from "@/lib/patchNotes";
 import { eachLimited, patchChanges } from "@/lib/patchCache";
 import { useFavorites } from "@/stores/favorites";
 import { useSessionState } from "@/stores/sessionState";
 import { usePatchSeen } from "@/stores/patchSeen";
-import { localeTag, t, useLang } from "@/i18n";
+import { localeTag, t } from "@/i18n";
+import { fmtDate, useEntityOpeners, usePatchDoc, usePatchList } from "./usePatches";
+import { useMyPlay } from "@/hooks/useMyPlay";
 import { LightboxProvider, ZoomImage } from "./Lightbox";
 
 type TabId = "read" | "compare" | "history";
-
-const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: "numeric" }) : "");
-
-function usePatchList() {
-  const lang = useLang();
-  const [state, setState] = useState<{ list: PatchEntry[] | null; error: string | null }>({ list: null, error: null });
-  useEffect(() => {
-    let alive = true;
-    setState({ list: null, error: null });
-    listPatches(lang)
-      .then((list) => alive && setState({ list, error: null }))
-      .catch((e) => alive && setState({ list: null, error: errorMessage(e) }));
-    return () => {
-      alive = false;
-    };
-  }, [lang]);
-  return state;
-}
-
-function usePatchDoc(path: string | null) {
-  const [state, setState] = useState<{ path: string | null; doc: PatchDoc | null; error: string | null }>({ path: null, doc: null, error: null });
-  useEffect(() => {
-    if (!path) return;
-    let alive = true;
-    setState({ path, doc: null, error: null });
-    getPatch(path)
-      .then((doc) => alive && setState({ path, doc, error: null }))
-      .catch((e) => alive && setState({ path, doc: null, error: errorMessage(e) }));
-    return () => {
-      alive = false;
-    };
-  }, [path]);
-  return state.path === path ? state : { path, doc: null, error: null };
-}
 
 export default function PatchNotesPage() {
   const [tab, setTab] = useSessionState<TabId>("patchnotes.tab", "read");
@@ -105,76 +66,6 @@ export default function PatchNotesPage() {
 /* Reader                                                              */
 /* ------------------------------------------------------------------ */
 
-/**
- * A change card's title (a champion or an item) to the page that shows it: Champion Info or the
- * item's entry in Items. Titles are matched by name, as the notes write them.
- */
-function useEntityOpeners(): (title: string) => (() => void) | undefined {
-  const { ctx, champions } = useDDragonChampions();
-  const [items, setItems] = useState<Map<string, string> | null>(null);
-  useEffect(() => {
-    if (!ctx) return;
-    let alive = true;
-    void loadItems(ctx.version, ctx.locale)
-      .then((data) => {
-        if (!alive) return;
-        const m = new Map<string, string>();
-        for (const [id, it] of Object.entries(data)) if (it.name && !m.has(entityKey(it.name))) m.set(entityKey(it.name), id);
-        setItems(m);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [ctx]);
-  const champs = useMemo(() => new Map((champions ?? []).map((c) => [entityKey(c.name), Number(c.key)])), [champions]);
-  return useCallback(
-    (title: string) => {
-      const k = entityKey(title);
-      const champ = champs.get(k);
-      if (champ) return () => openChampion(champ);
-      const item = items?.get(k);
-      if (item) return () => openItemInCatalog(Number(item));
-      return undefined;
-    },
-    [champs, items],
-  );
-}
-
-/**
- * The champions you played most this season (from the matches saved on this computer by
- * Profile Summary), as patch-note title keys. Empty until your season has been loaded once.
- */
-function useMyChampionNames(): Set<string> {
-  const { champions } = useDDragonChampions();
-  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
-  const [counts, setCounts] = useState<Map<number, number> | null>(null);
-  useEffect(() => {
-    if (!me?.puuid) return;
-    let alive = true;
-    void readSeason(me.puuid, Date.UTC(new Date().getFullYear(), 0, 1))
-      .then((stored) => {
-        if (!alive || !stored) return;
-        const m = new Map<number, number>();
-        for (const d of stored.details) {
-          const pid = d.participantIdentities.find((x) => x.player.puuid === me.puuid)?.participantId;
-          const champ = d.participants.find((x) => x.participantId === pid)?.championId;
-          if (champ) m.set(champ, (m.get(champ) ?? 0) + 1);
-        }
-        setCounts(m);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [me?.puuid]);
-  return useMemo(() => {
-    if (!counts || !champions) return new Set<string>();
-    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id]) => id);
-    return new Set(champions.filter((c) => top.includes(Number(c.key))).map((c) => entityKey(c.name)));
-  }, [counts, champions]);
-}
-
 function useFavoriteNames() {
   const { champions } = useDDragonChampions();
   const favs = useFavorites((s) => s.champions);
@@ -189,7 +80,9 @@ function Reader({ list }: { list: PatchEntry[] }) {
   const [q, setQ] = useSessionState("patchnotes.query", "");
   const [onlyFavs, setOnlyFavs] = useSessionState("patchnotes.onlyFavs", false);
   const [onlyMine, setOnlyMine] = useSessionState("patchnotes.onlyMine", false);
-  const myNames = useMyChampionNames();
+  const mine = useMyPlay();
+  const { champions } = useDDragonChampions();
+  const myNames = useMemo(() => new Set((champions ?? []).filter((c) => mine.top.includes(Number(c.key))).map((c) => entityKey(c.name))), [champions, mine.top]);
   const [notes, setNotes] = useSessionState("patchnotes.devNotes", true);
   const [listQ, setListQ] = useState("");
   const current = list.find((p) => p.path === path) ?? list[0]!;
@@ -380,7 +273,7 @@ function LineView({ line }: { line: ChangeLine }) {
   );
 }
 
-export function ChangeCard({ block, notes = true, compact, onOpen }: { block: ChangeBlock; notes?: boolean; compact?: boolean; onOpen?: () => void }) {
+export function ChangeCard({ block, notes = true, compact, onOpen, aside }: { block: ChangeBlock; notes?: boolean; compact?: boolean; onOpen?: () => void; /** At the right of the title. */ aside?: ReactNode }) {
   return (
     <article className="lol-panel flex flex-col">
       <header className="flex items-center gap-3 border-b border-hex-line px-4 py-3">
@@ -402,6 +295,7 @@ export function ChangeCard({ block, notes = true, compact, onOpen }: { block: Ch
           )}
           {block.summary && <p className="text-[11px] text-grey-faint">{block.summary}</p>}
         </div>
+        {aside && <div className="ml-auto shrink-0">{aside}</div>}
       </header>
       <div className="flex flex-col gap-3 px-4 py-3">
         {notes && block.context && !compact && <p className="border-l-2 border-gold-5 pl-3 text-[12px] italic leading-relaxed text-grey-faint">{block.context}</p>}

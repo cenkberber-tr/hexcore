@@ -12,6 +12,7 @@
 // the background fades in when it changes.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { HoverPopup } from "./HoverPopup";
 import { RankPopup } from "./RankPopup";
 import { PageBackdrop } from "@/components/PageBackdrop";
 import { useProfileBackground } from "@/hooks/useProfileBackground";
@@ -57,6 +58,9 @@ const SHARED = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared
 /** The client's mastery crest (levels 1–10, 10 for anything above) and the banner for the season's milestone. */
 const masteryCrestUrl = (level: number) => `${SHARED}/mastery-${Math.max(1, Math.min(10, level))}.png`;
 // Banner 1 is bronze, 2 blue, 3 purple; the client shows milestone 3 in blue.
+/** The client's mastery level mark, used as a mask. */
+const MASTERY_LEVEL_MASK =
+  "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/champion-mastery/icon-mastery.svg) center / contain no-repeat";
 const masteryBannerUrl = (milestone: number) =>
   milestone > 1 ? `${SHARED}/mastery-banner-${Math.min(3, milestone - 1)}.svg` : `${SHARED}/mastery-banner-0.png`;
 
@@ -91,7 +95,7 @@ interface EternalSummary {
 
 /**
  * The client's mastery portrait (legendary-champion-mastery-icon): a 100px box (75 for the
- * two beside it) on its dark default frame, the season banner hanging from 54 % down, the
+ * two beside it) on its dark default frame, the season banner in a box 54 % down, the
  * portrait masked to a circle at 80 %, the gold ring over it and the level crest from the
  * middle down.
  */
@@ -105,13 +109,13 @@ function MasteryIcon({ m, primary }: { m: Mastery; primary?: boolean }) {
         src={masteryBannerUrl(m.championSeasonMilestone ?? 0)}
         alt=""
         draggable={false}
-        className="pointer-events-none absolute left-1/2 top-[54%] h-full w-full -translate-x-1/2 object-contain object-top"
+        className="pointer-events-none absolute left-1/2 top-[54%] h-full w-full -translate-x-1/2"
       />
       <span className="absolute inset-0 [mask:url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default/mastery_maskcomplete.png)_50%_50%/100%_100%_no-repeat]">
         <img src={championIconUrl(m.championId)} alt="" draggable={false} className="absolute left-1/2 top-1/2 h-[80%] w-[80%] -translate-x-1/2 -translate-y-1/2" />
       </span>
       <img src={`${PROFILES}/mastery_framecomplete.png`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
-      <span className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 justify-center" style={{ width: primary ? 80 : 60 }}>
+      <span className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 justify-center" style={{ width: primary ? 80 : 60, top: primary ? "50%" : "55%" }}>
         <img
           src={masteryCrestUrl(level)}
           alt=""
@@ -130,7 +134,6 @@ function MasteryIcon({ m, primary }: { m: Mastery; primary?: boolean }) {
  * (the three highest, the best in the middle).
  */
 function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: string }) {
-  const pop = useTransition(DURATION.fade);
   const champs = useChampions();
   const eternals = useLcuQuery<EternalSummary[]>(`/lol-statstones/v1/profile-summary/${encodeURIComponent(puuid)}`, { retry: false });
   const top = [...masteries].sort((a, b) => b.championPoints - a.championPoints).slice(0, 3);
@@ -138,39 +141,37 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
   const order = [1, 0, 2];
   const name = (id: number) => champs?.get(id)?.name ?? "";
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 6 }}
-      transition={pop}
-      className="pointer-events-none absolute bottom-[calc(100%+10px)] left-[calc(50%-441px)] z-[150] flex h-[300px] border border-[#785a28] bg-[#1e2328] shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-    >
-      <div className="flex w-[380px] flex-col items-center justify-center px-[6px] pt-[6px]">
-        <span className="pb-[3px] pt-[12px] text-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+    <HoverPopup left="calc(50% - 394px)" pointer={394}>
+      <div className="flex h-[279px] w-[392px] flex-col items-center px-[6px] pt-[9px]">
+        <span className="pb-[3px] pt-[12px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
           {t("Highest Champion Mastery")}
         </span>
         <div className="flex h-[240px] w-[380px] justify-center">
           {order.map((i) => {
             const m = top[i];
-            if (!m) return <span key={i} className="w-[110px]" />;
+            if (!m) return <span key={i} className={i === 0 ? "w-[130px]" : "w-[110px]"} />;
             return (
-              <div key={m.championId} className="flex h-[250px] w-[110px] flex-col items-center justify-center">
-                <MasteryIcon m={m} primary={i === 0} />
-                <span className="mt-[34px] max-w-full truncate font-display text-[12px] font-bold uppercase leading-4 tracking-[0.075em] text-[#f0e6d2]">{name(m.championId)}</span>
+              <div key={m.championId} className="flex h-[250px] flex-col items-center" style={{ width: i === 0 ? 130 : 110 }}>
+                <span className="mb-[20px] mt-[14px] flex h-[120px] items-center">
+                  <MasteryIcon m={m} primary={i === 0} />
+                </span>
+                <span className="client-caps max-w-full truncate font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#f0e6d2]">{name(m.championId)}</span>
                 <span className="my-[2px] w-[80%] border-t border-[#a09b8c]" />
-                <span className="mt-[2px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{t("Level {n}", { n: m.championLevel })}</span>
+                <span className="mt-[2px] flex items-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
+                  <span aria-hidden className="-mt-[2px] mr-[3px] h-[12px] w-[12px] shrink-0 bg-[#a09b8c]" style={{ mask: MASTERY_LEVEL_MASK, WebkitMask: MASTERY_LEVEL_MASK }} />
+                  {t("Mastery Level {n}", { n: m.championLevel })}
+                </span>
                 {m.highestGrade && (
                   <span className="mt-[1px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{t("Highest grade: {g}", { g: m.highestGrade })}</span>
                 )}
-                <span className="mt-[2px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{formatNumber(m.championPoints)}</span>
               </div>
             );
           })}
         </div>
       </div>
-      <span aria-hidden className="h-[279px] min-w-[2px] self-center bg-[linear-gradient(180deg,rgba(70,55,20,0),20%,#463714,80%,rgba(70,55,20,0))]" />
-      <div className="flex w-[380px] flex-col items-center justify-around px-[6px] pt-[6px]">
-        <span className="pb-[10px] pt-[8px] text-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+      <span aria-hidden className="w-[2px] self-stretch bg-[linear-gradient(180deg,rgba(70,55,20,0),20%,#463714,80%,rgba(70,55,20,0))]" />
+      <div className="flex h-[279px] w-[392px] flex-col items-center justify-around px-[6px] pt-[6px]">
+        <span className="pb-[10px] pt-[8px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
           {t("Top Eternals")}
         </span>
         <div className="flex items-center">
@@ -181,7 +182,7 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
             return (
               <div key={`${e.championId}-${e.name}`} className="flex w-[120px] flex-col items-center justify-center pb-[10px]">
                 <span
-                  className="h-[100px] w-[100px] bg-no-repeat pb-[8px]"
+                  className="h-[108px] w-[100px] shrink-0 bg-no-repeat"
                   style={{
                     backgroundImage: `url(${lcuAssetUrl(e.imageUrl)})`,
                     backgroundSize: primary ? "contain" : "80px 80px",
@@ -199,8 +200,7 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
           })}
         </div>
       </div>
-      <span aria-hidden className="absolute -bottom-[7px] left-[435px] h-[12px] w-[12px] rotate-45 border-b border-r border-[#785a28] bg-[#1e2328]" />
-    </motion.div>
+    </HoverPopup>
   );
 }
 
@@ -294,7 +294,7 @@ function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, min
       style={{ width: box, height: box }}
     >
       {ranked ? (
-        <RankedCrest box={box} tier={tier!} division={division} crystal={crystal}>
+        <RankedCrest box={box} tier={tier!} division={division} crystal={crystal} crystalTop={58}>
           {icon}
         </RankedCrest>
       ) : (
@@ -315,12 +315,11 @@ function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, min
 
 /**
  * The client's status icons under the banner (style-profile-summoner-status-icons, 628px
- * below the window's top): a double chevron that opens the frame and banner settings, and
+ * below the window's top): the boost mark, which opens the frame and banner settings, and
  * on hover the Boosts box (active XP boosts, or "No active boosts").
  */
 function StatusIcons({ mine }: { mine: boolean }) {
   const [open, setOpen] = useState(false);
-  const pop = useTransition(DURATION.fade);
   const { data } = useLcuQuery<{ xpBoostEndDate?: string; xpBoostPerWinCount?: number }>(mine ? "/lol-active-boosts/v1/active-boosts" : null, { retry: false });
   const until = data?.xpBoostEndDate ? Date.parse(data.xpBoostEndDate) : 0;
   const lines = [
@@ -335,30 +334,26 @@ function StatusIcons({ mine }: { mine: boolean }) {
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
     >
-      {/* The client's double chevron: 18 x 14, #3d4143. */}
-      <button type="button" onClick={() => customize("identity")} aria-label={t("Change frame and banner")} className="mt-[5px] text-[#3d4143] transition-colors hover:text-[#a09b8c]">
-        <svg width="18" height="15" viewBox="0 0 18 15" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="miter" aria-hidden>
-          <path d="M1.5 7.5 9 1.8l7.5 5.7M1.5 13.8 9 8.1l7.5 5.7" />
-        </svg>
-      </button>
+      {/* The client's own boost mark: lit while a boost runs. */}
+      <button
+        type="button"
+        onClick={() => customize("identity")}
+        aria-label={t("Change frame and banner")}
+        className="h-[41px] w-[32px] bg-[length:24px] bg-top bg-no-repeat transition-[filter] hover:brightness-150"
+        style={{ backgroundImage: `url(${PROFILES}/${lines.length ? "perks_boost" : "perks_boost_disabled"}.png)` }}
+      />
       <AnimatePresence>
         {open && (
-          <motion.div
-            key="boosts"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={pop}
-            className="pointer-events-none absolute bottom-[calc(100%+8px)] z-[150] flex min-w-[170px] flex-col items-center border border-[#785a28] bg-[#1e2328] px-[16px] py-[14px] text-center shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-          >
-            <span className="font-display text-[14px] font-bold leading-5 tracking-[0.025em] text-[#f0e6d2]">{t("Boosts")}</span>
-            {(lines.length ? lines : [t("No active boosts")]).map((l) => (
-              <span key={l} className="mt-[10px] font-body text-[12px] leading-4 text-[#a09b8c]">
-                {l}
-              </span>
-            ))}
-            <span aria-hidden className="absolute -bottom-[7px] left-1/2 h-[12px] w-[12px] -translate-x-1/2 rotate-45 border-b border-r border-[#785a28] bg-[#1e2328]" />
-          </motion.div>
+          <HoverPopup key="boosts" left={(BANNER_W - 170) / 2} pointer={85} gap={14}>
+            <span className="flex min-h-[76px] w-[168px] flex-col items-center px-[12px] pb-[15px] pt-[14px] text-center">
+              <span className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{t("Boosts")}</span>
+              {(lines.length ? lines : [t("No active boosts")]).map((l) => (
+                <span key={l} className="mt-[11px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
+                  {l}
+                </span>
+              ))}
+            </span>
+          </HoverPopup>
         )}
       </AnimatePresence>
     </div>
@@ -546,7 +541,7 @@ function Banner({ p }: { p: PlayerData }) {
           )}
         </div>
         {title && (
-          <button type="button" disabled={!mine} onClick={() => customize("challenges")} className="max-w-[180px] truncate font-body text-[14px] leading-5 text-[#a09b8c] transition-colors hover:text-gold-1">
+          <button type="button" disabled={!mine} onClick={() => customize("challenges")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-[#a09b8c] transition-colors hover:text-gold-1">
             {title}
           </button>
         )}
@@ -596,14 +591,14 @@ function Stat({ index, label, detail, help, children, onClick, popup }: { index:
       />
       <AnimatePresence>{open && popup}</AnimatePresence>
       <Tag type={onClick ? "button" : undefined} onClick={onClick} className="group flex w-full flex-col items-center text-center">
-        <span className="font-display text-[12px] font-bold leading-[16px] text-[#cdbe91] transition-colors group-hover:text-gold-1">{label}</span>
-        <span className="h-[20px] text-[11px] font-bold leading-[20px] text-[#f0e6d2]">{detail}</span>
+        <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-[#cdbe91] transition-colors group-hover:text-[#f0e6d2]">{label}</span>
+        <span className="h-[20px] client-caps font-display text-[10px] font-bold leading-[20px] tracking-[0.075em] text-[#f0e6d2]">{detail}</span>
         {/* The client's yellow "?" between the label and the art; its text shows on hover. */}
         <span className="mt-[3px] flex h-[24px] items-center justify-center">
           {help && (
             <span
               title={help}
-              className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#c89b3c] font-display text-[13px] font-bold leading-none text-[#1e2328] transition-colors group-hover:bg-[#f0e6d2]"
+              className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#c89b3c] font-display text-[13px] font-bold leading-none text-[#1e2328] transition-colors group-hover:bg-[#f0e6d2]"
             >
               ?
             </span>
@@ -635,7 +630,6 @@ function BottomRow({ p }: { p: PlayerData }) {
   const score = masteries?.reduce((n, m) => n + m.championLevel, 0);
   const top = masteries?.reduce<Mastery | null>((a, m) => (!a || m.championPoints > a.championPoints ? m : a), null);
   const ranked = isRanked(rank?.tier);
-  const dim = "opacity-40";
   const flag = useBannerFlag(p.profile?.equippedBannerFlag);
   return (
     <div className="absolute left-[301px] top-[371px] flex">
@@ -650,9 +644,9 @@ function BottomRow({ p }: { p: PlayerData }) {
         {ranked ? (
           // The emblem is a 1280×720 image with the crest (308px wide) in the middle: drawn at 43 %
           // so the crest is the client's 132px.
-          <img src={rankEmblemUrl(rank!.tier)} alt="" draggable={false} className="pointer-events-none h-[310px] w-[550px] max-w-none shrink-0 object-contain" />
+          <img src={rankEmblemUrl(rank!.tier)} alt="" draggable={false} className="pointer-events-none relative top-[3px] h-[312px] w-[554px] max-w-none shrink-0 object-contain" />
         ) : (
-          <img src={`${PROFILES}/profile_unranked.png`} alt="" draggable={false} className={`max-h-[128px] max-w-[150px] object-contain ${dim}`} />
+          <img src={`${PROFILES}/profile_unranked.png`} alt="" draggable={false} className="relative -top-[5px] h-[144px] w-[144px] max-w-none" />
         )}
       </Stat>
       <Stat
@@ -661,7 +655,7 @@ function BottomRow({ p }: { p: PlayerData }) {
         detail={honor ? t("Honor level {n}", { n: honor.honorLevel }) : undefined}
         help={honor ? t("Honor goes up as other players honor you and as you play without penalties. Higher levels earn rewards.") : undefined}
       >
-        <img src={honor ? honorEmblemUrl(honor.honorLevel, honor.checkpoint) : `${PROFILES}/honor_empty.png`} alt="" draggable={false} className={`relative -top-[6px] h-[137px] max-w-none object-contain ${honor ? "" : dim}`} />
+        <img src={honor ? honorEmblemUrl(honor.honorLevel, honor.checkpoint) : `${PROFILES}/honor_empty.png`} alt="" draggable={false} className={honor ? "relative -left-[2px] -top-[4px] h-[138px] w-[138px] max-w-none" : "relative -top-[10px] h-[144px] w-[144px] max-w-none"} />
       </Stat>
       <Stat
         index={2}
@@ -670,17 +664,16 @@ function BottomRow({ p }: { p: PlayerData }) {
         onClick={mine ? () => useNav.getState().go("champions") : undefined}
         popup={masteries?.length ? <MasteryPopup key="mastery" masteries={masteries} puuid={p.summoner.puuid} /> : undefined}
       >
-        {top && <span className="relative -top-[30px]"><MasteryIcon m={top} primary /></span>}
+        {top && <span className="relative -top-[28px]"><MasteryIcon m={top} primary /></span>}
       </Stat>
       <Stat index={3} label={t("Trophy")}>
-        {/* The client shows the empty art see-through, so the backdrop's blue tints it. */}
-        <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="h-[141px] max-w-none object-contain opacity-50" />
+        <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="relative -top-[3px] h-[144px] w-[144px] max-w-none" />
       </Stat>
       <Stat index={4} label={t("Banner")} onClick={mine ? () => customize("identity") : undefined}>
         {flag ? (
           <img src={flag} alt="" draggable={false} className="max-h-[130px] max-w-[130px] object-contain" />
         ) : (
-          <img src={`${PROFILES}/banner_empty.png`} alt="" draggable={false} className="h-[141px] max-w-none object-contain opacity-50" />
+          <img src={`${PROFILES}/banner_empty.png`} alt="" draggable={false} className="relative -top-[5px] h-[144px] w-[144px] max-w-none" />
         )}
       </Stat>
     </div>

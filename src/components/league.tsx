@@ -33,6 +33,7 @@ export function RankedCrest({
   division,
   crystal,
   still = false,
+  crystalTop,
   children,
 }: {
   box: number;
@@ -41,6 +42,8 @@ export function RankedCrest({
   crystal?: string;
   /** The picture without the video: for a dimmed crest, where the video's black would show. */
   still?: boolean;
+  /** How far down the crystal's box starts: 58px on the profile's banner. */
+  crystalTop?: number;
   children: React.ReactNode;
 }) {
   const reduceMotion = useReduceMotion() || still;
@@ -87,7 +90,7 @@ export function RankedCrest({
           alt=""
           draggable={false}
           className="pointer-events-none absolute max-w-none"
-          style={{ width: box * 0.7, height: box * 0.7, left: box * 0.15, top: 52 * scale + box * 0.15 }}
+          style={{ width: box * 0.7, height: box * 0.7, left: box * 0.15, top: (crystalTop ?? 52 * scale) + box * 0.15 }}
         />
       )}
     </div>

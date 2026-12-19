@@ -1635,7 +1635,7 @@ function MatchListView({
   }, [navOpen]);
   const open = navOpen ?? (restored.current ? null : lastOpen);
 
-  // Opened from the Dashboard: expand that match and scroll it into view.
+  // Opened from another page: expand that match and scroll it into view.
   const focusGameId = useNav((s) => s.focusGameId);
   useEffect(() => {
     if (!focusGameId || !games.some((g) => g.gameId === focusGameId)) return;

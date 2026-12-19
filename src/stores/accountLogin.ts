@@ -11,7 +11,7 @@ interface AccountLoginStore {
   pending: { id: string; epoch: number } | null;
   /** Where to go once that sign-in is done (e.g. the Store's Mythic Shop). */
   redirect: { accountId: string; page: PageId; view: Record<string, unknown> } | null;
-  /** Sign in to this account as soon as the Accounts page is open (Dashboard quick sign-in). */
+  /** Sign in to this account as soon as the Accounts page is open (quick sign-in from the welcome screen). */
   quick: string | null;
   set: (s: Partial<Pick<AccountLoginStore, "busyId" | "pending" | "redirect" | "quick">>) => void;
 }

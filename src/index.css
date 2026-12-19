@@ -167,6 +167,25 @@
     color: #a68b53;
     background: #171e20;
   }
+  /* The client's filled gold button (the LoL home pages' "Buy now", "Play Ranked"…). */
+  .home-cta {
+    @apply inline-flex h-[32px] items-center justify-center whitespace-nowrap px-[18px] font-display text-[14px] font-bold tracking-[0.05em];
+    color: #cdbe91;
+    border: 2px solid transparent;
+    border-image: linear-gradient(180deg, #c3aa75, #bc9f55 45%, #796131) 1;
+    background: linear-gradient(180deg, #553d1c, #392b1b) padding-box;
+    transition: color 150ms, box-shadow 150ms, filter 150ms;
+  }
+  .home-cta:hover {
+    color: #f0e6d2;
+    filter: brightness(1.2);
+    box-shadow: 0 0 10px rgba(200, 170, 110, 0.35);
+  }
+  .home-cta:active {
+    color: #785a28;
+    filter: brightness(0.8);
+    box-shadow: none;
+  }
   .lol-btn-play {
     @apply lol-btn;
     color: #bfe1db;
@@ -489,10 +508,100 @@ html.reduce-motion *::after {
   box-shadow: inset 0 0 0 1px rgba(120, 90, 40, 0.55);
 }
 
-/* The LoL home page's left menu: see-through over the page's picture, with a gold line on its right. */
-.home-rail {
-  background: linear-gradient(90deg, rgba(1, 10, 19, 0.82), rgba(1, 10, 19, 0.6));
-  border-right: 1px solid rgba(120, 90, 40, 0.35);
+/* Headings the client writes in capitals, except in Turkish (as its own styles do). */
+.client-caps {
+  text-transform: uppercase;
+}
+.client-caps:lang(tr) {
+  text-transform: none;
+}
+
+/* The client's own tab bars (lol-uikit-navigation-bar). Top bar: a pointer at the top edge and a
+   light rising from the bottom on the open tab, the light alone on hover. */
+.nav-tab {
+  position: relative;
+}
+.nav-tab::before,
+.nav-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 400ms ease-in;
+  background: linear-gradient(0deg, rgba(205, 190, 145, 0.2), rgba(31, 37, 38, 0) 55%);
+}
+.nav-tab::before {
+  transition: opacity 200ms ease-out;
+  background:
+    url("https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-uikit/global/default/images/nav-pointer.png") center -1px / auto 15px no-repeat,
+    linear-gradient(0deg, rgba(205, 190, 145, 0.15), rgba(31, 37, 38, 0) 55%);
+}
+.nav-tab[aria-current]::before {
+  opacity: 1;
+}
+.nav-tab:hover:not([aria-current])::after {
+  opacity: 1;
+  transition: opacity 100ms ease-out;
+}
+/* Sub-tabs: medium weight, and a 1px line that fades out at both ends. */
+.sub-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-family: theme("fontFamily.display");
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #cdbe91;
+  transition: color 150ms;
+}
+.sub-tab::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% + 10px) 0 auto;
+  height: 1px;
+  opacity: 0;
+  background: linear-gradient(to left, transparent, #cdbe91, transparent);
+  transition: opacity 200ms;
+}
+.sub-tab[aria-current],
+.sub-tab:hover {
+  color: #f0e6d2;
+}
+.sub-tab:active:not([aria-current]) {
+  color: #c89b3c;
+}
+.sub-tab[aria-current]::after {
+  opacity: 1;
+}
+
+/* The LoL home page's left menu, as in the client: nothing behind it, and a line on its right that
+   is barely there. */
+.home-rail::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 30px;
+  right: 0;
+  width: 1px;
+  background: #1e2328;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* Its pages scroll without a bar, as there; the ends fade out while there is more past them. */
+.home-rail-list {
+  scrollbar-width: none;
+  --top: 0px;
+  --end: 0px;
+  mask-image: linear-gradient(180deg, transparent, #000 var(--top), #000 calc(100% - var(--end)), transparent);
+}
+.home-rail-list::-webkit-scrollbar {
+  display: none;
 }
 
 /* The loot reroll crafter's inner plate turns once every 12 seconds, like the client's. */

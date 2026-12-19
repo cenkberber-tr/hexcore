@@ -246,26 +246,19 @@ function PlayButton() {
 
 function TextTab({ id }: { id: SectionId }) {
   const active = useSection() === id;
-  const slide = useTransition(0.28);
   const label = SECTIONS[id].label;
   return (
     <button
       type="button"
       data-sound="tab"
       onClick={() => openSection(id)}
-      className={`relative flex h-full items-center font-display text-[14px] font-bold uppercase tracking-[0.06em] transition-colors duration-150 ${
-        active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
+      aria-current={active ? "page" : undefined}
+      className={`nav-tab flex h-full items-center px-[12px] font-display text-[14px] font-bold uppercase tracking-[0.075em] transition-colors duration-150 ${
+        active ? "text-[#f0e6d2]" : "text-[#cdbe91] hover:text-[#f0e6d2]"
       }`}
     >
       {/* "LoL" keeps its own casing, as in the client. */}
       <span className={label === "LoL" ? "normal-case" : ""}>{label === "LoL" ? label : t(label)}</span>
-      {active && (
-        <motion.span
-          layoutId="top-text-rail"
-          transition={slide}
-          className="absolute inset-x-0 bottom-[18px] h-[2px] bg-gradient-to-r from-gold-4 via-gold-2 to-gold-4 shadow-[0_0_6px_rgba(200,170,110,0.55)]"
-        />
-      )}
     </button>
   );
 }
@@ -275,7 +268,6 @@ function IconTab({ id, icon, lucide: Lucide }: { id: SectionId; icon?: string; l
   const active = useSection() === id;
   // These pages need the client: dimmed while it is closed, still open (they offer to start it).
   const connected = useConnection((s) => s.status.state === "connected");
-  const slide = useTransition(0.28);
   const label = t(SECTIONS[id].label);
   const mask = icon ? `url(${STATIC}/${icon}) center / contain no-repeat` : undefined;
   return (
@@ -285,15 +277,9 @@ function IconTab({ id, icon, lucide: Lucide }: { id: SectionId; icon?: string; l
       onClick={() => openSection(id)}
       title={connected ? label : t("{page} · Needs the client", { page: label })}
       aria-label={label}
-      className={`group relative flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
+      aria-current={active ? "page" : undefined}
+      className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
     >
-      {active && (
-        <motion.span layoutId="top-icon-column" transition={slide} className="absolute inset-0 bg-gradient-to-b from-[#1e2328] to-[#1e2328]/40">
-          {/* The client's notch at the top edge. */}
-          <span className="absolute left-1/2 top-0 h-[9px] w-[18px] -translate-x-1/2 bg-gold-4 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-          <span className="absolute left-1/2 top-0 h-[7px] w-[14px] -translate-x-1/2 bg-hex-black [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-        </motion.span>
-      )}
       {mask ? (
         <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
       ) : Lucide ? (
@@ -581,7 +567,6 @@ function PlayerCard() {
 function YourShopTab() {
   const { live } = useYourShop();
   const active = useSection() === "yourshop";
-  const slide = useTransition(0.28);
   const label = t(SECTIONS.yourshop.label);
   const mask = `url(${YOUR_SHOP_ICON}) center / contain no-repeat`;
   const usable = live || import.meta.env.DEV;
@@ -592,16 +577,11 @@ function YourShopTab() {
       title={live ? label : t("{page} · Closed right now", { page: label })}
       aria-label={label}
       aria-disabled={!live}
-      className={`group relative flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${
+      aria-current={active ? "page" : undefined}
+      className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${
         live || active ? (active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1") : `text-[#5b5a56] opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
       }`}
     >
-      {active && (
-        <motion.span layoutId="top-icon-column" transition={slide} className="absolute inset-0 bg-gradient-to-b from-[#1e2328] to-[#1e2328]/40">
-          <span className="absolute left-1/2 top-0 h-[9px] w-[18px] -translate-x-1/2 bg-gold-4 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-          <span className="absolute left-1/2 top-0 h-[7px] w-[14px] -translate-x-1/2 bg-hex-black [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-        </motion.span>
-      )}
       <span aria-hidden className="relative block h-[24px] w-[18px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
     </button>
   );
@@ -637,7 +617,7 @@ export function TopNav() {
       <PlayButton />
       <div className="ml-[36px] flex items-stretch">
         <ServiceStatus />
-        <div className="flex items-stretch gap-[24px]">
+        <div className="-mx-[12px] flex items-stretch">
           <TextTab id="home" />
           <TextTab id="tools" />
         </div>

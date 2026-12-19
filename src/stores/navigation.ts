@@ -3,7 +3,7 @@ import { create } from "zustand";
 
 /** Every page, in no particular order (`src/shell/sections.ts` places them in the shell). */
 export const PAGE_IDS = [
-  "dashboard",
+  "patch-summary",
   "home-event",
   "profile",
   "profile-studio",
@@ -15,6 +15,7 @@ export const PAGE_IDS = [
   "runes",
   "missions",
   "items",
+  "item-info",
   "scenario",
   "patch-notes",
   "player-lookup",
@@ -42,7 +43,7 @@ interface NavStore {
   page: PageId;
   view: Record<string, unknown>;
   history: Entry[];
-  /** A match to open when the merged Match History & Player Lookup page is shown (set when clicking a match on the Dashboard). */
+  /** A match to open when the merged Match History & Player Lookup page is shown. */
   focusGameId: number | null;
   /** A Riot ID ("Name#TAG") for Player Lookup to search as soon as it's shown. */
   lookupRiotId: string | null;
@@ -78,7 +79,7 @@ function sameView(a: Record<string, unknown>, b: Record<string, unknown>) {
 }
 
 export const useNav = create<NavStore>((set, get) => ({
-  page: "dashboard",
+  page: "patch-summary",
   view: {},
   history: [],
   focusGameId: null,

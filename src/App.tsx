@@ -51,14 +51,15 @@ import { useDiscordPresence } from "@/hooks/useDiscordPresence";
 import { useFriendAlertWatcher } from "@/hooks/useFriendAlertWatcher";
 import { useTrayShortcuts } from "@/hooks/useTrayShortcuts";
 import { useLang } from "@/i18n";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import PatchSummaryPage from "@/features/home/PatchSummaryPage";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { AccountsDialog } from "@/features/accounts/AccountsDialog";
 import { HomeRail } from "@/features/home/HomeRail";
 import { HomeBackdrop } from "@/features/home/HomeBackdrop";
 import { sectionOf } from "@/shell/sections";
 
-// Secondary pages are code-split so startup only loads the dashboard.
+// Secondary pages are code-split so startup only loads the home page.
+const HomeEventPage = lazy(() => import("@/features/home/HomeEventPage"));
 const ProfileStudioPage = lazy(() => import("@/features/profile/ProfileStudioPage"));
 const ProfileOverviewPage = lazy(() => import("@/features/profile/ProfileOverview"));
 const ProfileChallengesPage = lazy(() => import("@/features/profile/ProfileChallenges"));
@@ -77,17 +78,17 @@ const StorePage = lazy(() => import("@/features/collection/StorePage"));
 const YourShopPage = lazy(() => import("@/features/collection/YourShop"));
 const DiscordPage = lazy(() => import("@/features/discord/DiscordPage"));
 const MissionsPage = lazy(() => import("@/features/missions/MissionsPage"));
+const ItemSetsPage = lazy(() => import("@/features/item-sets/ItemSetsPage"));
 const ItemsPage = lazy(() => import("@/features/items/ItemsPage"));
 const ScenarioPage = lazy(() => import("@/features/scenario/ScenarioPage"));
 const PatchNotesPage = lazy(() => import("@/features/patchnotes/PatchNotesPage"));
-const HomeEventPage = lazy(() => import("@/features/home/HomeEventPage"));
 
 
 
 function Page({ id }: { id: PageId }) {
   switch (id) {
-    case "dashboard":
-      return <DashboardPage />;
+    case "patch-summary":
+      return <PatchSummaryPage />;
     case "home-event":
       return <HomeEventPage />;
     case "profile":
@@ -127,6 +128,8 @@ function Page({ id }: { id: PageId }) {
     case "missions":
       return <MissionsPage />;
     case "items":
+      return <ItemSetsPage />;
+    case "item-info":
       return <ItemsPage />;
     case "scenario":
       return <ScenarioPage />;

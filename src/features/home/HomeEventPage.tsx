@@ -1,30 +1,38 @@
 // One of the client's LoL home pages (events, skins, ranked…), drawn like the
 // client: the page's picture behind everything, supertitle, time left, title,
-// description at the top left, its buttons at the bottom right. Skin pages show
-// the skins one by one (turning every 8 seconds) with a strip of thumbnails.
+// description at the top left, its picture cards and buttons at the bottom right.
+// Skin pages show the skins one by one (turning every 3 seconds) with a carousel
+// of them; the eye shows the splash art alone, the speaker is the client's own
+// home page music.
 // Buttons do what they do in the client, in Hexcore: "Play Ranked" opens the
 // lobby screen with ranked chosen, skin buttons open the skin in the Store,
-// links open in the browser. Buttons to the Sanctum are left out.
+// links open in the browser. Buttons to the Sanctum and the Clash hub, which
+// Hexcore doesn't have, are left out.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Eye, EyeOff } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { DURATION, useTransition } from "@/components/motion";
+import { RequiresClient } from "@/components/league";
+import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
+import { usePageActive } from "@/components/PageActive";
 import { GameImage, InlineError, PageHeader, Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { skinSplashUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
-import { timeLeftParts, toHomePage, type HomeLink, type HomePageContent, type HomeSkin } from "@/lib/homeContent";
+import { timeLeftParts, toHomePage, type HomeCardGroup, type HomeLink, type HomePageContent, type HomeSkin } from "@/lib/homeContent";
+import { lcu } from "@/lib/lcu";
 import { itemKey, type CatalogItem } from "@/lib/store";
 import { useHomeBackdrop } from "@/stores/homeBackdrop";
 import { useHomeSeen } from "@/stores/homeSeen";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { useNav } from "@/stores/navigation";
+import { notify } from "@/stores/notifications";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
-import { formatNumber } from "@/lib/format";
-import { t } from "@/i18n";
+import { errorMessage } from "@/lib/format";
+import { localeTag, t } from "@/i18n";
 import { useHomeNav } from "./HomeRail";
 
+const NAV_FILES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/activity-center";
 const GEMS = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/rarity-gem-icons";
 const GEM: Record<string, string> = {
   kTranscendent: "transcendent.png",
@@ -60,6 +68,11 @@ function actionOf(link: HomeLink, skin: HomeSkin | undefined): (() => void) | nu
       const id = Number(p.itemId);
       return p.inventoryType === "CHAMPION_SKIN" && id > 0 ? () => openInStore(id) : () => useNav.getState().go("store");
     }
+    case "store_deeplink":
+      return () => {
+        useNav.getState().go("store");
+        useNav.getState().setView("storeTab", String(p.page ?? "").startsWith("emporium") ? "EMPORIUM" : "SKINS", false);
+      };
     default:
       return null;
   }
@@ -71,7 +84,7 @@ function TimeLeft({ iso }: { iso: string | undefined }) {
   // Written as the client writes it on these pages: "1g. 22sa.", no space before the unit.
   const text = left.days > 0 ? (left.hours > 0 && left.days < 7 ? `${t("{n}d.", { n: left.days })} ${t("{n}h.", { n: left.hours })}` : t("{n}d.", { n: left.days })) : t("{n}h.", { n: Math.max(1, left.hours) });
   return (
-    <span className="inline-flex items-center gap-[6px] px-[2px] text-[12px] font-bold text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
+    <span className="inline-flex items-center gap-[5px] px-[2px] text-[12px] font-bold text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
       <Clock size={13} /> {text}
     </span>
   );
@@ -79,28 +92,49 @@ function TimeLeft({ iso }: { iso: string | undefined }) {
 
 export default function HomeEventPage() {
   const tab = useNav((s) => s.view.homeTab) as string | undefined;
-  const nav = useHomeNav();
+  const { items: nav, loading, error } = useHomeNav();
   const item = nav.find((i) => i.navigationItemID === tab) ?? nav[0];
   const q = useLcuQuery<HomePageContent>(item ? `/lol-activity-center/v1/content/${item.navigationItemID}` : null);
   const page = useMemo(() => toHomePage(q.data), [q.data]);
   const markSeen = useHomeSeen((s) => s.markSeen);
   const setBackdrop = useHomeBackdrop((s) => s.set);
   const fade = useTransition(DURATION.size);
+  const active = usePageActive();
+  // Counts on past the ends (the carousel goes round), so it may be negative or past the last skin.
   const [skinIndex, setSkinIndex] = useState(0);
-  const skin = page.skins[skinIndex % Math.max(1, page.skins.length)];
+  const [preview, setPreview] = useState(false);
+  const skin = page.skins[wrap(skinIndex, page.skins.length)];
 
   useEffect(() => {
     if (item) markSeen(item.navigationItemID);
-    setSkinIndex(0);
   }, [item, markSeen]);
-  // The picture behind the page and the menu: the page's own, or the shown skin's splash.
-  const backdrop = page.backdrop ?? (skin ? skinSplashUrl(skin.id) : null);
+  const itemId = item?.navigationItemID;
   useEffect(() => {
-    setBackdrop(backdrop, page.backdropVideo);
-  }, [backdrop, page.backdropVideo, setBackdrop]);
+    setSkinIndex(0);
+    setPreview(false);
+  }, [itemId]);
+  // The picture behind the page and the menu: the page's own, or the shown skin's splash.
+  const backdrop = page.backdrop ?? (skin ? (skin.picture ?? skinSplashUrl(skin.id)) : null);
+  const isSkinPage = !page.backdrop && page.skins.length > 0;
+  useEffect(() => {
+    if (active) setBackdrop(backdrop, page.backdropVideo, isSkinPage ? (preview ? "preview" : "skin") : "full");
+    else setBackdrop(null);
+  }, [active, backdrop, page.backdropVideo, isSkinPage, preview, setBackdrop]);
   useEffect(() => () => setBackdrop(null), [setBackdrop]);
 
-  if (!item) return <PageHeader title={t("Overview")} />;
+  if (!item)
+    return (
+      <div className="h-full overflow-y-auto px-6 py-5">
+        <PageHeader title={t("Events")} />
+        <RequiresClient>
+          {error ? (
+            <InlineError message={error} />
+          ) : (
+            <div className="flex h-60 items-center justify-center text-[13px] text-[#a09b8c]">{loading ? <Spinner size={26} /> : t("The client has no event pages right now.")}</div>
+          )}
+        </RequiresClient>
+      </div>
+    );
   if (q.error) return <div className="p-6"><InlineError message={q.error} /></div>;
   if (!q.data) {
     return (
@@ -109,108 +143,302 @@ export default function HomeEventPage() {
       </div>
     );
   }
-  const buttons = page.buttons.map((b) => ({ b, run: actionOf(b, skin) })).filter((x) => x.run);
+  const buttons = page.buttons.flatMap((b) => {
+    const run = actionOf(b, skin);
+    return run ? [{ title: b.title, run }] : [];
+  });
+  const help = page.help && actionOf(page.help, undefined);
   const title = page.title || (page.skins.length ? "" : item.title);
   return (
     // Clipped: the page's 8px rise when the tab changes must not flash the area's scrollbar.
     <div className="relative flex h-full min-h-[460px] flex-col overflow-hidden">
       <h1 className="sr-only">{item.title}</h1>
+      <div className="absolute right-[16px] top-[16px] z-10 flex items-center gap-[8px]">
+        {!preview && (
+          <div className={isSkinPage ? "" : "mr-[16px]"}>
+            <MusicButton />
+          </div>
+        )}
+        {isSkinPage && (
+          <button
+            type="button"
+            aria-label={preview ? t("Back to the page") : t("Show only the splash art")}
+            title={preview ? t("Back to the page") : t("Show only the splash art")}
+            onClick={() => setPreview((v) => !v)}
+            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors duration-150 hover:border-[#c8aa6e] hover:text-[#f0e6d2]"
+          >
+            {preview ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+        )}
+      </div>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={item.navigationItemID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="flex min-h-0 flex-1 flex-col px-[30px] pb-[31px] pt-[28px]">
-          {(page.supertitle || title) && (
-            <div className="max-w-[325px]">
-              {(page.supertitle || item.endsAt) && (
-                <div className="mb-[6px] flex items-center gap-[10px] text-[13px] font-bold text-[#cdbe91]">
-                  {page.supertitle && <span>{page.supertitle}</span>}
-                  <TimeLeft iso={item.endsAt} />
-                </div>
-              )}
-              {title && <h2 className="font-display text-[30px] font-bold leading-[35px] tracking-[0.02em] text-[#f0e6d2] [text-shadow:0_2px_10px_rgba(0,0,0,0.8)]">{title}</h2>}
-              {page.description && <p className="mt-[6px] text-[14px] leading-[24px] tracking-[0.01em] text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{page.description}</p>}
-            </div>
-          )}
-          <div className="flex-1" />
-          {page.skins.length > 0 ? (
-            <SkinGallery skins={page.skins} index={skinIndex} onIndex={setSkinIndex} buttons={buttons.map(({ b, run }) => ({ title: b.title, run: run! }))} />
-          ) : (
-            <div className="flex items-end justify-between gap-4">
-              {page.help ? (
-                <button type="button" onClick={() => actionOf(page.help!, undefined)?.()} className="text-[12px] text-[#cdbe91] underline-offset-2 hover:text-gold-1 hover:underline">
-                  {page.help.title}
-                </button>
-              ) : (
-                <span />
-              )}
-              <div className="flex gap-[10px]">
-                {buttons.map(({ b, run }) => (
-                  <button key={b.title} type="button" className="lol-btn h-[32px] px-[18px] text-[14px] normal-case tracking-[0.02em]" onClick={run!}>
-                    {b.title}
-                  </button>
-                ))}
+        {!preview && (
+          <motion.div key={item.navigationItemID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className={`flex min-h-0 flex-1 flex-col pt-[30px] ${isSkinPage ? "" : "px-[32px] pb-[32px]"}`}>
+            {(page.supertitle || title || page.titleImage) && (
+              <div className="max-w-[320px]">
+                {(page.supertitle || item.endsAt || help) && (
+                  <div className="mb-[6px] flex min-h-[24px] items-center text-[14px] font-bold text-[#cdbe91] [text-shadow:0_0_16px_#000]">
+                    {page.supertitle && <span className="tracking-[0.04em]">{page.supertitle}</span>}
+                    {help && (
+                      <button type="button" aria-label={page.help!.title} title={page.help!.title} onClick={help} className="group relative ml-[8px] h-[20px] w-[20px] shrink-0">
+                        <img src={`${NAV_FILES}/pss_icon_rest.svg`} alt="" className="h-full w-full" />
+                        <img src={`${NAV_FILES}/pss_icon_hover.svg`} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                      </button>
+                    )}
+                    <span className={page.supertitle || help ? "ml-[18px]" : ""}>
+                      <TimeLeft iso={item.endsAt} />
+                    </span>
+                  </div>
+                )}
+                {page.titleImage ? (
+                  <GameImage src={page.titleImage} alt={title} className="my-[4px] block h-[63px] max-w-full object-contain object-left [filter:drop-shadow(0_0_16px_rgba(0,0,0,0.8))]" />
+                ) : (
+                  title && <h2 className="font-display text-[30px] font-bold leading-[34px] tracking-[0.05em] text-[#f0e6d2] [text-shadow:0_0_16px_#000]">{title}</h2>
+                )}
+                {page.subtitle && <h3 className="mt-[6px] whitespace-pre-line font-display text-[17px] font-bold leading-[24px] tracking-[0.05em] text-[#ccc4b3] [text-shadow:0_0_16px_#000]">{page.subtitle}</h3>}
+                {page.description && <p className="mt-[6px] text-[14px] leading-[24px] tracking-[0.025em] text-[#f0e6d2] [text-shadow:0_0_16px_#000]">{page.description}</p>}
               </div>
-            </div>
-          )}
+            )}
+            <div className="flex-1" />
+            {isSkinPage ? (
+              <SkinGallery skins={page.skins} index={skinIndex} onIndex={setSkinIndex} buttons={buttons} paused={!active} />
+            ) : (
+              <div className="flex flex-col items-end gap-[10px]">
+                {page.cardGroups.length > 0 && <CardGroups groups={page.cardGroups} />}
+                {buttons.length > 0 && (
+                  <div className="flex gap-[8px]">
+                    {buttons.map((b) => (
+                      <button key={b.title} type="button" className="home-cta" onClick={b.run}>
+                        {b.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const wrap = (i: number, n: number) => (n > 0 ? ((i % n) + n) % n : 0);
+
+const AUDIO = "/lol-settings/v1/local/lol-audio";
+interface AudioSettings {
+  schemaVersion?: number;
+  data?: { masterSoundEnabled?: boolean; musicEnabled?: boolean; clientAmbienceMusicEnabled?: boolean };
+}
+
+/** The client's home page music, on or off: its own setting, so it stays in step with the client. */
+function MusicButton() {
+  const q = useLcuQuery<AudioSettings>(AUDIO);
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  const d = q.data?.data;
+  useEffect(() => setWanted(null), [d]);
+  if (!d) return null;
+  const muted = wanted === null ? !d.masterSoundEnabled || !d.musicEnabled || !d.clientAmbienceMusicEnabled : !wanted;
+  const toggle = async () => {
+    setWanted(muted);
+    try {
+      await lcu.patch(AUDIO, { schemaVersion: q.data?.schemaVersion, data: { masterSoundEnabled: true, musicEnabled: true, clientAmbienceMusicEnabled: muted } });
+    } catch (e) {
+      setWanted(null);
+      notify.error(errorMessage(e));
+    }
+  };
+  const name = muted ? "muted" : "unmuted";
+  const label = muted ? t("Turn on the client's music") : t("Turn off the client's music");
+  return (
+    <button type="button" aria-label={label} title={label} onClick={() => void toggle()} className="group relative block h-[24px] w-[24px]">
+      <img src={`${NAV_FILES}/activity-utils/ac-${name}-btn-rest.png`} alt="" className="h-full w-full" />
+      <img src={`${NAV_FILES}/activity-utils/ac-${name}-btn-hover.png`} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+    </button>
+  );
+}
+
+/** The next Clash day's start, for the schedule card; null when there is none. */
+function useNextClash(wanted: boolean): string | null {
+  const q = useLcuQuery<{ phases?: { startTime?: number; cancelled?: boolean }[] }[]>(wanted ? "/lol-clash/v1/all-tournaments" : null);
+  const next = (q.data ?? [])
+    .flatMap((x) => x.phases ?? [])
+    .filter((x) => !x.cancelled && (x.startTime ?? 0) > Date.now())
+    .map((x) => x.startTime!)
+    .sort((a, b) => a - b)[0];
+  return next ? new Date(next).toLocaleString(localeTag(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : null;
+}
+
+/** The picture cards above the page's button, in tabs when there is more than one group. */
+function CardGroups({ groups }: { groups: HomeCardGroup[] }) {
+  const [index, setIndex] = useState(0);
+  const fade = useTransition(DURATION.size);
+  const group = groups[index] ?? groups[0]!;
+  const clash = useNextClash(groups.some((g) => g.cards.some((c) => c.action?.type === "lc_clash")));
+  return (
+    <div className="flex flex-col items-end">
+      {groups.length > 1 && (
+        <div className="mb-[14px] flex gap-[24px]">
+          {groups.map((g, i) => (
+            <button key={g.label} type="button" onClick={() => setIndex(i)} className={`relative pb-[3px] font-display text-[13px] font-bold tracking-[0.05em] transition-colors duration-150 [text-shadow:0_0_8px_#000] ${g === group ? "text-[#f0e6d2]" : "text-[#cdbe91] hover:text-[#f0e6d2]"}`}>
+              {g.label}
+              {/* Fades, no layoutId: a sliding one keeps the closing page from ever being removed. */}
+              <span className={`absolute inset-x-0 bottom-0 h-px bg-[#cdbe91] transition-opacity duration-200 ${g === group ? "opacity-100" : "opacity-0"}`} />
+            </button>
+          ))}
+        </div>
+      )}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={group.label} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="mb-[14px] flex gap-[8px]">
+          {group.cards.map((c) => (
+            <MediaCard key={c.title} card={c} detail={c.action?.type === "lc_clash" ? clash : null} />
+          ))}
         </motion.div>
       </AnimatePresence>
     </div>
   );
 }
 
-/** Skin pages: the shown skin's rarity, name, price and buy button, dots, and a strip of thumbnails; turns every 8 seconds. */
-function SkinGallery({ skins, index, onIndex, buttons }: { skins: HomeSkin[]; index: number; onIndex: (n: number) => void; buttons: { title: string; run: () => void }[] }) {
+function MediaCard({ card, detail }: { card: HomeLink; detail: string | null }) {
+  const run = actionOf(card, undefined);
+  const body = (
+    <>
+      <GameImage src={card.media!.url!} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <span className={`absolute inset-0 bg-[#010a13] opacity-20 transition-opacity duration-200 ${run ? "group-hover:opacity-0" : ""}`} />
+      <span className="absolute inset-x-0 bottom-0 flex min-h-[48%] flex-col justify-end bg-[linear-gradient(180deg,rgba(1,10,19,0),rgba(1,10,19,0.72)_50%,rgba(1,10,19,0.9))] px-[16px] pb-[12px] pt-[16px] text-left">
+        <span className="text-[14px] leading-[20px] text-[#f0e6d2]">{card.title}</span>
+        {detail && <span className="text-[12px] leading-[16px] text-[#c8aa6e]">{detail}</span>}
+      </span>
+    </>
+  );
+  const box = "relative block h-[144px] w-[176px] overflow-hidden border border-[#785a28] bg-[#010a13]/80";
+  if (!run) return <div className={box}>{body}</div>;
+  return (
+    <button type="button" onClick={run} className={`group ${box} transition-[border-color,box-shadow] duration-150 hover:border-[#c8aa6e] hover:shadow-[0_0_24px_0_rgba(200,155,60,0.6)]`}>
+      {body}
+    </button>
+  );
+}
+
+const TILE = { w: 106, h: 60 };
+const TILE_ON = { w: 160, h: 92 };
+const TILE_GAP = 8;
+/** How long a skin stays, as in the client. */
+const TURN_MS = 3000;
+
+/** Skin pages: the shown skin's rarity, name, price and buy button, dots, and a carousel of the skins that goes round by itself. */
+function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSkin[]; index: number; onIndex: (n: number) => void; buttons: { title: string; run: () => void }[]; paused: boolean }) {
   const { data: info } = useGameData<Record<string, { name: string; rarity: string }>>("skins.json");
   const catalogQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION_SKIN");
   const swap = useTransition(DURATION.fade);
+  const slide = useTransition(0.4);
+  const reduceMotion = useReduceMotion();
   const [hover, setHover] = useState(false);
-  const n = index % skins.length;
+  const count = skins.length;
+  const n = wrap(index, count);
   const skin = skins[n]!;
+  const turning = !hover && !paused && count > 1;
   useEffect(() => {
-    if (hover || skins.length < 2) return;
-    const id = window.setTimeout(() => onIndex((n + 1) % skins.length), 8000);
+    if (!turning) return;
+    const id = window.setTimeout(() => onIndex(index + 1), TURN_MS);
     return () => window.clearTimeout(id);
-  }, [n, hover, skins.length, onIndex]);
-  const price = catalogQ.data?.find((c) => c.itemId === skin.id);
-  const rp = price?.prices?.find((p) => p.currency === "RP")?.cost;
+  }, [index, turning, onIndex]);
+  const owned = new Set((catalogQ.data ?? []).filter((c) => c.owned).map((c) => c.itemId));
+  const rp = catalogQ.data?.find((c) => c.itemId === skin.id)?.prices?.find((p) => p.currency === "RP")?.cost;
   const gem = GEM[info?.[String(skin.id)]?.rarity ?? ""];
+  // Two skins on each side of the shown one; with fewer skins, as many as there are without repeating one.
+  const side = Math.min(2, Math.floor((count - 1) / 2));
+  const places = count === 2 ? [index, index + 1] : Array.from({ length: side * 2 + 1 }, (_, i) => index - side + i);
+  const step = (TILE.w + TILE_ON.w) / 2 + TILE_GAP;
+  const xOf = (place: number) => {
+    const d = place - index;
+    return d === 0 ? 0 : Math.sign(d) * (step + (Math.abs(d) - 1) * (TILE.w + TILE_GAP));
+  };
+  const arrow = "flex h-[40px] w-[28px] items-center justify-center text-[#c8aa6e] transition-colors duration-150 hover:text-[#f0e6d2]";
   return (
-    <div className="flex flex-col items-center gap-[10px]" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div className="flex flex-col items-center" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={skin.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-col items-center gap-[4px] [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
-          {gem && <GameImage src={`${GEMS}/${gem}`} alt="" className="h-[20px] w-[20px] object-contain" />}
-          <div className="font-display text-[17px] font-bold text-[#f0e6d2]">{info?.[String(skin.id)]?.name ?? skin.fallbackName}</div>
-          {rp !== undefined && (
-            <div className="flex items-center gap-[5px] text-[13px] text-[#f0e6d2]">
-              <img src={CURRENCY_ICON.RP} alt="" className="h-[13px] w-[13px]" /> {price?.owned ? t("Owned") : formatNumber(rp)}
-            </div>
-          )}
+        <motion.div key={skin.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-col items-center [text-shadow:0_0_12px_#000]">
+          <div className="relative flex h-[22px] items-end justify-center">
+            {gem && (
+              <>
+                <img src={`${NAV_FILES}/ac-skin-template/skin-rarity-plate-bg.svg`} alt="" className="h-[20px] w-[50px]" />
+                <GameImage src={`${GEMS}/${gem}`} alt="" className="absolute bottom-[4px] h-[18px] object-contain" />
+              </>
+            )}
+          </div>
+          <div className="mt-[6px] font-display text-[17px] font-bold leading-[24px] tracking-[0.025em] text-[#f0e6d2]">{info?.[String(skin.id)]?.name ?? skin.fallbackName}</div>
+          <div className="mt-[2px] flex h-[20px] items-center gap-[4px] text-[14px] tracking-[0.05em] text-[#f0e6d2]">
+            {owned.has(skin.id)
+              ? t("Owned")
+              : rp !== undefined && (
+                  <>
+                    <img src={CURRENCY_ICON.RP} alt="" className="h-[16px] w-[16px]" /> {rp}
+                  </>
+                )}
+          </div>
         </motion.div>
       </AnimatePresence>
-      <div className="flex gap-[10px]">
+      {/* The line the button sits on. */}
+      <div className="relative mt-[8px] flex h-[32px] w-full items-center justify-center gap-[10px]">
+        <span className="absolute inset-x-[20px] top-[19px] h-px bg-gradient-to-r from-transparent via-[#785a28] to-transparent" />
         {buttons.map((b) => (
-          <button key={b.title} type="button" className="lol-btn h-[30px] normal-case tracking-[0.02em]" onClick={b.run}>
+          <button key={b.title} type="button" className="home-cta relative" onClick={b.run}>
             {b.title}
           </button>
         ))}
       </div>
-      <div className="mt-[2px] flex gap-[8px]">
+      <div className="mt-[8px] flex gap-[4px]">
         {skins.map((s, i) => (
-          <button key={s.id} type="button" aria-label={String(i + 1)} onClick={() => onIndex(i)} className={`h-[6px] w-[6px] rounded-full border transition-colors duration-150 ${i === n ? "border-gold-1 bg-gold-1" : "border-[#a09b8c] hover:border-gold-1"}`} />
-        ))}
-      </div>
-      <div className="mt-[6px] flex items-end gap-[10px]">
-        {skins.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => onIndex(i)}
-            className={`relative overflow-hidden border-2 transition-[width,height,border-color] duration-300 ${i === n ? "h-[78px] w-[140px] border-gold-2" : "h-[54px] w-[96px] border-[#785a28] hover:border-gold-3"}`}
-          >
-            <GameImage src={skinSplashUrl(s.id)} alt="" className="h-full w-full object-cover" />
-            {i === n && !hover && skins.length > 1 && (
-              <motion.span key={`${s.id}-bar`} className="absolute bottom-0 left-0 h-[3px] bg-[#0ac8b9]" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: 8, ease: "linear" }} />
-            )}
+          <button key={s.id} type="button" aria-label={info?.[String(s.id)]?.name ?? s.fallbackName} onClick={() => onIndex(index + i - n)} className="group flex h-[10px] w-[10px] items-center justify-center">
+            <span className={`h-[6px] w-[6px] rounded-full border transition-colors duration-150 ${i === n ? "border-[#c89b3c] bg-[#c89b3c]" : "border-[#785a28] group-hover:border-[#c8aa6e]"}`} />
           </button>
         ))}
+      </div>
+      <div className="mb-[18px] mt-[8px] flex items-center gap-[10px]">
+        {count > 2 && (
+          <button type="button" aria-label={t("Previous")} className={arrow} onClick={() => onIndex(index - 1)}>
+            <ChevronLeft size={30} strokeWidth={1.6} />
+          </button>
+        )}
+        <div className="relative h-[106px] overflow-hidden" style={{ width: TILE_ON.w + 2 * Math.max(side, count === 2 ? 1 : 0) * (TILE.w + TILE_GAP) + 8 }}>
+          <AnimatePresence initial={false}>
+            {places.map((place) => {
+              const s = skins[wrap(place, count)]!;
+              const on = place === index;
+              const size = on ? TILE_ON : TILE;
+              const far = Math.sign(place - index) * (TILE.w + TILE_GAP);
+              return (
+                <motion.button
+                  key={place}
+                  type="button"
+                  aria-label={info?.[String(s.id)]?.name ?? s.fallbackName}
+                  onClick={() => onIndex(place)}
+                  className="group absolute left-1/2 top-[46px]"
+                  initial={{ x: xOf(place) + far - size.w / 2, y: -size.h / 2, width: size.w, height: size.h, opacity: 0 }}
+                  animate={{ x: xOf(place) - size.w / 2, y: -size.h / 2, width: size.w, height: size.h, opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={slide}
+                >
+                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-[#1e2328] group-hover:border-[#3c3c41]" : on ? "border-[#b08d45]" : "border-[#8a6b32] group-hover:border-[#c89b3c]"}`}>
+                    <GameImage src={s.picture ?? skinSplashUrl(s.id)} alt="" className="h-full w-full object-cover" />
+                    {owned.has(s.id) && !on && <span className="absolute inset-0 bg-black/50" />}
+                  </span>
+                  {on && count > 1 && (
+                    <span className="absolute inset-x-0 -bottom-[8px] h-[3px] overflow-hidden bg-[#1e2328]">
+                      {turning && !reduceMotion && <motion.span className="block h-full origin-left bg-[#0a6c9c]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: TURN_MS / 1000, ease: "linear" }} />}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+        {count > 2 && (
+          <button type="button" aria-label={t("Next")} className={arrow} onClick={() => onIndex(index + 1)}>
+            <ChevronRight size={30} strokeWidth={1.6} />
+          </button>
+        )}
       </div>
     </div>
   );

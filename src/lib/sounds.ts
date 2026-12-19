@@ -52,6 +52,9 @@ const SOUNDS = {
   mapClick: ["sfx-ui", `${PARTIES}/sfx-gameselect-button-map-click.ogg`],
   gridHover: ["sfx-ui", `${CS}/sfx-uikit-grid-hover.ogg`],
   gridClick: ["sfx-ui", `${CS}/sfx-uikit-grid-click.ogg`],
+  // Item sets: an item taken up and put down.
+  drag: ["sfx-ui", "/fe/lol-collections/audio/sfx-uikit-drag.ogg"],
+  drop: ["sfx-ui", "/fe/lol-collections/audio/sfx-uikit-drop.ogg"],
   lockInHover: ["sfx-ui", `${CS}/sfx-cs-lockin-button-hover.ogg`],
   lockIn: ["sfx-ui", `${CS}/sfx-cs-lockin-button-click.ogg`],
   banHover: ["sfx-ui", `${CS}/sfx-cs-draft-ban-button-hover.ogg`],

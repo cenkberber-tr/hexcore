@@ -7,7 +7,7 @@ import { analyzeTeam } from "./champRecommend";
 import { pickBest, type BuildOption, type ChampBuild } from "./champBuild";
 import type { DDChampion } from "./ddragon";
 import type { DDItem } from "./items";
-import { lcu } from "./lcu";
+import { changeItemSets, type ItemSet, type ItemSetBlock } from "./itemSets";
 
 /** Champions whose healing makes anti-heal worth buying (Data Dragon ids). */
 const HEALERS = new Set([
@@ -70,33 +70,6 @@ export function adviseItems(build: ChampBuild, enemyIds: number[], ddById: Map<n
   };
 }
 
-interface ItemSetBlock {
-  type: string;
-  items: { id: string; count: number }[];
-  hideIfSummonerSpell: string;
-  showIfSummonerSpell: string;
-}
-
-interface ItemSet {
-  uid: string;
-  title: string;
-  type: string;
-  map: string;
-  mode: string;
-  sortrank: number;
-  startedFrom: string;
-  associatedChampions: number[];
-  associatedMaps: number[];
-  preferredItemSlots: unknown[];
-  blocks: ItemSetBlock[];
-}
-
-interface ItemSetsDoc {
-  accountId: number;
-  timestamp: number;
-  itemSets: ItemSet[];
-}
-
 export const APP_ITEM_SET = "Hexcore";
 
 /**
@@ -110,8 +83,6 @@ export async function writeItemSet(
   advice: ItemAdvice,
   labels: { starter: string; core: string; boots: string; situational: string },
 ): Promise<void> {
-  const path = `/lol-item-sets/v1/item-sets/${summonerId}/sets`;
-  const doc = await lcu.get<ItemSetsDoc>(path);
   const block = (type: string, ids: number[]): ItemSetBlock => ({
     type,
     items: ids.map((id) => ({ id: String(id), count: 1 })),
@@ -125,20 +96,61 @@ export async function writeItemSet(
     advice.situational.length ? block(labels.situational, advice.situational.map((s) => s.id)) : null,
   ].filter((b): b is ItemSetBlock => b !== null);
   if (blocks.length === 0) throw new Error("no items");
-  const sets = doc.itemSets ?? [];
-  const old = sets.find((s) => s.title === APP_ITEM_SET);
-  const mine: ItemSet = {
-    uid: old?.uid ?? crypto.randomUUID(),
-    title: APP_ITEM_SET,
-    type: "custom",
-    map: "any",
-    mode: "any",
-    sortrank: 0,
-    startedFrom: "blank",
-    associatedChampions: [championId],
-    associatedMaps: [mapId],
-    preferredItemSlots: [],
-    blocks,
+  await changeItemSets(summonerId, (sets) => {
+    const mine: ItemSet = {
+      uid: sets.find((s) => s.title === APP_ITEM_SET)?.uid ?? crypto.randomUUID(),
+      title: APP_ITEM_SET,
+      type: "custom",
+      map: "any",
+      mode: "any",
+      sortrank: 0,
+      startedFrom: "blank",
+      associatedChampions: [championId],
+      associatedMaps: [mapId],
+      preferredItemSlots: [],
+      blocks,
+    };
+    return [...sets.filter((s) => s.title !== APP_ITEM_SET), mine];
+  });
+}
+
+/**
+ * A champion's items this patch as the blocks of a set of its own: the best start, core and boots,
+ * then the other common core items and the late ones, best first. `sold` leaves out what the shop
+ * no longer has. The core's name carries its win rate.
+ */
+export function recommendedBlocks(
+  build: Pick<ChampBuild, "starter" | "core" | "boots" | "lastItems">,
+  sold: (id: number) => boolean,
+  labels: { starter: string; core: string; boots: string; others: string; late: string; rate: (percent: string) => string },
+): ItemSetBlock[] {
+  const out: ItemSetBlock[] = [];
+  const block = (type: string, ids: number[]) => {
+    const counts = new Map<number, number>();
+    for (const id of ids.filter(sold)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    if (counts.size) out.push({ type, items: [...counts].map(([id, count]) => ({ id: String(id), count })), hideIfSummonerSpell: "", showIfSummonerSpell: "" });
   };
-  await lcu.put(path, { ...doc, timestamp: Date.now(), itemSets: [...sets.filter((s) => s.title !== APP_ITEM_SET), mine] });
+  const starter = pickBest(build.starter, 0.05);
+  const core = pickBest(build.core, 0.03);
+  const coreIds = new Set(core?.value ?? []);
+  // Best first: the best is taken out again and again, so each list is ranked as pickBest ranks.
+  const ranked = (list: BuildOption<number[]>[], minPick: number) => {
+    const left = list.filter((o) => o.pickRate >= minPick);
+    const ids: number[] = [];
+    while (left.length) {
+      const best = pickBest(left, 0)!;
+      left.splice(left.indexOf(best), 1);
+      ids.push(...best.value);
+    }
+    return [...new Set(ids)];
+  };
+  const bootIds = ranked(build.boots, 0.03).slice(0, 3);
+  const others = ranked(build.core, 0.01).filter((id) => !coreIds.has(id) && !bootIds.includes(id)).slice(0, 5);
+  const late = ranked(build.lastItems, 0.01).filter((id) => !coreIds.has(id) && !bootIds.includes(id) && !others.includes(id)).slice(0, 10);
+  block(labels.starter, starter?.value ?? []);
+  block(core && core.play > 0 ? `${labels.core} (${labels.rate((winRate(core) * 100).toFixed(1))})` : labels.core, core?.value ?? []);
+  block(labels.boots, bootIds);
+  block(labels.others, others);
+  block(labels.late, late);
+  return out;
 }

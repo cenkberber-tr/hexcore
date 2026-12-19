@@ -76,7 +76,7 @@ the version notes dialog, which opens on the new version after an update); a tes
 
 - `src/shell/`: the client-style frame (see above).
 - `src/features/<page>/`: one folder per page (`accounts`, `champions`, `client-tools` (lobby,
-  champion select), `collection`, `customization`, `dashboard`, `discord`, `items`,
+  champion select), `collection`, `customization`, `discord`, `home`, `item-sets`, `items`,
   `lookup`, `loot`, `matches`, `missions`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`).
 - `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
   (SummonerIcon, ChampionIcon, RequiresClient), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),

@@ -9,14 +9,13 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { RequiresClient } from "@/components/league";
-import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
+import { ConfirmDialog, GameImage, PageHeader, Select, Spinner } from "@/components/ui";
 import { useAllSkins } from "@/components/pickers";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { lcuAssetUrl, profileIconUrl } from "@/lib/assets";
+import { lcuAssetUrl } from "@/lib/assets";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
-import type { InventoryItem } from "@/lib/types";
 import { useNavState } from "@/stores/navigation";
 import { openChampion, openSkin } from "@/lib/links";
 import { notify } from "@/stores/notifications";
@@ -26,6 +25,8 @@ import { DURATION, FadeSwitch, useReduceMotion, useTransition } from "@/componen
 import { PageBackdrop } from "@/components/PageBackdrop";
 import { useSessionState } from "@/stores/sessionState";
 import { collectionTabOf } from "./collectionTabs";
+import { ChromasTab, FinishersTab, IconsTab, WardsTab } from "./CollectibleTab";
+import { CountButton, LEGACY_ICON, Loading, TotalPanel, useOwned } from "./parts";
 
 type Sort = "alpha" | "purchase" | "rarity";
 
@@ -43,23 +44,6 @@ interface Collectible {
   gem?: string;
 }
 
-/** "20260728T140000.000Z" → ms (0 when unknown). */
-function riotDate(s: string | undefined): number {
-  const m = s?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/);
-  return m ? Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) : 0;
-}
-
-/**
- * Items of one inventory type you can use, with their purchase dates. Like the
- * client this counts what the inventory marks "owned: false" but gives you
- * anyway (the starter icons 0–29, free emotes); only rentals are left out.
- */
-function useOwned(type: string) {
-  const q = useLcuQuery<InventoryItem[]>(`/lol-inventory/v2/inventory/${type}`);
-  const map = useMemo(() => new Map((q.data ?? []).filter((i) => i.owned || !i.rental).map((i) => [i.itemId, riotDate(i.purchaseDate)])), [q.data]);
-  return { ...q, map };
-}
-
 /**
  * Ids the client lists in a collection: what the store sells (catalog items
  * with a price) plus what you own. Game data alone has thousands of emotes and
@@ -74,45 +58,7 @@ function useListed(type: string, owned: Map<number, number>) {
 /* Shared pieces                                                     */
 /* ---------------------------------------------------------------- */
 
-const LEGACY_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images/skins-viewer/icon-legacy.png";
 const CHROMA_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images/skins-viewer/icon-chroma.png";
-
-/** A count under the total that filters the grid when clicked (a rarity gem, Legacy, Chromas). */
-function CountButton({ icon, value, title, active, onClick }: { icon: string; value: number; title: string; active?: boolean; onClick?: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={`flex flex-col items-center gap-[9px] px-[3px] py-[3px] transition-colors duration-150 ${
-        active ? "bg-gold-6/40 outline outline-1 outline-gold-3" : onClick ? "hover:bg-hex-raised/50" : "cursor-default"
-      }`}
-    >
-      <GameImage src={icon} alt="" className="h-[19px] w-[19px] object-contain" />
-      <span className={`text-[12px] leading-none ${active ? "text-gold-1" : "text-grey-1"}`}>{value}</span>
-    </button>
-  );
-}
-
-/**
- * The client's framed total: a gold frame with a notch at the top, the count in
- * a ring ("59 total owned skins"), and under it optional counts (gems, legacy).
- */
-function TotalPanel({ value, label, children }: { value: number | string; label: string; children?: ReactNode }) {
-  return (
-    // Measured on the client: a 138 ring whose middle sits on the frame's top edge, counts under it.
-    <div className={`relative -mt-[3px] ${children ? "pb-[8px]" : "pb-[20px]"}`}>
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 top-[69px] border border-[#785a28] bg-[#010a13]/60 shadow-[inset_0_0_24px_rgba(0,0,0,0.5)]">
-        <span className="absolute inset-[4px] border border-[#785a28]/50" />
-      </span>
-      <div className="relative mx-auto flex h-[138px] w-[138px] flex-col items-center justify-center rounded-full border-2 border-[#785a28] bg-[#010a13] shadow-[inset_0_0_24px_rgba(200,155,60,0.12)]">
-        <div className="font-display text-[36px] font-bold leading-none text-[#c8aa6e]">{typeof value === "number" ? formatNumber(value) : value}</div>
-        <div className="mt-[6px] max-w-[100px] text-center text-[13px] leading-[16px] text-[#a09b8c]">{label}</div>
-      </div>
-      <div className="relative px-[14px]">{children}</div>
-    </div>
-  );
-}
 
 /** Search, then (where the client has them, under a gap) "My collection / All" and the sort. */
 function Controls({
@@ -195,10 +141,6 @@ export interface TileSize {
 }
 const TILE = {
   skin: { w: 129, h: 193, cover: true, cols: 5, gx: 24, gy: 31, inset: 17 },
-  icon: { w: 91, h: 91, cols: 7 },
-  ward: { w: 120, h: 120, cols: 6 },
-  chroma: { w: 164, h: 165, cover: true, cols: 4 },
-  finisher: { w: 157, h: 157, cover: true, cols: 4 },
   emote: { w: 73, h: 73, cols: 4, gx: 12, gy: 12, plain: true },
 } satisfies Record<string, TileSize>;
 
@@ -312,58 +254,12 @@ function CollectionLayout({ side, children }: { side: ReactNode; children: React
   );
 }
 
-function Loading({ error }: { error?: string | null }) {
-  if (error) return <InlineError message={error} />;
-  return (
-    <div className="flex h-60 items-center justify-center">
-      <Spinner size={26} />
-    </div>
-  );
-}
-
 /** A tab's filters, kept for the session per tab. */
 function useTabFilters(id: string, defaultSort: Sort) {
   const [query, setQuery] = useSessionState(`collection.${id}.query`, "");
   const [sort, setSort] = useSessionState<Sort>(`collection.${id}.sort`, defaultSort);
   const [showUnowned, setShowUnowned] = useSessionState(`collection.${id}.unowned`, false);
   return { query, setQuery, sort, setSort, showUnowned, setShowUnowned };
-}
-
-/** A simple tab: framed total (plus its counts), controls, grid. */
-function SimpleTab({
-  id,
-  items,
-  error,
-  totalLabel,
-  size,
-  counts,
-  onSelect,
-}: {
-  id: string;
-  items: Collectible[] | null;
-  error?: string | null;
-  totalLabel: string;
-  size: TileSize;
-  counts?: ReactNode;
-  onSelect?: (i: Collectible) => void;
-}) {
-  const f = useTabFilters(id, "purchase");
-  const list = useFiltered(items, f.query, f.sort, f.showUnowned);
-  if (!items || !list) return <Loading error={error} />;
-  return (
-    <CollectionLayout
-      side={
-        <>
-          <TotalPanel value={items.filter((i) => i.owned).length} label={totalLabel}>
-            {counts && <div className="mt-[14px] flex justify-center gap-[18px] border-t border-[#3c3c41] pt-[12px]">{counts}</div>}
-          </TotalPanel>
-          <Controls query={f.query} onQuery={f.setQuery} sort={f.sort} onSort={f.setSort} sorts={["purchase", "alpha"]} showUnowned={f.showUnowned} onShowUnowned={f.setShowUnowned} />
-        </>
-      }
-    >
-      <Grid items={list} size={size} grouped={f.sort === "purchase"} onSelect={onSelect} />
-    </CollectionLayout>
-  );
 }
 
 /* ---------------------------------------------------------------- */
@@ -1036,64 +932,6 @@ function SavedWheels({ current, onApply, busy }: { current: Record<string, numbe
       </ConfirmDialog>
     </div>
   );
-}
-
-function IconsTab() {
-  const { data: catalog } = useGameData<{ id: number; title: string; isLegacy?: boolean }[]>("summoner-icons.json");
-  const owned = useOwned("SUMMONER_ICON");
-  const listed = useListed("SUMMONER_ICON", owned.map);
-  const items = useMemo<Collectible[] | null>(
-    () => (catalog && listed ? catalog.filter((i) => i.id >= 0 && listed.has(i.id)).map((i) => ({ id: i.id, name: i.title, image: profileIconUrl(i.id), owned: owned.map.has(i.id), bought: owned.map.get(i.id) ?? 0 })) : null),
-    [catalog, owned.map, listed],
-  );
-  const legacy = useMemo(() => (catalog ?? []).filter((i) => i.isLegacy && owned.map.has(i.id)).length, [catalog, owned.map]);
-  return <SimpleTab id="icons" items={items} error={owned.error} totalLabel={t("TOTAL OWNED ICONS")} size={TILE.icon} counts={<CountButton icon={LEGACY_ICON} value={legacy} title={t("Legacy")} />} />;
-}
-
-function WardsTab() {
-  const { data: catalog } = useGameData<{ id: number; name: string; wardImagePath?: string; isLegacy?: boolean }[]>("ward-skins.json");
-  const owned = useOwned("WARD_SKIN");
-  const listed = useListed("WARD_SKIN", owned.map);
-  const items = useMemo<Collectible[] | null>(
-    () =>
-      catalog && listed
-        ? catalog
-            // The default ward (id 0) is everyone's; the client counts it.
-            .filter((w) => w.id === 0 || listed.has(w.id))
-            .map((w) => ({ id: w.id, name: w.name, image: lcuAssetUrl(w.wardImagePath), owned: w.id === 0 || owned.map.has(w.id), bought: owned.map.get(w.id) ?? 0 }))
-        : null,
-    [catalog, owned.map, listed],
-  );
-  const legacy = useMemo(() => (catalog ?? []).filter((w) => w.isLegacy && owned.map.has(w.id)).length, [catalog, owned.map]);
-  return <SimpleTab id="wards" items={items} error={owned.error} totalLabel={t("TOTAL OWNED WARDS")} size={TILE.ward} counts={<CountButton icon={LEGACY_ICON} value={legacy} title={t("Legacy")} />} />;
-}
-
-function ChromasTab() {
-  const { data: catalog } = useGameData<Record<string, SkinInfo>>("skins.json");
-  const owned = useOwned("CHAMPION_SKIN");
-  const items = useMemo<Collectible[] | null>(
-    () =>
-      catalog
-        ? Object.values(catalog).flatMap((s) =>
-            (s.chromas ?? []).map((c) => ({ id: c.id, name: c.name, image: lcuAssetUrl(c.chromaPath), owned: owned.map.has(c.id), bought: owned.map.get(c.id) ?? 0 })),
-          )
-        : null,
-    [catalog, owned.map],
-  );
-  return <SimpleTab id="chromas" items={items} error={owned.error} totalLabel={t("TOTAL OWNED CHROMAS")} size={{ ...TILE.chroma, cover: false }} />;
-}
-
-function FinishersTab() {
-  const { data: catalog } = useGameData<{ itemId: number; translatedName: string; iconPath?: string }[]>("nexusfinishers.json");
-  const owned = useOwned("NEXUS_FINISHER");
-  const items = useMemo<Collectible[] | null>(
-    () =>
-      catalog
-        ? catalog.filter((f) => f.itemId > 0).map((f) => ({ id: f.itemId, name: f.translatedName, image: lcuAssetUrl(f.iconPath), owned: owned.map.has(f.itemId), bought: owned.map.get(f.itemId) ?? 0 }))
-        : null,
-    [catalog, owned.map],
-  );
-  return <SimpleTab id="finishers" items={items} error={owned.error} totalLabel={t("TOTAL OWNED FINISHERS")} size={TILE.finisher} />;
 }
 
 /** The spells the client's Spells tab lists, in its order. */

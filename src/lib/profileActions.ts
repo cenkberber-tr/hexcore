@@ -31,7 +31,7 @@ export class PartialApplyError extends Error {
  * what friends see in chat, the friends list and hover cards.
  * Returns "icon" or "icon-chat".
  */
-async function applyIcon(iconId: number): Promise<"icon" | "icon-chat"> {
+export async function applyIcon(iconId: number): Promise<"icon" | "icon-chat"> {
   try {
     await lcu.put("/lol-summoner/v1/current-summoner/icon", { profileIconId: iconId });
     // Also sync chat presence so any previous unowned chat-only icon override is replaced right away.

@@ -28,8 +28,8 @@ Uygulama tek kopya çalışır: tekrar açmaya çalışırsan mevcut pencere ön
 
 Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada:
 - **Oyna:** Lobi Kur ve Şampiyon Seçimi.
-- **LoL:** Genel Bakış, istemcinin etkinlik sayfaları ve Yama Notları.
-- **Araçlar:** Senaryo Oluşturucu, Discord durumu, Şampiyon Bilgileri ve Gelişmiş.
+- **LoL:** Yama Özeti, istemcinin etkinlik sayfaları ve Yama Notları.
+- **Araçlar:** Senaryo Oluşturucu, Discord durumu, Şampiyon Bilgileri, Eşya Bilgileri ve Gelişmiş.
 - Sağdaki simge sekmeleri: **Oyuncu Arama**, **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Üretim, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel**.
 - **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Maç Geçmişi, Dereceli ve Özelleştir.
 - Sağ sütunda arkadaşlar ve sohbet; altta görevler, sesli sohbet, Discord ve sürüm.
@@ -37,10 +37,20 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 
 Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Maç Geçmişi Profil › Maç Geçmişi, Profil Özeti Oyuncu Arama).
 
-### Ana Sayfa
-Profil arka planın, simgen, seviyen, dereceli derecelerin, son maçların ve istemci durumu.
+### Eşya setleri (Koleksiyon › Eşyalar)
+Oyun içi mağazada görünen özel eşya setlerin, istemcideki ekranla aynı düzende.
+- Eşyaları bloklara sürükle ya da sağ tıkla; blokları taşı, adlandır, sil. **Kaydet**'e basana kadar istemciye bir şey yazılmaz.
+- Setleri panoya veya dosyaya aktarabilir, başkasınınkini yükleyebilirsin.
+- **Bana Set Öner:** şampiyon, harita ve koridor seç; Hexcore bu yamanın en başarılı eşyalarından hazır bir set oluşturup düzenleyicide açar.
+
+### Yama Özeti (LoL)
+En çok oynadığın ve favorilediğin şampiyonlarla kullandığın eşyalara bir yamada ne olduğunu gösterir.
+- Güçlendi / zayıfladı işareti resmî yama notlarındaki sayılardan çıkarılır; notun kendisi kartta yazar.
+- Sağ üstten eski yamaları seçebilir, **Tüm notlar** ile Yama Notları'na geçebilirsin.
+
+### Profil › Genel Bakış
+Profil arka planın, simgen, seviyen ve dereceli derecelerin.
 - Adının yanındaki kalemle Riot ID'ni değiştirebilirsin. Değişiklikten sonra Riot ID **90 gün** boyunca tekrar değiştirilemez; uygulama bunu söyleyip onayını ister.
-- Son maçlardan birine tıklarsan Maç Geçmişi'nde o maç açılır.
 
 ### Profil Stüdyosu
 Soldaki **profil kartı** yaptığın her seçimi canlı gösterir: simge, çerçeve (dereceli kanatları veya seviye halkası), arka plan, durum mesajı, iddialar ve unvan.

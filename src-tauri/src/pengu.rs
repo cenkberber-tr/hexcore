@@ -162,7 +162,8 @@ pub fn client_integration_dismiss() {
 
 /// Attaches Hexcore to the client. With a Pengu already hooked in, only our plugin is added to
 /// it; otherwise our own Pengu is installed and hooked in (Windows asks for administrator
-/// approval). It takes effect the next time the client starts.
+/// approval). Pengu loads when the client's window process starts: the UI restarts that one
+/// (src/lib/clientIntegration.ts).
 #[tauri::command]
 pub async fn client_integration_attach() -> Result<(), String> {
     mark_asked();

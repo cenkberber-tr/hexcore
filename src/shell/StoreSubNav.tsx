@@ -1,7 +1,7 @@
 // The Store's sub-tab row, like the client's: Featured · Champions · Skins ·
 // Loot · Accessories · Essence Emporium, and at the right end, where the client
 // has "Buy RP", Hexcore's cart (pick items on any tab, buy them together).
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { DURATION, useTransition } from "@/components/motion";
@@ -23,12 +23,9 @@ export const CURRENCY_ICON: Record<Currency, string> = {
 const WALLET = '/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence","lol_mythic_essence"]';
 
 export function StoreSubNav() {
-  // Its own name for each mount: a new mount never slides in from where an old one was.
-  const rail = useId();
   const tab = storeTabOf(useNav((s) => s.view.storeTab));
-  const slide = useTransition(0.28);
   return (
-    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch gap-[26px] pl-[40px] pr-[24px]">
+    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[28px] pr-[24px]">
       {STORE_TABS.map((x) => {
         const active = x.id === tab;
         return (
@@ -36,18 +33,16 @@ export function StoreSubNav() {
             key={x.id}
             type="button"
             data-sound="textClick"
+            aria-current={active ? "page" : undefined}
             onClick={() => {
               // The active tab again: back to its start (closes an opened Featured banner).
               if (active) useNav.getState().setView("storeBanner", null);
               else useNav.getState().setView("storeTab", x.id);
             }}
-            className={`relative flex items-center gap-[5px] font-display text-[12px] font-bold uppercase tracking-[0.07em] transition-colors duration-150 ${
-              active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
-            }`}
+            className="sub-tab gap-[5px]"
           >
             {x.id === "EMPORIUM" && <img src={CURRENCY_ICON.IP} alt="" className="h-[12px] w-[12px]" draggable={false} />}
             {t(x.label)}
-            {active && <motion.span layoutId={`sub-rail-store-${rail}`} transition={slide} className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80" />}
           </button>
         );
       })}

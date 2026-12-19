@@ -15,7 +15,7 @@ describe("client shell sections", () => {
     expect(sectionOf("profile-matches" as PageId)).toBe("profile");
     expect(sectionOf("player-lookup" as PageId)).toBe("lookup");
     expect(sectionOf("runes" as PageId)).toBe("collection");
-    expect(sectionOf("dashboard" as PageId)).toBe("home");
+    expect(sectionOf("home-event" as PageId)).toBe("home");
     expect(sectionOf("champselect" as PageId)).toBe("play");
   });
 });

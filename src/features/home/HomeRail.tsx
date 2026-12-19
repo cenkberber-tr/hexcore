@@ -1,19 +1,21 @@
-// The LoL home page's left menu, like the client's: Hexcore's Overview first,
+// The LoL home page's left menu, like the client's: Hexcore's Patch Summary first,
 // then the client's own pages (events, skins, ranked…) from
 // /lol-activity-center/v1/content/client-nav, Patch Notes at the bottom. The
-// selected item shows the page's picture behind it; pages not yet opened carry
-// a dot. Without the client only Overview and Patch Notes are listed.
-import { useId } from "react";
-import { motion } from "framer-motion";
-import { LayoutDashboard, ScrollText } from "lucide-react";
+// selected item shows the page's picture at its left; pages not yet opened carry
+// a dot, those ending within two days a clock. Without the client only Patch Summary and Patch Notes are listed.
+import { useCallback, useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Clock, ScrollText, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
-import { useTransition } from "@/components/motion";
+import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import type { HomeNavItem } from "@/lib/homeContent";
+import { hasEnded, isEnding, type HomeNavItem } from "@/lib/homeContent";
 import { useConnection } from "@/stores/connection";
 import { useHomeSeen } from "@/stores/homeSeen";
 import { useNav } from "@/stores/navigation";
 import { t } from "@/i18n";
+
+const MAGIC = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/activity-center";
 
 export const HOME_NAV = "/lol-activity-center/v1/content/client-nav";
 
@@ -21,14 +23,32 @@ export const HOME_NAV = "/lol-activity-center/v1/content/client-nav";
 export function useHomeNav() {
   const connected = useConnection((s) => s.status.state === "connected");
   const q = useLcuQuery<{ data?: HomeNavItem[] }>(connected ? HOME_NAV : null);
-  return (q.data?.data ?? []).filter((i) => i.action?.type === "lc_home_tab" && i.navigationItemID);
+  const items = (q.data?.data ?? []).filter((i) => i.action?.type === "lc_home_tab" && i.navigationItemID && !hasEnded(i.endsAt));
+  return { items, loading: connected && !q.data && !q.error, error: q.error };
 }
+
+const ENTRY = "min-h-[43px] flex-[0_1_61px]";
 
 export function HomeRail() {
   const page = useNav((s) => s.page);
   const tab = useNav((s) => s.view.homeTab) as string | undefined;
-  const items = useHomeNav();
+  const { items } = useHomeNav();
+  // No page picked yet (the tab was just opened): the first one shows, as in the client.
+  const shown = items.find((i) => i.navigationItemID === tab) ?? items[0];
   const seen = useHomeSeen((s) => s.seen);
+  // The client's 48px entries, 13px apart, close up to fit (down to 43px in all); past that the list scrolls.
+  const list = useRef<HTMLDivElement>(null);
+  const fadeEnds = useCallback(() => {
+    const el = list.current;
+    if (!el) return;
+    el.style.setProperty("--top", el.scrollTop > 1 ? "24px" : "0px");
+    el.style.setProperty("--end", el.scrollHeight - el.clientHeight - el.scrollTop > 1 ? "24px" : "0px");
+  }, []);
+  useEffect(() => {
+    fadeEnds();
+    window.addEventListener("resize", fadeEnds);
+    return () => window.removeEventListener("resize", fadeEnds);
+  }, [fadeEnds, items.length]);
   const open = (id: string) => {
     const nav = useNav.getState();
     if (nav.page === "home-event") nav.setView("homeTab", id);
@@ -38,44 +58,63 @@ export function HomeRail() {
     }
   };
   return (
-    <nav className="home-rail relative z-10 flex w-[216px] shrink-0 flex-col pb-[25px] pt-[10px]">
-      <RailItem active={page === "dashboard"} onClick={() => useNav.getState().go("dashboard")} icon={<LayoutDashboard size={17} strokeWidth={1.8} />} label={t("Overview")} />
-      {items.map((i) => (
-        <RailItem
-          key={i.id}
-          active={page === "home-event" && tab === i.navigationItemID}
-          onClick={() => open(i.navigationItemID)}
-          // The client's icons are cream-coloured pictures (another site's, so they can't be used as a mask).
-          icon={i.icon?.url ? <img src={i.icon.url} alt="" draggable={false} className="h-[17px] w-[17px] object-contain opacity-85 transition-opacity duration-150 group-hover:opacity-100" /> : null}
-          picture={i.background?.url}
-          label={i.title}
-          unseen={!seen.includes(i.navigationItemID)}
-        />
-      ))}
-      {/* The client has no line above Patch Notes: it just sits at the bottom. */}
-      <div className="mt-auto pt-[8px]">
-        <RailItem active={page === "patch-notes"} onClick={() => useNav.getState().go("patch-notes")} icon={<ScrollText size={17} strokeWidth={1.8} />} label={t("Patch Notes")} />
+    <nav className="home-rail relative z-10 flex w-[214px] shrink-0 flex-col pb-[40px]">
+      <div ref={list} onScroll={fadeEnds} className="home-rail-list flex min-h-0 flex-1 flex-col overflow-y-auto pb-[8px] pt-[14px]">
+        <RailItem className={ENTRY} active={page === "patch-summary"} onClick={() => useNav.getState().go("patch-summary")} icon={<TrendingUp size={17} strokeWidth={1.8} />} label={t("Patch Summary")} />
+        {items.map((i) => (
+          <RailItem
+            key={i.id}
+            className={ENTRY}
+            active={page === "home-event" && i === shown}
+            onClick={() => open(i.navigationItemID)}
+            // The client's icons are cream-coloured pictures (another site's, so they can't be used as a mask).
+            icon={i.icon?.url ? <img src={i.icon.url} alt="" draggable={false} className="h-[17px] w-[17px] object-contain opacity-85 transition-opacity duration-150 group-hover:opacity-100" /> : null}
+            picture={i.background?.url}
+            label={i.title}
+            ending={isEnding(i.endsAt)}
+            unseen={!seen.includes(i.navigationItemID)}
+          />
+        ))}
+      </div>
+      <div className="shrink-0">
+        <div className="mx-[25px] mb-[16px] h-px bg-[#1e2328] opacity-50 mix-blend-screen" />
+        <RailItem className="h-[32px]" active={page === "patch-notes"} onClick={() => useNav.getState().go("patch-notes")} icon={<ScrollText size={17} strokeWidth={1.8} />} label={t("Patch Notes")} />
       </div>
     </nav>
   );
 }
 
-function RailItem({ active, onClick, icon, label, picture, unseen }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; picture?: string; unseen?: boolean }) {
-  // Its own name for each mount: a new mount never slides in from where an old one was.
-  const rail = useId();
-  const slide = useTransition(0.28);
+/** One entry, drawn as the client's: the picked one has its picture fading out at the left, in place of its icon, under drifting light. */
+function RailItem({ active, onClick, icon, label, picture, unseen, ending, className = "" }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; picture?: string; unseen?: boolean; ending?: boolean; className?: string }) {
+  const fade = useTransition(DURATION.size);
+  const reduceMotion = useReduceMotion();
+  const tone = active ? "text-[#f0e6d2]" : "text-[#cdbe91] group-hover:text-[#c89b3c]";
   return (
-    <button type="button" onClick={onClick} className="group relative flex min-h-[60px] items-center gap-[9px] py-[6px] pl-[35px] pr-[14px] text-left">
-      {active && (
-        <motion.span layoutId={`home-rail-active-${rail}`} transition={slide} className="absolute inset-y-[3px] left-0 right-0 overflow-hidden">
-          {picture ? <img src={picture} alt="" draggable={false} className="h-full w-full object-cover object-left opacity-90" /> : <span className="block h-full w-full bg-gradient-to-r from-[#1e2328] to-transparent" />}
-          <span className="absolute inset-0 bg-gradient-to-r from-[#010a13]/30 via-[#010a13]/55 to-transparent" />
-          <span className="absolute inset-y-0 left-0 w-[2px] bg-gold-2" />
-        </motion.span>
+    <button type="button" onClick={onClick} className={`group relative flex w-full items-center pl-[35px] text-left ${className}`}>
+      <AnimatePresence initial={false}>
+        {active && (
+          <motion.span key="picked" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="pointer-events-none absolute inset-x-0 top-1/2 h-[48px] -translate-y-1/2 overflow-hidden">
+            {reduceMotion ? (
+              <img src={`${MAGIC}/ac-navigation-tab/static_navigation_magic.png`} alt="" className="absolute left-0 top-1/2 h-[80px] w-[125%] max-w-none -translate-y-1/2 object-cover" />
+            ) : (
+              <video src={`${MAGIC}/navigation_magic_idle.webm`} autoPlay muted loop playsInline className="absolute left-0 top-1/2 h-[80px] w-[125%] max-w-none -translate-y-1/2 object-cover" />
+            )}
+            {picture && (
+              <span className="absolute left-0 top-[4px] h-[40px] w-[106px] [mask-image:linear-gradient(90deg,#000_50%,transparent)]">
+                <img src={picture} alt="" draggable={false} className="h-full w-full object-cover [mask-image:radial-gradient(87.63%_77.77%_at_30.21%_50%,rgba(0,0,0,0.8)_31%,rgba(0,0,0,0.2)_71%,rgba(0,0,0,0.1)_78.61%,transparent_100%)]" />
+              </span>
+            )}
+          </motion.span>
+        )}
+      </AnimatePresence>
+      {/* About to end: the client's clock, at the corner. Otherwise a dot on a page not opened yet. */}
+      {ending ? (
+        <Clock size={13} strokeWidth={2.2} className={`absolute left-[22px] top-[-2px] transition-colors duration-150 ${tone}`} />
+      ) : (
+        unseen && !active && <span className="notify-dot absolute left-[25px] top-[5px] h-[6px] w-[6px]" />
       )}
-      {unseen && !active && <span className="notify-dot absolute left-[19px] top-1/2 h-[6px] w-[6px] -translate-y-1/2" />}
-      <span className={`relative flex h-[18px] w-[18px] shrink-0 items-center justify-center transition-colors duration-150 ${active ? "text-gold-1" : "text-[#cdbe91] group-hover:text-gold-1"}`}>{icon}</span>
-      <span className={`relative line-clamp-2 max-w-[128px] font-display text-[13px] font-bold leading-[16px] tracking-[0.04em] transition-colors duration-150 ${active ? "text-gold-1" : "text-[#f0e6d2]/90 group-hover:text-[#f0e6d2]"}`}>{label}</span>
+      <span className={`relative flex h-[20px] w-[20px] shrink-0 items-center justify-center transition-[color,opacity] duration-150 ${active && picture ? "opacity-0" : ""} ${tone}`}>{icon}</span>
+      <span className={`relative ml-[8px] line-clamp-2 max-w-[140px] font-display text-[13px] font-bold leading-[16px] tracking-[0.04em] transition-colors duration-150 ${tone}`}>{label}</span>
     </button>
   );
 }

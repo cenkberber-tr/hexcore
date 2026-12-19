@@ -5,7 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 import { useNav } from "@/stores/navigation";
 
 describe("navigation history", () => {
-  beforeEach(() => useNav.setState({ page: "dashboard", view: {}, history: [] }));
+  beforeEach(() => useNav.setState({ page: "patch-summary", view: {}, history: [] }));
 
   it("goes back across pages and sub-views", () => {
     const nav = useNav.getState();
@@ -17,7 +17,7 @@ describe("navigation history", () => {
     useNav.getState().back();
     expect(useNav.getState().view).toEqual({});
     useNav.getState().back();
-    expect(useNav.getState().page).toBe("dashboard");
+    expect(useNav.getState().page).toBe("patch-summary");
   });
 
   it("closing what was just opened doesn't add a step", () => {

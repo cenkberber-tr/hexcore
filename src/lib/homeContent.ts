@@ -21,6 +21,7 @@ export interface HomeAction {
 
 export interface HomeLink {
   title: string;
+  media?: HomeImage;
   displayType?: string;
   action?: HomeAction;
 }
@@ -39,12 +40,13 @@ interface MastheadBlade {
   type: "leagueClientMastheadContentBlock";
   templateType?: string;
   backdrop?: { background?: HomeImage };
-  header?: { supertitle?: string; title?: string; description?: { body?: string }; links?: HomeLink[] };
+  header?: { supertitle?: string; title?: string; subtitle?: string; media?: HomeImage; description?: { body?: string }; links?: HomeLink[] };
   helpLink?: HomeLink;
 }
 interface TabContentBlade {
   type: "leagueClientTabContent";
   footerLinks?: HomeLink[];
+  leagueClientTabContentGroups?: { tabLabel?: string; ctas?: HomeLink[] }[];
 }
 interface GalleryBlade {
   type: "mediaGallery";
@@ -61,6 +63,14 @@ export interface HomeSkin {
   id: number;
   /** The page's own name, in English with a leading "*"; the app shows the localized one. */
   fallbackName: string;
+  /** The page's own picture of it, when it has one (the splash art otherwise). */
+  picture: string | null;
+}
+
+/** A tab of picture cards at the bottom right (Clash's "Schedule" and "Tickets"). */
+export interface HomeCardGroup {
+  label: string;
+  cards: HomeLink[];
 }
 
 /** A page reduced to what the app draws. */
@@ -71,16 +81,22 @@ export interface HomePage {
   backdropVideo: string | null;
   supertitle: string;
   title: string;
+  /** The title as a picture, shown in place of the text (Clash). */
+  titleImage: string | null;
+  /** Under the title; may have line breaks. */
+  subtitle: string;
   /** The description as plain text (the client sends a little HTML). */
   description: string;
   buttons: HomeLink[];
   help: HomeLink | null;
   skins: HomeSkin[];
+  cardGroups: HomeCardGroup[];
 }
 
 /** "<p>Text&nbsp;here</p>" → "Text here". */
 export function plainText(html: string | undefined): string {
   if (!html) return "";
+  if (!/[<&]/.test(html)) return html.replace(/\s+/g, " ").trim();
   const doc = new DOMParser().parseFromString(html, "text/html");
   return (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }
@@ -94,20 +110,37 @@ export function toHomePage(content: HomePageContent | undefined): HomePage {
   for (const item of gallery?.items ?? []) {
     const link = item.header?.links?.find((l) => l.action?.type === "lc_store_paw" && l.action.payload?.inventoryType === "CHAMPION_SKIN");
     const id = Number(link?.action?.payload?.itemId);
-    if (Number.isFinite(id) && id > 0) skins.push({ id, fallbackName: (item.header?.title ?? "").replace(/^\*/, "") });
+    if (Number.isFinite(id) && id > 0) skins.push({ id, fallbackName: (item.header?.title ?? "").replace(/^\*/, ""), picture: link?.media?.url ?? null });
   }
   // Buttons that do something: the masthead's (skin pages have a bare "Buy now") and the footer's.
   const buttons = [...(head?.header?.links ?? []), ...(tab?.footerLinks ?? [])].filter((l) => l.title);
+  // Ranked sends its carousel's pictures here too: wide banners, not cards.
+  const cardGroups = (head?.templateType === "ranked" ? [] : (tab?.leagueClientTabContentGroups ?? []))
+    .map((g) => ({ label: g.tabLabel ?? "", cards: (g.ctas ?? []).filter((c) => c.title && c.media?.url) }))
+    .filter((g) => g.cards.length > 0);
   return {
     backdrop: head?.backdrop?.background?.url ?? head?.backdrop?.background?.thumbnail?.url ?? null,
     backdropVideo: head?.backdrop?.background?.sources?.find((s) => !s.type || s.type.startsWith("video/"))?.src ?? null,
     supertitle: head?.header?.supertitle ?? "",
     title: head?.header?.title ?? "",
+    titleImage: head?.header?.media?.url ?? null,
+    subtitle: (head?.header?.subtitle ?? "").split(/<br\s*\/?>/i).map(plainText).filter(Boolean).join("\n"),
     description: plainText(head?.header?.description?.body),
     buttons,
     help: head?.helpLink ?? null,
     skins,
+    cardGroups,
   };
+}
+
+/** The client drops a page once it has ended. */
+export function hasEnded(iso: string | undefined, now = Date.now()): boolean {
+  return !!iso && Date.parse(iso) <= now;
+}
+
+/** Ends within two days: the client marks its menu entry with a clock. */
+export function isEnding(iso: string | undefined, now = Date.now()): boolean {
+  return !!iso && !hasEnded(iso, now) && Date.parse(iso) - now <= 2 * 86_400_000;
 }
 
 /** "3g. 15sa." style time left until `iso`, or "" when it has passed or is unknown. */

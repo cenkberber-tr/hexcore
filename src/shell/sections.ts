@@ -27,7 +27,7 @@ export const SECTIONS: Record<SectionId, Section> = {
     label: "LoL",
     pages: [
       // The LoL tab has the client's left menu (features/home/HomeRail) instead of sub-tabs.
-      { id: "dashboard", label: tk("Overview") },
+      { id: "patch-summary", label: tk("Patch Summary") },
       { id: "home-event", label: tk("Events") },
       { id: "patch-notes", label: tk("Patch Notes") },
     ],
@@ -39,6 +39,7 @@ export const SECTIONS: Record<SectionId, Section> = {
       { id: "scenario", label: tk("Scenario Builder") },
       { id: "discord", label: tk("Discord Presence") },
       { id: "champions", label: tk("Champion Info") },
+      { id: "item-info", label: tk("Item Info") },
       { id: "advanced", label: tk("Advanced") },
     ],
   },

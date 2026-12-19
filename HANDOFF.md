@@ -38,6 +38,23 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
   the new screens (celebrations, service status, voice, notices, Match Found …). They send nothing
   to the client.
 
+### LoL tab, Detach and Profile Overview, 1:1 (2026-12-19)
+The maintainer's standard: nobody should be able to tell a page from the client's, while Hexcore
+stays faster and lighter. Read the values from the client's own CSS on CommunityDragon
+(`rcp-fe-lol-navigation`, `-profiles`, `-uikit`, `-shared-components`) and check against a real screenshot.
+- **LoL tab** (`features/home/`): see-through menu that fits, skin pages (carousel, splash view),
+  Clash schedule and tickets, music button. Left out: Clash's event hub button (Hexcore has no Clash
+  page) and the Ranked page's wide banners and rewards (no screenshot yet).
+- **Detach** runs at once, without our own question. Windows' administrator prompt can still appear.
+- **Profile Overview:** bottom row, backdrop shading, crest and the rank, mastery and boost popups
+  (`HoverPopup.tsx`) measured against the client; the backdrop was compared with the same skin.
+  TFT and other non-LoL queues are left out of the rank popup, so it is smaller than the client's.
+- **Tab bars** (`.nav-tab`, `.sub-tab` in `index.css`): the client's pointer, light and thin line,
+  which fade instead of sliding.
+- **Capitals:** headings use `.client-caps`: capitals in English, as written in Turkish, as the client does.
+- Seen only on a sample page with real data, not in the live client. Profile's other tabs (Challenges,
+  Match History, Ranked) have not been compared yet: Challenges and Ranked need client screenshots.
+
 ### Client match pass (2026-12-19)
 From the maintainer's tests and screenshots. They said the items up to honor looked fine; the last
 two (honor sound, lobby members) they have not reported on yet.
@@ -183,9 +200,18 @@ two (honor sound, lobby members) they have not reported on yet.
   open lobby, and the friends list in a real draft.
 
 ### To do, in order
-1. Collection tabs still to compare with the client: Spells, Items, Icons, Wards, Chromas,
-   Finishers. The Champions tab's summary box and selects changed the shared `TotalPanel` /
-   controls, which those tabs also use.
+1. Collection: Icons, Wards, Chromas and Finishers now follow the client (`CollectibleTab.tsx`,
+   `lib/collectionGroups.ts`; tried with sample data only, putting an icon or finisher
+   on not yet tried in the live client). Spells has no difference. Items is the client's item set
+   manager now (`features/item-sets/`, `lib/itemSets.ts`), with Hexcore's own "Recommend a set"
+   (`recommendedBlocks` in `lib/itemAdvice.ts`); Item Info moved to Tools. Tried with
+   sample data only: no set was saved in the live client, and no set made from real OP.GG data.
+   - The LoL tab's Overview page is removed (`features/dashboard/`); Patch Summary
+     (`features/home/PatchSummaryPage.tsx`, `lib/patchSummary.ts`, `hooks/useMyPlay.ts`) took its
+     place: your champions and items against the official notes, buffed or nerfed by their numbers.
+   - Attach (`lib/clientIntegration.ts`) restarts the client's window process
+     (`kill-and-restart-ux`) so Hexcore goes straight into the open client; in a queue pop, draft
+     or game it waits until that is over. Not yet tried in the live client.
 2. The maintainer tries honor voting, the in-game screens and the end-of-game screen after real
    games; fix what they report.
 3. "Progress" tab ("İlerleme") of the end-of-game screen. Needs a screenshot.
@@ -256,7 +282,7 @@ two (honor sound, lobby members) they have not reported on yet.
     (queueMap warnings), next ladder update (`apex-leagues` nextApexUpdateMillis), tier tabs and
     the ladder (rows added 100 at a time while scrolling, names resolved as drawn). A row selects
     the player for the banner; double click or "View profile" opens them in Overview.
-  - Page placement in `sections.ts`: Play → lobby / champion select; LoL → Overview, Patch Notes;
+  - Page placement in `sections.ts`: Play → lobby / champion select; LoL → Events, Patch Notes;
     Tools → Accounts, Scenario Builder, Discord Presence, Advanced; Missions; Profile → Overview,
     Challenges, Match History, Ranked, Customize; Collection → Collection, Rune Pages, Item Info,
     Champion Info; Loot → Crafting, Mythic Shop; Store; Friends from the social column.
@@ -407,7 +433,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
   fades in a teal face, glows the edge and logo and runs one light sweep; press shrinks it.
 - [x] LoL home page like the client's (2026-12-12): no sub-tabs; the client's left menu
   (`features/home/HomeRail.tsx`, from `/lol-activity-center/v1/content/client-nav`) with
-  Hexcore's Overview first and Patch Notes last; the client's pages open as `home-event`
+  Hexcore's Patch Summary first and Patch Notes last; the client's pages open as `home-event`
   (`HomeEventPage.tsx`, `/lol-activity-center/v1/content/{tabId}`): picture behind menu and page
   (`HomeBackdrop`), supertitle, time left, title, text, buttons; skin pages turn through their
   skins. Buttons: "Play Ranked" preselects the queue on Create Lobby, skin buttons open the

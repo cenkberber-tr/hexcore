@@ -9,7 +9,7 @@ import { playSound, type SoundName } from "@/lib/sounds";
 import { useChat } from "@/stores/chat";
 
 const INTERACTIVE = 'button, a[href], summary, input, [role="button"], [role="option"], [role="menuitem"], [role="tab"], [role="switch"], [role="combobox"]';
-const GOLD_BUTTON = ".lol-btn, .lol-btn-play, .lol-btn-ghost, .lol-btn-danger";
+const GOLD_BUTTON = ".lol-btn, .lol-btn-play, .lol-btn-ghost, .lol-btn-danger, .home-cta";
 /** What a pointer over a control with this press sound plays; the others are silent, as in the client. */
 const HOVER: Partial<Record<SoundName, SoundName>> = { tab: "buttonHover", textClick: "buttonHover", button: "buttonHover", close: "closeHover" };
 

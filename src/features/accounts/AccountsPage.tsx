@@ -1286,7 +1286,7 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
 
   const currentSaved = list?.some((a) => a.puuid === me?.puuid) ?? false;
 
-  // Quick sign-in from the Dashboard: the same path as this page's sign-in button.
+  // Quick sign-in from the welcome screen: the same path as this page's sign-in button.
   const quick = useAccountLogin((s) => s.quick);
   useEffect(() => {
     if (!quick || !list) return;

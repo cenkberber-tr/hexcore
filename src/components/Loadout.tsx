@@ -47,7 +47,7 @@ export function openItemInCatalog(itemId: number, shopId: ShopId = "sr"): void {
   setSessionValue("items.query", "");
   setSessionValue("items.category", "all");
   setSessionValue("items.tags", []);
-  useNav.getState().go("items");
+  useNav.getState().go("item-info");
 }
 
 export function openRuneInCollection(runeId: number): void {

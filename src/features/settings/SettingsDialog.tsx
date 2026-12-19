@@ -253,7 +253,6 @@ function GeneralTab() {
 /** Settings › Hexcore: Hexcore inside the client (Pengu Loader and our plugin), and the way out. */
 function ClientIntegrationPanel() {
   const [state, setState] = useState<ClientIntegration | null>(null);
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -279,9 +278,8 @@ function ClientIntegrationPanel() {
 
   async function run(action: () => Promise<boolean>) {
     setBusy(true);
-    const ok = await action();
+    await action();
     setBusy(false);
-    if (ok) setConfirm(false);
     setState(await readClientIntegration().catch(() => null));
   }
 
@@ -295,33 +293,28 @@ function ClientIntegrationPanel() {
             checked={state.view}
             onChange={(v) => void setView(v)}
           />
-          <Row title={t("Detach Hexcore from the client")} detail={t("Turns Hexcore off inside the client: the client is as it was before.")}>
-            <button className="lol-btn-ghost lol-btn-sm" onClick={() => setConfirm(true)}>
+          {/* Detaches at once: no dialog of ours, only Windows' own approval. */}
+          <Row
+            title={t("Detach Hexcore from the client")}
+            detail={
+              state.own
+                ? t("Hexcore goes back to its own window and the client is as it was before. Windows asks for administrator approval.")
+                : t("Hexcore goes back to its own window. This turns Pengu Loader off, so other Pengu plugins stop loading too. Windows asks for administrator approval.")
+            }
+          >
+            <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(detachFromClient)}>
               {t("Detach")}
             </button>
           </Row>
         </>
       ) : (
-        <Row title={t("Attach Hexcore to the client")} detail={t("Hexcore opens inside the client, in the client's own window. Windows asks for administrator approval.")}>
+        <Row title={t("Attach Hexcore to the client")} detail={t("The client's window reloads and Hexcore opens in it; this window closes. Windows asks for administrator approval.")}>
           <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(attachToClient)}>
             {t("Attach")}
           </button>
         </Row>
       )}
       <p className="py-3 text-[12px] text-grey-faint">{t("Pengu Loader changes the client in a way Riot does not approve: use it at your own risk.")}</p>
-      <ConfirmDialog
-        open={confirm}
-        title={t("Detach Hexcore from the client?")}
-        confirmLabel={t("Detach")}
-        danger
-        busy={busy}
-        onConfirm={() => void run(detachFromClient)}
-        onCancel={() => setConfirm(false)}
-      >
-        {state.own
-          ? t("Windows asks for administrator approval. Hexcore goes back to its own window.")
-          : t("Windows asks for administrator approval to turn Pengu Loader off. Other Pengu plugins stop loading too. Hexcore goes back to its own window.")}
-      </ConfirmDialog>
     </Panel>
   );
 }
