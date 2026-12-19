@@ -8,10 +8,11 @@
 // Motion: the window rises in and sinks out, the conversation switches with a
 // fade, new messages slide up, the gear menu pops.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Settings, X } from "lucide-react";
 import { Checkbox, ConfirmDialog, GameImage } from "@/components/ui";
+import { ChatInput } from "@/components/ChatInput";
 import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
@@ -142,6 +143,19 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [list.length]);
+  // The text box growing a line takes it from here: the newest message stays in view.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let height = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const lost = height - el.clientHeight;
+      height = el.clientHeight;
+      if (lost > 0) el.scrollTop += lost;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   let prevDay = "";
   let prevFrom = "";
@@ -199,11 +213,10 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
 
 function Composer({ id }: { id: string }) {
   const [text, setText] = useState("");
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   // preventScroll: focusing while the window rises made the whole page jump up and back.
   useEffect(() => input.current?.focus({ preventScroll: true }), [id]);
-  async function send(e: FormEvent) {
-    e.preventDefault();
+  async function send() {
     const body = text.trim();
     if (!body) return;
     // The box empties and the bubble shows at once; the client is told in the background.
@@ -217,16 +230,19 @@ function Composer({ id }: { id: string }) {
     }
   }
   return (
-    <form onSubmit={(e) => void send(e)} className="shrink-0 p-[1px]">
-      <input
+    <div className="shrink-0 p-[1px]">
+      <ChatInput
         ref={input}
         value={text}
+        onText={setText}
+        onSend={() => void send()}
         maxLength={1000}
-        onChange={(e) => setText(e.target.value)}
         placeholder={t("Type here…")}
-        className="h-[36px] w-full border border-hex-line bg-hex-black px-3 text-[14px] text-grey-1 outline-none transition-colors duration-150 placeholder:text-grey-2 focus:border-gold-4"
+        className="relative max-h-[108px] min-h-[36px] text-[14px] leading-[18px] text-grey-1"
+        pad="px-[11px] py-[8px]"
+        inputClassName="!border-hex-line !bg-hex-black transition-colors duration-150 focus:!border-gold-4"
       />
-    </form>
+    </div>
   );
 }
 

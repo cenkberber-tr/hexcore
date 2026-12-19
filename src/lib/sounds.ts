@@ -10,6 +10,7 @@ const PARTIES = "/fe/lol-parties";
 const CS = "/fe/lol-champ-select/sounds";
 const UIKIT = "/fe/lol-uikit";
 const SOCIAL = "/fe/lol-social/sounds";
+const HONOR = `${STATIC}/honor`;
 const GAME_DATA = "/lol-game-data/assets/v1";
 
 /** name: [the client's audio channel, its file] */
@@ -55,6 +56,9 @@ const SOUNDS = {
   lockIn: ["sfx-ui", `${CS}/sfx-cs-lockin-button-click.ogg`],
   banHover: ["sfx-ui", `${CS}/sfx-cs-draft-ban-button-hover.ogg`],
   ban: ["sfx-ui", `${CS}/sfx-cs-draft-ban-button-click.ogg`],
+  // For the sample draft: in a real one the client plays these itself.
+  bansLocked: ["sfx-notifications", `${CS}/sfx-cs-draft-10ban-team-bans-locked.ogg`],
+  enemyBan: ["sfx-notifications", `${CS}/sfx-cs-draft-10ban-enemy-ban.ogg`],
   tick: ["sfx-notifications", `${CS}/sfx-cs-timer-tick.ogg`],
   tickSmall: ["sfx-notifications", `${CS}/sfx-cs-timer-tick-small.ogg`],
   pinMe: ["sfx-notifications", `${CS}/sfx-cs-draft-posassign-player.ogg`],
@@ -65,6 +69,11 @@ const SOUNDS = {
   pinAlly4: ["sfx-notifications", `${CS}/sfx-cs-draft-posassign-ally-4.ogg`],
   cardHover: ["sfx-ui", `${CS}/sfx-cs-aram-card-hover.ogg`],
   cardSelect: ["sfx-ui", `${CS}/sfx-cs-aram-card-select.ogg`],
+  honorVote: ["sfx-ui", `${HONOR}/sfx-honor-vote-cast.ogg`],
+  /** With Reduce motion, as in the client's low spec mode. */
+  honorVoteShort: ["sfx-ui", `${HONOR}/sfx-honor-vote-cast-low-spec.ogg`],
+  // For the sample vote: in a real one the client plays it as its own screen opens.
+  honorIntro: ["sfx-ui", `${HONOR}/sfx-honor-voting-intro.ogg`],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type SoundName = keyof typeof SOUNDS;
@@ -75,7 +84,7 @@ const EVENT_SOUNDS = [
   `${STATIC}/sfx-readycheck-ringmagic-accepted-loop.ogg`,
   `${STATIC}/sfx-readycheck-lowspec-outro-accepted.ogg`,
   `${STATIC}/sfx-readycheck-outro-declined.ogg`,
-  ...["notif-yourban", "notif-yourpick", "10ban-your-ban", "10ban-ally-ban", "10ban-enemy-ban", "10ban-your-pick-denied", "left-pick-single", "right-pick-single", "left-first-pick", "right-first-pick", "ban-your-team", "ban-enemy-team"].map(
+  ...["notif-yourban", "notif-yourpick", "10ban-your-ban", "10ban-ally-ban", "10ban-your-pick-denied", "left-pick-single", "right-pick-single", "left-first-pick", "right-first-pick", "ban-your-team", "ban-enemy-team"].map(
     (n) => `${CS}/sfx-cs-draft-${n}.ogg`,
   ),
 ];

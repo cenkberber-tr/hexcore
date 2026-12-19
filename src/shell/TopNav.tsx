@@ -110,9 +110,14 @@ function PlayButton() {
   const [hover, setHover] = useState(false);
   const [video, setVideo] = useState<PlayVideo | null>(null);
   const hovering = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
 
   // Lights up each time it becomes usable or changes between Play and Party; going to the Play pages lets the click burst finish.
+  // A button disabled under the pointer sends no mouse-leave: ask the page whether it is still there,
+  // or the hover glow would start by itself after the light-up.
   useEffect(() => {
+    hovering.current = !!root.current?.matches(":hover");
+    setHover(hovering.current);
     setVideo((cur) => (live ? "intro" : enabled && cur === "release" ? cur : null));
   }, [live, enabled, variant]);
   function ended(name: PlayVideo) {
@@ -151,6 +156,7 @@ function PlayButton() {
   return (
     <div className="flex h-full items-center pl-[40px]">
       <div
+        ref={root}
         data-sound="none"
         className="group relative h-[40px] w-[162px]"
         onMouseEnter={() => {
@@ -204,7 +210,7 @@ function PlayButton() {
           aria-hidden
           disabled={!live}
           onClick={press}
-          className="absolute left-[-13px] top-[-6px] z-10 flex h-[54px] w-[64px] items-center justify-center disabled:cursor-default"
+          className="absolute left-[-13px] top-[-6px] z-10 flex h-[54px] w-[64px] items-center justify-center disabled:pointer-events-none"
         >
           <span className={`transition-[filter] duration-200 ${!grey && (hover || bursting) ? "drop-shadow-[0_0_7px_rgba(58,168,255,0.75)] brightness-110" : ""}`}>
             <AppLogo size={44} />
@@ -214,7 +220,7 @@ function PlayButton() {
           type="button"
           onClick={press}
           disabled={!live}
-          className="absolute left-[36px] top-0 h-full w-[calc(100%-34px)] p-[6px] disabled:cursor-default"
+          className="absolute left-[36px] top-0 h-full w-[calc(100%-34px)] p-[6px] disabled:pointer-events-none"
         >
           <span
             className={`flex h-full w-[calc(100%-16px)] items-center justify-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] transition-colors ${

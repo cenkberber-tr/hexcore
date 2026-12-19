@@ -32,7 +32,7 @@ import { t, tk } from "@/i18n";
 /** The lobby returns 404 LOBBY_NOT_FOUND when you're not in one; treat that as "no lobby". */
 function useLobby() {
   const q = useLcuQuery<Lobby>("/lol-lobby/v2/lobby", {
-    retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
+    retry: false, keep: true, refetchOn: ["/lol-lobby/v2/lobby"] });
   const notInLobby = !!q.error && q.error.includes("LOBBY_NOT_FOUND");
   return { ...q, data: notInLobby ? undefined : q.data, error: notInLobby ? null : q.error, notInLobby };
 }
@@ -484,6 +484,7 @@ export function LobbyTab() {
   const { data: search } = useLcuQuery<SearchState>("/lol-lobby/v2/lobby/matchmaking/search-state", {
     refetchOn: ["/lol-lobby/v2/lobby"],
     enabled: !!lobby,
+    keep: true,
   });
   // Summoner's Rift drafts open with the map and everyone's lane: ready before champion select.
   const rift = lobby?.gameConfig.mapId === 11;
@@ -493,8 +494,8 @@ export function LobbyTab() {
   }, [rift]);
   const names = useSummoners(lobby?.members.map((m) => m.summonerId) ?? []);
   const queueNames = useQueueNames();
-  const { data: maps } = useLcuQuery<LobbyMap[]>("/lol-maps/v2/maps");
-  const { data: queueInfo } = useLcuQuery<{ pickMode?: string; detailedDescription?: string }>(lobby ? `/lol-game-queues/v1/queues/${lobby.gameConfig.queueId}` : null);
+  const { data: maps } = useLcuQuery<LobbyMap[]>("/lol-maps/v2/maps", { keep: true });
+  const { data: queueInfo } = useLcuQuery<{ pickMode?: string; detailedDescription?: string }>(lobby ? `/lol-game-queues/v1/queues/${lobby.gameConfig.queueId}` : null, { keep: true });
   const { data: queues } = useLcuQuery<GameQueue[]>("/lol-game-queues/v1/queues", {
     enabled: !!lobby?.gameConfig.isCustom,
   });

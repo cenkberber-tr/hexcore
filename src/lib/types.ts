@@ -165,6 +165,8 @@ export interface LobbyMember {
   allowedInviteOthers: boolean;
   allowedKickOthers: boolean;
   allowedStartActivity: boolean;
+  /** Still on the screens after a game, not back in the lobby yet. */
+  showGhostedBanner?: boolean;
   /* Custom-game bots (tested on patch 16.23). */
   botChampionId?: number;
   botDifficulty?: string;

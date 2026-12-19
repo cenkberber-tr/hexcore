@@ -25,6 +25,7 @@ import {
   type HonorCandidate,
 } from "@/lib/honor";
 import { lcu } from "@/lib/lcu";
+import { playSound } from "@/lib/sounds";
 import { WindowControls } from "@/shell/ShellParts";
 import { useHonor } from "@/stores/honor";
 import { notify } from "@/stores/notifications";
@@ -93,6 +94,8 @@ function HonorCard({
   onSelect: () => void;
 }) {
   const ally = variant === "ally";
+  const [videoFailed, setVideoFailed] = useState(false);
+  const stillHeart = reduceMotion || videoFailed;
   const roleIcon = HONOR_ASSETS.roleIcon(candidate.role);
   const borderGradient = ally
     ? "linear-gradient(180deg, #16cae5 0%, #3c3c41 100%) 1"
@@ -101,22 +104,25 @@ function HonorCard({
   return (
     <motion.button
       type="button"
+      data-sound="none"
       disabled={disabled || selected}
       onClick={onSelect}
       initial={reduceMotion ? false : { opacity: 0, y: 26, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.36, delay: reduceMotion ? 0 : cardEntranceDelay(index, total, !ally), ease: EASE }}
-      className={`group relative flex shrink-0 justify-center overflow-hidden bg-[#181e1e] text-center [border-style:solid] [border-width:2px] transition-transform duration-150 ${
+      className={`group relative flex shrink-0 justify-center bg-[#181e1e] text-center [border-style:solid] [border-width:2px] ${
         ally ? "h-[288px] w-[206px]" : "h-[228px] w-[162px]"
-      } ${selected || disabled ? "cursor-default" : "cursor-pointer enabled:hover:-translate-y-0.5"}`}
+      } ${selected || disabled ? "cursor-default" : "cursor-pointer"} ${selected ? "z-[2]" : "z-[1]"}`}
       style={{ borderImage: borderGradient }}
     >
       {/* Centered skin splash */}
-      <GameImage
-        src={candidateSplashUrl(candidate)}
-        alt=""
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-enabled:group-hover:scale-[1.03]"
-      />
+      <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <GameImage
+          src={candidateSplashUrl(candidate)}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-enabled:group-hover:scale-[1.03]"
+        />
+      </span>
 
       {/* Resting / selected veil */}
       <span
@@ -148,27 +154,35 @@ function HonorCard({
         </span>
       )}
 
-      {/* Selected celebration */}
+      {/* Selected celebration. The video ends on the heart and stays there, so the still heart is
+          only for Reduce motion (as the client's low-spec mode) or a video that won't play. It plays
+          at its own size (400px) around the card's centre and is free to spill over the edges. */}
       {selected && (
         <span aria-hidden className="pointer-events-none absolute inset-0 z-20">
-          <span className="honor-card-glow" />
-          {!reduceMotion && (
-            <video
-              src={HONOR_ASSETS.celebrationVideo}
-              autoPlay
-              muted
-              playsInline
-              className="absolute inset-0 h-full w-full object-cover"
+          {stillHeart ? (
+            <img
+              src={HONOR_ASSETS.heartMini}
+              alt=""
+              className={`absolute left-1/2 -translate-x-1/2 ${
+                ally ? "top-[170px] h-[64px] w-[64px]" : "top-[136px] h-[48px] w-[48px]"
+              }`}
+              draggable={false}
             />
+          ) : (
+            <>
+              <span className="honor-card-glow" />
+              <video
+                src={HONOR_ASSETS.celebrationVideo}
+                autoPlay
+                muted
+                playsInline
+                onError={() => setVideoFailed(true)}
+                className={`absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 ${
+                  ally ? "h-[400px] w-[400px]" : "h-[340px] w-[340px]"
+                }`}
+              />
+            </>
           )}
-          <img
-            src={HONOR_ASSETS.heartMini}
-            alt=""
-            className={`absolute left-1/2 -translate-x-1/2 ${
-              ally ? "top-[170px] h-[64px] w-[64px]" : "top-[136px] h-[48px] w-[48px]"
-            }`}
-            draggable={false}
-          />
         </span>
       )}
 
@@ -263,6 +277,10 @@ export default function HonorScreen({
     void submitBallot();
   }, [submitBallot]);
 
+  useEffect(() => {
+    if (sample) playSound("honorIntro");
+  }, [sample]);
+
   // Countdown tick (1 s steps, submits on 0).
   useEffect(() => {
     if (submitting) return;
@@ -278,6 +296,7 @@ export default function HonorScreen({
 
   async function honorPlayer(c: HonorCandidate) {
     if (submitting || remaining <= 0 || honoredSet.has(c.puuid)) return;
+    playSound(reduceMotion ? "honorVoteShort" : "honorVote");
     const nextCount = honoredSet.size + 1;
     const nextRemaining = votesRemaining(ballot.totalVotes, nextCount);
     setLocalHonored((prev) => (prev.includes(c.puuid) ? prev : [...prev, c.puuid]));
@@ -333,6 +352,9 @@ export default function HonorScreen({
         )}
       </div>
 
+      {/* Loaded ahead, so the first vote's celebration starts at once. */}
+      {!reduceMotion && <video src={HONOR_ASSETS.celebrationVideo} preload="auto" muted className="hidden" />}
+
       {/* Header */}
       <div className="relative z-20 mt-[24px] flex items-center justify-center">
         <h1 className="font-display text-[24px] font-bold uppercase leading-[36px] tracking-[0.05em] text-[#f0e6d2]">
@@ -346,18 +368,19 @@ export default function HonorScreen({
         className="relative z-10 mt-[4px] flex h-[24px] items-center justify-center"
         title={t("Honor players who made a positive impact, displayed great resilience, or were just fun to play with.")}
       >
+        {/* Both at their own size: the heart's picture is mostly its glow, wider than the slot. */}
         {slots.map((available, idx) => (
           <span key={idx} className="relative mx-[2px] flex h-[24px] w-[24px] items-center justify-center">
             <img
               src={HONOR_ASSETS.diamond}
               alt=""
-              className={`absolute h-[20px] w-[20px] transition-opacity duration-150 ${available ? "opacity-0" : "opacity-100"}`}
+              className={`absolute h-[20px] w-[21px] max-w-none transition-opacity duration-150 ${available ? "opacity-0" : "opacity-100"}`}
               draggable={false}
             />
             <img
               src={HONOR_ASSETS.heart}
               alt=""
-              className={`absolute h-[22px] w-[22px] transition-opacity duration-300 ${available ? "opacity-100" : "opacity-0"}`}
+              className={`absolute h-[46px] w-[49px] max-w-none transition-opacity duration-300 ${available ? "opacity-100" : "opacity-0"}`}
               draggable={false}
             />
           </span>
@@ -365,7 +388,7 @@ export default function HonorScreen({
       </div>
 
       {/* Allies (team-1) */}
-      <div className="relative z-10 flex w-[878px] justify-center gap-[18px] pt-[12px]">
+      <div className="relative flex w-[878px] justify-center gap-[18px] pt-[12px]">
         {ballot.allies.map((c, i) => (
           <HonorCard
             key={c.puuid}
@@ -385,7 +408,7 @@ export default function HonorScreen({
 
       {/* Opponents (team-2) */}
       {ballot.opponents.length > 0 && (
-        <div className="relative z-10 flex w-[878px] justify-center gap-[17px] pt-[12px]">
+        <div className="relative flex w-[878px] justify-center gap-[17px] pt-[12px]">
           {ballot.opponents.map((c, i) => (
             <HonorCard
               key={c.puuid}

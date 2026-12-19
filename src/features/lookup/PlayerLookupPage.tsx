@@ -952,7 +952,7 @@ function ProfileSnapshot({ recent, season }: { recent: MatchGame[]; season: Matc
       {role && POSITION_LABEL[role] && (
         <SnapshotGroup label={t("Main role")}>
           <span className="flex items-center gap-1.5 text-[12px] text-grey-1">
-            <PositionIcon position={role} size={18} />
+            <PositionIcon light position={role} size={18} />
             <span>
               {t(POSITION_LABEL[role]!)} <span className="tabular-nums text-grey-faint">%{roleShare}</span>
             </span>

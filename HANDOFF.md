@@ -9,12 +9,11 @@ is the current state and what comes next; everything below it is the record of e
 The maintainer moved to another Claude account. That account starts with no memory of earlier
 sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read both first.
 
-- **Git:** all work is committed on `main`. The 0.2.0 work is in commit `79c3fe4` ("Voice chat,
-  celebrations, …"), then this note. **Not pushed**: `main` is ahead of `origin/main`. Push only
-  when the maintainer asks; on another computer it must be pushed first to get the work there.
-- **Last checks** (2026-12-17, on `79c3fe4`): `pnpm typecheck` clean, `pnpm test` 337/337 in 58
-  files, `pnpm i18n:check` 3080 keys with none missing or unused, `pnpm build` and
-  `cargo check --no-default-features` clean.
+- **Git:** all work is committed on `main` and pushed to `origin`, the "Client match pass" below
+  included (the commit after `3b98ada`). Commit and push only when the maintainer asks.
+- **Last checks** (2026-12-19, with that work): `pnpm typecheck` clean, `pnpm test` 345/345 in
+  61 files, `pnpm i18n:check` 3099 keys with none missing or unused, `pnpm build` clean. Rust was
+  not changed.
 - **0.2.0 so far** (not released; notes at the top of `src/lib/changelog.ts`): the items under
   "0.2.0, in progress" below, plus party voice chat (`features/voice/`), account notices for
   leavers, penalties and report feedback (`features/notices/`, `lib/accountNotices.ts`), muting
@@ -27,6 +26,10 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
   voice chat, account notices, muting, the LP change, interface sounds, the Play and Party
   sounds, Match Found's Accept and Decline, the position pins on the client's clock, service
   status, and the celebrations with their sounds (the client plays its own underneath).
+- **To watch in a real game or lobby** (seen only with made-up data so far): the enemy's bans
+  landing in step with the client's sound; the honor vote's sound and effect; a friend who isn't
+  back from the game standing dim in the lobby and coming alive on return; the "Players are not
+  ready" note; the same dimming in the Arena lobby.
 - **Next from the client comparison:** the end-of-game Progression tab ("İlerleme"), put off by
   the maintainer until they send a screenshot of the client's tab after a real game; the LP
   change then moves there. Also offered, not chosen: a Report player button beside mute in
@@ -34,6 +37,31 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
 - The **Debug window** (the bug button at the top left of the dev app) has samples for most of
   the new screens (celebrations, service status, voice, notices, Match Found …). They send nothing
   to the client.
+
+### Client match pass (2026-12-19)
+From the maintainer's tests and screenshots. They said the items up to honor looked fine; the last
+two (honor sound, lobby members) they have not reported on yet.
+- **Chat:** `components/ChatInput.tsx` (Shift+Enter for a new line, every chat) and
+  `client-tools/LobbyChat.tsx` with `lib/lobbyChat.ts`: names, who came or left, scrolling back.
+- **Lobby** (`client-tools/PlayScreen.tsx`): position picker shows every position and swaps the two
+  (`lib/lanePicks.ts`); the client's art for plain and open banners, its sizes for crests, icons and
+  tokens; banners are not reloaded on coming back to the page; the challenge crystal under the crest
+  (`CrestCrystal`: your own and the others' sit at different heights in the client).
+- **Member not back from the last game** (`showGhostedBanner`), from a screenshot of the real client:
+  no banner, crest and crystal at half opacity, name and title normal, three dots, no tokens or
+  positions; a light brings the banner back on return. The client's code also has a blue waiting
+  video (`waiting-in-postgame`), but the real lobby doesn't show it: don't add it back.
+- **"Players are not ready"** above Find Match while someone's `ready` is false and the party can't
+  start; the tooltip names them.
+- **Champion select:** only you have a timer while everyone bans (`clockRow` in `model.ts`); your
+  team's bans stand in the middle, then the enemy's land one by one with their sound
+  (`BanShowcase.tsx`, `banShowcase.css`); Ban and Lock In glow.
+- **Honor** (`HonorScreen.tsx`): bigger vote icons, a clean celebration, the vote's sound.
+- **Others:** profile overview no longer scrolls to the match history; the Play button stops glowing
+  off the party page; sharper background smoke; Your Shop art sized as in the client; the
+  friend-request badge is no longer cut.
+- **Sounds:** inside the client, the client underneath plays its own event sounds, so Hexcore plays
+  only those of what is pressed in it; event sounds of ours play in the Debug samples only.
 
 ### Earlier session memory, carried over (rules and know-how not written elsewhere)
 - Reply in Turkish with informal "sen", short. The maintainer said not to ask before moving on to

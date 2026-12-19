@@ -116,15 +116,18 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "preview";
 /* Images                                                            */
 /* ---------------------------------------------------------------- */
 
+/** Pictures already shown once: they come back without fading in again. */
+export const shownImages = new Set<string>();
+
 /** Lazy image that fades in and degrades to `fallback` (or a dark tile) on error. */
 export function GameImage({ src, alt, className = "", fallback }: { src: string | null; alt: string; className?: string; fallback?: string }) {
-  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  const [state, setState] = useState<"loading" | "ok" | "error">(src && shownImages.has(src) ? "ok" : "loading");
   // A failed image is tried once more a few seconds later: CommunityDragon
   // sometimes answers 520/522 for a moment, and without a retry the image
   // stayed blank until the page was reopened.
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    setState("loading");
+    setState(src && shownImages.has(src) ? "ok" : "loading");
     setAttempt(0);
   }, [src]);
   useEffect(() => {
@@ -138,6 +141,7 @@ export function GameImage({ src, alt, className = "", fallback }: { src: string 
   // After the retry also failed, a fallback picture (e.g. a generic loot icon) instead of an empty tile.
   if (fallback && (!src || (state === "error" && attempt > 0))) return <img src={fallback} alt={alt} draggable={false} className={`${className} object-contain p-2 opacity-80`} />;
   if (!src || state === "error") return <div className={`bg-hex-bg2 ${className}`} aria-label={alt} />;
+  const seen = shownImages.has(src);
   return (
     <img
       // An image already in the cache can finish loading before React listens
@@ -147,10 +151,13 @@ export function GameImage({ src, alt, className = "", fallback }: { src: string 
       }}
       src={attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : src}
       alt={alt}
-      loading="lazy"
-      decoding="async"
+      loading={seen ? "eager" : "lazy"}
+      decoding={seen ? "sync" : "async"}
       draggable={false}
-      onLoad={() => setState("ok")}
+      onLoad={() => {
+        if (!attempt) shownImages.add(src);
+        setState("ok");
+      }}
       onError={() => setState("error")}
       className={`${className} transition-opacity duration-300 ${state === "ok" ? "opacity-100" : "opacity-0"}`}
     />

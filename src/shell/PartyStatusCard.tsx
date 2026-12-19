@@ -134,12 +134,13 @@ export function PartyStatusCard() {
               </div>
             ) : (
               <div className="min-w-0">
-                <div className="flex h-[24px] items-start pl-[12px]">
+                {/* The figure fills under half of its 128px picture: 40px boxes, overlapped, show it 16px wide. */}
+                <div className="flex h-[24px] items-center">
                   {Array.from({ length: places }, (_, i) => (
                     <span
                       key={i}
                       aria-hidden
-                      className="-ml-[12px] h-[24px] w-[24px] bg-contain bg-top bg-no-repeat"
+                      className="-mx-[10px] h-[40px] w-[40px] shrink-0 bg-contain bg-center bg-no-repeat"
                       style={{ backgroundImage: `url(${PARTIES}/${i < lobby.members.length ? "player_joined" : "player_empty"}.png)` }}
                     />
                   ))}

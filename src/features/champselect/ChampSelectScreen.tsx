@@ -27,6 +27,7 @@ import { WindowControls } from "@/shell/ShellParts";
 import { DodgeDialog } from "../client-tools/DodgeDialog";
 import { usePickAdvice } from "../client-tools/usePickAdvice";
 import { CS_ART } from "./art";
+import { BanShowcase } from "./BanShowcase";
 import { BottomBar, useSpellIcons } from "./BottomBar";
 import { ChampionGrid, type Suggestion } from "./ChampionGrid";
 import { Finalization } from "./Finalization";
@@ -44,7 +45,8 @@ import { ToolsDrawer } from "./ToolsDrawer";
 
 /** The live draft from the client. */
 export function LiveChampSelectScreen() {
-  const { data: session } = useLcuQuery<ChampSelectSession>("/lol-champ-select/v1/session", { refetchOn: ["/lol-champ-select/v1/session"], retry: false });
+  // Asked again right away: the client's own sounds (the enemy's bans) run from the same moment.
+  const { data: session } = useLcuQuery<ChampSelectSession>("/lol-champ-select/v1/session", { refetchOn: ["/lol-champ-select/v1/session"], retry: false, debounce: 40 });
   const { data: flow } = useLcuQuery<GameflowSession>("/lol-gameflow/v1/session", { refetchOn: ["/lol-gameflow/v1/session"], retry: false });
   if (!session) {
     return (
@@ -123,7 +125,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const swapOpen = !!swaps.ongoing && OPEN_STATES.has(swaps.ongoing.swap.state);
 
   const msg = phaseMessage(view, session, nameOf);
-  const tone: "blue" | "red" = view.turn === "ban" ? "red" : "blue";
+  // Between your ban and the first pick: the bans themselves, in the grid's place.
+  const showcase = !view.turn && view.phase === "BAN_PICK" && (view.bansOpen || view.bansRevealed);
+  const tone: "blue" | "red" = view.turn === "ban" || showcase ? "red" : "blue";
   const final = view.locked || view.phase === "FINALIZATION" || view.phase === "GAME_STARTING" || (session.benchEnabled && myChamp > 0);
   // ARAM: Mayhem deals cards instead of the grid while your pick is open.
   const cards = !final && offeredAll && offeredAll.length >= 2 && view.myPick ? offeredAll : null;
@@ -170,8 +174,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         left={left}
         done={done}
         tone={tone}
-        allyBans={view.allyBans}
-        enemyBans={view.enemyBans}
+        allyBans={view.allyBanSlots}
+        enemyBans={view.enemyBanSlots}
+        simultaneousBans={view.simultaneousBans}
         banSlots={view.hasBans ? Math.ceil((session.bans?.numBans ?? 0) / 2) : 0}
         firstPickMine={view.firstPickMine}
         benchTop={!!session.benchEnabled}
@@ -217,13 +222,17 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
           <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
           </motion.div>
+        ) : showcase ? (
+          <motion.div key="bans" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }} className="pointer-events-none absolute inset-0">
+            <BanShowcase view={view} champs={champs} sample={sample} />
+          </motion.div>
         ) : cards ? (
           <motion.div key="cards" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <CardSelect ids={cards} view={view} champs={champs} calls={calls} />
           </motion.div>
         ) : (
           <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
-            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} />
+            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} left={left} />
           </motion.div>
         )}
       </AnimatePresence>

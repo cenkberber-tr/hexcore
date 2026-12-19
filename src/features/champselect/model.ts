@@ -36,6 +36,16 @@ export const liveCalls: ChampSelectCalls = {
   reroll: () => lcu.post("/lol-champ-select/v1/session/my-selection/reroll"),
 };
 
+/** The enemy's bans are shown one after another, this far apart (the client's own step). */
+export const BAN_STEP_MS = 650;
+
+/** One ban of a team: 0 until a champion is on it. */
+export interface BanSlot {
+  id: number;
+  championId: number;
+  completed: boolean;
+}
+
 export type Turn = "ban" | "pick" | "intent" | null;
 
 /** Everything the screen derives from a session, in one place. */
@@ -68,10 +78,37 @@ export function useDraftView(session: ChampSelectSession) {
     const firstPickMine = firstPick ? myCells.has(firstPick.actorCellId) : null;
     const hasBans = actions.some((a) => a.type === "ban") || (session.bans?.numBans ?? 0) > 0;
     const locked = !!me && me.championId > 0 && !myPick;
-    return { actions, phase, planning, me, acting, myBan, myPick, turn, allyBans, enemyBans, taken, allyIntents, firstPickMine, hasBans, locked };
+    // The set of actions open now, and whether it is everyone's at once (ranked bans).
+    const current = session.actions?.find((set) => set.some((a) => a.isInProgress && !a.completed && (a.type === "ban" || a.type === "pick"))) ?? [];
+    const allAct = current.length > 0 && current.length === session.myTeam.length + session.theirTeam.length;
+    // Bans made at once, and the client's own pause after them while the enemy's are shown.
+    const bansOpen = !planning && current.filter((a) => a.type === "ban").length > 1;
+    const bansRevealed = actions.some((a) => a.type === "ten_bans_reveal" && a.isInProgress && !a.completed);
+    const slotsOf = (mine: boolean, known: number[]): BanSlot[] => {
+      const bans = actions.filter((a) => a.type === "ban" && myCells.has(a.actorCellId) === mine);
+      if (bans.length) return bans.map((a) => ({ id: a.id, championId: Math.max(0, a.championId), completed: a.completed }));
+      return known.map((championId, i) => ({ id: -1 - i, championId, completed: true }));
+    };
+    const allyBanSlots = slotsOf(true, allyBans);
+    const enemyBanSlots = slotsOf(false, enemyBans);
+    const simultaneousBans = !!session.actions?.some((set) => set.filter((a) => a.type === "ban").length > 1);
+    return { allAct, bansOpen, bansRevealed, allyBanSlots, enemyBanSlots, simultaneousBans, actions, phase, planning, me, acting, myBan, myPick, turn, allyBans, enemyBans, taken, allyIntents, firstPickMine, hasBans, locked };
   }, [session]);
 }
 export type DraftView = ReturnType<typeof useDraftView>;
+
+/**
+ * The row the team's one clock stands at (a half between two players), or null for none. As in the
+ * client: where everyone acts at once only you have a clock, until you are done; otherwise it
+ * stands in the middle of the team's players acting now. While planning, it is at your row.
+ */
+export function clockRow(cells: number[], local: number, v: Pick<DraftView, "turn" | "acting" | "allAct">): number | null {
+  const mine = cells.indexOf(local);
+  if (v.turn === "intent") return mine >= 0 ? mine : null;
+  if (v.allAct) return mine >= 0 && v.turn ? mine : null;
+  const rows = cells.flatMap((c, i) => (v.acting.has(c) ? [i] : []));
+  return rows.length ? rows.reduce((a, b) => a + b, 0) / rows.length : null;
+}
 
 /** The client's phase line over the timer. */
 export function phaseMessage(v: DraftView, session: ChampSelectSession, nameOf: (p: ChampSelectPlayer) => string): { text: string; vars?: Record<string, string>; mine: boolean } {
@@ -168,11 +205,12 @@ const SAMPLE_ALLIES = [
 ];
 const SAMPLE_ENEMIES = [24, 11, 61, 222, 412];
 const SAMPLE_ALLY_PICKS = [266, 64, 0, 51, 117];
-const SAMPLE_ENEMY_BANS = [157, 238, 777];
-const SAMPLE_ALLY_BANS = [84, 555];
-const STAGE_MS: Record<string, number> = { PLANNING: 30_000, BAN: 30_000, PICK: 30_000, FINALIZATION: 60_000 };
+const SAMPLE_ENEMY_BANS = [157, 238, 777, 350, 141];
+/** By cell; yours is the one you ban. */
+const SAMPLE_ALLY_BANS = [84, 555, 0, 119, 53];
+const STAGE_MS: Record<string, number> = { PLANNING: 30_000, BAN: 30_000, REVEAL: 6400, PICK: 30_000, FINALIZATION: 60_000 };
 
-type Stage = "PLANNING" | "BAN" | "PICK" | "FINALIZATION";
+type Stage = "PLANNING" | "BAN" | "REVEAL" | "PICK" | "FINALIZATION";
 
 function sampleSession(stage: Stage, mine: { intent: number; ban: number; banDone: boolean; pick: number; pickDone: boolean; spells: [number, number]; skin: number }, since: number): ChampSelectSession {
   const local = 2;
@@ -191,12 +229,14 @@ function sampleSession(stage: Stage, mine: { intent: number; ban: number; banDon
   }));
   const theirTeam: ChampSelectPlayer[] = SAMPLE_ENEMIES.map((c, i) => ({ cellId: 5 + i, championId: afterBans && i < 4 ? c : 0, assignedPosition: "", team: 2 }));
   const ban = (cell: number, champ: number, done: boolean, prog: boolean, id: number): ChampSelectAction => ({ id, actorCellId: cell, championId: champ, type: "ban", completed: done, isInProgress: prog });
-  const bansDone = afterBans;
+  const bansDone = afterBans || stage === "REVEAL";
   const banRound: ChampSelectAction[] = [
-    ...SAMPLE_ALLY_BANS.map((c, i) => ban(i === 0 ? 0 : 1, bansDone ? c : 0, bansDone, stage === "BAN", 10 + i)),
-    ban(local, mine.ban, mine.banDone, stage === "BAN" && !mine.banDone, 12),
-    ...SAMPLE_ENEMY_BANS.map((c, i) => ban(5 + i, bansDone ? c : 0, bansDone, stage === "BAN", 13 + i)),
+    ...SAMPLE_ALLY_BANS.map((c, i) =>
+      i === local ? ban(i, mine.ban, mine.banDone, stage === "BAN" && !mine.banDone, 10 + i) : ban(i, stage === "PLANNING" ? 0 : c, bansDone, stage === "BAN", 10 + i),
+    ),
+    ...SAMPLE_ENEMY_BANS.map((c, i) => ban(5 + i, bansDone ? c : 0, bansDone, stage === "BAN", 15 + i)),
   ];
+  const reveal: ChampSelectAction[] = [{ id: 40, actorCellId: -1, championId: 0, type: "ten_bans_reveal", completed: afterBans, isInProgress: stage === "REVEAL" }];
   const pickRound: ChampSelectAction[] = [0, 1, local, 3, 4].map((cell, i) => ({
     id: 20 + i,
     actorCellId: cell,
@@ -209,9 +249,9 @@ function sampleSession(stage: Stage, mine: { intent: number; ban: number; banDon
     localPlayerCellId: local,
     myTeam,
     theirTeam,
-    actions: [banRound, pickRound],
-    bans: { myTeamBans: bansDone ? [...SAMPLE_ALLY_BANS, mine.ban].filter((x) => x > 0) : [], theirTeamBans: bansDone ? SAMPLE_ENEMY_BANS : [], numBans: 6 },
-    timer: { phase: stage === "BAN" || stage === "PICK" ? "BAN_PICK" : stage, adjustedTimeLeftInPhase: STAGE_MS[stage]!, internalNowInEpochMs: since, totalTimeInPhase: STAGE_MS[stage] },
+    actions: [banRound, reveal, pickRound],
+    bans: { myTeamBans: bansDone ? SAMPLE_ALLY_BANS.map((c, i) => (i === local ? mine.ban : c)).filter((x) => x > 0) : [], theirTeamBans: bansDone ? SAMPLE_ENEMY_BANS : [], numBans: 10 },
+    timer: { phase: stage === "BAN" || stage === "REVEAL" || stage === "PICK" ? "BAN_PICK" : stage, adjustedTimeLeftInPhase: STAGE_MS[stage]!, internalNowInEpochMs: since, totalTimeInPhase: STAGE_MS[stage] },
     isCustomGame: false,
     showQuitButton: false,
     benchEnabled: false,
@@ -228,11 +268,17 @@ export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSel
     setStage(s);
     setSince(Date.now());
   };
-  // Planning ends by itself, as in the client; the other phases wait for you.
+  // Planning and the bans' reveal end by themselves, as in the client; the other phases wait for you.
   useEffect(() => {
-    const id = window.setTimeout(() => (stage === "PLANNING" ? go("BAN") : setSince(Date.now())), Math.max(0, STAGE_MS[stage]! - (Date.now() - since)));
+    const id = window.setTimeout(() => (stage === "PLANNING" ? go("BAN") : stage === "REVEAL" ? go("PICK") : setSince(Date.now())), Math.max(0, STAGE_MS[stage]! - (Date.now() - since)));
     return () => window.clearTimeout(id);
   }, [stage, since]);
+  // After your ban the others take a moment.
+  useEffect(() => {
+    if (stage !== "BAN" || !mine.banDone) return;
+    const id = window.setTimeout(() => go("REVEAL"), 2500);
+    return () => window.clearTimeout(id);
+  }, [stage, mine.banDone]);
   const session = useMemo(() => sampleSession(stage, mine, since), [stage, mine, since]);
   const calls: ChampSelectCalls = {
     async hover(a, id) {
@@ -243,7 +289,6 @@ export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSel
     async lock(a, id) {
       if (a.type === "ban") {
         setMine((m) => ({ ...m, ban: id, banDone: true }));
-        go("PICK");
       } else {
         setMine((m) => ({ ...m, pick: id, pickDone: true, skin: id * 1000 }));
         go("FINALIZATION");

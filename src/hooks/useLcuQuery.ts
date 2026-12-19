@@ -23,6 +23,28 @@ function sharedGet<T>(path: string, notBefore: number): Promise<T> {
   return entry.promise;
 }
 
+// Last answers of `keep` queries, by path, so a screen you come back to shows at once. They
+// belong to one connection, and the client's own events keep them current while nobody asks.
+const kept = new Map<string, { epoch: number; body: unknown }>();
+let watching = false;
+
+function keepAnswer(path: string, body: unknown) {
+  kept.set(path, { epoch: useConnection.getState().epoch, body });
+  if (watching) return;
+  watching = true;
+  useConnection.getState().addListener((e) => {
+    if (!kept.has(e.uri)) return;
+    if (e.eventType === "Delete" || e.data == null) kept.delete(e.uri);
+    else kept.set(e.uri, { epoch: useConnection.getState().epoch, body: e.data });
+  });
+}
+
+export function keptAnswer<T>(path: string | null): T | undefined {
+  const { status, epoch } = useConnection.getState();
+  const k = path === null ? undefined : kept.get(path);
+  return k && status.state === "connected" && k.epoch === epoch ? (k.body as T) : undefined;
+}
+
 export interface LcuQuery<T> {
   data: T | undefined;
   error: string | null;
@@ -38,6 +60,8 @@ interface Options {
   retry?: boolean;
   /** How long a burst of events is gathered before one refetch (ms, 250 by default). */
   debounce?: number;
+  /** Start from the last answer for this path on the next mount (it is still asked again). */
+  keep?: boolean;
 }
 
 /**
@@ -45,11 +69,11 @@ interface Options {
  * WebSocket events (debounced), so pages stay live without polling.
  */
 export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuery<T> {
-  const { refetchOn, enabled = true, retry = true, debounce = 250 } = opts;
+  const { refetchOn, enabled = true, retry = true, debounce = 250, keep = false } = opts;
   const connected = useConnection((s) => s.status.state === "connected");
   const epoch = useConnection((s) => s.epoch);
   const addListener = useConnection((s) => s.addListener);
-  const [data, setData] = useState<T>();
+  const [data, setData] = useState<T | undefined>(() => (keep && enabled ? keptAnswer<T>(path) : undefined));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const reqId = useRef(0);
@@ -76,6 +100,7 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
         const body = await sharedGet<T>(path, attempt === 0 ? changedAt.current : performance.now());
         if (id === reqId.current) {
           setData(body);
+          if (keep) keepAnswer(path, body);
           setError(null);
         }
         break;
@@ -101,13 +126,14 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
           break;
         }
         // Drop stale data so a vanished resource (left lobby, ended game) isn't shown.
+        if (keep) kept.delete(path);
         setData(undefined);
         setError(errorMessage(e));
         break;
       }
     }
     if (id === reqId.current) setLoading(false);
-  }, [active, path, retry]);
+  }, [active, path, retry, keep]);
   const loadRef = useRef(load);
   loadRef.current = load;
   const refetch = useCallback(() => load(true), [load]);

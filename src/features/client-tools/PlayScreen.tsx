@@ -11,14 +11,15 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { english } from "@/components/EnglishWords";
-import { ArrowDownUp, Bookmark, Check, Crown, Dumbbell, GraduationCap, Lock, Play, Plus, Search, Shuffle, Terminal, UserMinus, UserPlus, Users, X } from "lucide-react";
-import { SummonerIcon } from "@/components/league";
-import { ConfirmDialog, GameImage, Spinner, Toggle, useEscape } from "@/components/ui";
+import { ArrowDownUp, Bookmark, Check, Crown, Dumbbell, GraduationCap, Lock, Play, Plus, Search, Terminal, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { CREST_ICON_SHARE, RankedCrest, SummonerIcon } from "@/components/league";
+import { ConfirmDialog, GameImage, shownImages, Spinner, Toggle, useEscape } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { centredOrder } from "@/lib/partyOrder";
-import { LEVEL_FRAME, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankEmblemUrl } from "@/lib/assets";
+import { challengeArtUrl, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankEmblemUrl } from "@/lib/assets";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { useChallengeTexts, useGameData, useQueueNames } from "@/lib/gameData";
+import { pickLane } from "@/lib/lanePicks";
 import { lcu } from "@/lib/lcu";
 import { playSound } from "@/lib/sounds";
 import type { GameQueue, Lobby, LobbyMember, RankedStats, SearchState } from "@/lib/types";
@@ -28,7 +29,7 @@ import { useLobbySetup } from "@/stores/lobbySetup";
 import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
 import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, useCustomGame } from "./CustomGame";
 import { QuickPicks, QuickPlayPicker } from "./QuickPlaySlots";
-import { RoomChat } from "../champselect/BottomBar";
+import { LobbyChat } from "./LobbyChat";
 import { VideoLayers } from "@/components/VideoLayers";
 import { ArrowFooter } from "@/components/ArrowFooter";
 import { localeTag, t, tk, useLang } from "@/i18n";
@@ -123,7 +124,7 @@ const isTft = (q: QueueInfo) => q.gameMode === "TFT" || q.gameSelectModeGroup ==
 
 const asset = (raw?: string) => lcuAssetUrl(raw && !raw.startsWith("/") ? `/${raw}` : raw);
 
-const POSITION_ICON = (p: string) =>
+const LIGHT_POSITION_ICON = (p: string) =>
   `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/svg/position-${p.toLowerCase()}-light.svg`;
 const POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "FILL"] as const;
 export const POSITION_LABEL: Record<string, string> = {
@@ -135,10 +136,11 @@ export const POSITION_LABEL: Record<string, string> = {
   FILL: tk("Fill"),
 };
 
-export function PositionIcon({ position, size = 22 }: { position: string; size?: number }) {
-  if (position === "FILL") return <Shuffle size={size * 0.8} className="text-gold-2" />;
+/** The lobby's gold position icons; `light` is the white set used outside it (there is no white Fill). */
+export function PositionIcon({ position, size = 22, light = false }: { position: string; size?: number; light?: boolean }) {
   if (!POSITION_LABEL[position]) return <span className="block h-2 w-2 rotate-45 border border-grey-2" />;
-  return <img src={POSITION_ICON(position)} alt="" width={size} height={size} />;
+  const src = light && position !== "FILL" ? LIGHT_POSITION_ICON(position) : `${PARTIES}/icon-position-${position.toLowerCase()}.png`;
+  return <img src={src} alt="" width={size} height={size} />;
 }
 
 
@@ -1090,13 +1092,14 @@ function AdvancedQueuePanel({
 function PositionPicker({
   value,
   onPick,
-  exclude,
+  other,
   small = false,
   disabled = false,
 }: {
   value: string;
   onPick: (p: string) => void;
-  exclude?: string;
+  /** The lane in the other slot: outlined, and picking it swaps the two. */
+  other?: string;
   /** The party lobby's footer size (the client's 30px round buttons by Find Match). */
   small?: boolean;
   disabled?: boolean;
@@ -1131,7 +1134,7 @@ function PositionPicker({
     left = Math.max(EDGE, Math.min(left, vw - EDGE - popWidth));
     const flipDown = rect.top - GAP - popHeight < EDGE && vh - rect.bottom - GAP >= popHeight;
     setPos(flipDown ? { left, top: rect.bottom + GAP } : { left, bottom: vh - rect.top + GAP });
-  }, [open, exclude]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -1174,11 +1177,11 @@ function PositionPicker({
           >
             <Pop show={open}>
               <div className="flex gap-1 border border-gold-5 bg-hex-black/95 p-1.5 shadow-xl shadow-black/80">
-                {POSITIONS.filter((p) => p !== exclude || p === "FILL").map((p) => (
+                {POSITIONS.map((p) => (
                   <button
                     key={p}
                     type="button"
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border ${p === value ? "border-gold-2 bg-gold-6/40" : "border-transparent hover:border-gold-4"}`}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border ${p === value ? "border-gold-2 bg-gold-6/40" : p === other ? "border-gold-6 hover:border-gold-4" : "border-transparent hover:border-gold-4"}`}
                     onClick={() => {
                       onPick(p);
                       setOpen(false);
@@ -1462,12 +1465,12 @@ function MemberCard({
           {local ? (
             <>
               <div className="flex flex-col items-center gap-1">
-                <PositionPicker value={first || "UNSELECTED"} exclude={second} onPick={(p) => void setPositions(p, p === second ? first || "UNSELECTED" : second || "UNSELECTED")} />
+                <PositionPicker value={first || "UNSELECTED"} other={second} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
                 {!compact && <span className="text-[10px] text-grey-muted">{posLabel(first || "UNSELECTED")}</span>}
               </div>
               {first !== "FILL" && (
                 <div className="flex flex-col items-center gap-1">
-                  <PositionPicker value={second || "UNSELECTED"} exclude={first} onPick={(p) => void setPositions(first || "UNSELECTED", p)} />
+                  <PositionPicker value={second || "UNSELECTED"} other={first} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />
                   {!compact && <span className="text-[10px] text-grey-muted">{posLabel(second || "UNSELECTED")}</span>}
                 </div>
               )}
@@ -1534,6 +1537,9 @@ export function InfoMark({ text }: { text: string }) {
   );
 }
 
+/** The party whose lobby was on screen last. */
+let lastParty = "";
+
 /**
  * The client's party lobby (rcp-fe-lol-parties), measured at 1280x720 on the page area: the
  * hextech smoke behind (no map picture for now); top left Back (choose another mode, leader only), the map icon and
@@ -1576,6 +1582,12 @@ export function PartyLobby({
   const [updatingParty, setUpdatingParty] = useState(false);
   const reduceMotion = useReduceMotion();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  // Back to the party you were looking at: its banners are simply there, only new ones rise in.
+  const returning = useRef(lastParty === lobby.partyId);
+  useEffect(() => {
+    lastParty = lobby.partyId;
+    returning.current = false;
+  }, [lobby.partyId]);
   // Full page like the game select: no sub-tabs, header or padding.
   useFullPlayScreen();
 
@@ -1588,7 +1600,13 @@ export function PartyLobby({
   // The local player sits in the middle when <= 5, or first when > 5 (e.g. Arena 16/18 players).
   const others = lobby.members.filter((m) => m.summonerId !== lobby.localMember.summonerId);
   const ordered = compact ? [lobby.localMember, ...others, ...Array.from({ length: Math.max(0, size - lobby.members.length) }, () => null)] : centredOrder(lobby.localMember, others, size);
+  // Open places fill from the middle out, as the client orders its banners: which of them this one is.
+  const emptyPlace = (i: number) => ordered.slice(0, size).filter((m, j) => !m && (Math.abs(j - middle) < Math.abs(i - middle) || (Math.abs(j - middle) === Math.abs(i - middle) && j < i))).length;
+  const middle = Math.floor((size - 1) / 2);
+  const pendingInvites = lobby.invitations.filter((x) => x.state === "Pending").length;
   const searching = search?.searchState === "Searching";
+  // Who the search waits for, as the client names them (back from a game, still loading…).
+  const notReady = searching || lobby.canStartActivity ? [] : lobby.members.filter((m) => !m.isBot && !m.ready);
   const canFind = lobby.canStartActivity && lobby.localMember.allowedStartActivity;
   const isQuickPlay = !!(lobby.gameConfig.showQuickPlaySlotSelection || lobby.gameConfig.queueId === 480 || lobby.gameConfig.queueId === 490);
   const [picker, setPicker] = useState<{ open: boolean; start: 0 | 1 }>({ open: false, start: 0 });
@@ -1768,13 +1786,13 @@ export function PartyLobby({
             ))}
           </div>
         ) : (
-          <div className="absolute inset-x-0 top-0 flex justify-center gap-[20px]">
+          <div className="absolute inset-x-0 top-0 flex justify-center">
             {ordered.slice(0, size).map((m, i) => (
               <motion.div
                 key={m ? `m${m.summonerId}` : `empty-${i}`}
-                className="relative w-[176px]"
+                className="relative w-[196px]"
                 layout={reduceMotion ? false : "position"}
-                initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                initial={reduceMotion || returning.current ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, ease: EASE, layout: { duration: 0.35, ease: EASE } }}
               >
@@ -1791,7 +1809,7 @@ export function PartyLobby({
                     onOpenPicks={(i) => setPicker({ open: true, start: i })}
                   />
                 ) : (
-                  <EmptyBanner searching={searching} canInvite={lobby.localMember.allowedInviteOthers} onInvite={onInvite} />
+                  <EmptyBanner invited={searching || pendingInvites > emptyPlace(i)} canInvite={lobby.localMember.allowedInviteOthers} onInvite={onInvite} />
                 )}
               </motion.div>
             ))}
@@ -1799,22 +1817,30 @@ export function PartyLobby({
         )}
 
         {/* Bottom left: the lobby chat, as in the client. */}
-        <RoomChat
-          senderName={(m) => {
-            const member = lobby.members.find((x) => x.summonerId === m.fromSummonerId);
-            return member ? (nameOf(member) ?? "") : "";
-          }}
-          pick={(c) => (!!lobby.chatRoomId && c.id.startsWith(lobby.chatRoomId)) || c.type === "customGame"}
-          className="absolute bottom-[20px] left-[36px] w-[318px]"
-          placeholder={t("Type here...")}
-        />
+        <LobbyChat lobby={lobby} nameOf={nameOf} />
 
         {/* Bottom middle: X (leave, or stop the search), Find Match, the position picks. */}
-        <div className="absolute inset-x-0 bottom-[18px] flex flex-col items-center">
+        {/* Its empty sides let clicks through to the chat box beneath. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-[18px] flex flex-col items-center">
           {/* The client's "Autofill protected" note; the queue timer is on the social panel's card. */}
-          <div className="mb-[10px] flex h-[22px] items-center">
-            <AnimatePresence initial={false}>
-              {!searching && autofillProtected && (
+          <div className="mb-[12px] flex h-[30px] items-center">
+            <AnimatePresence initial={false} mode="wait">
+              {notReady.length > 0 ? (
+                <motion.span
+                  key="not-ready"
+                  title={t("These players are not ready: {names}", { names: notReady.map((m) => nameOf(m) ?? "…").join(", ") })}
+                  className="pointer-events-auto flex h-[30px] items-center gap-[2px] rounded-full border border-[#a09b8c]/10 bg-[#1e2328] px-[8px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  <svg aria-hidden viewBox="0 0 20 20" className="h-[20px] w-[20px] shrink-0">
+                    <path fill="#c89b3c" fillRule="evenodd" d="M10 2.5 18.5 17h-17L10 2.5ZM9.1 7.5l.3 5h1.2l.3-5H9.1ZM9.1 13.6v1.8h1.8v-1.8H9.1Z" />
+                  </svg>
+                  {t("Players are not ready")}
+                </motion.span>
+              ) : !searching && autofillProtected && (
                 <motion.span key="autofill" className="rounded-full border border-grey-3 bg-hex-black/85 px-[10px] py-[2px] text-[12px] text-gold-1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
                   {t("Autofill protected")}
                 </motion.span>
@@ -1822,7 +1848,7 @@ export function PartyLobby({
             </AnimatePresence>
           </div>
           {/* As the client lays it out: two 150px sides round the 188px button, so it sits under the middle banner. */}
-          <div className="flex items-center">
+          <div className="flex items-center [&_button]:pointer-events-auto">
             <div className="flex w-[150px] justify-end pr-[15px]">
               <button
                 type="button"
@@ -1849,8 +1875,8 @@ export function PartyLobby({
             <div className="flex w-[150px] items-center gap-[8px] pl-[15px]">
               {showPositions && (
                 <>
-                  <PositionPicker small value={first} exclude={second} disabled={searching} onPick={(p) => void setPositions(p, p === second ? first : second)} />
-                  {first !== "FILL" && <PositionPicker small value={second} exclude={first} disabled={searching} onPick={(p) => void setPositions(first, p)} />}
+                  <PositionPicker small value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
+                  {first !== "FILL" && <PositionPicker small value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
                 </>
               )}
             </div>
@@ -1866,30 +1892,25 @@ export function PartyLobby({
   );
 }
 
-/** The banner shape: a tall strip ending in a point, drawn as a 1px gold-grey edge round a dark fill. */
-const BANNER_CLIP = "polygon(0 0, 100% 0, 100% calc(100% - 34px), 50% 100%, 0 calc(100% - 34px))";
+/** The banner of a player who chose none. */
+const PLAIN_BANNER = lcuAssetUrl("/lol-game-data/assets/ASSETS/Regalia/BannerSkins/default.png")!;
 
-function BannerShape({ height, glow = false }: { height: number; glow?: boolean }) {
-  return (
-    <span className="pointer-events-none absolute inset-x-0 top-0" style={{ height }}>
-      <span className="absolute inset-0 bg-[#3c3c41]/80" style={{ clipPath: BANNER_CLIP }} />
-      <span
-        className="absolute inset-[1px] bg-gradient-to-b from-[#0e1820] via-[#111a22] to-[#0a1016]"
-        style={{ clipPath: BANNER_CLIP }}
-      />
-      {glow && <span className="absolute inset-x-[10%] top-0 h-[60%] bg-[radial-gradient(ellipse_at_50%_45%,rgba(10,200,185,0.12),transparent_65%)]" />}
-    </span>
-  );
-}
+/** The round slot behind a challenge token. */
+const TOKEN_RING = challengeArtUrl("challenges-shared/icon_background.png");
+
+/** The ring of a player with neither a rank nor a level frame to show. */
+const PLAIN_RING = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/eog-solid-ring.png";
 
 type CrestLook = { kind: "ranked"; tier: string; division?: string } | { kind: "prestige"; level: number } | null;
 
 interface MemberLook {
   crest: CrestLook;
+  /** Their challenge level's crystal, under the crest. */
+  crystal: string | null;
   title: string;
   tokens: { name: string; icon: string | null }[];
-  /** The banner skin's picture, when the player chose one (null: the plain banner). */
-  banner: string | null;
+  /** The banner skin's picture (the client's plain banner is one too). */
+  banner: string;
 }
 
 interface RegaliaEntry {
@@ -1912,14 +1933,15 @@ function useMemberLook(member: LobbyMember, rankQueue: string | null): MemberLoo
     highestRankedEntry?: { tier?: string; division?: string } | null;
     lastSeasonHighestRank?: string;
     summonerLevel?: number;
-  }>(human ? `/lol-regalia/v2/summoners/${member.summonerId}/regalia` : null, { retry: false });
+  }>(human ? `/lol-regalia/v2/summoners/${member.summonerId}/regalia` : null, { retry: false, keep: true });
   const { data: summary } = useLcuQuery<{
     bannerId?: string;
     prestigeCrestBorderLevel?: number;
+    overallChallengeLevel?: string;
     title?: { itemId: number; name?: string };
     topChallenges?: { id?: number; name?: string; currentLevel?: string; levelToIconPath?: Record<string, string> }[];
-  }>(human && member.puuid ? `/lol-challenges/v1/summary-player-data/player/${member.puuid}` : null, { retry: false });
-  const { data: ranked } = useLcuQuery<RankedStats>(human && rankQueue && member.puuid ? `/lol-ranked/v1/ranked-stats/${member.puuid}` : null, { retry: false });
+  }>(human && member.puuid ? `/lol-challenges/v1/summary-player-data/player/${member.puuid}` : null, { retry: false, keep: true });
+  const { data: ranked } = useLcuQuery<RankedStats>(human && rankQueue && member.puuid ? `/lol-ranked/v1/ranked-stats/${member.puuid}` : null, { retry: false, keep: true });
   const { data: entries } = useGameData<RegaliaEntry[]>("regalia.json");
   const texts = useChallengeTexts();
 
@@ -1934,98 +1956,114 @@ function useMemberLook(member: LobbyMember, rankQueue: string | null): MemberLoo
   }
 
   const bannerId = summary?.bannerId || "1";
-  const skins = bannerId === "1" ? [] : (entries ?? []).filter((r) => r.regaliaType === "kBanner" && r.id === bannerId);
+  const skins = (entries ?? []).filter((r) => r.regaliaType === "kBanner" && r.id === bannerId);
   const last = regalia?.lastSeasonHighestRank;
   const skin = bannerId === "2" ? skins.find((r) => r.idSecondary === (last && last !== "NONE" ? last : "UNRANKED")) : skins[0];
 
   const titleId = summary?.title?.itemId;
+  const level = summary?.overallChallengeLevel;
   return {
     crest,
+    crystal: level && level !== "NONE" ? challengeArtUrl(`challenges-shared/crystal_${level.toLowerCase()}.png`) : null,
     title: titleId !== undefined && titleId !== -1 ? texts.title(titleId) || summary?.title?.name || "" : "",
     tokens: (summary?.topChallenges ?? []).slice(0, 3).map((c) => ({
       name: (c.id && texts.challenge(c.id)?.name) || c.name || "",
       icon: c.levelToIconPath && c.currentLevel ? lcuAssetUrl(c.levelToIconPath[c.currentLevel]) : null,
     })),
-    banner: skin ? lcuAssetUrl(skin.assetPath) : null,
+    banner: (skin && lcuAssetUrl(skin.assetPath)) || PLAIN_BANNER,
   };
 }
 
-/** The member's icon in their crest: a ranked crest, the level frame, or a plain gold ring. */
-function MemberCrest({ iconId, crest }: { iconId: number; crest: CrestLook }) {
-  // SummonerIcon centres its crest 13px lower in its box than the two below.
+/**
+ * The member's icon in their crest, the client's sizes (lol-regalia-parties-v2): a 100px box on
+ * your own banner, 88px on the others; the icon fills 78 % of it, and a level frame is twice the
+ * box, 49 % out to the left and 43 % above.
+ */
+function MemberCrest({ iconId, crest, box, still }: { iconId: number; crest: CrestLook; box: number; still?: boolean }) {
+  const icon = <GameImage src={profileIconUrl(iconId)} alt={t("Summoner icon")} className="h-full w-full rounded-full bg-hex-black" />;
   if (crest?.kind === "ranked")
     return (
-      <div className="-mt-[13px]">
-        <SummonerIcon id={iconId} size={82} tier={crest.tier} division={crest.division} />
-      </div>
+      <RankedCrest box={box} tier={crest.tier} division={crest.division} still={still}>
+        {icon}
+      </RankedCrest>
     );
-  // The name starts 74px under the crest's centre. The 21 level frames end 0.28 to 0.395 of their
-  // width below it (measured from the art), so at this size the longest one (theme 21) still
-  // ends above the name's letters.
-  const size = crest?.kind === "prestige" ? 70 : 82;
-  const frameW = (size * 1.04) / LEVEL_FRAME.hole;
   return (
-    <div className="relative flex items-start justify-center" style={{ width: Math.round(82 * 2.25), height: 82 + 36 }}>
-      <div className="relative" style={{ width: size, height: size, marginTop: 10 + (82 - size) / 2 }}>
-        <GameImage src={profileIconUrl(iconId)} alt={t("Summoner icon")} className={`h-full w-full rounded-full bg-hex-black ${crest ? "" : "ring-2 ring-gold-3"}`} />
-        {crest?.kind === "prestige" && (
-          <img
-            src={levelFrameUrl(crest.level)}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute max-w-none"
-            style={{ width: frameW, height: frameW, left: size / 2 - frameW / 2, top: size / 2 - frameW * LEVEL_FRAME.centerY }}
-          />
-        )}
-      </div>
+    <div className="relative flex shrink-0 items-center justify-center" style={{ width: box, height: box }}>
+      <div style={{ width: box * CREST_ICON_SHARE, height: box * CREST_ICON_SHARE }}>{icon}</div>
+      {!crest && <img src={PLAIN_RING} alt="" draggable={false} className="pointer-events-none absolute left-[2.5%] top-[2.5%] h-[95%] w-[95%]" />}
+      {crest?.kind === "prestige" && (
+        <img
+          src={levelFrameUrl(crest.level)}
+          alt=""
+          draggable={false}
+          className="pointer-events-none absolute max-w-none"
+          style={{ width: box * 2, height: box * 2, left: box * -0.49, top: box * -0.43 }}
+        />
+      )}
     </div>
   );
 }
 
 /**
- * The banner behind a member: their banner skin when they chose one (the client's 580x1480 art,
- * the banner 393 wide from x 93 with its tip 1399 down, scaled to this banner), else the plain one.
+ * The client's banner geometry (lol-regalia-parties-v2 and lol-parties' v2-banner), with its 592px
+ * banner box starting 82px above this page. The art is 580x1480: drawn 148 % of the 196px column
+ * on your own banner, 132 % on the others, its tip 1399px down the art.
  */
-function BannerBack({ height, art }: { height: number; art: string | null }) {
-  const [loaded, setLoaded] = useState(false);
+const BANNER_LAYOUT = {
+  local: { height: 511, art: { width: 290, top: -189 }, crest: { box: 100, top: 158 }, name: 288, title: 312, tokens: { top: 346, ring: 46, icon: 40 }, positions: 442 },
+  other: { height: 489, art: { width: 259, top: -135 }, crest: { box: 88, top: 162 }, name: 273, title: 297, tokens: { top: 331, ring: 38, icon: 32 }, positions: 405 },
+} as const;
+
+/** The banner behind a member: their banner skin, or the client's plain one. */
+function BannerBack({ art, layout }: { art: string; layout: { width: number; top: number } }) {
+  const [loaded, setLoaded] = useState(() => shownImages.has(art));
   return (
-    <span className="pointer-events-none absolute inset-x-0 top-0" style={{ height }}>
-      <span className={`absolute inset-0 transition-opacity duration-300 ${art && loaded ? "opacity-0" : "opacity-100"}`}>
-        <BannerShape height={height} />
-      </span>
-      {art && (
-        <BannerSkin art={art} height={height} onLoad={() => setLoaded(true)} shown={loaded} />
-      )}
-    </span>
+    <img
+      src={art}
+      alt=""
+      draggable={false}
+      onLoad={() => {
+        shownImages.add(art);
+        setLoaded(true);
+      }}
+      className={`pointer-events-none absolute left-1/2 max-w-none -translate-x-1/2 transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
+      style={{ width: layout.width, height: (layout.width * 1480) / 580, top: layout.top }}
+    />
   );
 }
 
-function BannerSkin({ art, height, shown, onLoad }: { art: string; height: number; shown: boolean; onLoad: () => void }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-  const scale = width / 393;
+/**
+ * The challenge crystal hanging from a crest, 58px under its middle: 70 % of the box on your own
+ * banner; on the others 67 % and 11px higher (the client's medium crest).
+ */
+function CrestCrystal({ src, box, local }: { src: string; box: number; local: boolean }) {
+  const size = box * (local ? 0.7 : 0.67);
+  const edge = (box - size) / 2;
   return (
-    <span ref={box} className="absolute inset-0">
-      {width > 0 && (
-        <img
-          src={art}
-          alt=""
-          draggable={false}
-          onLoad={onLoad}
-          className={`absolute max-w-none transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
-          style={{ width: 580 * scale, height: 1480 * scale, left: -93 * scale, top: height - 1399 * scale }}
-        />
-      )}
-    </span>
+    <img src={src} alt="" draggable={false} className="pointer-events-none absolute max-w-none" style={{ width: size, height: size, left: local ? edge + 1 : edge, top: edge + (local ? 58 : 47) }} />
   );
+}
+
+/** The client's light over a banner whose player comes back from the last game. */
+const RETURN_VIDEO = "challenges/lobby-banner-intro.webm";
+const RETURN_CREST_VIDEO = "lobby-crystal-intro-member.webm";
+
+/**
+ * True while the banner's light falls after its player came back to the lobby. A timer, not the
+ * video's end: a video that can't load must not leave it on.
+ */
+function useReturned(away: boolean): boolean {
+  const before = useRef(away);
+  const [returned, setReturned] = useState(false);
+  useEffect(() => {
+    const back = before.current && !away;
+    before.current = away;
+    setReturned(back);
+    if (!back) return;
+    const id = window.setTimeout(() => setReturned(false), 1300);
+    return () => window.clearTimeout(id);
+  }, [away]);
+  return returned;
 }
 
 /** A party member's banner: crest (their rank or chosen crest), name with the leader's crown, title, tokens, positions. */
@@ -2065,11 +2103,33 @@ function LobbyBanner({
     }
   }
   const positions = [member.firstPositionPreference, member.secondPositionPreference].filter((p) => p && p !== "UNSELECTED");
-  // The local banner is the client's taller one: from the top of the page to below the others.
-  const height = local ? 510 : 480;
+  const at = BANNER_LAYOUT[local ? "local" : "other"];
+  const reduceMotion = useReduceMotion();
+  // Not back from the last game yet: as in the client no banner and a dim crest, until they return.
+  const away = !!member.showGhostedBanner;
+  const returned = useReturned(away) && !reduceMotion;
+  // Swiftplay lifts everything 25px to make room for the two picks.
+  const up = quickPlay ? 25 : 0;
   return (
-    <div className={`group relative ${local ? "-mx-[8px]" : ""}`} style={{ height }}>
-      <BannerBack height={height} art={look.banner} />
+    <div className="group relative" style={{ height: at.height }}>
+      {/* The banner itself comes 0.2 s into the light of a return. */}
+      <motion.div initial={false} animate={{ opacity: away ? 0 : 1 }} transition={{ duration: 0.3, ease: EASE, delay: returned ? 0.2 : 0 }} className="absolute inset-0">
+        <BannerBack key={look.banner} art={look.banner} layout={at.art} />
+      </motion.div>
+      <AnimatePresence initial={false}>
+        {returned && (
+          <motion.video
+            key="back"
+            src={`${STATIC_VIDEOS}/${RETURN_VIDEO}`}
+            autoPlay
+            muted
+            playsInline
+            exit={{ opacity: 0 }}
+            className="pointer-events-none absolute left-1/2 top-[-142px] z-[1] w-[316px] max-w-none"
+            style={{ x: "-50%" }}
+          />
+        )}
+      </AnimatePresence>
       {!local && canManage && (
         <div className="absolute inset-x-0 top-[62px] z-10 flex justify-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
           <button
@@ -2107,23 +2167,48 @@ function LobbyBanner({
           </button>
         </div>
       )}
-      {/* Crest centred 214px down, name at 300, the rank under it, positions at 456. */}
-      <div className="absolute inset-x-0 flex justify-center" style={{ top: 214 - 41 - 10 }}>
-        <MemberCrest iconId={member.summonerIconId} crest={look.crest} />
+      <div className="absolute inset-x-0 flex justify-center" style={{ top: at.crest.top - up }}>
+        <div className="relative" style={{ width: at.crest.box, height: at.crest.box }}>
+          <motion.div initial={false} animate={{ opacity: away ? 0.5 : 1 }} transition={{ duration: 0.3, ease: EASE }} className="absolute inset-0">
+            <MemberCrest iconId={member.summonerIconId} crest={look.crest} box={at.crest.box} still={away || returned} />
+            {look.crystal && <CrestCrystal src={look.crystal} box={at.crest.box} local={local} />}
+          </motion.div>
+          {returned && (
+            <video src={`${STATIC_VIDEOS}/${RETURN_CREST_VIDEO}`} autoPlay muted playsInline className="pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 mix-blend-screen" />
+          )}
+        </div>
       </div>
-      <div className="absolute inset-x-[10px] top-[288px] flex items-center justify-center gap-[6px]">
+      <div className="absolute inset-x-[18px] flex h-[20px] items-center justify-center gap-[5px]" style={{ top: at.name - up }}>
         {member.isLeader && <Crown size={15} className="shrink-0 fill-current text-gold-2" aria-label={t("Party leader")} />}
-        <span className="truncate font-display text-[15px] font-bold tracking-[0.025em] text-gold-1">{member.isBot ? t("Bot player") : (name ?? "…")}</span>
+        <span className="truncate font-display text-[16px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{member.isBot ? t("Bot player") : (name ?? "…")}</span>
       </div>
       {/* Under the name the player's title, then their three challenge tokens (empty rings when unset). */}
-      <div className="absolute inset-x-[10px] top-[314px] truncate text-center text-[14px] leading-[18px] text-[#a09b8c]">{look.title}</div>
+      <div className="absolute inset-x-[10px] truncate text-center text-[14px] leading-[24px] tracking-[0.025em] text-[#a09b8c]" style={{ top: at.title - up }}>
+        {look.title}
+      </div>
+      {away && !local && (
+        <div role="img" aria-label={t("Not back in the lobby yet")} title={t("Not back in the lobby yet")} className="absolute inset-x-0 flex justify-center gap-[5px]" style={{ top: 320 - up }}>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="lobby-wait-dot h-[4px] w-[4px] rounded-[2px] bg-[#f0e6d2]" style={{ animationDelay: `${(i - 2) * 0.1}s` }} />
+          ))}
+        </div>
+      )}
       {!member.isBot && (
-        <div className="absolute inset-x-0 top-[346px] flex justify-center gap-[3px]">
+        <div className={`absolute inset-x-0 flex justify-center gap-[4px] transition-opacity duration-300 ${away ? "pointer-events-none opacity-0" : ""}`} style={{ top: at.tokens.top - up }}>
           {[0, 1, 2].map((i) => {
             const tok = look.tokens[i];
             return (
-              <span key={i} title={tok?.name} className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#3c3c41] bg-[#010a13]/40">
-                {tok?.icon && <GameImage src={tok.icon} alt={tok.name} className="h-[30px] w-[30px] object-contain" />}
+              <span
+                key={i}
+                title={tok?.name}
+                className="flex items-center justify-center bg-contain bg-no-repeat"
+                style={{ width: at.tokens.ring, height: at.tokens.ring, backgroundImage: `url(${TOKEN_RING})` }}
+              >
+                {tok?.icon && (
+                  <span style={{ width: at.tokens.icon, height: at.tokens.icon }}>
+                    <GameImage src={tok.icon} alt={tok.name} className="h-full w-full object-contain" />
+                  </span>
+                )}
               </span>
             );
           })}
@@ -2135,7 +2220,7 @@ function LobbyBanner({
         </div>
       )}
       {showPositions && positions.length > 0 && (
-        <div className="absolute inset-x-0 top-[442px] flex justify-center gap-[14px]">
+        <div className={`absolute inset-x-0 flex justify-center gap-[14px] transition-opacity duration-300 ${away ? "pointer-events-none opacity-0" : ""}`} style={{ top: at.positions }}>
           {positions.map((p) => (
             <span key={p} title={t(POSITION_LABEL[p] ?? p)} className="flex">
               <PositionIcon position={p} size={24} />
@@ -2236,7 +2321,7 @@ function ArenaMember({ member, name, local }: { member: LobbyMember; name?: stri
     <motion.div
       layoutId={reduceMotion ? undefined : `arena-member-${member.summonerId}`}
       transition={{ duration: 0.35, ease: EASE }}
-      className={`-mx-[14px] flex h-full w-[calc(100%+28px)] items-center gap-[12px] px-[14px] ${local ? "bg-gradient-to-r from-[#0ac8b9]/15 to-transparent" : ""}`}
+      className={`-mx-[14px] flex h-full w-[calc(100%+28px)] items-center gap-[12px] px-[14px] transition-opacity duration-300 ${member.showGhostedBanner ? "opacity-50" : ""} ${local ? "bg-gradient-to-r from-[#0ac8b9]/15 to-transparent" : ""}`}
     >
       <GameImage src={profileIconUrl(member.summonerIconId)} alt="" className="h-[40px] w-[40px] shrink-0 rounded-full border-2 border-[#785a28] bg-hex-black" />
       <div className="min-w-0">
@@ -2250,20 +2335,25 @@ function ArenaMember({ member, name, local }: { member: LobbyMember; name?: stri
   );
 }
 
-/** An open place: the client's "+" ring, or while searching an empty banner with a glowing ring. */
-function EmptyBanner({ searching, canInvite, onInvite }: { searching: boolean; canInvite: boolean; onInvite: () => void }) {
+/**
+ * An open place, as the client's banner-placeholder draws it: its invite button, or the invited
+ * banner (a looping video; its still picture with Reduce motion) while searching and for each
+ * invitation still waiting for an answer.
+ */
+function EmptyBanner({ invited, canInvite, onInvite }: { invited: boolean; canInvite: boolean; onInvite: () => void }) {
+  const reduceMotion = useReduceMotion();
   return (
-    <div className="relative h-[480px]">
+    <div className="relative" style={{ height: BANNER_LAYOUT.other.height }}>
       <AnimatePresence initial={false}>
-        {searching && (
-          <motion.span key="banner" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: EASE }}>
-            <BannerShape height={480} glow />
-            <span className="absolute left-1/2 top-[216px] h-[84px] w-[84px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#1f6fb0] bg-[#010a13] shadow-[0_0_14px_rgba(40,140,220,0.55),inset_0_0_10px_rgba(40,140,220,0.4)]" />
+        {invited ? (
+          <motion.span key="banner" className="pointer-events-none absolute inset-x-0 top-[-82px] h-[592px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+            {reduceMotion ? (
+              <span className="block h-full w-full bg-contain bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/invited-banner.png)`, backgroundPositionY: -1 }} />
+            ) : (
+              <video src={`${PARTIES}/parties-v2/invited-banner.webm`} autoPlay muted loop playsInline className="h-full w-full" />
+            )}
           </motion.span>
-        )}
-      </AnimatePresence>
-      <AnimatePresence initial={false}>
-        {!searching && (
+        ) : (
           <motion.button
             key="plus"
             type="button"
@@ -2271,13 +2361,15 @@ function EmptyBanner({ searching, canInvite, onInvite }: { searching: boolean; c
             disabled={!canInvite}
             title={t("Invite friends")}
             aria-label={t("Invite friends")}
-            className="absolute left-1/2 top-[216px] flex h-[58px] w-[58px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-gold-5/70 bg-[#010a13]/55 text-gold-1 transition-colors hover:border-gold-3 hover:bg-[#010a13]/75 disabled:pointer-events-none disabled:opacity-40"
+            className="group absolute left-[58px] top-[174px] h-[80px] w-[80px] rounded-full disabled:pointer-events-none disabled:opacity-40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: EASE }}
           >
-            <Plus size={20} strokeWidth={1.6} />
+            <img src={`${PARTIES}/banner-invite.png`} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
+            <img src={`${PARTIES}/banner-invite-hover.png`} alt="" draggable={false} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-active:opacity-0" />
+            <img src={`${PARTIES}/banner-invite-click.png`} alt="" draggable={false} className="absolute inset-0 h-full w-full opacity-0 group-active:opacity-100" />
           </motion.button>
         )}
       </AnimatePresence>
@@ -2305,8 +2397,11 @@ export function FindMatchButton({ enabled, label, busy, title, onClick }: { enab
   const [down, setDown] = useState(false);
   const [clicked, setClicked] = useState(false);
   const [introDone, setIntroDone] = useState(false);
-  // The intro plays again whenever the button becomes usable.
+  const root = useRef<HTMLDivElement>(null);
+  // The intro plays again whenever the button becomes usable. A button disabled under the pointer
+  // sends no mouse-leave, so the hover is read afresh.
   useEffect(() => {
+    setHover(!!root.current?.matches(":hover"));
     if (!enabled) {
       setIntroDone(false);
       setClicked(false);
@@ -2315,7 +2410,7 @@ export function FindMatchButton({ enabled, label, busy, title, onClick }: { enab
   const playing: FindMatchVideo | null = reduceMotion ? null : clicked ? "active" : !enabled ? null : !introDone ? "intro" : hover ? "hover" : "idle";
   const picture = !enabled ? "button-find-match-disabled" : down ? "button-find-match-down" : hover && reduceMotion ? "button-find-match-over" : "button-find-match";
   return (
-    <div className="relative h-[48px] w-[188px] shrink-0">
+    <div ref={root} className="relative h-[48px] w-[188px] shrink-0">
       <span aria-hidden className="pointer-events-none absolute left-[-110px] top-0 h-[28px] w-[122px] bg-cover" style={{ backgroundImage: `url(${PARTIES}/footer-wing.png)` }} />
       <span aria-hidden className="pointer-events-none absolute right-[-110px] top-0 h-[28px] w-[122px] -scale-x-100 bg-cover" style={{ backgroundImage: `url(${PARTIES}/footer-wing.png)` }} />
       <button

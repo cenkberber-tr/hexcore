@@ -1,11 +1,13 @@
 // The top of the client's champion select: the phase line, the big timer with its two
 // burning bars, the gold metalwork round it, each team's bans in the corners and "First Pick".
+import { useRef, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { GameImage } from "@/components/ui";
 import { EASE } from "@/components/motion";
 import { championIconUrl } from "@/lib/assets";
 import { t } from "@/i18n";
 import { CS_ART } from "./art";
+import { BAN_STEP_MS, type BanSlot } from "./model";
+import "./banShowcase.css";
 
 export function Header({
   message,
@@ -15,6 +17,7 @@ export function Header({
   tone,
   allyBans,
   enemyBans,
+  simultaneousBans,
   banSlots,
   firstPickMine,
   benchTop = false,
@@ -25,8 +28,10 @@ export function Header({
   /** How far through the phase (0..1): the bars burn down from the outside in. */
   done: number;
   tone: "blue" | "red";
-  allyBans: number[];
-  enemyBans: number[];
+  allyBans: BanSlot[];
+  enemyBans: BanSlot[];
+  /** Everyone bans at once: the enemy's then land one by one. */
+  simultaneousBans: boolean;
   /** Bans each team has, for the empty slots. */
   banSlots: number;
   firstPickMine: boolean | null;
@@ -71,8 +76,9 @@ export function Header({
       {firstPickMine !== null && (
         <div className={`absolute top-[66px] font-display text-[12px] font-bold tracking-[0.05em] text-[#f0e6d2] ${firstPickMine ? "left-[14px]" : "right-[14px]"}`}>{t("First Pick")}</div>
       )}
-      <Bans ids={allyBans} slots={banSlots} className="left-[14px] flex-row" />
-      <Bans ids={enemyBans} slots={banSlots} className="right-[14px] flex-row-reverse" />
+      {/* Five bans end 15px off the window's edge; bans made in turn start nearest the middle. */}
+      <Bans bans={allyBans} slots={banSlots} className={`right-[1070px] ${simultaneousBans ? "" : "flex-row-reverse"}`} />
+      <Bans bans={enemyBans} slots={banSlots} stepped={simultaneousBans} className="left-[1070px]" />
     </>
   );
 }
@@ -90,25 +96,32 @@ function Burn({ done, className, side }: { done: number; className: string; side
   );
 }
 
-function Bans({ ids, slots, className }: { ids: number[]; slots: number; className: string }) {
-  if (slots <= 0 && ids.length === 0) return null;
-  const n = Math.max(slots, ids.length);
+/** A team's bans in its corner, as the client draws them: in colour, an empty slot with the ban mark. */
+function Bans({ bans, slots, stepped = false, className }: { bans: BanSlot[]; slots: number; stepped?: boolean; className: string }) {
+  // Bans already in when the screen opens just stand there.
+  const before = useRef<Set<number>>();
+  before.current ??= new Set(bans.filter((b) => b.completed).map((b) => b.id));
+  const n = Math.max(slots, bans.length);
+  if (n <= 0) return null;
   return (
-    <div className={`absolute top-[28px] flex gap-[4px] ${className}`}>
+    <div className={`absolute top-[30px] flex ${className}`}>
       {Array.from({ length: n }, (_, i) => {
-        const id = ids[i] ?? 0;
+        const b = bans[i];
+        const on = !!b && b.completed && b.championId > 0;
         return (
-          <span key={i} className="relative block h-[28px] w-[28px] overflow-hidden border border-[#3c3c41] bg-[#010a13]/80">
-            <AnimatePresence>
-              {id > 0 ? (
-                <motion.span key={id} initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.3, ease: EASE }} className="absolute inset-0">
-                  <GameImage src={championIconUrl(id)} alt="" className="h-full w-full scale-110 grayscale-[0.7]" />
-                  <span aria-hidden className="absolute left-1/2 top-1/2 h-[1.5px] w-[38px] -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-[#be1e37]" />
-                </motion.span>
-              ) : (
-                <span aria-hidden className="absolute inset-[6px] bg-contain bg-center bg-no-repeat opacity-40" style={{ backgroundImage: `url(${CS_ART.banIcon})` }} />
-              )}
-            </AnimatePresence>
+          <span
+            key={b?.id ?? `empty-${i}`}
+            className="relative mx-[5px] block h-[30px] w-[30px] border border-[#1e282d] bg-[#010a13]/50 bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${CS_ART.banIcon})`, backgroundSize: "66.7%" }}
+          >
+            {on && (
+              <img
+                src={championIconUrl(b.championId)}
+                alt=""
+                className={`absolute inset-0 h-full w-full ${before.current!.has(b.id) ? "" : "ban-strip-champion"}`}
+                style={{ "--delay": stepped ? `${500 + i * BAN_STEP_MS}ms` : "0s" } as CSSProperties}
+              />
+            )}
           </span>
         );
       })}

@@ -17,6 +17,7 @@ import type { ChampionSummary } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { localeTag, t, tk } from "@/i18n";
 import { CS_ART } from "./art";
+import "./banShowcase.css";
 import { useHeldOrder, type OrderSource } from "./heldOrder";
 import type { ChampSelectCalls, DraftView } from "./model";
 import { laneName } from "./TeamColumn";
@@ -43,6 +44,7 @@ export function ChampionGrid({
   picks,
   bans,
   offered,
+  left,
 }: {
   view: DraftView;
   champs: Map<number, ChampionSummary> | null;
@@ -54,6 +56,8 @@ export function ChampionGrid({
   bans: OrderSource<Suggestion>;
   /** Modes that offer a few champions (subset picks): only these. */
   offered: number[] | null;
+  /** Seconds left: the button's light breathes in the last ten. */
+  left: number | null;
 }) {
   const banning = view.turn === "ban";
   const action = banning ? view.myBan : view.myPick;
@@ -213,23 +217,41 @@ export function ChampionGrid({
       {/* Ban / Lock In: the client's button art, red for a ban. */}
       <AnimatePresence>
         {view.turn && view.turn !== "intent" && (
-          <motion.button
-            type="button"
+          <motion.div
+            key={banning ? "ban" : "pick"}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.25, ease: EASE }}
-            data-sound="none"
-            disabled={!lockable || busy}
-            onClick={() => void lock()}
-            onMouseEnter={() => lockable && !busy && playSound(banning ? "banHover" : "lockInHover")}
-            className={`group absolute left-[556px] top-[580px] flex h-[46px] w-[168px] items-center justify-center bg-contain bg-no-repeat pb-[6px] font-display text-[14px] font-bold uppercase tracking-[0.1em] transition-[filter] ${
-              lockable ? "text-[#f0e6d2] hover:brightness-110" : "cursor-default text-[#5b5a56]"
-            }`}
-            style={{ backgroundImage: `url(${lockable ? (banning ? CS_ART.ban : CS_ART.lockIn) : banning ? CS_ART.banDisabled : CS_ART.lockInDisabled})` }}
+            className="!pointer-events-none absolute left-[240px] top-[580px] h-[82px] w-[800px]"
           >
-            {busy ? <Spinner size={14} /> : banning ? t("Ban") : t("Lock In")}
-          </motion.button>
+            {/* The client's linework round the button, and its light: red for a ban, blue for a pick. */}
+            <span aria-hidden className="absolute inset-0" style={{ background: `url(${CS_ART.buttonLines}) 50% -240px no-repeat` }} />
+            <span aria-hidden className={`action-glow absolute inset-0 ${left !== null && left <= 10 ? "pulse" : ""}`} style={{ background: `url(${CS_ART.buttonGlow}) 50% ${banning ? -120 : 0}px no-repeat` }} />
+            <button
+              type="button"
+              data-sound="none"
+              disabled={!lockable || busy}
+              onClick={() => void lock()}
+              onMouseEnter={() => lockable && !busy && playSound(banning ? "banHover" : "lockInHover")}
+              className={`group pointer-events-auto absolute left-[311px] top-[5px] flex h-[42px] w-[178px] items-center justify-center pb-[2px] font-display text-[14px] font-bold uppercase tracking-[0.0325em] transition-colors duration-150 disabled:cursor-default disabled:text-[#5c5b57] ${
+                banning ? "text-[#be1e37] enabled:hover:text-[#ff2345] enabled:active:text-[#802626]" : "text-[#b2d9db] enabled:hover:text-[#cdfafa] enabled:active:text-[#005a82]"
+              }`}
+            >
+              {/* Each state's picture lies over the last, so they fade into one another. */}
+              {(
+                [
+                  [banning ? CS_ART.ban : CS_ART.lockIn, ""],
+                  [banning ? CS_ART.banHover : CS_ART.lockInHover, "opacity-0 group-enabled:group-hover:opacity-100"],
+                  [banning ? CS_ART.banPressed : CS_ART.lockInPressed, "opacity-0 group-enabled:group-active:opacity-100"],
+                  [CS_ART.lockInDisabled, "opacity-0 group-disabled:opacity-100"],
+                ] as const
+              ).map(([art, when]) => (
+                <span key={art} aria-hidden className={`absolute -inset-y-[4px] inset-x-0 transition-opacity duration-150 ${when}`} style={{ background: `url(${art}) center / 100% no-repeat` }} />
+              ))}
+              <span className="relative">{busy ? <Spinner size={14} /> : banning ? t("Ban") : t("Lock In")}</span>
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
     </>

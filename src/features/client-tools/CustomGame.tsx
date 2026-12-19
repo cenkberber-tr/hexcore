@@ -17,7 +17,7 @@ import { EASE, useReduceMotion } from "@/components/motion";
 import { Modal } from "@/components/Modal";
 import { ArrowFooter } from "@/components/ArrowFooter";
 import { useFullPlayScreen } from "@/stores/playScreen";
-import { RoomChat } from "../champselect/BottomBar";
+import { LobbyChat } from "./LobbyChat";
 import { profileIconUrl } from "@/lib/assets";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, Select, Spinner } from "@/components/ui";
 import { useChampions, useSummoners } from "@/hooks/useGameData";
@@ -1195,18 +1195,10 @@ export function CustomLobbyTeams({
         </div>
       </div>
 
-      <RoomChat
-        senderName={(m) => {
-          const member = lobby.members.find((x) => x.summonerId === m.fromSummonerId);
-          return member ? (names(member) ?? "") : "";
-        }}
-        pick={(c) => (!!lobby.chatRoomId && c.id.startsWith(lobby.chatRoomId)) || c.type === "customGame"}
-        className="absolute bottom-[20px] left-[36px] w-[318px]"
-        placeholder={t("Type here...")}
-      />
+      <LobbyChat lobby={lobby} nameOf={names} />
 
       {/* The client's arrow footer: X leaves, Start Game starts champion select (leader). */}
-      <div className="absolute inset-x-0 bottom-[18px] flex h-[44px] justify-center">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[18px] flex h-[44px] justify-center [&_button]:pointer-events-auto">
         <ArrowFooter
           label={t("Start game")}
           disabled={!isLeader || !lobby.canStartActivity}

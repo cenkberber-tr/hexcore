@@ -740,8 +740,8 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
               <div className="flex">
                 <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
                   <SocialMask name="add_person_mask" />
-                  {/* Requests waiting for an answer, as the client counts them on this button. */}
-                  <Count n={connected ? incomingRequests : 0} className="pointer-events-none absolute -right-[4px] -top-[5px] !h-[13px] !min-w-[14px] !text-[10px]" />
+                  {/* Requests waiting for an answer; whole inside the bar, clear of the card above it. */}
+                  <Count n={connected ? incomingRequests : 0} className="pointer-events-none absolute -right-[4px] -top-[1px] !h-[13px] !min-w-[14px] !text-[10px]" />
                 </button>
                 <button type="button" className={btn} onClick={() => setNewFolder(true)} title={t("Add folder")} aria-label={t("Add folder")} disabled={!connected}>
                   <SocialMask name="add_folder_mask" />

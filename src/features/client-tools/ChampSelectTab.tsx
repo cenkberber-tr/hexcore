@@ -433,7 +433,7 @@ function ChampionSlot({
             style={{ width: size, height: size }}
             className="flex items-center justify-center border border-dashed border-hex-line bg-hex-black/40"
           >
-            {pos && POSITION_LABEL[pos] ? <span className="opacity-60"><PositionIcon position={pos} size={Math.round(size * 0.5)} /></span> : null}
+            {pos && POSITION_LABEL[pos] ? <span className="opacity-60"><PositionIcon light position={pos} size={Math.round(size * 0.5)} /></span> : null}
           </motion.div>
         )}
       </AnimatePresence>

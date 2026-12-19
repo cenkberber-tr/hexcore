@@ -1,6 +1,6 @@
 // The client's team columns: your team down the left, the enemy down the right, 80px rows
 // separated by the client's linework. A round portrait in its ring, the lane, the champion or
-// the player, and the summoner spells; the player acting now is lit in gold with the timer.
+// the player, and the summoner spells; the player acting now is lit in gold. Each team has one clock.
 import { AnimatePresence, motion } from "framer-motion";
 import { RoundChampionIcon } from "@/components/league";
 import { GameImage } from "@/components/ui";
@@ -11,7 +11,7 @@ import type { ChampSelectPlayer, ChampionSummary } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
 import { t, tk } from "@/i18n";
 import { CS_ART } from "./art";
-import type { DraftView } from "./model";
+import { clockRow, type DraftView } from "./model";
 import type { Mutes } from "./mutes";
 
 const LANE: Record<string, string> = { top: tk("Top"), jungle: tk("Jungle"), middle: tk("Mid"), bottom: tk("Bot"), utility: tk("Support") };
@@ -43,6 +43,7 @@ export function AllyColumn({
   /** Something at the end of a teammate's row (the swap button). */
   extra?: (p: ChampSelectPlayer) => React.ReactNode;
 }) {
+  const clock = clockRow(players.map((p) => p.cellId), local, c.view);
   return (
     <div className="absolute left-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
@@ -84,15 +85,17 @@ export function AllyColumn({
               {mutes.can(p) && <MuteButton muted={muted} onClick={() => void mutes.toggle(p, name || p.playerAlias || champ || laneName(p.assignedPosition) || t("Teammate"))} />}
             </div>
             {extra?.(p) && <div className="mr-[12px] shrink-0">{extra(p)}</div>}
-            {acting && c.left !== null && <Clock left={c.left} />}
+            {clock !== null && Math.abs(i - clock) < 1 && <ClockSpace />}
           </Row>
         );
       })}
+      <Clock row={clock} left={c.left} />
     </div>
   );
 }
 
 export function EnemyColumn({ players, laneGuess, vsYou, ...c }: Common & { players: ChampSelectPlayer[]; laneGuess: (id: number) => Lane | null | undefined; vsYou: (id: number) => { games: number; winRate: number } | undefined }) {
+  const clock = c.view.turn === "intent" ? null : clockRow(players.map((p) => p.cellId), -1, c.view);
   return (
     <div className="absolute right-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
@@ -117,10 +120,11 @@ export function EnemyColumn({ players, laneGuess, vsYou, ...c }: Common & { play
               </span>
             )}
             <span className="flex-1" />
-            {acting && c.left !== null && <Clock left={c.left} mirrored />}
+            {clock !== null && Math.abs(i - clock) < 1 && <ClockSpace />}
           </Row>
         );
       })}
+      <Clock row={clock} left={c.left} mirrored />
     </div>
   );
 }
@@ -202,11 +206,27 @@ function Portrait({ id, faded, enemy, muted, className = "" }: { id: number; fad
   );
 }
 
-function Clock({ left, mirrored }: { left: number; mirrored?: boolean }) {
+/** Keeps the end of a row free for the clock standing over it. */
+const ClockSpace = () => <span aria-hidden className="w-[72px] shrink-0" />;
+
+/** The team's clock: at the player acting, or between the two who are. */
+function Clock({ row, left, mirrored }: { row: number | null; left: number | null; mirrored?: boolean }) {
   return (
-    <span className={`flex items-center font-display text-[32px] font-bold leading-none tracking-[0.05em] text-[#f0e6d2] ${mirrored ? "ml-[14px] flex-row-reverse" : "mr-[14px]"}`}>
-      <span className={`mx-[4px] h-0 w-0 border-y-[6px] border-y-transparent ${mirrored ? "border-l-[7px] border-l-[#e84057]" : "border-r-[7px] border-r-[#0acbe6]"}`} />
-      {left}
-    </span>
+    <AnimatePresence initial={false}>
+      {row !== null && left !== null && (
+        <motion.span
+          key="clock"
+          initial={{ opacity: 0, y: row * ROW_H }}
+          animate={{ opacity: 1, y: row * ROW_H }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: EASE }}
+          style={{ height: ROW_H }}
+          className={`pointer-events-none absolute top-0 flex items-center font-display text-[32px] font-bold leading-none tracking-[0.05em] text-[#f0e6d2] ${mirrored ? "left-[14px] flex-row-reverse" : "right-[14px]"}`}
+        >
+          <span className={`mx-[4px] h-0 w-0 border-y-[6px] border-y-transparent ${mirrored ? "border-l-[7px] border-l-[#e84057]" : "border-r-[7px] border-r-[#0acbe6]"}`} />
+          {left}
+        </motion.span>
+      )}
+    </AnimatePresence>
   );
 }

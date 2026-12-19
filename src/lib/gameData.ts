@@ -11,6 +11,8 @@ const BASE = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-dat
 const locale = (lang: Lang) => (lang === "tr" ? "tr_tr" : "default");
 
 const cache = new Map<string, Promise<unknown>>();
+/** Files already here, so a screen opened again has its names from the first frame. */
+const loaded = new Map<string, unknown>();
 
 export function loadGameData<T>(file: string, lang: Lang): Promise<T> {
   const key = `${locale(lang)}/${file}`;
@@ -21,7 +23,7 @@ export function loadGameData<T>(file: string, lang: Lang): Promise<T> {
       return r.json() as Promise<T>;
     });
     // Forget failures so the next call can retry.
-    p.catch(() => cache.delete(key));
+    p.then((data) => loaded.set(key, data)).catch(() => cache.delete(key));
     cache.set(key, p);
   }
   return p;
@@ -30,14 +32,17 @@ export function loadGameData<T>(file: string, lang: Lang): Promise<T> {
 /** Load a localized game-data file (e.g. "summoner-icons.json") for the current app language. */
 export function useGameData<T>(file: string | null): { data: T | undefined; error: string | null } {
   const lang = useLang();
-  const [state, setState] = useState<{ key: string; data?: T; error: string | null }>({ key: "", error: null });
+  const [state, setState] = useState<{ key: string; data?: T; error: string | null }>(() => {
+    const ready = file ? (loaded.get(`${locale(lang)}/${file}`) as T | undefined) : undefined;
+    return ready === undefined ? { key: "", error: null } : { key: `${lang}/${file}`, data: ready, error: null };
+  });
   const key = file ? `${lang}/${file}` : "";
 
   useEffect(() => {
     if (!file) return;
     let alive = true;
     loadGameData<T>(file, lang)
-      .then((data) => alive && setState({ key, data, error: null }))
+      .then((data) => alive && setState((s) => (s.key === key && s.data === data ? s : { key, data, error: null })))
       .catch((e) => alive && setState({ key, error: e instanceof Error ? e.message : String(e) }));
     return () => {
       alive = false;

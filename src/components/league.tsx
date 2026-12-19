@@ -32,15 +32,18 @@ export function RankedCrest({
   tier,
   division,
   crystal,
+  still = false,
   children,
 }: {
   box: number;
   tier: string;
   division?: string;
   crystal?: string;
+  /** The picture without the video: for a dimmed crest, where the video's black would show. */
+  still?: boolean;
   children: React.ReactNode;
 }) {
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useReduceMotion() || still;
   const w = box * 2.28;
   const h = box * 2.95;
   const plate = division ? rankedDivisionPlateUrl(tier) : null;

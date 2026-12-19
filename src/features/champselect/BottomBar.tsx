@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { DoorOpen, PenLine, Send, Sparkles, Users, Wand2 } from "lucide-react";
+import { ChatInput } from "@/components/ChatInput";
 import { MorphSource, useMorph } from "@/components/MorphDialog";
 import { GameImage, Select, Spinner } from "@/components/ui";
 import { EASE, Pop } from "@/components/motion";
@@ -92,7 +93,7 @@ export function BottomBar({
   }, [friendsOpen]);
   return (
     <>
-      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={mutes.notices} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] w-[316px]" />
+      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={mutes.notices} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] h-[152px] w-[316px] justify-end" />
       <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
       {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} calls={calls} sample={sample} />}
       <span aria-hidden className="absolute left-[890px] top-[683px] h-px w-[60px] bg-[#3c3c41]" />
@@ -301,45 +302,8 @@ export interface Message extends MessageSender {
 
 const NO_NOTICES: ChatNotice[] = [];
 
-/**
- * A group room's chat (champion select, the party lobby): the room's last lines over the
- * client's input box. `pick` finds the room among the client's conversations.
- */
-export function RoomChat({
-  sample = false,
-  senderName,
-  pick,
-  className,
-  placeholder,
-  prompt,
-  lead,
-  notes = [],
-  hides,
-  notices = NO_NOTICES,
-  log,
-}: {
-  sample?: boolean;
-  senderName: (m: Message) => string;
-  pick: (c: Conversation) => boolean;
-  className: string;
-  /** The box's prompt, shown even before the room is found (the lobby's "Type here..."). */
-  placeholder?: string;
-  /** Drawn in place of the placeholder while the box is empty and not focused (rich prompts). */
-  prompt?: ReactNode;
-  /** Shown before the box (the end-of-game screen's chat icon). */
-  lead?: ReactNode;
-  /** Lines the app adds under the messages (the end-of-game screen's grades). */
-  notes?: string[];
-  /** Messages left out (muted players). */
-  hides?: (m: Message) => boolean;
-  /** Lines the app adds between the messages, by their time. */
-  notices?: ChatNotice[];
-  /**
-   * The log's height at rest and while the chat is in use. With it, the log grows upward on a
-   * click or Enter and shows the room's history, as the end-of-game chat does in the client.
-   */
-  log?: { rest: number; open: number };
-}) {
+/** A room's messages (the ones you just sent included) and its text box. `pick` finds the room. */
+export function useRoomChat({ sample = false, pick }: { sample?: boolean; pick: (c: Conversation) => boolean }) {
   const { data: convs } = useLcuQuery<Conversation[]>(sample ? null : "/lol-chat/v1/conversations", { refetchOn: ["/lol-chat/v1/conversations"], retry: false });
   const room = (convs ?? []).find(pick);
   const path = room ? `/lol-chat/v1/conversations/${encodeURIComponent(room.id)}/messages` : null;
@@ -348,23 +312,18 @@ export function RoomChat({
   const { data: me } = useLcuQuery<{ id: string; gameName?: string }>("/lol-chat/v1/me");
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const open = !!log && focused;
   const ids = useMemo(() => new Set((messages ?? []).map((m) => m.id)), [messages]);
   useEffect(() => settleSent(path, ids), [path, ids]);
   // What you sent shows at once, as your own line, until the client's list holds it.
   const sent = useSentLines(path, ids);
-  const written = [
-    ...(messages ?? []).filter((m) => (m.type === "groupchat" || m.type === "chat") && !hides?.(m)),
-    ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: me?.id ?? "", type: "groupchat", timestamp: l.timestamp })),
-  ];
-  const lines = withNotices(written, notices).slice(log ? -60 : -7);
+  const meId = me?.id ?? "";
+  const all = useMemo(
+    () => [...(messages ?? []), ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: meId, type: "groupchat", timestamp: l.timestamp }))],
+    // `sent` is a new list on every render; its lines change only when their keys do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [messages, sent.map((l) => l.key).join(), meId],
+  );
   const quiet = usePendingChat((s) => s.shown);
-  const scroller = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [lines.length, notes.length, open]);
 
   async function send() {
     const body = text.trim();
@@ -382,6 +341,60 @@ export function RoomChat({
     }
   }
 
+  return { me, path, messages: all, text, setText, sending, send, quiet };
+}
+
+/**
+ * A group room's chat (champion select, the end of game; the lobby has LobbyChat.tsx): the last lines over the
+ * client's input box. `pick` finds the room among the client's conversations.
+ */
+export function RoomChat({
+  sample = false,
+  senderName,
+  pick,
+  className,
+  prompt,
+  lead,
+  notes = [],
+  hides,
+  notices = NO_NOTICES,
+  log,
+}: {
+  sample?: boolean;
+  senderName: (m: Message) => string;
+  pick: (c: Conversation) => boolean;
+  className: string;
+  /** Drawn in place of the placeholder while the box is empty and not focused (rich prompts). */
+  prompt?: ReactNode;
+  /** Shown before the box (the end-of-game screen's chat icon). */
+  lead?: ReactNode;
+  /** Lines the app adds under the messages (the end-of-game screen's grades). */
+  notes?: string[];
+  /** Messages left out (muted players). */
+  hides?: (m: Message) => boolean;
+  /** Lines the app adds between the messages, by their time. */
+  notices?: ChatNotice[];
+  /**
+   * The log's height at rest and while the chat is in use. With it, the log grows upward on a
+   * click or Enter and shows the room's history, as the end-of-game chat does in the client.
+   */
+  log?: { rest: number; open: number };
+}) {
+  const { me, path, messages, text, setText, sending, send, quiet } = useRoomChat({ sample, pick });
+  const [focused, setFocused] = useState(false);
+  const open = !!log && focused;
+  // Only a log put away cuts its messages to one line. Set on the log itself: AnimatePresence
+  // can keep drawing its lines as they were.
+  const wrap = open || !log;
+  const written = messages.filter((m) => (m.type === "groupchat" || m.type === "chat") && !hides?.(m));
+  const lines = withNotices(written, notices).slice(log ? -60 : -7);
+  // The log runs bottom up (flex-col-reverse): scrollTop 0 is the newest line, at any height.
+  const scroller = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [lines.length, notes.length, open]);
+
   return (
     <div
       className={`flex flex-col ${className}`}
@@ -394,10 +407,10 @@ export function RoomChat({
         tabIndex={log ? -1 : undefined}
         // A click on the open log keeps the box focused, so typing goes on where it was.
         onMouseDown={(e) => open && e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}
-        className={`flex flex-col pb-[6px] text-[12px] leading-[16px] outline-none ${
+        className={`flex flex-col-reverse pb-[6px] text-[12px] leading-[16px] outline-none ${wrap ? "[&>div>div]:whitespace-pre-wrap [&>div>div]:break-words" : "[&>div>div]:truncate"} ${
           log
             ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-[#463714] bg-[#010a13]/[0.97] px-[8px] backdrop-blur-[2px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
-            : "h-[118px] justify-end overflow-hidden"
+            : "h-[118px] overflow-hidden"
         }`}
         style={
           log
@@ -405,15 +418,14 @@ export function RoomChat({
             : { WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 35%)" }
         }
       >
-        {/* Pushes a short log to the bottom while still letting a long one scroll. */}
-        {log && <span aria-hidden className="mt-auto" />}
+        <div className="flex shrink-0 flex-col">
         <AnimatePresence initial={false}>
           {lines.map((m) => "key" in m ? (
-            <motion.div key={m.key} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#fabe0a]`}>
+            <motion.div key={m.key} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="shrink-0 text-[#fabe0a]">
               {m.body}
             </motion.div>
           ) : (
-            <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#a09b8c]`}>
+            <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="shrink-0 text-[#a09b8c]">
               {(() => {
                 const who = m.fromId === me?.id ? (me?.gameName ?? "") : senderName(m);
                 return who ? <span className={m.fromId === me?.id ? "text-[#c8aa6e]" : "text-[#cdbe91]"}>{who}: </span> : null;
@@ -422,34 +434,34 @@ export function RoomChat({
             </motion.div>
           ))}
           {notes.map((n) => (
-            <motion.div key={n} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className={`${open ? "break-words" : "truncate"} shrink-0 text-[#fabe0a]`}>
+            <motion.div key={n} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="shrink-0 text-[#fabe0a]">
               {n}
             </motion.div>
           ))}
         </AnimatePresence>
+        </div>
       </div>
-      <label className={`relative flex h-[34px] items-center border bg-[#010a13]/85 px-[10px] ${lead ? "border-[#785a28]/70 focus-within:border-[#c8aa6e]" : "border-[#463714] focus-within:border-[#785a28]"}`}>
+      <label className={`relative flex min-h-[34px] shrink-0 items-center border bg-[#010a13]/85 px-[10px] ${lead ? "border-[#785a28]/70 focus-within:border-[#c8aa6e]" : "border-[#463714] focus-within:border-[#785a28]"}`}>
         {lead}
-        <span className="relative flex h-full min-w-0 flex-1 items-center">
+        <span className="relative flex min-w-0 flex-1 items-center">
           {prompt && !text && (
             <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 flex items-center transition-opacity duration-150 ${focused ? "opacity-0" : "opacity-100"}`}>
               {prompt}
             </span>
           )}
-          <input
+          <ChatInput
             ref={input}
             value={text}
+            onText={setText}
+            onSend={() => void send()}
+            // Esc puts the chat away again.
+            onEscape={() => log && input.current?.blur()}
             // A sample's log still opens (to see it); there is nothing to send to.
             disabled={!path && !(sample && log)}
             readOnly={!path}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void send();
-              // Esc puts the chat away again.
-              else if (e.key === "Escape" && log) input.current?.blur();
-            }}
-            placeholder={prompt ? undefined : (placeholder ?? (path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : ""))}
-            className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#5b5a56]"
+            placeholder={prompt ? undefined : path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : ""}
+            className="relative -ml-[4px] max-h-[96px] min-h-[32px] min-w-0 flex-1 text-[12px] leading-[16px] text-[#f0e6d2]"
+            pad="px-[3px] py-[7px]"
           />
         </span>
         {text.trim() && (

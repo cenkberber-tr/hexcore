@@ -1595,13 +1595,6 @@ function MatchListView({
   const champs = useChampions();
   const queueLabel = useQueueName();
   const reduceMotion = useReduceMotion();
-  const headingRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const id = window.setTimeout(() => headingRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }), 350);
-    return () => window.clearTimeout(id);
-    // Once, when the list first shows for this player.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // Replays: asked once for the whole list; a row shows the button only for a match of the
   // client's patch and server.
   const { data: replayConfig } = useLcuQuery<ReplayConfiguration>("/lol-replays/v1/configuration", {
@@ -1802,8 +1795,6 @@ function MatchListView({
     .join(" + ");
 
   return (
-    // Opening Matches scrolls the page down to this heading (once the profile above it has laid out).
-    <div ref={headingRef} className="scroll-mt-[12px]">
     <Panel
       title={t("Match history")}
       bodyClassName="p-0"
@@ -2154,7 +2145,6 @@ function MatchListView({
         )}
       </ConfirmDialog>
     </Panel>
-    </div>
   );
 }
 

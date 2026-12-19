@@ -39,6 +39,33 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #785a28;
   }
+  /* The lobby chat's scrollbar and box, as in the client (chat-room-frame, chat-input). */
+  .client-chat-log::-webkit-scrollbar {
+    width: 7px;
+  }
+  .client-chat-log::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 7px;
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+  }
+  .client-chat-log::-webkit-scrollbar-thumb {
+    background: #695625 padding-box;
+    border: 1px solid transparent;
+    border-radius: 7px;
+  }
+  .client-chat-box {
+    box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.5);
+  }
+  .client-chat-input {
+    border-image: linear-gradient(#a09b8c, #3c3c41) 1;
+  }
+  .client-chat-input:focus {
+    background: linear-gradient(to bottom, rgba(7, 16, 25, 0.7), rgba(32, 39, 44, 0.7));
+    border-image: linear-gradient(#c8aa6e, #785a28) 1;
+  }
+  .client-chat-input::-webkit-scrollbar {
+    width: 0;
+  }
   input,
   textarea,
   select {
@@ -497,19 +524,24 @@ html.reduce-motion *::after {
 /* Honor voting: cyan glow border when a teammate or opponent is selected. */
 .honor-card-glow {
   position: absolute;
-  inset: 0;
+  inset: -2px;
   border: 2px solid #00ccff;
   box-shadow: inset 0 0 15px 0 #00ccff, 0 0 15px 0 #00ccff;
   opacity: 0;
-  animation: honor-border-pulse 2.4s linear forwards;
+  animation: honor-border-pulse 3s linear forwards;
 }
 @keyframes honor-border-pulse {
   0%, 10% { opacity: 0; }
-  15%, 65% { opacity: 1; border-width: 2px; }
-  88% { opacity: 0.25; border-width: 0px; }
-  100% { opacity: 0; }
+  13.33%, 63% { opacity: 1; border-width: 2px; }
+  85% { border-width: 0; }
+  100% { opacity: 0; border-width: 0; }
 }
-html.reduce-motion .honor-card-glow {
-  animation: none !important;
-  opacity: 0.85;
+
+/* The client's three dots under a party member who isn't back in the lobby yet. */
+.lobby-wait-dot {
+  animation: lobby-wait-dot 1s ease infinite;
+}
+@keyframes lobby-wait-dot {
+  0%, 60%, 100% { transform: scale(1); }
+  30% { transform: scale(1.4); }
 }

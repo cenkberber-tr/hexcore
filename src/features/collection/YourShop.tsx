@@ -95,13 +95,14 @@ export function YourShop() {
   const walletQ = useLcuQuery<{ RP?: number }>('/lol-inventory/v1/wallet?currencyTypes=["RP"]', { refetchOn: ["/lol-inventory/v1/wallet"] });
   const [sample, setSample] = useState(SAMPLE);
   const offers = shop.sample ? sample : live.data;
-  const { data: skins } = useGameData<Record<string, { name: string; tilePath?: string }>>("skins.json");
+  const { data: skins } = useGameData<Record<string, { name: string; splashPath?: string }>>("skins.json");
   const [details, setDetails] = useState<YourShopOffer | null>(null);
   const lastDetails = useRef<YourShopOffer | null>(null);
   if (details) lastDetails.current = details;
 
   const nameOf = (o: YourShopOffer) => o.skinName || skins?.[o.skinId]?.name || "";
-  const tileOf = (o: YourShopOffer) => lcuAssetUrl(skins?.[o.skinId]?.tilePath) ?? skinSplashUrl(o.skinId);
+  // The client fills the card with the centred splash, not the closer-cropped square tile.
+  const artOf = (o: YourShopOffer) => lcuAssetUrl(skins?.[o.skinId]?.splashPath) ?? skinSplashUrl(o.skinId);
 
   async function reveal(o: YourShopOffer): Promise<boolean> {
     if (shop.sample) {
@@ -139,7 +140,7 @@ export function YourShop() {
       ) : (
         <div className="mt-[56px] flex justify-center">
           {offers.map((o, n) => (
-            <OfferCard key={o.id} offer={o} index={n} name={nameOf(o)} tile={tileOf(o)} onReveal={() => reveal(o)} onOpen={() => setDetails(o)} />
+            <OfferCard key={o.id} offer={o} index={n} name={nameOf(o)} art={artOf(o)} onReveal={() => reveal(o)} onOpen={() => setDetails(o)} />
           ))}
         </div>
       )}
@@ -180,7 +181,7 @@ export function YourShop() {
 type CardState = "hidden" | "intro" | "outro" | "shown";
 
 /** One card: face down (the hextech back over its blue smoke), the reveal videos, then the skin. */
-function OfferCard({ offer, index, name, tile, onReveal, onOpen }: { offer: YourShopOffer; index: number; name: string; tile: string; onReveal: () => Promise<boolean>; onOpen: () => void }) {
+function OfferCard({ offer, index, name, art, onReveal, onOpen }: { offer: YourShopOffer; index: number; name: string; art: string; onReveal: () => Promise<boolean>; onOpen: () => void }) {
   const reduce = useReduceMotion();
   const [state, setState] = useState<CardState>(offer.revealed ? "shown" : "hidden");
   // The reveal call and the intro video run together; the outro starts when both are done.
@@ -226,14 +227,14 @@ function OfferCard({ offer, index, name, tile, onReveal, onOpen }: { offer: Your
             <img src={ART.back} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
           </>
         )}
-        {/* Face up: the skin's tile cut to the card's shape, the front frame over it. */}
+        {/* Face up: the skin's splash cut to the card's shape, the front frame over it. */}
         {faceUp && (
           <motion.span initial={{ opacity: reduce ? 0 : 1 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.fade }} className="absolute inset-0">
             <span
               className="absolute inset-0"
               style={{ WebkitMaskImage: `url(${ART.mask})`, WebkitMaskSize: `${CARD_W}px 257px`, WebkitMaskRepeat: "no-repeat", WebkitMaskPosition: "center" }}
             >
-              <GameImage src={tile} alt={name} className="h-full w-full object-cover" />
+              <GameImage src={art} alt={name} className="h-full w-full object-cover" />
             </span>
             <img src={ART.front} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
             <RoundChampionIcon id={offer.championId} size={50} ring={2} className="absolute left-[calc(50%-25px)] top-[160px]" />

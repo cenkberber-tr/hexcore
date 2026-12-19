@@ -71,7 +71,7 @@ export function installInterfaceSounds(play: (name: SoundName) => void = playSou
   // A text box, when it is clicked into.
   const onDown = (e: PointerEvent) => {
     const el = e.target;
-    if (e.button === 0 && el instanceof HTMLInputElement && !["checkbox", "radio", "range"].includes(el.type) && !el.disabled && document.activeElement !== el && !el.closest('[data-sound="none"]')) play("focus");
+    if (e.button === 0 && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && !["checkbox", "radio", "range"].includes(el.type) && !el.disabled && document.activeElement !== el && !el.closest('[data-sound="none"]')) play("focus");
   };
   document.addEventListener("click", onClick, true);
   document.addEventListener("pointerover", onOver, true);
