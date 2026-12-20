@@ -1,0 +1,371 @@
+// Champion select over the whole window, laid out like the client's: the phase and timer at
+// the top, your team on the left, the enemy on the right, the champion grid (or, once you
+// lock in, your splash and skins) in the middle, chat and loadout along the bottom. Hexcore's
+// suggestions sit in the grid and its tools in a drawer; the corner's chat and friends buttons
+// open the chat window and friends list over the draft, as in the client.
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Dices, Hourglass } from "lucide-react";
+import { GameImage, Spinner } from "@/components/ui";
+import { EASE } from "@/components/motion";
+import { useChampions, useSummoners } from "@/hooks/useGameData";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { championIconUrl, skinSplashUrl } from "@/lib/assets";
+import { banThreats } from "@/lib/banSuggest";
+import { bringForwardSoon } from "@/lib/bringForward";
+import { errorMessage } from "@/lib/format";
+import { normalizeLane } from "@/lib/laneMeta";
+import { loadPlayerSeasonDetails, peekSeasonDetails, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
+import { formatPercent } from "@/lib/statNames";
+import type { ChampSelectPlayer, ChampSelectSession, CurrentSummoner, GameflowSession, RegionLocale } from "@/lib/types";
+import { useAutomation } from "@/stores/automation";
+import { useNav } from "@/stores/navigation";
+import { notify } from "@/stores/notifications";
+import { useSessionState } from "@/stores/sessionState";
+import { t } from "@/i18n";
+import { WindowControls } from "@/shell/ShellParts";
+import { DodgeDialog } from "../client-tools/DodgeDialog";
+import { usePickAdvice } from "../client-tools/usePickAdvice";
+import { CS_ART } from "./art";
+import { BanShowcase } from "./BanShowcase";
+import { BottomBar, useSpellIcons } from "./BottomBar";
+import { ChampionGrid, type Suggestion } from "./ChampionGrid";
+import { Finalization } from "./Finalization";
+import { Header } from "./Header";
+import type { OrderSource } from "./heldOrder";
+import { useBenchQueue } from "./benchQueue";
+import { CardSelect } from "./CardSelect";
+import { playSound } from "@/lib/sounds";
+import { liveCalls, MAYHEM_CARDS, phaseMessage, phaseTimeLeft, tickSound, useClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
+import { PositionMap, usePositionIntro } from "./PositionIntro";
+import { OPEN_STATES, useSwaps } from "./swaps";
+import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
+import { samePlayer, senderIds, useMutes } from "./mutes";
+import { AllyColumn, EnemyColumn } from "./TeamColumn";
+import { ToolsDrawer } from "./ToolsDrawer";
+
+/** The live draft from the client. */
+export function LiveChampSelectScreen() {
+  // Asked again right away: the client's own sounds (the enemy's bans) run from the same moment.
+  const { data: session } = useLcuQuery<ChampSelectSession>("/lol-champ-select/v1/session", { refetchOn: ["/lol-champ-select/v1/session"], retry: false, debounce: 40 });
+  const { data: flow } = useLcuQuery<GameflowSession>("/lol-gameflow/v1/session", { refetchOn: ["/lol-gameflow/v1/session"], retry: false });
+  if (!session) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner size={28} />
+      </div>
+    );
+  }
+  return <Screen session={session} calls={liveCalls} sample={false} queueId={flow?.gameData?.queue?.id ?? session.queueId} gameMode={flow?.gameData?.queue?.gameMode ?? flow?.map?.gameMode} mapId={flow?.map?.id} />;
+}
+
+/** The dev app's sample: a ranked draft, or ARAM: Mayhem's cards. */
+export function SampleChampSelectScreen() {
+  const mode = useSampleChampSelect((s) => s.mode);
+  return mode === "mayhem" ? <SampleMayhem /> : <SampleDraft />;
+}
+function SampleDraft() {
+  const { session, calls } = useSampleDraft();
+  return <Screen session={session} calls={calls} sample queueId={420} gameMode="CLASSIC" mapId={11} />;
+}
+function SampleMayhem() {
+  const { session, calls } = useSampleMayhem();
+  return <Screen session={session} calls={calls} sample queueId={2400} gameMode="KIWI" mapId={12} />;
+}
+
+function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session: ChampSelectSession; calls: ChampSelectCalls; sample: boolean; queueId?: number; gameMode?: string; mapId?: number }) {
+  const view = useDraftView(session);
+  const champs = useChampions();
+  const names = useSummoners(session.myTeam.map((p) => p.summonerId ?? 0));
+  const nameOf = (p: ChampSelectPlayer) => p.gameName || (p.summonerId ? names.get(p.summonerId)?.gameName : undefined) || "";
+  const { left, done } = useClock(session.timer);
+  // With the number, not at the client's own moment: it looks at its clock three times a second,
+  // so its tick came up to a third of a second after the number (the plugin skips that one).
+  useEffect(() => {
+    const tick = left === null ? null : tickSound(left, view.phase, view.turn, !!session.allowSubsetChampionPicks);
+    if (tick) playSound(tick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
+  const spells = useSpellIcons();
+  const mutes = useMutes(session.localPlayerCellId, sample);
+  const advice = usePickAdvice({ session, queueId, gameMode, mapId });
+  const banSuggestions = useBanSuggestions(session, view.turn === "ban");
+  const [drawer, setDrawer] = useSessionState<boolean>("champselect.drawerOpen", false);
+  const [dodge, setDodge] = useState(false);
+  // The client comes to the front when your turn starts; Hexcore comes back over it.
+  useEffect(() => {
+    if (!sample && view.turn && view.turn !== "intent") return bringForwardSoon();
+  }, [sample, view.turn]);
+
+  const me = view.me;
+  const myChamp = me ? me.championId || me.championPickIntent || 0 : 0;
+  const myLane = normalizeLane(me?.assignedPosition);
+  const intro = usePositionIntro(!!me?.assignedPosition, view.phase, phaseTimeLeft(session.timer, Date.now(), Date.now()), session.timer?.totalTimeInPhase ?? 0);
+  const laneOpponentId = myLane ? advice.enemyIds.find((id) => advice.enemyLanes.get(id) === myLane) : undefined;
+  const buildMode: "ranked" | "aram" | null = advice.isRift ? "ranked" : advice.modeFilter === "aram" || advice.modeFilter === "mayhem" ? "aram" : null;
+
+  const pickSuggestions: Suggestion[] = useMemo(() => {
+    const a = advice.analysis;
+    if (!a) return [];
+    const seen = new Set<number>();
+    return [...a.recommendations, ...a.metaRecommendations]
+      .filter((r) => !seen.has(r.championId) && seen.add(r.championId))
+      .map((r) => ({ championId: r.championId, note: r.reason ? t(r.reason.text, r.reason.vars) : t("Recommended for this draft") }));
+  }, [advice.analysis]);
+
+  // Modes that offer a few champions to choose from.
+  const subset = !!session.allowSubsetChampionPicks;
+  const { data: offeredRaw } = useLcuQuery<number[]>(subset && !sample ? "/lol-lobby-team-builder/champ-select/v1/subset-champion-list" : null, {
+    refetchOn: ["/lol-lobby-team-builder/champ-select/v1/subset-champion-list", "/lol-champ-select/v1/session"],
+  });
+  // Real champions for the grid; the cards also take Bravery (-3).
+  const offeredAll = subset ? (sample ? MAYHEM_CARDS : (offeredRaw ?? [])) : null;
+  const offered = offeredAll ? offeredAll.filter((id) => id > 0) : null;
+
+  const swaps = useSwaps({ sample, phase: view.phase, local: session.localPlayerCellId, cells: session.myTeam.map((p) => p.cellId) });
+  const swapOpen = !!swaps.ongoing && OPEN_STATES.has(swaps.ongoing.swap.state);
+
+  const msg = phaseMessage(view, session, nameOf);
+  // Between your ban and the first pick: the bans themselves, in the grid's place.
+  const showcase = !view.turn && view.phase === "BAN_PICK" && (view.bansOpen || view.bansRevealed);
+  const tone: "blue" | "red" = view.turn === "ban" || showcase ? "red" : "blue";
+  const final = view.locked || view.phase === "FINALIZATION" || view.phase === "GAME_STARTING" || (session.benchEnabled && myChamp > 0);
+  // ARAM: Mayhem deals cards instead of the grid while your pick is open.
+  const cards = !final && offeredAll && offeredAll.length >= 2 && view.myPick ? offeredAll : null;
+  const bgChamp = view.turn === "ban" ? 0 : myChamp;
+  const bgSkin = me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === bgChamp ? me.selectedSkinId : bgChamp * 1000;
+  const quitLabel = session.isCustomGame || session.showQuitButton ? t("Quit") : t("Dodge");
+  const leave = () => {
+    if (sample) useSampleChampSelect.getState().stop();
+    // Back where you were before champion select opened; the Play button brings it back.
+    const nav = useNav.getState();
+    const prev = nav.history[nav.history.length - 1]?.page;
+    if (prev && prev !== "champselect") nav.back();
+    else nav.go("lobby");
+  };
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#010a13] text-[#a09b8c]">
+      {/* The map with everyone's lane: the draft's opening, then dimmed until a champion is on. */}
+      <PositionMap team={session.myTeam} local={session.localPlayerCellId} intro={intro} shown={intro.playing || (bgChamp === 0 && !final && (view.planning || view.phase === "BAN_PICK"))} />
+      {/* The background: the champion you're on, dimmed; red light over everything in a ban. */}
+      <AnimatePresence initial={false}>
+        {bgChamp > 0 && !intro.playing && (
+          <motion.div key={bgSkin} initial={{ opacity: 0 }} animate={{ opacity: final ? 0.35 : 0.28 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="pointer-events-none absolute inset-0">
+            <GameImage src={skinSplashUrl(bgSkin)} alt="" className={`h-full w-full object-cover ${final ? "scale-105 blur-[6px]" : ""}`} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <motion.div aria-hidden initial={false} animate={{ opacity: tone === "red" ? 0.2 : 0 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 bg-cover mix-blend-screen" style={{ backgroundImage: `url(${CS_ART.banGlow})` }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(1,10,19,.85)_100%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[100px] bg-cover" style={{ backgroundImage: `url(${CS_ART.topDarken})` }} />
+      {/* The client's dashed ring arcs round the middle. */}
+      <img aria-hidden src={CS_ART.ringOuter} alt="" className="pointer-events-none absolute left-[300px] top-[120px] h-[440px] w-[82px] opacity-70" />
+      <img aria-hidden src={CS_ART.ringOuter} alt="" className="pointer-events-none absolute left-[898px] top-[120px] h-[440px] w-[82px] -scale-x-100 opacity-70" />
+
+      {/* The top strip drags the window, as the client's does. */}
+      <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-[28px]" />
+      <div className="absolute right-[4px] top-[4px] z-30">
+        <WindowControls />
+      </div>
+
+      <Header
+        message={t(msg.text, msg.vars)}
+        mine={msg.mine}
+        left={left}
+        done={done}
+        tone={tone}
+        allyBans={view.allyBanSlots}
+        enemyBans={view.enemyBanSlots}
+        simultaneousBans={view.simultaneousBans}
+        banSlots={view.hasBans ? Math.ceil((session.bans?.numBans ?? 0) / 2) : 0}
+        firstPickMine={view.firstPickMine}
+        benchTop={!!session.benchEnabled}
+      />
+
+      <AllyColumn
+        players={session.myTeam}
+        local={session.localPlayerCellId}
+        nameOf={nameOf}
+        spellIcon={spells.icon}
+        mutes={mutes}
+        view={view}
+        champs={champs}
+        left={left}
+        extra={(p) => {
+          const options = swapOptionsFor(swaps, p.cellId, session.localPlayerCellId);
+          const name = nameOf(p) || (p.championId ? (champs?.get(p.championId)?.name ?? "") : "");
+          if (options.length) return <SwapButton options={options} name={name} busy={swapOpen} onRequest={(type, id) => requestSwap(swaps, type, id)} />;
+          // Listed for a trade the client won't allow now: the button stays, greyed.
+          return p.cellId !== session.localPlayerCellId && p.championId > 0 && swaps.blocked.has(p.cellId) ? <SwapButton options={[]} name={name} busy={false} onRequest={async () => {}} /> : null;
+        }}
+      />
+      <EnemyColumn
+        players={session.theirTeam}
+        view={view}
+        champs={champs}
+        left={left}
+        laneGuess={(id) => advice.enemyLanes.get(id)}
+        vsYou={(id) => {
+          const eb = advice.analysis?.enemyBreakdowns.find((e) => e.enemyId === id);
+          const s = eb ? (advice.period === "30d" ? eb.last30 : eb.season) : undefined;
+          return s ? { games: s.games, winRate: s.winRate } : undefined;
+        }}
+      />
+
+      {session.benchEnabled && <Bench session={session} calls={calls} />}
+
+      <SwapPrompt swaps={swaps} team={session.myTeam} actions={view.actions} champs={champs} nameOf={nameOf} />
+
+      {/* Crossfaded, not one after the other: a lock shows the next view at once. */}
+      <AnimatePresence initial={false}>
+        {intro.playing && !final ? null : final ? (
+          <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+            <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
+          </motion.div>
+        ) : showcase ? (
+          <motion.div key="bans" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }} className="pointer-events-none absolute inset-0">
+            <BanShowcase view={view} champs={champs} sample={sample} />
+          </motion.div>
+        ) : cards ? (
+          <motion.div key="cards" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+            <CardSelect ids={cards} view={view} champs={champs} calls={calls} />
+          </motion.div>
+        ) : (
+          <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} left={left} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <BottomBar
+        me={me}
+        championId={myChamp}
+        queueId={queueId}
+        gameMode={gameMode}
+        mapId={mapId}
+        laneOpponentId={laneOpponentId}
+        calls={calls}
+        sample={sample}
+        quitLabel={quitLabel}
+        onQuit={() => (sample ? leave() : setDodge(true))}
+        toolsOpen={drawer}
+        onTools={() => setDrawer(!drawer)}
+        senderName={(m) => {
+          const p = session.myTeam.find((x) => samePlayer(x, senderIds(m)));
+          return p ? nameOf(p) || p.playerAlias || "" : "";
+        }}
+        mutes={mutes}
+      />
+
+      <ToolsDrawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        session={session}
+        advice={advice}
+        myChampionId={myChamp}
+        lockedChampionId={me?.championId ?? 0}
+        myLane={myLane}
+        laneOpponentId={laneOpponentId}
+        buildMode={buildMode}
+        mapId={mapId}
+        sample={sample}
+      />
+
+      {sample && <div className="pointer-events-none absolute left-1/2 top-[640px] -translate-x-1/2 text-[11px] text-[#5b5a56]">{t("Sample champion select")}</div>}
+      {!sample && <DodgeDialog open={dodge} onClose={() => setDodge(false)} isCustomGame={!!session.isCustomGame} />}
+    </div>
+  );
+}
+
+/** ARAM's bench across the top, as in the client: "Available Champions", ten slots, the reroll die on the right. */
+function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSelectCalls }) {
+  const [rolling, setRolling] = useState(false);
+  const { queued, busy, click } = useBenchQueue(session, calls.swapBench);
+  async function reroll() {
+    setRolling(true);
+    try {
+      await calls.reroll();
+    } catch (e) {
+      notify.error(t("Could not reroll"), errorMessage(e));
+    } finally {
+      setRolling(false);
+    }
+  }
+  const canReroll = session.allowRerolling !== false && (session.rerollsRemaining ?? 0) > 0;
+  return (
+    <div className="absolute left-[340px] top-[9px] z-10 flex h-[50px] items-center">
+      <span className="absolute right-[calc(100%+12px)] w-[90px] text-right text-[12px] font-bold leading-[14px] text-[#a09b8c]">{t("Available Champions")}</span>
+      <div className="flex gap-[9px]">
+        {Array.from({ length: Math.max(10, session.benchChampions?.length ?? 0) }, (_, i) => {
+          const b = session.benchChampions?.[i];
+          return b ? (
+            <motion.button
+              key={b.championId}
+              layout
+              type="button"
+              disabled={busy !== null || rolling}
+              onClick={() => void click(b.championId)}
+              title={queued === b.championId ? t("Taken as soon as the client allows it. Click to cancel.") : t("Swap from bench")}
+              aria-pressed={queued === b.championId}
+              className={`relative h-[50px] w-[50px] overflow-hidden border transition-[filter,border-color,box-shadow] duration-200 hover:brightness-125 ${
+                queued === b.championId ? "border-[#0ac8b9] shadow-[0_0_10px_rgba(10,200,185,0.65)]" : "border-[#785a28]"
+              }`}
+            >
+              <GameImage src={championIconUrl(b.championId)} alt="" className="h-full w-full scale-110" />
+              {busy === b.championId && (
+                <span className="absolute inset-0 flex items-center justify-center bg-[#010a13]/70">
+                  <Spinner size={12} />
+                </span>
+              )}
+              <AnimatePresence>
+                {queued === b.championId && busy === null && (
+                  <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="absolute inset-0 flex items-center justify-center bg-[#010a13]/55 text-[#cdfafa]">
+                    <Hourglass size={18} className="animate-pulse" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          ) : (
+            <span key={`empty-${i}`} className="block h-[50px] w-[50px] border border-[#1e2328] bg-[#010a13]/60" />
+          );
+        })}
+      </div>
+      {session.allowRerolling !== false && (
+        <button
+          type="button"
+          disabled={!canReroll || busy !== null || rolling}
+          onClick={() => void reroll()}
+          title={t("Get a new random champion")}
+          className="relative ml-[16px] flex h-[36px] w-[36px] items-center justify-center rounded-full border border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors hover:text-[#f0e6d2] disabled:opacity-40"
+        >
+          {rolling ? <Spinner size={12} /> : <Dices size={16} />}
+          <span className="absolute -bottom-[4px] -right-[4px] flex h-[16px] w-[16px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13] text-[10px] font-bold text-[#f0e6d2]">{session.rerollsRemaining ?? 0}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Hexcore's ban suggestions: the champions that beat you most this season, then your ban list. */
+function useBanSuggestions(session: ChampSelectSession, active: boolean): OrderSource<Suggestion> {
+  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
+  const { data: region } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
+  const banList = useAutomation((s) => s.banChampions);
+  const [snap, setSnap] = useState<SeasonDetailsSnapshot | undefined>(() => (me?.puuid ? peekSeasonDetails(me.puuid) : undefined));
+  useEffect(() => {
+    if (!active || !me?.puuid) return;
+    const ctrl = new AbortController();
+    void loadPlayerSeasonDetails({ puuid: me.puuid, gameName: me.gameName, tagLine: me.tagLine, platformId: region?.region || "TR1" }, { signal: ctrl.signal, onUpdate: (s) => setSnap(s) });
+    return () => ctrl.abort();
+  }, [active, me?.puuid, me?.gameName, me?.tagLine, region?.region]);
+  const items = useMemo(() => {
+    const out: Suggestion[] = banThreats(snap?.details ?? [], [me?.puuid, snap?.opggPuuid], 3)
+      .slice(0, 10)
+      .map((x) => ({ championId: x.championId, note: t("Against it {wr} · {w}W {l}L", { wr: formatPercent(Math.round(x.winRate)), w: x.wins, l: x.games - x.wins }) }));
+    for (const id of banList) if (!out.some((s) => s.championId === id)) out.push({ championId: id, note: t("Your ban list") });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap?.details, snap?.opggPuuid, me?.puuid, banList, session.gameId]);
+  return { items, loading: active && !!snap?.loading, fromDisk: !!snap?.fromDisk };
+}

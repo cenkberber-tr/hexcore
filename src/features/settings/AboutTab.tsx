@@ -1,0 +1,150 @@
+// Settings › About: the version (its notes a click away), what Hexcore talks to, and licenses.
+// Seven clicks on the version open a box for a code word; the right one turns the developer
+// tools on (stores/developer.ts), which are turned off from the same place.
+import { useEffect, useRef, useState } from "react";
+import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
+import { Panel, Toggle } from "@/components/ui";
+import { Collapse } from "@/components/motion";
+import { isTauri } from "@/lib/lcu";
+import { DEVELOPER_WORD, useDeveloper } from "@/stores/developer";
+import { notify } from "@/stores/notifications";
+import { useVersionNotes } from "@/stores/versionNotes";
+import { t } from "@/i18n";
+import { Item, Page } from "./parts";
+
+/** [project, copyright holder, license] */
+const LICENSES: [string, string, string][] = [
+  ["Tauri", "Tauri Programme within The Commons Conservancy", "MIT / Apache-2.0"],
+  ["React", "Meta Platforms, Inc. and affiliates", "MIT"],
+  ["Zustand", "Paul Henschel", "MIT"],
+  ["Framer Motion", "Framer B.V.", "MIT"],
+  ["Lucide", "Lucide Contributors", "ISC"],
+  ["Tailwind CSS", "Tailwind Labs, Inc.", "MIT"],
+  ["Montserrat", "The Montserrat Project Authors", "SIL OFL 1.1"],
+  ["Source Sans 3", "Adobe", "SIL OFL 1.1"],
+  ["Tokio, Reqwest, Serde and other Rust crates", "their respective authors", "MIT / Apache-2.0"],
+  ["LeagueAccounts (Riot Client sign-in script)", "", "MIT"],
+  ["Pengu Loader (core, for Hexcore inside the client)", "Pengu Loader", "MIT"],
+];
+
+const CLICKS = 7;
+
+export function AboutTab() {
+  const [versions, setVersions] = useState({ app: "dev", tauri: "—" });
+  useEffect(() => {
+    if (!isTauri()) return;
+    void Promise.all([getVersion(), getTauriVersion()]).then(([app, tauri]) => setVersions({ app, tauri }));
+  }, []);
+  const developer = useDeveloper();
+  const clicks = useRef({ n: 0, at: 0 });
+  const [asking, setAsking] = useState(false);
+  function click() {
+    const now = Date.now();
+    clicks.current = { n: now - clicks.current.at > 2000 ? 1 : clicks.current.n + 1, at: now };
+    if (clicks.current.n >= CLICKS && !developer.on) setAsking(true);
+  }
+
+  return (
+    <Page>
+      <Item id="version" flush>
+        <Panel title={t("About")} bodyClassName="space-y-2 p-5 text-[13px]">
+          <div className="flex justify-between">
+            <span className="text-grey-muted">Hexcore</span>
+            <button type="button" data-sound="none" className="cursor-default select-none text-gold-1" onClick={click}>
+              v{versions.app} {t("Beta")}
+            </button>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-grey-muted">{t("Tauri runtime")}</span>
+            <span className="text-gold-1">{versions.tauri}</span>
+          </div>
+          <Collapse open={asking || developer.on}>
+            {developer.on ? (
+              <Toggle
+                label={t("Developer tools")}
+                detail={t("The bug icon in the top left corner opens sample screens. They never send anything to the client.")}
+                checked
+                onChange={() => {
+                  developer.set(false);
+                  setAsking(false);
+                }}
+              />
+            ) : (
+              <CodeBox
+                onRight={() => {
+                  developer.set(true);
+                  notify.success(t("Developer tools are on"), t("Open them with the bug icon in the top left corner."));
+                }}
+              />
+            )}
+          </Collapse>
+          <div className="pt-1">
+            <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => useVersionNotes.getState().show()}>
+              {t("Version notes")}
+            </button>
+          </div>
+          <div className="lol-divider !my-4 opacity-40" />
+          <p className="text-[12px] leading-relaxed text-grey-faint">
+            {t("Hexcore talks only to the client and the Riot Client on this computer, Riot's match history service, OP.GG, U.GG and public game-asset mirrors. It never reads or changes the game, its memory or its network traffic, and leaves Vanguard's files alone. To show inside the client it uses Pengu Loader, which loads its plugin into the client. It is not endorsed by Riot Games.")}
+          </p>
+        </Panel>
+      </Item>
+      <Item id="licenses" flush>
+        <LicensesPanel />
+      </Item>
+    </Page>
+  );
+}
+
+/** The code word's box. A wrong word only turns its frame red. */
+function CodeBox({ onRight }: { onRight: () => void }) {
+  const [word, setWord] = useState("");
+  const [wrong, setWrong] = useState(false);
+  return (
+    <form
+      className="flex gap-2 py-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (word.trim().toLowerCase() === DEVELOPER_WORD) onRight();
+        else setWrong(true);
+      }}
+    >
+      <input
+        autoFocus
+        value={word}
+        onChange={(e) => {
+          setWord(e.target.value);
+          setWrong(false);
+        }}
+        placeholder={t("Code word")}
+        aria-label={t("Code word")}
+        aria-invalid={wrong}
+        spellCheck={false}
+        autoComplete="off"
+        className={`lol-input h-[30px] flex-1 text-[13px] ${wrong ? "!border-loss" : ""}`}
+      />
+      <button type="submit" className="lol-btn-ghost lol-btn-sm" disabled={!word.trim()}>
+        {t("OK")}
+      </button>
+    </form>
+  );
+}
+
+function LicensesPanel() {
+  return (
+    <Panel title={t("Open-source licenses")} bodyClassName="p-0">
+      <p className="border-b border-hex-line px-5 py-3 text-[12px] leading-relaxed text-grey-faint">
+        {t("Hexcore is built on these open-source projects. Each one is used under its own license, and the copyright stays with its authors.")}
+      </p>
+      {LICENSES.map(([name, holder, lic]) => (
+        <div key={name} className="flex items-center justify-between gap-4 border-b border-hex-line px-5 py-2.5 text-[12px] last:border-0">
+          <span>
+            <span className="block text-grey-muted">{name}</span>
+            {holder && <span className="block text-[11px] text-grey-faint">© {holder}</span>}
+          </span>
+          <span className="shrink-0 text-grey-faint">{lic}</span>
+        </div>
+      ))}
+    </Panel>
+  );
+}

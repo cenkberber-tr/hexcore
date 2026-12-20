@@ -1,0 +1,377 @@
+import { PlayerHoverLayer } from "@/shell/PlayerHover";
+import { startClientBridge } from "@/lib/clientBridge";
+import { CLIENT_HOST } from "@/host/clientHost";
+import { installInterfaceSounds } from "@/lib/interfaceSounds";
+import { loadSounds } from "@/lib/sounds";
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { PageCoverSlot } from "@/components/PageCover";
+import { TOP_H } from "@/shell/metrics";
+import { PageBackdropSlot } from "@/components/PageBackdrop";
+import { applyReduceMotion } from "@/components/motion";
+import { MotionConfig } from "framer-motion";
+import { TopNav } from "@/shell/TopNav";
+import { SubNav } from "@/shell/SubNav";
+import { SocialPanel } from "@/shell/SocialPanel";
+import { ChatWindow } from "@/shell/ChatWindow";
+import { BackgroundVideo } from "@/components/layout/BackgroundVideo";
+import { Toasts } from "@/components/layout/Toasts";
+import { Tooltips } from "@/components/layout/Tooltips";
+import { UpdatePrompt } from "@/components/UpdatePrompt";
+import { VanguardPrompt } from "@/components/VanguardPrompt";
+import { useLcuBridge } from "@/hooks/useLcuBridge";
+import { useFirstAttach } from "@/hooks/useFirstAttach";
+import { QuitDialog } from "@/shell/QuitDialog";
+import { useAutomationEngine } from "@/hooks/useAutomationEngine";
+import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
+import { ChampSelectOverlay, loadChampSelectScreen, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
+import { CelebrationOverlay } from "@/features/celebrations/CelebrationOverlay";
+import { ReadyCheckOverlay } from "@/features/readycheck/ReadyCheckOverlay";
+import { DebugDialog } from "@/shell/DebugDialog";
+import { VoicePanel } from "@/features/voice/VoicePanel";
+import { AccountNotices } from "@/features/notices/AccountNotices";
+import { HonorOverlay } from "@/features/honor/HonorOverlay";
+import { InGameOverlay } from "@/features/ingame/InGameOverlay";
+import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
+import { useKeepChatIcon } from "@/hooks/useKeepChatIcon";
+import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
+import { useAccountLink } from "@/hooks/useAccountLink";
+import { PageCache } from "@/shell/PageCache";
+import { ClientTransition } from "@/shell/ClientTransition";
+import { Splash } from "@/shell/Splash";
+import { ClientClosedScreen, useClientClosedScreen } from "@/shell/ClientClosedScreen";
+import { useNav, type PageId } from "@/stores/navigation";
+import { useSettings } from "@/stores/settings";
+import { startAutoUpdateChecks } from "@/stores/update";
+import { showNotesAfterUpdate } from "@/stores/versionNotes";
+import { VersionNotes } from "@/shell/VersionNotes";
+import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
+import { isTauri } from "@/lib/lcu";
+import { useDiscordPresence } from "@/hooks/useDiscordPresence";
+import { useFriendAlertWatcher } from "@/hooks/useFriendAlertWatcher";
+import { useTrayShortcuts } from "@/hooks/useTrayShortcuts";
+import { useLang } from "@/i18n";
+import PatchSummaryPage from "@/features/home/PatchSummaryPage";
+import { HonorPanel } from "@/features/honor/HonorPanel";
+import { SettingsDialog } from "@/features/settings/SettingsDialog";
+import { AccountsDialog } from "@/features/accounts/AccountsDialog";
+import { HomeRail } from "@/features/home/HomeRail";
+import { HomeBackdrop } from "@/features/home/HomeBackdrop";
+import { sectionOf } from "@/shell/sections";
+
+// Secondary pages are code-split so startup only loads the home page; the rest are fetched one by
+// one once it is idle, so opening them waits for nothing.
+const loaders: (() => Promise<unknown>)[] = [];
+function page<T extends ComponentType>(load: () => Promise<{ default: T }>) {
+  loaders.push(load);
+  return lazy(load);
+}
+
+/** The screens that cover the window, and the accounts window, are fetched with the pages. */
+const SCREENS = [
+  loadChampSelectScreen,
+  () => import("@/features/postgame/PostGameScreen"),
+  () => import("@/features/honor/HonorScreen"),
+  () => import("@/features/ingame/InGameScreen"),
+  () => import("@/features/accounts/AccountsPage"),
+];
+
+/** How long after the start the other pages begin to be fetched, in ms: not during the opening. */
+const PRELOAD_AFTER = 5000;
+
+function usePreload(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    let over = false;
+    const timer = window.setTimeout(async () => {
+      for (const load of [...loaders, ...SCREENS]) {
+        await new Promise((r) => requestIdleCallback(r, { timeout: 2000 }));
+        if (over) return;
+        await load().catch(() => undefined);
+      }
+    }, PRELOAD_AFTER);
+    return () => {
+      over = true;
+      window.clearTimeout(timer);
+    };
+  }, [on]);
+}
+
+const HomeEventPage = page(() => import("@/features/home/HomeEventPage"));
+const ProfileStudioPage = page(() => import("@/features/profile/ProfileStudioPage"));
+const ProfileOverviewPage = page(() => import("@/features/profile/ProfileOverview"));
+const ProfileChallengesPage = page(() => import("@/features/profile/ProfileChallenges"));
+const ProfileRankedPage = page(() => import("@/features/profile/ProfileRanked"));
+const ProfileMatchesPage = page(() => import("@/features/profile/ProfileMatches"));
+const ClientToolsPage = page(() => import("@/features/client-tools/ClientToolsPage"));
+const LobbyPage = page(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.LobbyPage })));
+const ChampSelectPage = page(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.ChampSelectPage })));
+const ChampionsPage = page(() => import("@/features/champions/ChampionsPage"));
+const PlayerLookupPage = page(() => import("@/features/lookup/PlayerLookupPage"));
+const LootPage = page(() => import("@/features/loot/LootPage"));
+const MythicShopPage = page(() => import("@/features/loot/LootPage").then((m) => ({ default: m.MythicShopPage })));
+const CollectionPage = page(() => import("@/features/collection/CollectionPage"));
+const RunesPage = page(() => import("@/features/runes/RunesPage"));
+const StorePage = page(() => import("@/features/collection/StorePage"));
+const YourShopPage = page(() => import("@/features/collection/YourShop"));
+const DiscordPage = page(() => import("@/features/discord/DiscordPage"));
+const MissionsPage = page(() => import("@/features/missions/MissionsPage"));
+const ItemSetsPage = page(() => import("@/features/item-sets/ItemSetsPage"));
+const ItemsPage = page(() => import("@/features/items/ItemsPage"));
+const ScenarioPage = page(() => import("@/features/scenario/ScenarioPage"));
+const PatchNotesPage = page(() => import("@/features/patchnotes/PatchNotesPage"));
+
+
+
+function Page({ id }: { id: PageId }) {
+  switch (id) {
+    case "patch-summary":
+      return <PatchSummaryPage />;
+    case "home-event":
+      return <HomeEventPage />;
+    case "profile":
+      return <ProfileOverviewPage />;
+    case "profile-challenges":
+      return <ProfileChallengesPage />;
+    case "profile-ranked":
+      return <ProfileRankedPage />;
+    case "profile-matches":
+      return <ProfileMatchesPage />;
+    case "profile-studio":
+      return <ProfileStudioPage />;
+    case "advanced":
+      return <ClientToolsPage />;
+    case "lobby":
+      return <LobbyPage />;
+    case "champselect":
+      return <ChampSelectPage />;
+    case "champions":
+      return <ChampionsPage />;
+    case "player-lookup":
+      return <PlayerLookupPage />;
+    case "collection":
+      return <CollectionPage />;
+    case "loot":
+      return <LootPage />;
+    case "mythic-shop":
+      return <MythicShopPage />;
+    case "runes":
+      return <RunesPage />;
+    case "store":
+      return <StorePage />;
+    case "yourshop":
+      return <YourShopPage />;
+    case "discord":
+      return <DiscordPage />;
+    case "missions":
+      return <MissionsPage />;
+    case "items":
+      return <ItemSetsPage />;
+    case "item-info":
+      return <ItemsPage />;
+    case "scenario":
+      return <ScenarioPage />;
+    case "patch-notes":
+      return <PatchNotesPage />;
+
+  }
+}
+
+/**
+ * What only the Hexcore app itself runs: automation, chat icon, snapshots, Discord, alerts and
+ * the tray. In client mode (the UI inside the client) the app in the tray already runs them.
+ */
+function Engine() {
+  useAutomationEngine();
+  useKeepChatIcon();
+  useAccountSnapshot();
+  useAccountLink();
+  useDiscordPresence();
+  useFriendAlertWatcher();
+  useTrayShortcuts();
+  useFirstAttach();
+  useEffect(() => startAutoUpdateChecks(), []);
+  // Experimental: the Hexcore plugin inside the client (Pengu Loader).
+  useEffect(() => startClientBridge(), []);
+  return null;
+}
+
+/**
+ * Whether this is Hexcore's own window while Hexcore shows inside the client. The window is
+ * hidden then, and its pages and overlays are taken down so the client isn't asked everything
+ * twice (once per UI); the Engine stays. They come back when the window shows again.
+ */
+function useParked(): boolean {
+  const [parked, setParked] = useState(false);
+  useEffect(() => {
+    if (CLIENT_HOST || !isTauri()) return;
+    let alive = true;
+    const ask = () =>
+      void invoke<boolean>("bridge_in_client")
+        .then((v) => alive && setParked(v))
+        .catch(() => undefined);
+    ask();
+    const off = listen<boolean>("bridge://in-client", (e) => setParked(e.payload));
+    // A missed event must never leave a window on screen with nothing in it: asked again
+    // whenever the window comes forward.
+    window.addEventListener("focus", ask);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", ask);
+      document.removeEventListener("visibilitychange", ask);
+      void off.then((u) => u());
+    };
+  }, []);
+  return parked;
+}
+
+export default function App() {
+  useLcuBridge();
+  const parked = useParked();
+  usePreload(!parked);
+  // Inside the client only (nothing plays in Hexcore's own window).
+  useEffect(() => {
+    loadSounds();
+    return installInterfaceSounds();
+  }, []);
+  const champSelectShown = useChampSelectShown();
+  useFollowChampSelect();
+  const page = useNav((s) => s.page);
+  // The LoL tab: the client's left menu beside the page, the open page's picture behind both.
+  const home = sectionOf(page) === "home";
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  // Before paint, so not one frame animates after Reduce motion is turned on.
+  useLayoutEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
+  // Settings › Always on top, also after Restore defaults (Rust applies it at launch too).
+  const alwaysOnTop = useSettings((s) => s.alwaysOnTop);
+  useEffect(() => {
+    if (isTauri()) void invoke("window_set_on_top", { on: alwaysOnTop }).catch(() => undefined);
+  }, [alwaysOnTop]);
+  const lang = useLang();
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  // Quiet update checks at startup and every few hours (installing always asks first) run in Engine.
+  // The running version, for the notes dialog; after an update the notes open on it once.
+  const [installed, setInstalled] = useState("dev");
+  useEffect(() => {
+    if (!isTauri()) return;
+    void getVersion().then((v) => {
+      setInstalled(v);
+      showNotesAfterUpdate(v);
+    });
+  }, []);
+
+  useEffect(() => {
+    // F5, the only key shortcut (the rest are in the dev app's Debug window): window back to its
+    // default size and centered, then the UI is reloaded. Inside the client only the UI there
+    // reloads: Hexcore's own window stays in the tray. Ctrl+R does nothing (the webview's own
+    // reload is blocked too).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        return;
+      }
+      if (e.key !== "F5") return;
+      e.preventDefault();
+      if (isTauri() && !CLIENT_HOST) void invoke("window_reset").catch(() => window.location.reload());
+      else window.location.reload();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  useEffect(() => {
+    // Disable the webview's default context menu; this is a desktop app.
+    const block = (e: MouseEvent) => {
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+    };
+    window.addEventListener("contextmenu", block);
+    return () => window.removeEventListener("contextmenu", block);
+  }, []);
+
+  useEffect(() => {
+    // Back: the mouse's back button (no key: F5 is the only key shortcut).
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3) {
+        e.preventDefault();
+        useNav.getState().back();
+      }
+    };
+    window.addEventListener("mouseup", onMouse);
+    return () => window.removeEventListener("mouseup", onMouse);
+  }, []);
+
+  // Under the sign-in screen the shell takes no clicks, keys or focus (inert; React 18 has no prop for it).
+  const covered = useClientClosedScreen();
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (shellRef.current) shellRef.current.inert = covered;
+  }, [covered, lang]);
+
+  return (
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
+      {!CLIENT_HOST && <Engine />}
+      <AccountNotices />
+      <QuitDialog />
+      {!parked && (
+      <>
+      {/* Keyed on language so every string re-renders through t() when it changes. */}
+      {/* The client's layout: top bar, then the page (with its sub-tabs) beside the social column. */}
+      {/* The top bar lies over the page column like the client's: see-through and blurred, the
+          smoke and the pages' pictures run on under it. */}
+      <div key={lang} ref={shellRef} className="app-backdrop relative flex h-full flex-col">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+          <TopNav />
+        </div>
+        <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden" style={{ paddingTop: TOP_H }}>
+            {/* The smoke runs behind the sub-tab bar too: the bar itself is see-through. */}
+            <BackgroundVideo />
+            <PageBackdropSlot />
+            {home && <HomeBackdrop />}
+            <SubNav />
+            <div className="relative flex min-h-0 flex-1">
+              {home && <HomeRail />}
+              <div className="relative min-h-0 flex-1">
+              <PageCache render={(id) => <Page id={id} />} />
+              </div>
+            </div>
+            <PageCoverSlot />
+            {/* Champion select draws its own (over the draft), as the client does. */}
+            {!champSelectShown && <ChatWindow />}
+            {!champSelectShown && <VoicePanel />}
+          </div>
+          <div className="flex" style={{ paddingTop: TOP_H }}>
+            <SocialPanel />
+          </div>
+        </div>
+        <InGameOverlay />
+        <PostGameOverlay />
+        <HonorOverlay />
+        <ChampSelectOverlay />
+        <CelebrationOverlay />
+        <ReadyCheckOverlay />
+        {/* One hover card for every player row (the social column and champion select's list). */}
+        <PlayerHoverLayer />
+        <DebugDialog />
+        <SettingsDialog />
+        <HonorPanel />
+        <AccountsDialog />
+        <Toasts />
+        <Tooltips />
+        <UpdatePrompt installed={installed} />
+        <VersionNotes installed={installed} />
+        <VanguardPrompt />
+      </div>
+      <ClientClosedScreen />
+      </>
+      )}
+      {CLIENT_HOST ? <ClientTransition /> : <Splash />}
+    </MotionConfig>
+  );
+}

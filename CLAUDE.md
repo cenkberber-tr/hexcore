@@ -1,0 +1,152 @@
+# CLAUDE.md — Hexcore
+
+**Hexcore**, v0.1.0 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
+lean core client: the original client is heavy, Hexcore is the light one. Hexcore is its only name:
+no earlier name appears anywhere (code, UI, docs, import formats).
+Tauri v2 (Rust) + React + Vite + Tailwind CSS + TypeScript. It talks to the League client (LCU) and the
+Riot Client on this computer, to Riot's regional match history service (SGP), and to OP.GG and U.GG.
+
+The maintainer writes Turkish (informal "sen"): reply in Turkish, concisely. Code, comments, commit
+messages and this file are English. UI strings are English keys translated in `src/i18n/tr.json`.
+
+Current state, recent work and what to do next: see `HANDOFF.md`.
+
+## The goal: the client's layout, 1:1
+
+Hexcore copies the League client's layout as closely as possible, so players' muscle memory works
+and familiar menus are where they expect them; our features improve on what is there. Before placing
+anything, ask where the real client puts it. The maintainer sends client screenshots when needed.
+
+- The UI is laid out for **1280×720** (the client's default) and the whole webview is zoomed with
+  the window (`src-tauri/src/window.rs`, `apply_zoom`): measure client screenshots at 1280×720 and
+  use those pixel sizes as they are.
+- The shell is `src/shell/`: `TopNav` (Play button, text tabs, icon tabs, wallet, player card and
+  window buttons), `SubNav` (sub-tabs), `SocialPanel` (friend folders). `sections.ts` says which
+  top tab and sub-tab every page sits under; a test checks every page is placed once.
+- Pages written before the shell still render inside it and are restyled one by one.
+- Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › Window and connection › Window size;
+  `window_set_size` falls back to the largest size that fits the screen). No full screen: Hexcore
+  mostly runs inside the client's window.
+- Quitting (the X, the tray's Quit) closes Hexcore only, as Rose does: the client stays open, Hexcore
+  plays its way off the client's own screens (`src/shell/ClientTransition.tsx`), and the Pengu
+  plugin lays Hexcore over them again when it starts. The plugin reloads them only after a crash.
+- Keys: F5 (reload the UI) is the only shortcut for now. Development-only actions (samples of
+  champion select, Match Found, in-game, end of game, honor) go in the Debug window
+  (`src/shell/DebugDialog.tsx`, the dev app's bug button in the top left corner), never on a key.
+- Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
+  `openSettings()` from the gear and "?" buttons), not a page.
+
+## Motion
+
+Every change animates briefly; nothing switches instantly, and everything honours Reduce motion
+(`applyReduceMotion` sets framer's `skipAnimations` and `html.reduce-motion` zeroes CSS
+transitions). Use the shared pieces in `src/components/motion.tsx` (durations in `DURATION`,
+`useTransition`, Pop, Collapse, AutoHeight, FadeSwitch, `layoutId` rails) and for dialogs
+`Modal` (`src/components/Modal.tsx`) or `MorphDialog` (a card that grows into a dialog). Never
+hand-roll a `fixed inset-0` overlay. Layers: dialogs z-120 < dropdowns/popovers 150 < toasts 180 <
+tooltips 200.
+
+## Commands
+
+Windows, PowerShell 5.1: no `&&` / `||`; chain with `;` and check `$LASTEXITCODE`.
+
+| Task | Command |
+|---|---|
+| Dev app | `pnpm tauri dev` (`src/` edits hot-reload; Rust changes need a restart) |
+| Type check | `pnpm typecheck` |
+| Tests | `pnpm test` |
+| Translations | `pnpm i18n:check` (`node scripts/check-i18n.mjs --prune` deletes unused keys) |
+| Bundle | `pnpm build` |
+| Rust check | `cargo check --no-default-features` in `src-tauri/` |
+| Signed release | `pnpm release` (see `scripts/release.mjs`) |
+
+Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm build` (plus
+`cargo check` after Rust changes), and report what each run actually returned.
+
+pnpm is pinned to 12.26.0 (`packageManager`); another pnpm version rebuilds `node_modules`.
+The version (0.1.0) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
+`src-tauri/tauri.conf.json`.
+
+Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one, the lower
+parts back to 0: MAJOR a new generation of the app, MINOR quality and feature updates, PATCH
+bug-fix releases. Every release gets its notes at the top of `src/lib/changelog.ts` (shown in
+the version notes dialog, which opens on the new version after an update); a test and
+`scripts/release.mjs` refuse a version that breaks the rule or has no notes.
+
+The installer is ours (`src-tauri/installer/`): Tauri's NSIS template with the changes marked
+"Hexcore", its colours, EN/TR texts and the page that attaches Hexcore to the client (ticked).
+After a Tauri CLI upgrade, compare the template with the new one. Test installs from a real terminal,
+not from an agent's shell: that one can see a private AppData and registry.
+
+## Layout
+
+- `src/shell/`: the client-style frame (see above).
+- `src/features/<page>/`: one folder per page (`accounts`, `champions`, `client-tools` (lobby,
+  champion select), `collection`, `customization`, `discord`, `home`, `item-sets`, `items`,
+  `lookup`, `loot`, `matches`, `missions`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`).
+- `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
+  (SummonerIcon, ChampionIcon, RequiresClient), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),
+  `QuickSignIn.tsx`, `layout/` (tooltips, toasts, logo; `Sidebar.tsx` only keeps `NAV_META`).
+- `src/lib/`: logic and data. `lcu.ts` (client calls), `externalProfile.ts` (OP.GG / U.GG),
+  `matchAnalytics.ts` (SGP pages, match detail cache), `seasonMatchLoader.ts` (a player's season from
+  all sources), `matchStore.ts` (season matches kept in IndexedDB), `champSelectLogic.ts`, `dodge.ts`,
+  `laneMeta.ts`, `profileActions.ts`, `assets.ts` (CommunityDragon URLs).
+- `src/stores/` (zustand, many persisted), `src/hooks/` (`useLcuQuery`, `useAutomationEngine`…).
+- `src/lib/__tests__/`: vitest suites.
+- `src-tauri/src/`: Rust commands (`commands.rs`, `accounts.rs`, `lcu/`, `riotclient.rs`…).
+- `docs/`: user guide (`KULLANIM.md`, Turkish) and `SECURITY.md` (what the app talks to). Keep
+  `SECURITY.md` in step when a new outside service is added.
+
+## Working agreements
+
+- The maintainer tests page by page in their own dev app and sends screenshots. The window opens
+  at 1280×720; screenshots may be downscaled, so compare proportions, not raw pixels.
+- For a page review: propose a short numbered list (bugs, layout and look, animations), wait for the
+  go-ahead, implement, test in the running app, then report.
+- Commit only when asked, push only when asked.
+- Changes apply instantly where possible (no Apply/Reset-all footers); a Reset button only where it
+  restores the real value.
+- Smooth, short animations; no jumps, flicker or empty gaps.
+
+## Invariants and pitfalls
+
+1. **No native `<select>`**: use `Select` from `src/components/ui.tsx`. Don't write that tag even in
+   `.tsx` comments: `noNativeSelect.test.ts` scans source text.
+2. **Never show "SGP" in the UI**: Riot SGP data is shown as "Client" / "İstemci".
+3. **Turkish copy**: use the Turkish client's own terms; keep English gameplay terms (Diver, Burst,
+   Peel, Tank…) in champion select explanations. The League client is "istemci" in Turkish and
+   "client" in English, never "League" or "LoL" ("İstemciyi aç", "The client is closed"); proper
+   names (League of Legends, League of Graphs) stay.
+4. **i18n keys** are double-quoted string literals inside `t("…")` / `tk("…")` (the checker only finds
+   those). `tk()` for module-level constants, `t()` at render time. New text needs a `tr.json` entry.
+5. **PUUIDs differ per provider** (LCU/SGP vs OP.GG vs U.GG, plus synthetic `ext:name#tag`). Resolve
+   with `resolveOpggPuuid()` before `opgg_v3_*`; match players with `findMyParticipantInDetail()`;
+   match games across sources with `sameExternalMatch()` (OP.GG uses hashed ids and end times).
+6. **Unowned things go through chat presence** (`/lol-chat/v1/me`): the real profile rejects unowned
+   icons, titles and tokens, and the client resets presence on restart. Keep the "outside Riot's
+   rules, use at your own risk" notice wherever such an option is offered.
+7. **Challenge preferences** share one endpoint: `updateChallengePrefs` re-sends tokens, title,
+   banner accent, crest and prestige level every time, because omitted fields are reset.
+8. **Dodging**: the client's own quit call first. Where the server refuses it (modes without a quit
+   button, e.g. ARAM: Mayhem), the client is closed gracefully with `/process-control/v1/process/quit`
+   (it signs out, which ends champion select) and reopened. Never kill the processes for it: without
+   the sign-out the game starts and the player joins late or AFK.
+9. **Heavy pages**: SGP pages are trimmed in Rust to the fields the app reads; season progress is
+   throttled; the match list is memoized and needs stable props (`useStableCallback`,
+   `useStableList` in `PlayerLookupPage.tsx`).
+10. **Portaled dropdowns** that close on window scroll must ignore scrolls inside themselves.
+11. **Encoding**: files are UTF-8 with LF (see `.gitattributes`). In PowerShell use `-Encoding UTF8` or
+    `[IO.File]::ReadAllText(path, [Text.Encoding]::UTF8)`; plain `Set-Content` breaks Turkish text.
+12. **Round champion portraits** go through `RoundChampionIcon` (`src/components/league.tsx`):
+    the art is clipped to the circle and zoomed past its dark edge, the ring drawn on top, so
+    nothing spills out of the frame and no gap shows inside it (as on Profile › Overview).
+    Never put `rounded-full` straight on a champion image.
+13. **This app never reads game memory or network traffic** (Vanguard). Don't add features that
+    need hidden game information, such as other players' augment offers.
+14. **No scrollbar that comes and goes.** A brief entrance must never make a scroll box
+    overflow for its duration (a y-rise, a scale-up, a crossfade that stacks old and new
+    content). The page root in `App.tsx` clips overflow that isn't layout (`overflow-y: clip`)
+    and runs the page's rise on an inner box; do the same for any inner scroll area that
+    animates its content (clip it, or enter without moving past the bottom). Space for a
+    scrollbar that can appear for real is reserved (`scrollbar-gutter: stable`), so content
+    doesn't shift when it shows. Check every new screen while switching views, not only at rest.

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Hexcore",
+  "version": "0.1.0",
+  "identifier": "app.hexcore.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Hexcore",
+        "width": 1280,
+        "height": 720,
+        "resizable": false,
+        "maximizable": false,
+        "center": true,
+        "decorations": false,
+        "dragDropEnabled": false,
+        "backgroundColor": "#010a13"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: https://raw.communitydragon.org https://cdn.communitydragon.org https://ddragon.leagueoflegends.com https://d392eissrffsyf.cloudfront.net https://skins.nerfplz.com https://cmsassets.rgpub.io https://cdn.discordapp.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://raw.communitydragon.org; media-src https://raw.communitydragon.org https://cmsassets.rgpub.io; connect-src 'self' ipc: http://ipc.localhost https://ddragon.leagueoflegends.com https://raw.communitydragon.org"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./installer/hooks.nsh",
+        "template": "./installer/installer.nsi",
+        "languages": [
+          "English",
+          "Turkish"
+        ],
+        "sidebarImage": "./installer/sidebar.bmp",
+        "headerImage": "./installer/header.bmp",
+        "installerIcon": "./icons/icon.ico"
+      },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "minimumWebview2Version": "111.0.0.0"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgxOERFODZCQTNCN0M3RjEKUldUeHg3ZWphK2lOZ1ltQ0lScFBxeDJxalFDQ2VydlV3NWVEdG5LaG42Qjh1Mm9kT2VqWVBZdGgK",
+      "endpoints": [
+        "https://github.com/cenkberber-tr/hexcore/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

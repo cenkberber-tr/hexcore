@@ -1,0 +1,13 @@
+node_modules
+dist
+release
+src-tauri/target
+src-tauri/gen
+*.tsbuildinfo
+*.log
+.DS_Store
+# Local AI tool settings
+.claude/
+
+# The client's own fonts, unpacked from the local install for layout tests only (never shipped)
+dev-fonts/

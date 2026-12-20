@@ -1,0 +1,779 @@
+// Profile › Overview, laid out like the client's (measured on the client at
+// 1280×720; positions are from the top of the page, under the sub-tabs): the
+// profile background fills the page, the banner hangs on the left (level, the
+// crest with the icon, name, three token slots) and the client's row along the
+// bottom: highest rank, Honor, Mastery Score, Trophy, Banner.
+//
+// The icon, tokens and crest open the matching Customize tab, as in the
+// client where the same spots open its pickers. A player found with the search
+// in the sub-tab row (ProfileSearch) is shown in the same layout, read-only.
+//
+// Motion: the banner unrolls from the top, the bottom row rises in one by one,
+// the background fades in when it changes.
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { HoverPopup } from "./HoverPopup";
+import { RankPopup } from "./RankPopup";
+import { PageBackdrop } from "@/components/PageBackdrop";
+import { useProfileBackground } from "@/hooks/useProfileBackground";
+import { AnimatePresence, motion } from "framer-motion";
+import { Pencil } from "lucide-react";
+import { notify } from "@/stores/notifications";
+import { Crystal, crystalUrl, RankedCrest, RequiresClient, RoundChampionIcon } from "@/components/league";
+import { RiotIdDialog } from "@/components/RiotIdDialog";
+import { GameImage, PageHeader } from "@/components/ui";
+import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import {
+  championIconUrl,
+  LEVEL_FRAME,
+  lcuAssetUrl,
+  levelFrameUrl,
+  profileIconUrl,
+  rankEmblemUrl,
+  skinSplashUrl,
+} from "@/lib/assets";
+import { formatNumber, formatRank, isRanked } from "@/lib/format";
+import { useAnimatedSkins } from "@/lib/animatedSkins";
+import { useChallengeTexts, useGameData } from "@/lib/gameData";
+import { useChampions } from "@/hooks/useGameData";
+import { effectiveCrest, parseProfileRegalia } from "@/lib/regalia";
+import type { ChallengeSummary, ChatMe, CurrentSummoner, Regalia, SummonerProfile } from "@/lib/types";
+import { openHonorPanel } from "@/stores/honorPanel";
+import { useNav } from "@/stores/navigation";
+import { setSessionValue } from "@/stores/sessionState";
+import { t, tk } from "@/i18n";
+
+const PROFILES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default";
+const HONOR = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/honor/profile";
+
+/** The client's Honor emblem: levels 2–4 also show the checkpoint reached. */
+const honorEmblemUrl = (level: number, checkpoint: number) =>
+  level >= 2 && level <= 4 ? `${HONOR}/emblem_${level}-${Math.max(0, checkpoint)}.png` : `${HONOR}/emblem_${Math.max(0, Math.min(5, level))}.png`;
+
+const QUEUE_LABEL: Record<string, string> = {
+  RANKED_SOLO_5x5: tk("Solo / Duo"),
+  RANKED_FLEX_SR: tk("Flex 5v5"),
+};
+
+const SHARED = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default";
+/** The client's mastery crest (levels 1–10, 10 for anything above) and the banner for the season's milestone. */
+const masteryCrestUrl = (level: number) => `${SHARED}/mastery-${Math.max(1, Math.min(10, level))}.png`;
+// Banner 1 is bronze, 2 blue, 3 purple; the client shows milestone 3 in blue.
+/** The client's mastery level mark, used as a mask. */
+const MASTERY_LEVEL_MASK =
+  "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/champion-mastery/icon-mastery.svg) center / contain no-repeat";
+const masteryBannerUrl = (milestone: number) =>
+  milestone > 1 ? `${SHARED}/mastery-banner-${Math.min(3, milestone - 1)}.svg` : `${SHARED}/mastery-banner-0.png`;
+
+type StudioTab = "icons" | "backgrounds" | "challenges" | "identity";
+
+/** Opens Customize on one of its tabs. */
+function customize(tab: StudioTab) {
+  setSessionValue("profile.tab", tab);
+  useNav.getState().go("profile-studio");
+}
+
+interface Honor {
+  honorLevel: number;
+  checkpoint: number;
+}
+
+interface Mastery {
+  championId: number;
+  championLevel: number;
+  championPoints: number;
+  championSeasonMilestone?: number;
+  highestGrade?: string;
+}
+
+/** One of the player's top eternals, as the client's profile lists them. */
+interface EternalSummary {
+  championId: number;
+  imageUrl: string;
+  name: string;
+  value: string;
+}
+
+/**
+ * The client's mastery portrait (legendary-champion-mastery-icon): a 100px box (75 for the
+ * two beside it) on its dark default frame, the season banner in a box 54 % down, the
+ * portrait masked to a circle at 80 %, the gold ring over it and the level crest from the
+ * middle down.
+ */
+function MasteryIcon({ m, primary }: { m: Mastery; primary?: boolean }) {
+  const box = primary ? 100 : 75;
+  const level = Math.max(1, Math.min(10, m.championLevel));
+  return (
+    <span className="relative block shrink-0" style={{ width: box, height: box }}>
+      <img src={`${PROFILES}/mastery_default_frame.png`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
+      <img
+        src={masteryBannerUrl(m.championSeasonMilestone ?? 0)}
+        alt=""
+        draggable={false}
+        className="pointer-events-none absolute left-1/2 top-[54%] h-full w-full -translate-x-1/2"
+      />
+      <span className="absolute inset-0 [mask:url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default/mastery_maskcomplete.png)_50%_50%/100%_100%_no-repeat]">
+        <img src={championIconUrl(m.championId)} alt="" draggable={false} className="absolute left-1/2 top-1/2 h-[80%] w-[80%] -translate-x-1/2 -translate-y-1/2" />
+      </span>
+      <img src={`${PROFILES}/mastery_framecomplete.png`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
+      <span className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 justify-center" style={{ width: primary ? 80 : 60, top: primary ? "50%" : "55%" }}>
+        <img
+          src={masteryCrestUrl(level)}
+          alt=""
+          draggable={false}
+          className="w-full"
+          style={{ marginTop: level <= 4 ? "4%" : level === 10 ? "5%" : 0 }}
+        />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The client's Mastery Score popup: "Highest Champion Mastery" (the top three, the best in
+ * the middle, each with its level and highest grade) and, past a gold divider, "Top Eternals"
+ * (the three highest, the best in the middle).
+ */
+function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: string }) {
+  const champs = useChampions();
+  const eternals = useLcuQuery<EternalSummary[]>(`/lol-statstones/v1/profile-summary/${encodeURIComponent(puuid)}`, { retry: false });
+  const top = [...masteries].sort((a, b) => b.championPoints - a.championPoints).slice(0, 3);
+  // The client's order: second, best, third.
+  const order = [1, 0, 2];
+  const name = (id: number) => champs?.get(id)?.name ?? "";
+  return (
+    <HoverPopup left="calc(50% - 394px)" pointer={394}>
+      <div className="flex h-[279px] w-[392px] flex-col items-center px-[6px] pt-[9px]">
+        <span className="pb-[3px] pt-[12px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+          {t("Highest Champion Mastery")}
+        </span>
+        <div className="flex h-[240px] w-[380px] justify-center">
+          {order.map((i) => {
+            const m = top[i];
+            if (!m) return <span key={i} className={i === 0 ? "w-[130px]" : "w-[110px]"} />;
+            return (
+              <div key={m.championId} className="flex h-[250px] flex-col items-center" style={{ width: i === 0 ? 130 : 110 }}>
+                <span className="mb-[20px] mt-[14px] flex h-[120px] items-center">
+                  <MasteryIcon m={m} primary={i === 0} />
+                </span>
+                <span className="client-caps max-w-full truncate font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#f0e6d2]">{name(m.championId)}</span>
+                <span className="my-[2px] w-[80%] border-t border-[#a09b8c]" />
+                <span className="mt-[2px] flex items-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
+                  <span aria-hidden className="-mt-[2px] mr-[3px] h-[12px] w-[12px] shrink-0 bg-[#a09b8c]" style={{ mask: MASTERY_LEVEL_MASK, WebkitMask: MASTERY_LEVEL_MASK }} />
+                  {t("Mastery Level {n}", { n: m.championLevel })}
+                </span>
+                {m.highestGrade && (
+                  <span className="mt-[1px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{t("Highest grade: {g}", { g: m.highestGrade })}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <span aria-hidden className="w-[2px] self-stretch bg-[linear-gradient(180deg,rgba(70,55,20,0),20%,#463714,80%,rgba(70,55,20,0))]" />
+      <div className="flex h-[279px] w-[392px] flex-col items-center justify-around px-[6px] pt-[6px]">
+        <span className="pb-[10px] pt-[8px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+          {t("Top Eternals")}
+        </span>
+        <div className="flex items-center">
+          {order.map((i) => {
+            const e = eternals.data?.[i];
+            if (!e) return <span key={i} className="w-[120px]" />;
+            const primary = i === 0;
+            return (
+              <div key={`${e.championId}-${e.name}`} className="flex w-[120px] flex-col items-center justify-center pb-[10px]">
+                <span
+                  className="h-[108px] w-[100px] shrink-0 bg-no-repeat"
+                  style={{
+                    backgroundImage: `url(${lcuAssetUrl(e.imageUrl)})`,
+                    backgroundSize: primary ? "contain" : "80px 80px",
+                    backgroundPosition: primary ? "50%" : "50% 18px",
+                  }}
+                />
+                <span className="text-center font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{formatNumber(Number(e.value) || 0)}</span>
+                <span className="min-h-[50px] px-1 text-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{e.name}</span>
+                <span className="relative h-[30px]">
+                  <span className="block h-[6px] w-[88px] bg-[length:contain] bg-no-repeat" style={{ backgroundImage: `url(${PROFILES}/hextech-framing.png)` }} />
+                  <RoundChampionIcon id={e.championId} size={30} className="absolute left-[27px] top-[-5px]" />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </HoverPopup>
+  );
+}
+
+type RankEntry = { queueType: string; tier: string; division: string };
+
+/** Everything the page shows, for you or for a player found with the search. */
+export interface PlayerData {
+  mine: boolean;
+  summoner: CurrentSummoner;
+  iconId: number;
+  profile?: SummonerProfile;
+  summary?: ChallengeSummary;
+  crest?: string;
+  rank?: RankEntry | null;
+  honor?: Honor;
+  masteries?: Mastery[];
+}
+
+const CREST_NAME: Record<number, string> = { 0: "none", 1: "prestige", 2: "ranked" };
+
+/** Your own data (puuid null) or another player's, from the client. */
+function usePlayer(puuid: string | null): PlayerData | null {
+  const mine = puuid === null;
+  const me = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { refetchOn: ["/lol-summoner/v1/current-summoner"] });
+  const enc = puuid ? encodeURIComponent(puuid) : "";
+  const other = useLcuQuery<CurrentSummoner>(mine ? null : `/lol-summoner/v2/summoners/puuid/${enc}`, { retry: false });
+  const profile = useLcuQuery<SummonerProfile>(
+    mine ? "/lol-summoner/v1/current-summoner/summoner-profile" : `/lol-summoner/v1/summoner-profile?puuid=${enc}`,
+    { refetchOn: ["/lol-summoner/v1/current-summoner"], retry: false },
+  );
+  const summary = useLcuQuery<ChallengeSummary>(
+    mine ? "/lol-challenges/v1/summary-player-data/local-player" : `/lol-challenges/v1/summary-player-data/player/${enc}`,
+    { retry: false },
+  );
+  // Followed live: right after sign-in the client reports the default crest for a moment.
+  const regalia = useLcuQuery<Regalia>(mine ? "/lol-regalia/v2/current-summoner/regalia" : null, {
+    refetchOn: ["/lol-regalia/v2/current-summoner/regalia"],
+  });
+  const ranked = useLcuQuery<{ highestRankedEntry?: RankEntry | null }>(mine ? null : `/lol-ranked/v1/ranked-stats/${enc}`, { retry: false });
+  const honor = useLcuQuery<Honor>(mine ? "/lol-honor-v2/v1/profile" : null, { retry: false });
+  const masteries = useLcuQuery<Mastery[]>(
+    mine ? "/lol-champion-mastery/v1/local-player/champion-mastery" : `/lol-champion-mastery/v1/${enc}/champion-mastery`,
+    { retry: false },
+  );
+  const chat = useLcuQuery<ChatMe & { icon?: number }>(mine ? "/lol-chat/v1/me" : null, { refetchOn: ["/lol-chat/v1/me"] });
+  const summoner = mine ? me.data : other.data;
+  if (!summoner) return null;
+  return {
+    mine,
+    summoner,
+    iconId: (mine && chat.data?.icon) || summoner.profileIconId,
+    profile: profile.data,
+    summary: summary.data,
+    crest: mine ? effectiveCrest(regalia.data, profile.data) : CREST_NAME[parseProfileRegalia(profile.data)?.crestType ?? 2],
+    rank: mine ? regalia.data?.highestRankedEntry : ranked.data?.highestRankedEntry,
+    // Queries switched off keep their last data: only your own honor is known.
+    honor: mine ? honor.data : undefined,
+    masteries: masteries.data,
+  };
+}
+
+/** The player's match history: your own, or the searched player's in Match History. */
+function openMatches(p: PlayerData) {
+  useNav.getState().go("profile-matches");
+  if (!p.mine) useNav.getState().setView("player", { puuid: p.summoner.puuid, riotId: `${p.summoner.gameName}#${p.summoner.tagLine}` } satisfies SearchedPlayer, false);
+}
+
+/** The icon inside its crest: the client's ranked crest, the level frame, or a plain gold ring. */
+function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, mine }: { iconId: number; level: number; borderLevel: number; crest?: string; tier?: string; division?: string; crystal?: string; mine: boolean }) {
+  const ranked = crest === "ranked" && isRanked(tier);
+  const frame = crest === "prestige" ? levelFrameUrl(borderLevel > 0 ? borderLevel : level) : null;
+  // The banner's crest box is 100px in the client (its element's default size).
+  const box = 100;
+  const size = 78;
+  const frameW = (size * 1.04) / LEVEL_FRAME.hole;
+  const gem = crystalUrl(crystal);
+  const icon = (
+    <img
+      src={profileIconUrl(iconId)}
+      alt=""
+      draggable={false}
+      className={`h-full w-full rounded-full bg-hex-black transition-[filter] duration-200 group-hover:brightness-125 ${ranked || frame ? "" : "ring-2 ring-gold-3"}`}
+    />
+  );
+  return (
+    <button
+      type="button"
+      disabled={!mine}
+      onClick={() => customize("icons")}
+      title={mine ? t("Change icon") : undefined}
+      className="group relative mx-auto flex items-center justify-center"
+      style={{ width: box, height: box }}
+    >
+      {ranked ? (
+        <RankedCrest box={box} tier={tier!} division={division} crystal={crystal} crystalTop={58}>
+          {icon}
+        </RankedCrest>
+      ) : (
+        <div style={{ width: size, height: size }}>{icon}</div>
+      )}
+      {frame && (
+        <img
+          src={frame}
+          alt=""
+          draggable={false}
+          className="pointer-events-none absolute max-w-none"
+          style={{ width: frameW, height: frameW, left: box / 2 - frameW / 2, top: box / 2 - frameW * LEVEL_FRAME.centerY }}
+        />
+      )}
+      {!ranked && gem && <Crystal src={gem} box={box} top={54} />}
+    </button>
+  );
+}
+
+/**
+ * The client's status icons under the banner (style-profile-summoner-status-icons, 628px
+ * below the window's top): the boost mark, which opens the frame and banner settings, and
+ * on hover the Boosts box (active XP boosts, or "No active boosts").
+ */
+function StatusIcons({ mine }: { mine: boolean }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useLcuQuery<{ xpBoostEndDate?: string; xpBoostPerWinCount?: number }>(mine ? "/lol-active-boosts/v1/active-boosts" : null, { retry: false });
+  const until = data?.xpBoostEndDate ? Date.parse(data.xpBoostEndDate) : 0;
+  const lines = [
+    ...(until > Date.now() ? [t("XP boost until {date}", { date: new Date(until).toLocaleDateString() })] : []),
+    ...(data?.xpBoostPerWinCount ? [t("XP boost: {n} wins", { n: data.xpBoostPerWinCount })] : []),
+  ];
+  if (!mine) return null;
+  return (
+    <div
+      className="absolute flex justify-center"
+      style={{ left: BANNER_X, width: BANNER_W, top: 628 - PAGE_TOP }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      {/* The client's own boost mark: lit while a boost runs. */}
+      <button
+        type="button"
+        onClick={() => customize("identity")}
+        aria-label={t("Change frame and banner")}
+        className="h-[41px] w-[32px] bg-[length:24px] bg-top bg-no-repeat transition-[filter] hover:brightness-150"
+        style={{ backgroundImage: `url(${PROFILES}/${lines.length ? "perks_boost" : "perks_boost_disabled"}.png)` }}
+      />
+      <AnimatePresence>
+        {open && (
+          <HoverPopup key="boosts" left={(BANNER_W - 170) / 2} pointer={85} gap={14}>
+            <span className="flex min-h-[76px] w-[168px] flex-col items-center px-[12px] pb-[15px] pt-[14px] text-center">
+              <span className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{t("Boosts")}</span>
+              {(lines.length ? lines : [t("No active boosts")]).map((l) => (
+                <span key={l} className="mt-[11px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
+                  {l}
+                </span>
+              ))}
+            </span>
+          </HoverPopup>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+interface RegaliaEntry {
+  id: string;
+  idSecondary: string;
+  assetPath: string;
+  regaliaType: string;
+}
+
+/** The client's banner column (style-profile-summoner-info): x and size in window pixels. */
+const BANNER_X = 35;
+const BANNER_W = 196;
+const BANNER_H = 592;
+/** Where this page starts below the window's top (top bar and sub-tabs). */
+const PAGE_TOP = 118;
+
+/** The client's copy icon next to the name: two stacked pages. */
+function CopyGlyph() {
+  return (
+    <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden fill="currentColor">
+      <path d="M0 2h8v10H0z" opacity="0.55" />
+      <path d="M3 0h8v10H3z" />
+    </svg>
+  );
+}
+
+/**
+ * The client's level plate (summoner-xp-radial): its own 20px plate picture, a 13px ring
+ * showing the way to the next level, and the level; hovering shows the XP below it.
+ */
+function LevelPlate({ level, percent, xp, total }: { level: number; percent: number; xp: number; total: number }) {
+  const r = 5;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="group/xp absolute inset-x-0 flex flex-col items-center" style={{ top: 165 - PAGE_TOP }}>
+      <div
+        className="flex h-[20px] min-w-[48px] items-center bg-[length:100%_100%] bg-center bg-no-repeat"
+        style={{ backgroundImage: `url(${PROFILES}/xp-radial-bg.png)` }}
+      >
+        <svg width="13" height="13" className="ml-[7px] rotate-90" aria-hidden>
+          <circle r={r} cx={6.5} cy={6.5} fill="transparent" stroke="#1e2328" strokeWidth="2" />
+          <circle
+            r={r}
+            cx={6.5}
+            cy={6.5}
+            fill="transparent"
+            stroke="#0a96aa"
+            strokeWidth="2"
+            strokeDasharray={`${c} ${c}`}
+            strokeDashoffset={c * (1 - percent / 100)}
+            className="transition-[stroke-dashoffset] duration-300"
+          />
+        </svg>
+        <span className="ml-[2px] mr-[5px] flex min-w-[20px] justify-center font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#a09b8c]">{level}</span>
+      </div>
+      <span className="pointer-events-none absolute top-[25px] hidden w-full justify-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c] group-hover/xp:flex">
+        {t("{a} / {b} XP", { a: formatNumber(xp), b: formatNumber(total) })}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The client's banner skin (580×1480 art, the banner itself 393px wide from x 93): the challenge
+ * summary's `bannerId` picks it, 1 the plain one, 2 the last season's rank, 3 and up an event's.
+ */
+function BannerArt({ p }: { p: PlayerData }) {
+  const { data: regalia } = useGameData<RegaliaEntry[]>("regalia.json");
+  const enc = encodeURIComponent(p.summoner.puuid);
+  const bannerId = (p.summary as { bannerId?: string } | undefined)?.bannerId || String(parseProfileRegalia(p.profile)?.bannerType ?? 1);
+  const { data: ranked } = useLcuQuery<{ highestPreviousSeasonEndTier?: string }>(
+    bannerId === "2" ? (p.mine ? "/lol-ranked/v1/current-ranked-stats" : `/lol-ranked/v1/ranked-stats/${enc}`) : null,
+    { retry: false },
+  );
+  const banners = regalia?.filter((r) => r.regaliaType === "kBanner" && r.id === bannerId);
+  const tier = ranked?.highestPreviousSeasonEndTier;
+  const entry =
+    bannerId === "2"
+      ? banners?.find((r) => r.idSecondary === (tier && tier !== "NONE" ? tier : "UNRANKED"))
+      : banners?.[0];
+  const url = lcuAssetUrl(entry?.assetPath);
+  const unroll = useTransition(0.45);
+  // The client's banner (lol-regalia-banner-v2): 196 x 592 from the window's top edge, so it
+  // reaches up behind the top bar and the Play button. The art is 580 x 1480 with the banner
+  // itself 393 wide from x 93, its tip 1399 down.
+  const scale = BANNER_W / 393;
+  return (
+    <PageBackdrop>
+      <motion.div
+        initial={{ clipPath: "inset(0 0 100% 0)" }}
+        animate={{ clipPath: "inset(0 0 0% 0)" }}
+        transition={unroll}
+        // Above the backdrop picture: both are portaled into the same slot and the banner's
+        // portal mounts first (a child's effect runs before its parent's), so without a layer
+        // of its own the picture, at 80 %, lay over it and the banner looked see-through.
+        className="pointer-events-none absolute top-0 z-10"
+        // The whole 580 x 1480 art, not just the banner's body: many skins hang ornaments
+        // below the tip (down to 1463) and out to the sides (37 to 543).
+        style={{ left: BANNER_X - 93 * scale, width: 580 * scale, height: BANNER_H + (1480 - 1399) * scale }}
+      >
+        {url ? (
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            className="absolute left-0 max-w-none"
+            style={{ width: 580 * scale, height: 1480 * scale, top: BANNER_H - 1399 * scale }}
+          />
+        ) : (
+          <div className="profile-banner absolute" style={{ left: 93 * scale, width: BANNER_W, top: PAGE_TOP, height: BANNER_H - PAGE_TOP }} />
+        )}
+      </motion.div>
+    </PageBackdrop>
+  );
+}
+
+function Banner({ p }: { p: PlayerData }) {
+  const { summoner: me, iconId, summary, crest, rank, mine } = p;
+  const [renaming, setRenaming] = useState(false);
+  const texts = useChallengeTexts();
+  const unroll = useTransition(0.45);
+  const borderLevel = (summary as (ChallengeSummary & { prestigeCrestBorderLevel?: number }) | undefined)?.prestigeCrestBorderLevel ?? 0;
+  const tokens = (summary?.topChallenges ?? []).slice(0, 3).map((c) => ({
+    id: c.id ?? 0,
+    name: (c.id && texts.challenge(c.id)?.name) || c.name || "",
+    icon: c.levelToIconPath && c.currentLevel ? lcuAssetUrl(c.levelToIconPath[c.currentLevel]) : null,
+  }));
+  const title = summary?.title && summary.title.itemId !== -1 ? texts.title(summary.title.itemId) || summary.title.name : "";
+  const xp = me.xpSinceLastLevel + me.xpUntilNextLevel;
+  const copyId = () => {
+    const id = `${me.gameName}#${me.tagLine}`;
+    void navigator.clipboard.writeText(id).then(
+      () => notify.success(t("Riot ID copied"), id),
+      () => notify.error(t("Could not copy")),
+    );
+  };
+  return (
+    // The outer layer unrolls (an animated clip); the banner keeps its own pointed shape inside.
+    <motion.div
+      initial={{ clipPath: "inset(0 0 100% 0)" }}
+      animate={{ clipPath: "inset(0 0 0% 0)" }}
+      transition={unroll}
+      className="absolute top-0"
+      style={{ left: BANNER_X, width: BANNER_W, height: BANNER_H - PAGE_TOP }}
+    >
+      <BannerArt p={p} />
+      <LevelPlate level={me.summonerLevel} percent={me.percentCompleteForNextLevel} xp={me.xpSinceLastLevel} total={xp} />
+      {/* The client's crest box (100px) sits 235px below the window's top. */}
+      <div className="absolute inset-x-0" style={{ top: 235 - PAGE_TOP }}>
+        <Crest iconId={iconId} level={me.summonerLevel} borderLevel={borderLevel} crest={crest} tier={rank?.tier} division={rank?.division} crystal={summary?.overallChallengeLevel} mine={mine} />
+      </div>
+      {/* The client's name block (style-profile-summoner-namings): 357 + 10px below the window's
+          top; the name in the display font at 16px on a 28px line, the title below it. */}
+      <div className="group/name absolute inset-x-0 flex flex-col items-center" style={{ top: 367 - PAGE_TOP }}>
+        <div className="relative mb-[4px] flex max-w-[180px] items-center gap-[5px]">
+          {/* The name copies the Riot ID, with a copy button next to it as well. */}
+          <button
+            type="button"
+            onClick={copyId}
+            title={t("Click to copy")}
+            className="truncate font-display text-[16px] font-bold leading-[28px] tracking-[0.025em] text-[#f0e6d2] transition-colors hover:text-gold-1"
+          >
+            {me.gameName}
+          </button>
+          <button type="button" onClick={copyId} title={t("Copy Riot ID")} aria-label={t("Copy Riot ID")} className="shrink-0 text-[#a09b8c] transition-colors hover:text-gold-1">
+            <CopyGlyph />
+          </button>
+          {mine ? (
+            // Not in the client: shown on hover only, so the banner looks the same.
+            <button
+              type="button"
+              onClick={() => setRenaming(true)}
+              title={t("Change Riot ID")}
+              aria-label={t("Change Riot ID")}
+              className="absolute -right-[16px] text-grey-2 opacity-0 transition-[opacity,color] hover:text-gold-1 group-hover/name:opacity-100"
+            >
+              <Pencil size={11} />
+            </button>
+          ) : (
+            <span className="shrink-0 font-body text-[12px] text-[#a09b8c]">#{me.tagLine}</span>
+          )}
+        </div>
+        {title && (
+          <button type="button" disabled={!mine} onClick={() => customize("challenges")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-[#a09b8c] transition-colors hover:text-gold-1">
+            {title}
+          </button>
+        )}
+      </div>
+      <button type="button" disabled={!mine} onClick={() => customize("challenges")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[314px] flex -translate-x-1/2 gap-[4px]">
+        {[0, 1, 2].map((i) => {
+          const tok = tokens[i];
+          return (
+            <span key={i} className="flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[#3c3c41] bg-white/[0.02] transition-colors hover:border-gold-4" title={tok?.name}>
+              {tok?.icon && <GameImage src={tok.icon} alt={tok.name} className="h-[34px] w-[34px] object-contain" />}
+            </span>
+          );
+        })}
+      </button>
+      {mine && <RiotIdDialog open={renaming} current={{ gameName: me.gameName, tagLine: me.tagLine }} onClose={() => setRenaming(false)} onChanged={() => undefined} />}
+    </motion.div>
+  );
+}
+
+function Stat({ index, label, detail, help, children, onClick, popup }: { index: number; label: string; detail?: ReactNode; help?: string; children: ReactNode; onClick?: () => void; popup?: ReactNode }) {
+  const rise = useTransition(DURATION.size, { delay: 0.15 + index * 0.06 });
+  const Tag = onClick ? "button" : "div";
+  // A popup over the stat (the rank's), opened after a short hover as in the client.
+  const [open, setOpen] = useState(false);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const hover = popup
+    ? {
+        onMouseEnter: () => {
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setOpen(true), 250);
+        },
+        onMouseLeave: () => {
+          window.clearTimeout(timer.current);
+          setOpen(false);
+        },
+      }
+    : {};
+  return (
+    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={rise} className="group/stat relative w-[144px]" {...hover}>
+      {/* The client's light rising from the bottom of the page under the hovered slot (144×240). */}
+      <img
+        src={`${PROFILES}/profile_emblem_hover.png`}
+        alt=""
+        draggable={false}
+        className="pointer-events-none absolute -bottom-[34px] left-0 h-[240px] w-[144px] opacity-0 transition-[opacity,clip-path] duration-300 ease-out [clip-path:inset(100%_0_0_0)] group-hover/stat:opacity-100 group-hover/stat:[clip-path:inset(0_0_0_0)]"
+      />
+      <AnimatePresence>{open && popup}</AnimatePresence>
+      <Tag type={onClick ? "button" : undefined} onClick={onClick} className="group flex w-full flex-col items-center text-center">
+        <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-[#cdbe91] transition-colors group-hover:text-[#f0e6d2]">{label}</span>
+        <span className="h-[20px] client-caps font-display text-[10px] font-bold leading-[20px] tracking-[0.075em] text-[#f0e6d2]">{detail}</span>
+        {/* The client's yellow "?" between the label and the art; its text shows on hover. */}
+        <span className="mt-[3px] flex h-[24px] items-center justify-center">
+          {help && (
+            <span
+              title={help}
+              className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#c89b3c] font-display text-[13px] font-bold leading-none text-[#1e2328] transition-colors group-hover:bg-[#f0e6d2]"
+            >
+              ?
+            </span>
+          )}
+        </span>
+        <span className="-mt-[5px] flex h-[140px] w-full items-center justify-center">{children}</span>
+      </Tag>
+    </motion.div>
+  );
+}
+
+/** The banner flag the player hangs in the lobby ("equippedBannerFlag": theme and level), as its profile art. */
+function useBannerFlag(raw: string | undefined): { flag: string; frame: string | null; name: string } | null {
+  const { data } = useGameData<{ BannerFlags: { level: number; theme: string; inventoryIcon: string }[]; BannerFrames: { level: number; inventoryIcon: string }[] }>(raw ? "summoner-banners.json" : null);
+  let eq: { theme?: string; level?: number } | null = null;
+  try {
+    eq = raw ? (JSON.parse(raw) as { theme?: string; level?: number }) : null;
+  } catch {
+    eq = null;
+  }
+  if (!eq?.theme) return null;
+  const f = data?.BannerFlags.find((b) => b.theme === eq!.theme && b.level === eq!.level) ?? data?.BannerFlags.find((b) => b.theme === eq!.theme);
+  const flag = lcuAssetUrl(f?.inventoryIcon);
+  // Every banner hangs from the first frame on the profile.
+  return flag ? { flag, frame: lcuAssetUrl(data?.BannerFrames.find((b) => b.level === 1)?.inventoryIcon), name: eq.theme } : null;
+}
+
+function BottomRow({ p }: { p: PlayerData }) {
+  const { honor, masteries, rank, mine } = p;
+  // The client's Mastery Score is the sum of all champion mastery levels.
+  const score = masteries?.reduce((n, m) => n + m.championLevel, 0);
+  const top = masteries?.reduce<Mastery | null>((a, m) => (!a || m.championPoints > a.championPoints ? m : a), null);
+  const ranked = isRanked(rank?.tier);
+  const flag = useBannerFlag(p.profile?.equippedBannerFlag);
+  return (
+    <div className="absolute left-[301px] top-[371px] flex">
+      <Stat
+        index={0}
+        label={ranked ? t(QUEUE_LABEL[rank!.queueType] ?? "Ranked") : t("Solo/Duo")}
+        detail={ranked ? formatRank(rank!.tier, rank!.division) : t("Unranked")}
+        help={t("The highest rank this season. Ranks are earned in ranked games and reset at the start of a season.")}
+        onClick={() => openMatches(p)}
+        popup={<RankPopup key="rank" puuid={mine ? null : p.summoner.puuid} />}
+      >
+        {ranked ? (
+          // The emblem is a 1280×720 image with the crest (308px wide) in the middle: drawn at 43 %
+          // so the crest is the client's 132px.
+          <img src={rankEmblemUrl(rank!.tier)} alt="" draggable={false} className="pointer-events-none relative top-[3px] h-[312px] w-[554px] max-w-none shrink-0 object-contain" />
+        ) : (
+          <img src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/unranked.png" alt="" draggable={false} className="relative -top-[3px] h-[136px] w-[136px] max-w-none" />
+        )}
+      </Stat>
+      <Stat
+        index={1}
+        label={t("Honor")}
+        detail={honor ? t("Honor level {n}", { n: honor.honorLevel }) : undefined}
+        help={honor ? t("Honor goes up as other players honor you and as you play without penalties. Higher levels earn rewards.") : undefined}
+        onClick={honor ? openHonorPanel : undefined}
+      >
+        <img src={honor ? honorEmblemUrl(honor.honorLevel, honor.checkpoint) : `${PROFILES}/honor_empty.png`} alt="" draggable={false} className={honor ? "relative -left-[2px] -top-[4px] h-[138px] w-[138px] max-w-none" : "relative -top-[10px] h-[144px] w-[144px] max-w-none"} />
+      </Stat>
+      <Stat
+        index={2}
+        label={t("Mastery Score")}
+        detail={<span className="relative top-[3px] font-display text-[24px] font-bold leading-none tracking-[0.05em] text-[#f0e6d2]">{score ?? "—"}</span>}
+        onClick={mine ? () => useNav.getState().go("champions") : undefined}
+        popup={masteries?.length ? <MasteryPopup key="mastery" masteries={masteries} puuid={p.summoner.puuid} /> : undefined}
+      >
+        {top && <span className="relative -top-[28px]"><MasteryIcon m={top} primary /></span>}
+      </Stat>
+      <Stat index={3} label={t("Trophy")}>
+        <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="relative -top-[3px] h-[144px] w-[144px] max-w-none" />
+      </Stat>
+      <Stat index={4} label={t("Banner")} detail={flag?.name} onClick={mine ? () => customize("identity") : undefined}>
+        {flag ? (
+          // The client's sizes: the flag 60px wide, 30px down, under a 90px frame 13px down.
+          <span className="relative h-full w-full">
+            <img src={flag.flag} alt="" draggable={false} className="absolute left-1/2 top-[30px] w-[60px] -translate-x-1/2" />
+            {flag.frame && <img src={flag.frame} alt="" draggable={false} className="absolute left-1/2 top-[13px] w-[90px] -translate-x-1/2" />}
+          </span>
+        ) : (
+          <img src={`${PROFILES}/banner_empty.png`} alt="" draggable={false} className="relative -top-[5px] h-[144px] w-[144px] max-w-none" />
+        )}
+      </Stat>
+    </div>
+  );
+}
+
+function Overview() {
+  const searched = useNav((s) => s.view.player as SearchedPlayer | undefined);
+  const p = usePlayer(searched?.puuid ?? null);
+  const fade = useTransition(DURATION.size);
+  // No background chosen: the client shows the highest-mastery champion.
+  const bgSkin = useProfileBackground(searched?.puuid ?? null, p?.profile?.backgroundSkinId, !!p?.profile);
+  // Skins with an animated splash play it over the still, as the client does; with Reduce
+  // motion the still stays. The still shows until the video draws, then gives way to it.
+  const reduceMotion = useReduceMotion();
+  const moving = useAnimatedSkins(!!bgSkin).get(bgSkin ?? 0);
+  const bg = bgSkin ? (moving?.splash ?? skinSplashUrl(bgSkin)) : null;
+  const bgVideo = (!reduceMotion && moving?.video) || null;
+  const [videoDrawn, setVideoDrawn] = useState<string | null>(null);
+  const backdropClass =
+    "absolute left-0 top-0 h-auto min-h-full w-auto min-w-full max-w-none object-cover [mask:url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default/profile-backdrop-mask.png)_50%_50%/100%_100%_no-repeat]";
+
+  return (
+    // Full bleed: undo the page padding and fill the area under the sub-tabs.
+    <div className="relative -mx-6 -my-5 h-[calc(100vh-118px)] min-h-[560px] overflow-hidden">
+      {/* Drawn behind the sub-tabs too, as in the client. */}
+      <PageBackdrop>
+      {/* The client draws the backdrop on plain black (measured), which is what darkens its edges:
+          the shell's smoke must not show through the picture's 20 % and the mask's fade. */}
+      <div className="absolute inset-0 bg-black" />
+      <AnimatePresence initial={false}>
+        {bg && (
+          <motion.img
+            key={bg}
+            src={bg}
+            alt=""
+            draggable={false}
+            initial={{ opacity: 0 }}
+            // 80 % as in the client (here, not as a class: the animated opacity would override it).
+            animate={{ opacity: bgVideo && videoDrawn === bgVideo ? 0 : 0.8 }}
+            exit={{ opacity: 0 }}
+            transition={{ ...fade, ease: EASE }}
+            // The client's profile backdrop (measured against it): the centred splash at its
+            // natural 1280x720 from the window's top-left corner, behind the top bar, at 80 %,
+            // faded by its mask (1056x720, the page column). Larger windows grow it to cover.
+            className={backdropClass}
+          />
+        )}
+        {bgVideo && (
+          <motion.video
+            key={bgVideo}
+            src={bgVideo}
+            autoPlay
+            muted
+            loop
+            playsInline
+            disablePictureInPicture
+            onPlaying={() => setVideoDrawn(bgVideo)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: videoDrawn === bgVideo ? 0.8 : 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ ...fade, ease: EASE }}
+            className={backdropClass}
+          />
+        )}
+      </AnimatePresence>
+      </PageBackdrop>
+      {p && (
+        // Keyed by player: switching to another player plays the entrance again.
+        <div key={p.summoner.puuid} className="absolute inset-0">
+          <Banner p={p} />
+          <StatusIcons mine={p.mine} />
+          <BottomRow p={p} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The player the search opened, kept in the page's view (Back returns to the previous one). */
+export interface SearchedPlayer {
+  puuid: string;
+  riotId: string;
+}
+
+export default function ProfileOverview() {
+  return (
+    <RequiresClient fallbackHeader={<PageHeader title={t("Overview")} subtitle={t("Your profile, as the client shows it.")} />}>
+      <Overview />
+    </RequiresClient>
+  );
+}

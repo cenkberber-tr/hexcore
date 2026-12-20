@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { isStackableLoot, lineQuantity, parseMythicShop, toFeaturedItems, toLootItems, toStoreItems, type CatalogItem, type LootCatalogItem, type ShoppeStore } from "../store";
+
+const ME = "8ce03930-7079-5e3f-a49b-d4721b00dbb3";
+const unit = (itemId: string, price: number, owned = 0) => ({
+  fulfillment: { itemId, name: itemId, ownedQuantity: owned, maxQuantity: 1 },
+  paymentOptions: [{ key: "0-lol_mythic_essence", payments: [{ currencyId: ME, delta: price, finalDelta: price, name: "lol_mythic_essence" }] }],
+});
+
+describe("Featured bundles", () => {
+  const bundle = (over: object) => ({ inventoryType: "BUNDLES", itemId: 1, name: "Set", ...over });
+  it("measures a bundle's discount from the parts you don't own yet, as the client does", () => {
+    const skin = { rp: 1350, quantity: 1 };
+    const regular = (over: object) => toFeaturedItems([bundle(over)]).get("BUNDLES:1")?.regular;
+    // An owned part adds nothing: the set costs what is left, so there is no discount.
+    expect(regular({ rp: 1350, fullPrice: 1935, bundleItems: [skin, { rp: 585, quantity: 1, owned: true }] })).toBeUndefined();
+    expect(regular({ rp: 1745, fullPrice: 2140, bundleItems: [skin, { rp: 790, quantity: 1 }] })).toEqual({ RP: 2140 });
+    // Chroma bundles come without a full price.
+    expect(regular({ rp: 1680, bundleItems: [skin, { rp: 290, quantity: 2 }] })).toEqual({ RP: 1930 });
+  });
+});
+
+describe("Mythic Shop", () => {
+  // Shapes as returned by GET /lol-shoppefront/v1/stores on patch 16.23.
+  const stores: ShoppeStore[] = [
+    {
+      id: "daily",
+      type: "PERSONALIZED_ROTATING",
+      name: "MYTHIC_SHOPPE_DAILY_ROTATION_V4",
+      rotatingStoreMetadata: { rotationCadence: "PT24H", nextRotationStartTime: "2026-11-25T00:00:00Z", slots: [{ catalogEntryIds: ["d1"] }] },
+      catalogEntries: [
+        { id: "d1", purchaseUnits: [unit("icon-a", 5)] },
+        { id: "d2", purchaseUnits: [unit("icon-b", 5)] }, // not in today's slot
+      ],
+    },
+    {
+      id: "feat",
+      type: "STANDARD",
+      name: "MYTHIC_SHOPPE_FEATURED_25_8_V1",
+      catalogEntries: [
+        { id: "f1", endTime: "2999-01-01T00:00:00Z", purchaseUnits: [unit("skin-a", 150), unit("border-a", 0)] },
+        { id: "f2", endTime: "2000-01-01T00:00:00Z", purchaseUnits: [unit("skin-b", 150)] }, // ended
+        { id: "f3", endTime: "2999-01-01T00:00:00Z", purchaseUnits: [unit("emote-a", 25, 1)] },
+      ],
+    },
+    { id: "pass", type: "STANDARD", name: "CLASSIC_PASS_2_TIER_1", catalogEntries: [{ id: "p1", purchaseUnits: [unit("x", 1)] }] },
+  ];
+
+  it("lists only live entries of Mythic Shop stores", () => {
+    const r = parseMythicShop({ data: stores });
+    expect(r.map((e) => e.entryId).sort()).toEqual(["d1", "f1", "f3"]);
+  });
+
+  it("reads section, price, payment key and ownership", () => {
+    const r = parseMythicShop({ data: stores });
+    const d1 = r.find((e) => e.entryId === "d1")!;
+    expect(d1).toMatchObject({ section: "daily", price: 5, paymentKey: "0-lol_mythic_essence", storeId: "daily", contentId: "icon-a", owned: false });
+    expect(r.find((e) => e.entryId === "f1")).toMatchObject({ section: "featured", price: 150, contentId: "skin-a" });
+    expect(r.find((e) => e.entryId === "f3")!.owned).toBe(true);
+  });
+});
+
+describe("catalog items", () => {
+  const row = (x: Partial<CatalogItem>): CatalogItem => ({ itemId: 1, inventoryType: "CHAMPION_SKIN", name: "x", owned: false, active: true, prices: [{ cost: 975, currency: "RP" }], ...x });
+
+  it("splits skins and chromas and drops unpriced or inactive rows", () => {
+    const rows = [row({ itemId: 1 }), row({ itemId: 2, subInventoryType: "RECOLOR" }), row({ itemId: 3, prices: [] }), row({ itemId: 4, active: false })];
+    expect(toStoreItems("CHAMPION_SKIN", rows, []).map((i) => i.itemId)).toEqual([1]);
+    expect(toStoreItems("RECOLOR", rows, []).map((i) => i.itemId)).toEqual([2]);
+  });
+
+  it("applies sale prices and keeps the regular ones", () => {
+    const [i] = toStoreItems("CHAMPION_SKIN", [row({ itemId: 1 })], [
+      { item: { inventoryType: "CHAMPION_SKIN", itemId: 1 }, sale: { endDate: "2026-11-30", prices: [{ cost: 487, currency: "RP", discount: 0.5 }] } },
+    ]);
+    expect(i!.prices.RP).toBe(487);
+    expect(i!.regular?.RP).toBe(975);
+  });
+});
+
+describe("Store loot", () => {
+  const row = (over: Partial<LootCatalogItem>): LootCatalogItem => ({
+    itemId: 1,
+    inventoryType: "BUNDLES",
+    subInventoryType: "HEXTECH_BUNDLE",
+    active: true,
+    prices: [{ cost: 195, currency: "RP" }],
+    localizations: { tr_TR: { name: "1 Hextech Seti" } },
+    ...over,
+  });
+
+  it("lets chests, keys, orbs and bundles made only of them be bought more than once", () => {
+    expect(isStackableLoot({ inventoryType: "HEXTECH_CRAFTING" })).toBe(true);
+    expect(isStackableLoot({ inventoryType: "BUNDLES", bundled: { items: [{ inventoryType: "HEXTECH_CRAFTING", quantity: 5 }, { inventoryType: "HEXTECH_CRAFTING", quantity: 5 }] } })).toBe(true);
+    // A Little Legend, an icon or an event pass can be owned once.
+    expect(isStackableLoot({ inventoryType: "BUNDLES", bundled: { items: [{ inventoryType: "COMPANION", quantity: 1 }, { inventoryType: "CURRENCY", quantity: 1 }] } })).toBe(false);
+    expect(isStackableLoot({ inventoryType: "BUNDLES", bundled: { items: [{ inventoryType: "EVENT_PASS", quantity: 1 }] } })).toBe(false);
+    expect(isStackableLoot({ inventoryType: "BUNDLES", bundled: null })).toBe(false);
+  });
+
+  it("keeps priced Hextech items, fixes protocol-relative pictures and drops free and skin bundles", () => {
+    const items = toLootItems(
+      [
+        row({ iconUrl: "//d392eissrffsyf.cloudfront.net/a.png", bundled: { items: [{ inventoryType: "HEXTECH_CRAFTING", quantity: 1 }] } }),
+        row({ itemId: 2, subInventoryType: "SKIN_BUNDLE" }),
+        row({ itemId: 3, inventoryType: "HEXTECH_CRAFTING", subInventoryType: "CHEST", prices: [{ cost: 0, currency: "RP" }] }),
+        row({ itemId: 4, iconUrl: "g-m.jpg" }),
+      ],
+      "tr_TR",
+    );
+    expect(items.map((i) => i.itemId)).toEqual([1, 4]);
+    expect(items[0]).toMatchObject({ name: "1 Hextech Seti", image: "https://d392eissrffsyf.cloudfront.net/a.png", prices: { RP: 195 }, stackable: true, category: "LOOT" });
+    expect(items[1]!.image).toBeUndefined();
+  });
+
+  it("counts one for items that can't stack, whatever the cart says", () => {
+    const base = toLootItems([row({ bundled: { items: [{ inventoryType: "HEXTECH_CRAFTING", quantity: 1 }] } })], "tr_TR")[0]!;
+    expect(lineQuantity({ item: base, currency: "RP", price: 195, quantity: 3 })).toBe(3);
+    expect(lineQuantity({ item: { ...base, stackable: false }, currency: "RP", price: 195, quantity: 3 })).toBe(1);
+  });
+});

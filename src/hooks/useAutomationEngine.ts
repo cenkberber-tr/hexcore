@@ -1,0 +1,529 @@
+// Runs opt-in champion-select automation from LCU WebSocket events.
+// Mounted once at the app root so it works on every page.
+//
+// Endpoints (all listed by the client's /help on patch 16.23):
+//   POST  /lol-matchmaking/v1/ready-check/accept
+//   GET   /lol-champ-select/v1/pickable-champion-ids, /bannable-champion-ids
+//   PATCH /lol-champ-select/v1/session/actions/{id}   { championId, completed }
+//   PATCH /lol-champ-select/v1/session/my-selection   { spell1Id, spell2Id }
+//   GET   /lol-chat/v1/conversations (type "championSelect"), POST …/{id}/messages
+import { useEffect } from "react";
+import { dodgeChampSelect } from "@/lib/dodge";
+import { notifyDodge } from "@/features/client-tools/DodgeDialog";
+import { lcu, type LcuEvent } from "@/lib/lcu";
+import { loadGameData } from "@/lib/gameData";
+import { currentLang } from "@/i18n";
+import { errorMessage } from "@/lib/format";
+import { applyBestRunes } from "@/lib/runes";
+import { fetchBuild } from "@/lib/champBuild";
+import { getChampions, resolveContext } from "@/lib/ddragon";
+import { adviseItems, writeItemSet } from "@/lib/itemAdvice";
+import { loadItems } from "@/lib/items";
+import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
+import { normalizeLane } from "@/lib/laneMeta";
+import { baseChampionId } from "@/lib/champions";
+import { actionsToHandle, chooseBan, chooseIntent, choosePick, modeHasRunes, myIntent, myLockedPick, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
+import type { ChampSelectSession, GameflowSession } from "@/lib/types";
+import { useAutomation } from "@/stores/automation";
+import { useConnection } from "@/stores/connection";
+import { notify } from "@/stores/notifications";
+import { t } from "@/i18n";
+
+interface ReadyCheck {
+  state: string; // "InProgress" | "Invalid" | ...
+  playerResponse: string; // "None" | "Accepted" | "Declined"
+}
+
+const championName = (id: number) => `#${id}`; // replaced by names in notifications via lookup below
+
+export function useAutomationEngine() {
+  const addListener = useConnection((s) => s.addListener);
+
+  useEffect(() => {
+    // Actions already handled, as "gameId:actionId" (ids restart at 0 in every
+    // champion select) → the settings they were handled with. An action that's
+    // still open (skipped, or only hovered) is handled again as soon as those
+    // settings change, so every option works in real time.
+    const handled = new Map<string, string>();
+    const signature = (s: ReturnType<typeof useAutomation.getState>, type: string) =>
+      type === "ban" ? `ban:${s.autoBan}:${s.banChampions.join(",")}` : `pick:${s.autoPick}:${s.pickChampions.join(",")}:${s.lockIn}`;
+    let spellsDoneFor: number | null = null;
+    let runesDoneFor: string | null = null;
+    /** A rune write waiting for the hovered champion to settle, and the one it is for. */
+    let runesPendingFor: string | null = null;
+    let runesTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Whether the app wrote a page in this champion select (later writes follow only while it stays selected). */
+    let runesWroteIn: number | null = null;
+    let itemSetDoneFor: string | null = null;
+    let dodgedFor: number | null = null;
+    let chatFor: number | null = null;
+    let intentFor: string | null = null;
+    const answeredInvites = new Set<string>();
+    let acceptTimer: ReturnType<typeof setTimeout> | undefined;
+    let busy = false;
+    let names: Map<number, string> | null = null;
+
+    async function nameOf(id: number): Promise<string> {
+      if (!names) {
+        try {
+          // Names in the app language, like the rest of the UI.
+          const list = await loadGameData<{ id: number; name: string }[]>("champion-summary.json", currentLang());
+          names = new Map(list.map((c) => [c.id, c.name]));
+        } catch {
+          names = new Map();
+        }
+      }
+      return names.get(id) ?? championName(id);
+    }
+
+    /** The enemy most likely in your lane, once picked (the client hides enemy lanes). */
+    async function laneOpponent(session: ChampSelectSession, position: string | undefined): Promise<number | undefined> {
+      const lane = normalizeLane(position);
+      const enemies = session.theirTeam.map((p) => p.championId).filter((id) => id > 0);
+      if (!lane || enemies.length === 0) return undefined;
+      try {
+        const lanes = guessLanes(enemies, await fetchAllLaneMeta());
+        return enemies.find((id) => lanes.get(id) === lane);
+      } catch {
+        return undefined;
+      }
+    }
+
+    async function applyAutoRunes(session: ChampSelectSession, key: string, championId: number, locked: boolean, position: string | undefined, opponentId: number | undefined) {
+      runesPendingFor = null;
+      if (!useAutomation.getState().autoRunes) return;
+      // Still the champion and opponent this was for?
+      const now = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+      if (!now) return;
+      const gameKey = now.gameId ?? 0;
+      const nowLocked = myLockedPick(now);
+      const nowMe = now.myTeam.find((p) => p.cellId === now.localPlayerCellId);
+      const nowChamp = nowLocked?.championId || myOpenPick(now)?.championId || nowMe?.championPickIntent || 0;
+      if (nowChamp !== championId) return;
+      runesDoneFor = key;
+      const flow = await lcu.get<GameflowSession>("/lol-gameflow/v1/session").catch(() => null);
+      if (!modeHasRunes(flow?.gameData?.queue?.id ?? session.queueId, flow?.gameData?.queue?.gameMode ?? flow?.map?.gameMode, flow?.map?.id)) return;
+      // After the first page of this champion select, follow-ups only while the app's page is still
+      // the selected one: a page you picked yourself is left alone.
+      if (runesWroteIn === gameKey) {
+        const current = await lcu.get<{ name?: string }>("/lol-perks/v1/currentpage").catch(() => null);
+        if (current && current.name !== "Hexcore") return;
+      }
+      try {
+        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, pageName: "Hexcore", opponentId });
+        runesWroteIn = gameKey;
+        // A toast when it matters (locked in, or set against the opponent), not for every hover.
+        if (locked || res.opponentId) {
+          const champ = await nameOf(championId);
+          notify.success(
+            res.opponentId ? t("Runes set against your lane opponent") : t("Recommended runes applied"),
+            res.opponentId ? `${champ} · ${t("against {name}", { name: await nameOf(res.opponentId) })}` : champ,
+          );
+        }
+      } catch (err) {
+        notify.error(
+          t("Auto runes skipped"),
+          errorMessage(err) === "NO_FREE_PAGE" ? t("All rune page slots are used. Free one, or name a page \"Hexcore\" to let the app overwrite it.") : errorMessage(err),
+        );
+      }
+    }
+
+    /** The suggested items as the app's item set; quiet on success after the first time in a game. */
+    let itemSetToastFor: number | null = null;
+    async function writeAutoItemSet(championId: number, lane: ReturnType<typeof normalizeLane>, opponentId: number | undefined, enemies: number[], gameKey: number) {
+      try {
+        const flow = await lcu.get<GameflowSession>("/lol-gameflow/v1/session").catch(() => null);
+        const mapId = flow?.map?.id ?? 11;
+        if (mapId !== 11 && mapId !== 12) return;
+        const mode = mapId === 12 ? "aram" : "ranked";
+        const [build, clientBuild, me] = await Promise.all([
+          fetchBuild(championId, { lane: mode === "ranked" ? lane : null, opponentId: mode === "ranked" ? opponentId : undefined, mode }),
+          lcu.get<{ version?: string }>("/system/v1/builds").catch(() => null),
+          lcu.get<{ summonerId: number }>("/lol-summoner/v1/current-summoner"),
+        ]);
+        const ctx = await resolveContext(clientBuild?.version, currentLang() === "tr" ? "tr_TR" : "en_US");
+        const [champions, items] = await Promise.all([getChampions(ctx), loadItems(ctx.version, ctx.locale)]);
+        const ddById = new Map(champions.map((c) => [Number(c.key), c]));
+        await writeItemSet(me.summonerId, championId, mapId, adviseItems(build, enemies, ddById, items), {
+          starter: t("Starter"),
+          core: t("Core items"),
+          boots: t("Boots"),
+          situational: t("Situational"),
+        });
+        if (itemSetToastFor !== gameKey) {
+          itemSetToastFor = gameKey;
+          notify.success(t("Item set written"), await nameOf(championId));
+        }
+      } catch (err) {
+        notify.error(t("Could not write the item set"), errorMessage(err));
+      }
+    }
+
+    const wantsSession = (s: ReturnType<typeof useAutomation.getState>) =>
+      s.autoBan || s.autoPick || s.autoSpells || s.autoRunes || s.autoItemSet || s.autoChat;
+
+    /**
+     * Champion-select chat: each line is a message, the set is sent chatRepeat
+     * times. The room shows up a moment after champion select starts, so it's
+     * looked for for up to 15 s. Stops if champion select (that game) ends.
+     */
+    async function sendChat(gameKey: number) {
+      const s = useAutomation.getState();
+      const lines = s.chatLines.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+      const stillHere = async () => {
+        const cs = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+        return !!cs && (cs.gameId ?? 0) === gameKey;
+      };
+      let room: string | null = null;
+      for (let i = 0; i < 30 && !room; i++) {
+        const convs = await lcu.get<{ id: string; type: string }[]>("/lol-chat/v1/conversations").catch(() => [] as { id: string; type: string }[]);
+        room = convs.find((c) => c.type === "championSelect")?.id ?? null;
+        if (!room) await sleep(500);
+      }
+      if (!room) return notify.error(t("Auto chat skipped"), t("The champion select chat didn't open."));
+      await sleep(s.chatDelay);
+      let first = true;
+      for (let r = 0; r < Math.max(1, s.chatRepeat); r++) {
+        for (const body of lines) {
+          if (!first) await sleep(s.chatInterval);
+          first = false;
+          // Typing time, as if written at chatCps characters per second.
+          if (s.chatCps > 0) await sleep((body.length / s.chatCps) * 1000);
+          if (!(await stillHere())) return;
+          try {
+            await lcu.post(`/lol-chat/v1/conversations/${encodeURIComponent(room)}/messages`, { body, type: "chat" });
+          } catch (err) {
+            return notify.error(t("Auto chat stopped"), errorMessage(err));
+          }
+        }
+      }
+    }
+
+    function onReadyCheck(rc: ReadyCheck | null) {
+      const s = useAutomation.getState();
+      if (!rc || rc.state !== "InProgress" || rc.playerResponse !== "None") {
+        // Ready check over (accepted, declined or gone): forget any pending accept.
+        clearTimeout(acceptTimer);
+        acceptTimer = undefined;
+        return;
+      }
+      // Other players accepting sends more updates; keep the timer already running
+      // instead of restarting it, or it could be pushed past the end of the check.
+      if (!s.autoAccept || acceptTimer) return;
+      acceptTimer = setTimeout(async () => {
+        acceptTimer = undefined;
+        try {
+          // Re-check: the match may have been accepted manually or cancelled meanwhile.
+          const now = await lcu.get<ReadyCheck>("/lol-matchmaking/v1/ready-check");
+          if (now.state !== "InProgress" || now.playerResponse !== "None") return;
+          await lcu.post("/lol-matchmaking/v1/ready-check/accept");
+          notify.success(t("Match accepted automatically"));
+        } catch (e) {
+          notify.error(t("Auto-accept failed"), errorMessage(e));
+        }
+      }, Math.max(0, s.acceptDelay) * 1000);
+    }
+
+    // Session updates that arrive while one is being handled are kept (latest
+    // wins) and handled right after, instead of being dropped. Dropping them made
+    // auto-ban wait until the next update, e.g. the user clicking a champion.
+    let queued: ChampSelectSession | null = null;
+
+    async function onSession(session: ChampSelectSession | null) {
+      if (!session) return;
+      if (busy) {
+        queued = session;
+        return;
+      }
+      const s = useAutomation.getState();
+      if (!wantsSession(s)) return;
+      busy = true;
+      try {
+        const gameKey = session.gameId ?? 0;
+
+        if (s.autoChat && chatFor !== gameKey && s.chatLines.trim()) {
+          chatFor = gameKey;
+          void sendChat(gameKey);
+        }
+
+        if (s.autoSpells && spellsDoneFor !== gameKey) {
+          spellsDoneFor = gameKey;
+          await lcu.patch("/lol-champ-select/v1/session/my-selection", { spell1Id: s.spell1, spell2Id: s.spell2 }).catch(() => undefined);
+        }
+
+        // Auto runes: the champion you hover or locked in gets this patch's best page right away,
+        // and it follows your changes (another champion, your lane opponent picking). Hovering
+        // waits a moment, so browsing champions doesn't write a page for each.
+        if (s.autoRunes) {
+          const lockedPick = myLockedPick(session);
+          const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
+          const championId = lockedPick?.championId || myOpenPick(session)?.championId || me?.championPickIntent || 0;
+          const opponentId = championId ? await laneOpponent(session, me?.assignedPosition) : undefined;
+          const key = championId ? `${gameKey}:${championId}:${opponentId ?? 0}` : null;
+          if (championId && key !== runesDoneFor && key !== runesPendingFor) {
+            clearTimeout(runesTimer);
+            runesPendingFor = key;
+            runesTimer = setTimeout(
+              () => void applyAutoRunes(session, key!, championId, !!lockedPick, me?.assignedPosition, opponentId),
+              lockedPick ? 0 : 900,
+            );
+          }
+        }
+
+        // Auto item set: like the runes, after lock-in and again against the lane opponent.
+        if (s.autoItemSet) {
+          const lockedPick = myLockedPick(session);
+          const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
+          const opponentId = lockedPick ? await laneOpponent(session, me?.assignedPosition) : undefined;
+          const enemies = session.theirTeam.map((p) => p.championId).filter((id) => id > 0);
+          const key = lockedPick ? `${gameKey}:${lockedPick.championId}:${opponentId ?? 0}:${enemies.length}` : null;
+          if (lockedPick && key !== itemSetDoneFor) {
+            itemSetDoneFor = key;
+            void writeAutoItemSet(lockedPick.championId, normalizeLane(me?.assignedPosition), opponentId, enemies, gameKey);
+          }
+        }
+
+        // Dodge when the first champion of the pick list was banned (by anyone),
+        // before anything was locked in for you. Once per game.
+        if (s.autoPick && s.dodgeIfPickBanned && shouldDodge(session, s.pickChampions) && dodgedFor !== gameKey) {
+          dodgedFor = gameKey;
+          notify.info(t("Your champion was banned: dodging"), await nameOf(baseChampionId(s.pickChampions[0]!)));
+          try {
+            notifyDodge(await dodgeChampSelect());
+          } catch (err) {
+            notify.error(t("Could not leave champion select"), errorMessage(err));
+          }
+          return;
+        }
+
+        // PLANNING: show the auto-pick champion as your intent right away, so
+        // teammates see it (and the app's own auto-ban skips it) before bans.
+        // Hovering your pick action in this phase is what sets the intent.
+        if (session.timer?.phase === "PLANNING" && s.autoPick && s.pickChampions.length) {
+          const pickAction = myOpenPick(session);
+          const pickable = await lcu.get<number[]>("/lol-champ-select/v1/pickable-champion-ids").catch(() => [] as number[]);
+          const choice = chooseIntent(session, s.pickChampions, pickable);
+          // Once per game and choice (a new list shows the new choice right away).
+          const key = `${gameKey}:${choice}`;
+          if (pickAction && choice && intentFor !== key) {
+            if (myIntent(session) === choice) intentFor = key;
+            else {
+              intentFor = key; // also if it fails (no toast every poll)
+              try {
+                await lcu.patch(`/lol-champ-select/v1/session/actions/${pickAction.id}`, { championId: choice });
+                notify.info(t("Pick intent shown"), await nameOf(choice));
+              } catch (err) {
+                notify.error(t("Champion select automation failed"), errorMessage(err));
+              }
+            }
+          }
+        }
+
+        // Bans and picks only count in BAN_PICK (see actionsToHandle).
+        const mine = actionsToHandle(session, (a) => handled.get(`${gameKey}:${a.id}`) === signature(s, a.type));
+        if (!mine.length) return;
+
+        for (const action of mine) {
+          if (action.type === "ban" && s.autoBan && s.banChampions.length) {
+            const bannable = await lcu.get<number[]>("/lol-champ-select/v1/bannable-champion-ids").catch(() => [] as number[]);
+            const choice = chooseBan(session, s.banChampions, bannable);
+            handled.set(`${gameKey}:${action.id}`, signature(s, "ban"));
+            if (!choice) {
+              notify.info(t("Auto-ban skipped"), t("None of your champions can be banned."));
+            } else {
+              try {
+                await completeAction(action.id, choice, true);
+                notify.success(t("Banned automatically"), await nameOf(choice));
+              } catch (err) {
+                handled.delete(`${gameKey}:${action.id}`); // try again on the next update or poll
+                throw err;
+              }
+            }
+          } else if (action.type === "pick" && s.autoPick && s.pickChampions.length) {
+            const pickable = await lcu.get<number[]>("/lol-champ-select/v1/pickable-champion-ids").catch(() => [] as number[]);
+            const choice = choosePick(session, s.pickChampions, pickable);
+            handled.set(`${gameKey}:${action.id}`, signature(s, "pick"));
+            if (choice) {
+              try {
+                await completeAction(action.id, choice, s.lockIn);
+                notify.success(s.lockIn ? t("Locked in automatically") : t("Hovered automatically"), await nameOf(choice));
+              } catch (err) {
+                handled.delete(`${gameKey}:${action.id}`);
+                throw err;
+              }
+            } else {
+              notify.info(t("Auto-pick skipped"), t("None of your champions are available."));
+            }
+          }
+        }
+      } catch (e) {
+        notify.error(t("Champion select automation failed"), errorMessage(e));
+      } finally {
+        busy = false;
+        if (queued) {
+          const next = queued;
+          queued = null;
+          void onSession(next);
+        }
+      }
+    }
+
+    /**
+     * Hover, then lock, then check that it took. In a custom Tournament Draft on
+     * patch 16.23, POST …/complete answered 204 but left the pick unlocked, and a
+     * PATCH with completed:true is sometimes refused right at the start of a
+     * phase. So each way is tried in turn until the session shows it completed.
+     */
+    async function completeAction(id: number, championId: number, lock: boolean) {
+      await lcu.patch(`/lol-champ-select/v1/session/actions/${id}`, { championId });
+      if (!lock) return;
+      const attempts = [
+        () => lcu.patch(`/lol-champ-select/v1/session/actions/${id}`, { championId, completed: true }),
+        () => lcu.post(`/lol-champ-select/v1/session/actions/${id}/complete`),
+      ];
+      let lastError: unknown = null;
+      for (const attempt of attempts) {
+        try {
+          await attempt();
+          lastError = null;
+        } catch (e) {
+          lastError = e;
+          continue;
+        }
+        if (await isCompleted(id)) return;
+      }
+      throw lastError ?? new Error(t("The client didn't lock it in."));
+    }
+
+    async function isCompleted(id: number): Promise<boolean> {
+      await new Promise((r) => setTimeout(r, 300));
+      const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+      const action = (session?.actions ?? []).flat().find((a) => a.id === id);
+      // No session or action any more: the phase moved on, nothing left to do.
+      return !action || action.completed;
+    }
+
+    /**
+     * Game invites: accept or decline pending ones, as set on the Friends page.
+     * Endpoints listed by /help on patch 16.23: GET /lol-lobby/v2/received-invitations,
+     * POST …/{invitationId}/accept and …/decline. Accepting is skipped while you're
+     * queued, in champion select or in a game, so an invite never pulls you out.
+     */
+    async function onInvites(list: { invitationId: string; state: string; fromSummonerName?: string; fromGameName?: string }[] | null) {
+      const action = useAutomation.getState().inviteAction;
+      if (action === "off" || !list) return;
+      const pending = list.filter((i) => i.state === "Pending" && !answeredInvites.has(i.invitationId));
+      if (!pending.length) return;
+      if (action === "accept") {
+        const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);
+        if (phase && !["None", "Lobby", "EndOfGame", "WaitingForStats", "PreEndOfGame"].includes(phase)) return;
+      }
+      for (const inv of pending) {
+        answeredInvites.add(inv.invitationId);
+        const who = inv.fromGameName || inv.fromSummonerName || "";
+        try {
+          await lcu.post(`/lol-lobby/v2/received-invitations/${encodeURIComponent(inv.invitationId)}/${action}`);
+          notify.info(action === "accept" ? t("Invite accepted automatically") : t("Invite declined automatically"), who || undefined);
+        } catch (e) {
+          notify.error(action === "accept" ? t("Could not accept the invite") : t("Could not decline the invite"), errorMessage(e));
+        }
+        if (action === "accept") break; // one lobby at a time
+      }
+    }
+
+    // Safety net for missed WebSocket events. The gameflow phase comes from its
+    // WebSocket event; the client is only asked every 1.5 s while a ready check
+    // or champion select is on (so automation never waits on a click), and now
+    // and then otherwise in case an event was missed.
+    let phase: string | null = null;
+    let tick = 0;
+    const ACTIVE = ["ReadyCheck", "ChampSelect"];
+    const poll = setInterval(async () => {
+      tick++;
+      const s = useAutomation.getState();
+      const wantsSelect = wantsSession(s);
+      if (useConnection.getState().status.state !== "connected") {
+        phase = null;
+        return;
+      }
+      // Invites arrive as events too; this only catches a missed one (every 9 s).
+      if (s.inviteAction !== "off" && tick % 6 === 0) void onInvites(await lcu.get<Parameters<typeof onInvites>[0]>("/lol-lobby/v2/received-invitations").catch(() => null));
+      if (!s.autoAccept && !wantsSelect) return;
+      if (phase === null || ACTIVE.includes(phase) || tick % 10 === 0) phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);
+      if (phase === "ReadyCheck" && s.autoAccept) {
+        onReadyCheck(await lcu.get<ReadyCheck>("/lol-matchmaking/v1/ready-check").catch(() => null));
+      } else if (phase === "ChampSelect" && wantsSelect && !busy) {
+        const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+        if (session) void onSession(session);
+      }
+    }, 1500);
+
+    const off = addListener((e: LcuEvent) => {
+      if (e.uri === "/lol-gameflow/v1/gameflow-phase") phase = typeof e.data === "string" ? e.data : null;
+      if (e.uri === "/lol-lobby/v2/received-invitations" && e.eventType !== "Delete") void onInvites(e.data as Parameters<typeof onInvites>[0]);
+      else if (e.uri === "/lol-matchmaking/v1/ready-check") onReadyCheck(e.eventType === "Delete" ? null : (e.data as ReadyCheck));
+      else if (e.uri === "/lol-champ-select/v1/session") {
+        if (e.eventType === "Delete") {
+          // Champion select is over: forget everything done in it. Keys use the
+          // game id, which can be 0 in some modes, so without this the next
+          // champion select would look already handled.
+          handled.clear();
+          chatFor = null;
+          spellsDoneFor = null;
+          runesDoneFor = null;
+          runesPendingFor = null;
+          runesWroteIn = null;
+          clearTimeout(runesTimer);
+          itemSetDoneFor = null;
+          dodgedFor = null;
+          intentFor = null;
+        } else void onSession(e.data as ChampSelectSession);
+      }
+    });
+    // Any setting changed during champion select: act on it now instead of at
+    // the next poll (a new ban or pick list, lock in, an option turned on…).
+    let kick: ReturnType<typeof setTimeout> | undefined;
+    const offSettings = useAutomation.subscribe((now, before) => {
+      // Turned on again: act on the current champion even if it was done before.
+      if (now.autoRunes && !before.autoRunes) {
+        runesDoneFor = null;
+        runesWroteIn = null;
+      }
+      if (now.autoItemSet && !before.autoItemSet) itemSetDoneFor = null;
+      clearTimeout(kick);
+      // Short debounce: typing in a field or picking from a list sends several changes.
+      kick = setTimeout(async () => {
+        if (useConnection.getState().status.state !== "connected") return;
+        const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);
+        if (phase !== "ChampSelect") return;
+        const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+        if (session) void onSession(session);
+      }, 250);
+    });
+    // Spells changed in the app (or auto spells turned on) during champion select:
+    // send them to the client right away instead of only once at the start.
+    const offSpells = useAutomation.subscribe((now, before) => {
+      if (!now.autoSpells) return;
+      if (now.spell1 === before.spell1 && now.spell2 === before.spell2 && before.autoSpells) return;
+      void (async () => {
+        const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);
+        if (phase !== "ChampSelect") return;
+        try {
+          await lcu.patch("/lol-champ-select/v1/session/my-selection", { spell1Id: now.spell1, spell2Id: now.spell2 });
+        } catch (e) {
+          notify.error(t("Could not change summoner spells"), errorMessage(e));
+        }
+      })();
+    });
+    return () => {
+      off();
+      offSpells();
+      offSettings();
+      clearTimeout(kick);
+      clearTimeout(runesTimer);
+      clearTimeout(acceptTimer);
+      clearInterval(poll);
+    };
+  }, [addListener]);
+}

@@ -1,0 +1,305 @@
+/* The client's ban showcase (rcp-fe-lol-champ-select, ban-showcase and champion-showcase-*):
+   its sizes, its keyframes and its times. While bans are made your team's row stands in the middle;
+   when they are all in, it moves up and the enemy's land one by one under it, 0.65 s apart (`--n`
+   is the ban's place in the row). The client's own ban sounds fall on the same times. */
+.ban-showcase {
+  position: absolute;
+  left: 320px;
+  top: 125px;
+  width: 640px;
+  height: 388px;
+  pointer-events: none;
+}
+.ban-showcase.revealing {
+  animation: bs-scale-out 0.2s cubic-bezier(1, 0, 1, 1) 6.1s forwards, bs-out 0.2s linear 6.1s forwards;
+}
+html.reduce-motion .ban-showcase.revealing {
+  animation: none !important;
+}
+.ban-showcase .glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  text-shadow: 0 0 8px #fff, 0 0 12px #fff;
+}
+.ban-showcase .waiting,
+.ban-showcase .announce {
+  position: absolute;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f0e6d2;
+}
+.ban-showcase .waiting {
+  top: 302px;
+  width: 100%;
+  animation: bs-zoom-in 0.2s cubic-bezier(1, 0, 1, 1) backwards, bs-in 0.2s linear backwards;
+}
+.ban-showcase .waiting .glow {
+  animation: bs-out 0.7s cubic-bezier(0.7, 0.21, 0.68, 0.77) 0.2s;
+}
+.ban-showcase.revealing .waiting {
+  opacity: 0;
+  animation: bs-zoom-out 0.2s cubic-bezier(0, 0, 0, 1) 0.53s backwards, bs-out 0.2s linear 0.53s backwards;
+}
+.ban-showcase.revealing .waiting .glow {
+  animation: none;
+}
+.ban-showcase .announce {
+  top: 140px;
+  left: 39px;
+  width: 564px;
+  padding: 46px 0;
+  display: flex;
+  align-items: center;
+  animation: bs-zoom-in 0.2s cubic-bezier(1, 0, 1, 1) 0.7s backwards, bs-in 0.2s linear 0.7s backwards;
+}
+.ban-showcase .announce > .text {
+  position: relative;
+}
+.ban-showcase .announce > .text .glow {
+  animation: bs-out 0.6s cubic-bezier(0.7, 0.21, 0.68, 0.77) 0.9s;
+}
+.ban-showcase .announce::before,
+.ban-showcase .announce::after {
+  content: "";
+  flex: 1 1 100%;
+  height: 1px;
+  margin: 0 22px;
+  background-color: #be1e37;
+}
+
+.ban-team {
+  position: absolute;
+  top: 130px;
+  width: 100%;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.ban-team.theirs {
+  top: 263px;
+  flex-direction: column-reverse;
+}
+.ban-team .label {
+  position: relative;
+  height: 20px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: #0a96aa;
+}
+.ban-team .list {
+  display: flex;
+  justify-content: space-around;
+  width: 510px;
+  height: 94px;
+}
+.ban-team.mine .label {
+  animation: bs-label-in 0.2s cubic-bezier(1, 0, 1, 1) backwards, bs-white-to-blue 0.7s linear 0.67s backwards;
+}
+.ban-team.mine .ban {
+  animation: bs-tile-in 0.17s cubic-bezier(0.75, 0.07, 0, 1) calc(0.07s + var(--n) * 0.015s) backwards;
+}
+.ban-showcase.revealing .ban-team.mine .label {
+  animation: bs-slide-1 0.2s cubic-bezier(1, 0, 1, 1) 0.5s forwards, bs-slide-2 0.67s cubic-bezier(0, 0, 0, 1) 0.7s forwards;
+}
+.ban-showcase.revealing .ban-team.mine .list {
+  animation: bs-slide-1 0.2s cubic-bezier(1, 0, 1, 1) 0.57s forwards, bs-slide-2 0.67s cubic-bezier(0, 0, 0, 1) 0.77s forwards;
+}
+.ban-team.theirs .label {
+  color: #be1e37;
+  animation: bs-label-in 0.2s cubic-bezier(1, 0, 1, 1) 0.57s backwards, bs-white-to-red 0.7s linear 1.53s backwards;
+}
+.ban-team.theirs .label .glow {
+  animation: bs-out 0.6s cubic-bezier(0.7, 0.21, 0.68, 0.77) 0.77s;
+}
+.ban-team.theirs .ban {
+  animation: bs-tile-in 0.4s cubic-bezier(0.75, 0.07, 0, 1) calc(0.77s + var(--n) * 0.015s) backwards;
+}
+
+/* One ban: the empty slot's mark slides out as the champion slides in, then it is struck. */
+.ban-team .ban {
+  position: relative;
+  width: 69px;
+  height: 110px;
+  --slide: 0s;
+  --hit: 0s;
+}
+.ban-team.theirs .ban {
+  --slide: calc(0.5s + var(--n) * 0.65s);
+  --hit: calc(0.83s + var(--n) * 0.65s);
+}
+.ban-team .shake {
+  position: absolute;
+  width: 69px;
+  height: 83px;
+  padding: 1px;
+}
+.ban-team .thumb {
+  position: relative;
+  display: block;
+  width: 67px;
+  height: 67px;
+  overflow: hidden;
+  border: 1px solid #3c3c41;
+  outline: 1px solid rgba(1, 10, 19, 0.75);
+  background-color: rgba(1, 10, 19, 0.8);
+}
+.ban-team .thumb .empty {
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  width: 65%;
+  height: 65%;
+}
+.ban-team .thumb .art {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 72px;
+  height: 72px;
+  max-width: none;
+}
+.ban-team .thumb .art.hover {
+  filter: grayscale(1) brightness(0.75);
+}
+.ban-team .mark {
+  position: absolute;
+  inset: 0;
+  background-position: 50% 90%;
+  background-size: 30%;
+  background-repeat: no-repeat;
+}
+.ban-team .name {
+  position: absolute;
+  top: 80px;
+  left: -20%;
+  width: 140%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.025em;
+  color: #a09b8c;
+}
+.ban-team .flash {
+  position: absolute;
+  left: -25px;
+  top: -25px;
+  width: 120px;
+  height: 120px;
+  opacity: 0;
+  background-image: radial-gradient(circle closest-side at 50% 50%, rgba(160, 15, 38, 0.47) 0, rgba(183, 14, 41, 0.8) 20%, rgba(255, 103, 127, 0) 100%);
+}
+.ban-team .edge {
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 71px;
+  height: 71px;
+  overflow: hidden;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px red);
+}
+.ban-team .edge::before,
+.ban-team .edge::after {
+  content: "";
+  position: absolute;
+  top: -50px;
+  bottom: -50px;
+  transform: rotate(45deg);
+}
+.ban-team .edge::before {
+  left: 50%;
+  right: -50px;
+  transform-origin: left center;
+  background-image: linear-gradient(0deg, transparent 57px, #ff3217 61px, rgba(255, 50, 23, 0) 122px);
+}
+.ban-team .edge::after {
+  left: -50px;
+  right: 50%;
+  transform-origin: right center;
+  background-image: linear-gradient(180deg, transparent 57px, #ff3217 61px, rgba(255, 50, 23, 0) 122px);
+}
+.ban-team .selected .art {
+  animation: bs-slide-in 0.33s cubic-bezier(0.85, 0, 1, 1) backwards;
+}
+.ban-team .locked .shake {
+  animation: bs-shake 0.3s cubic-bezier(0, 0, 0.5, 1) var(--hit);
+}
+.ban-team .locked .art {
+  animation: bs-slide-in 0.33s cubic-bezier(0.85, 0, 1, 1) var(--slide) backwards, bs-colour 0.6s cubic-bezier(0, 0, 0, 1) var(--hit) backwards;
+}
+.ban-team.mine .locked .art {
+  animation: bs-colour 0.33s cubic-bezier(0, 0, 0.66, 1) backwards;
+}
+.ban-team.theirs .locked .empty {
+  animation: bs-slide-out 0.33s cubic-bezier(0.85, 0, 1, 1) var(--slide) both;
+}
+.ban-team .locked .thumb {
+  animation: bs-border 0.33s linear var(--hit);
+}
+.ban-team .locked .flash {
+  animation: bs-out 0.6s cubic-bezier(0.7, 0.21, 0.68, 0.77) var(--hit);
+}
+.ban-team .locked .edge {
+  animation: bs-out 1.2s cubic-bezier(0.51, 0.26, 0.64, 0.46) var(--hit);
+}
+.ban-team .locked .edge::before,
+.ban-team .locked .edge::after {
+  animation: bs-march 1.2s cubic-bezier(0.1, 0.69, 0.3, 0.93) var(--hit) both;
+}
+.ban-team.theirs .locked .name,
+.ban-team.theirs .locked .mark {
+  animation: bs-in 0.01s linear var(--hit) backwards;
+}
+
+/* The small row in each top corner; the enemy's land with the showcase. */
+.ban-strip-champion {
+  animation: bs-strip-in 0.5s ease-out var(--delay, 0s) backwards;
+}
+
+/* The Ban / Lock In button: the light under its linework breathes in your last ten seconds. */
+.action-glow.pulse {
+  animation: action-glow-pulse 1s cubic-bezier(0.46, 0.19, 0.7, 0.98) 11;
+}
+
+@keyframes action-glow-pulse { 0%, 100% { opacity: 1; } 75% { opacity: 0.5; } }
+@keyframes bs-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bs-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bs-scale-out { to { transform: scale(0.7); } }
+@keyframes bs-zoom-in { from { transform: scale(1.5); } to { transform: scale(1); } }
+@keyframes bs-zoom-out { from { transform: scale(1); } to { transform: scale(0.8); } }
+@keyframes bs-label-in { from { opacity: 0; transform: scale(2); } to { opacity: 1; transform: scale(1); } }
+@keyframes bs-tile-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+@keyframes bs-strip-in { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
+@keyframes bs-white-to-blue { from { color: #fff; } to { color: #0a96aa; } }
+@keyframes bs-white-to-red { from { color: #fff; } to { color: #be1e37; } }
+@keyframes bs-slide-1 { from { transform: translateY(0); } to { transform: translateY(-108px); } }
+@keyframes bs-slide-2 { from { transform: translateY(-108px); } to { transform: translateY(-122px); } }
+@keyframes bs-slide-in { from { transform: translateY(-67px); } to { transform: translateY(0); } }
+@keyframes bs-slide-out { from { transform: translateY(0); } to { transform: translateY(67px); } }
+@keyframes bs-colour { from { filter: grayscale(1) brightness(0.75); } to { filter: grayscale(0) brightness(1); } }
+@keyframes bs-border { from { border-color: #ffebeb; } to { border-color: #3c3c41; } }
+@keyframes bs-march { from { transform: rotate(45deg); } to { transform: rotate(300deg); } }
+@keyframes bs-shake {
+  0% { filter: brightness(1.4) contrast(0.9); transform: translate(-1px, -1px); }
+  12% { filter: none; transform: translateY(1px); }
+  24% { transform: translate(1px); }
+  36% { transform: translate(1px, -1px); }
+  48% { transform: translate(1px, 1px); }
+  60% { transform: translateY(1px); }
+  72% { transform: translate(-0.5px, -0.5px); }
+  84% { transform: translate(0.5px, -0.5px); }
+}

@@ -1,0 +1,778 @@
+@import "@fontsource/montserrat/500.css";
+@import "@fontsource/montserrat/600.css";
+@import "@fontsource/montserrat/700.css";
+@import "@fontsource/source-sans-3/400.css";
+@import "@fontsource/source-sans-3/600.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-hex-black font-body text-[14px] text-gold-1 antialiased;
+    overflow: hidden;
+    user-select: none;
+  }
+  /* Inside the client, while Hexcore comes over it or leaves it (ClientTransition.tsx): the
+     client shows through, and only the UI itself is solid. */
+  html:is([data-intro], [data-leaving]) body {
+    background: transparent;
+  }
+  html:is([data-intro], [data-leaving]) #root {
+    background: #010a13;
+  }
+  html[data-intro] #root {
+    clip-path: circle(0);
+  }
+  html:is([data-intro], [data-leaving]) body > :not(#root, [data-transition]) {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  @keyframes hexcore-name {
+    0% {
+      opacity: 0;
+      letter-spacing: 0.55em;
+      text-indent: 0.55em;
+    }
+    55%,
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      letter-spacing: 0.3em;
+      text-indent: 0.3em;
+    }
+  }
+  ::selection {
+    background: rgba(200, 170, 110, 0.35);
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  /* The client's scrollbar: a thin gold bar with no track. */
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #785a28 padding-box;
+    border: 1px solid transparent;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #c8aa6e padding-box;
+  }
+  /* The lobby chat's scrollbar and box, as in the client (chat-room-frame, chat-input). */
+  .client-chat-log::-webkit-scrollbar {
+    width: 7px;
+  }
+  .client-chat-log::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 7px;
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+  }
+  .client-chat-log::-webkit-scrollbar-thumb {
+    background: #695625 padding-box;
+    border: 1px solid transparent;
+    border-radius: 7px;
+  }
+  .client-chat-box {
+    box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.5);
+  }
+  .client-chat-input {
+    border-image: linear-gradient(#a09b8c, #3c3c41) 1;
+  }
+  .client-chat-input:focus {
+    background: linear-gradient(to bottom, rgba(7, 16, 25, 0.7), rgba(32, 39, 44, 0.7));
+    border-image: linear-gradient(#c8aa6e, #785a28) 1;
+  }
+  .client-chat-input::-webkit-scrollbar {
+    width: 0;
+  }
+  input,
+  textarea,
+  select {
+    user-select: text;
+  }
+  /* Checkboxes styled like the client's: dark square, thin border, gold tick. */
+  input[type="checkbox"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 1px solid #5b5a56;
+    background: #010a13 no-repeat center / 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    vertical-align: middle;
+  }
+  input[type="checkbox"]:hover {
+    border-color: #c8aa6e;
+  }
+  input[type="checkbox"]:checked {
+    border-color: #c8aa6e;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0e6d2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 12.5 9.5 18 20 6.5'/%3E%3C/svg%3E");
+  }
+  input[type="checkbox"]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 1px solid #c8aa6e;
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Client components                                                   */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Headings: uppercase Beaufort-style display type */
+  .lol-title {
+    @apply font-display font-bold uppercase tracking-client text-gold-1;
+  }
+  .lol-eyebrow {
+    @apply font-display text-[11px] font-bold uppercase tracking-[0.12em] text-gold-2;
+  }
+
+  /* Panels: flat, square, hairline border — no shadows, no rounding */
+  .lol-panel {
+    @apply relative border border-hex-line bg-hex-panel/90;
+  }
+  .lol-panel-gold {
+    @apply relative bg-hex-black;
+    border: 1px solid transparent;
+    border-image: linear-gradient(to top, #785a28, #463714 60%) 1;
+  }
+
+  /* Card with the client's gold rail on hover/selected */
+  .lol-card {
+    @apply relative cursor-pointer bg-hex-bg2 transition-colors duration-150;
+    border: 1px solid rgba(60, 60, 65, 0.7);
+  }
+  .lol-card:hover,
+  .lol-card[data-selected="true"] {
+    border-color: transparent;
+    border-image: linear-gradient(0deg, #c89b3c, #f0e6d2) 1;
+  }
+  .lol-card[data-selected="true"] {
+    @apply bg-gold-6/60;
+  }
+  .lol-card[data-disabled="true"] {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  /* Hover zooms and lifts stay on their own compositing layer. Without it the element is
+     drawn on a layer only while the transition runs and snapped back to the page's pixel grid
+     when it ends: a small slide into place just after the mouse left (worse under the window
+     zoom). Every element with a hover scale or translate class gets this, so new ones do too. */
+  [class*="hover:scale"],
+  [class*="hover:-translate"],
+  [class*="hover:translate"] {
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+
+  /* Buttons */
+  .lol-btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap px-5 font-display text-[12px] font-semibold uppercase tracking-client transition-colors duration-150;
+    color: #e6d4a9;
+    border: 1px solid #a68b53;
+    background: linear-gradient(180deg, #31332a, #171e20);
+  }
+  .lol-btn:hover:not(:disabled) {
+    color: #fff0c6;
+    border-color: #c8aa6e;
+    background: linear-gradient(180deg, #484430, #212d2c);
+  }
+  .lol-btn:active:not(:disabled) {
+    color: #a68b53;
+    background: #171e20;
+  }
+  /* The client's filled gold button (the LoL home pages' "Buy now", "Play Ranked"…). */
+  .home-cta {
+    @apply inline-flex h-[32px] items-center justify-center whitespace-nowrap px-[18px] font-display text-[14px] font-bold tracking-[0.05em];
+    color: #cdbe91;
+    border: 2px solid transparent;
+    border-image: linear-gradient(180deg, #c3aa75, #bc9f55 45%, #796131) 1;
+    background: linear-gradient(180deg, #553d1c, #392b1b) padding-box;
+    transition: color 150ms, box-shadow 150ms, filter 150ms;
+  }
+  .home-cta:hover {
+    color: #f0e6d2;
+    filter: brightness(1.2);
+    box-shadow: 0 0 10px rgba(200, 170, 110, 0.35);
+  }
+  .home-cta:active {
+    color: #785a28;
+    filter: brightness(0.8);
+    box-shadow: none;
+  }
+  .lol-btn-play {
+    @apply lol-btn;
+    color: #bfe1db;
+    border-color: #517274;
+    background: linear-gradient(180deg, #17333a, #10232c);
+  }
+  .lol-btn-play:hover:not(:disabled) {
+    color: #e7fffb;
+    border-color: #7fbbb5;
+    background: linear-gradient(180deg, #23525a, #173740);
+  }
+  .lol-btn-ghost {
+    @apply lol-btn;
+    color: #a1afb4;
+    border-color: #3d4b50;
+    background: #15232a;
+  }
+  .lol-btn-ghost:hover:not(:disabled) {
+    color: #f0e6d2;
+    border-color: #785a28;
+    background: #1b2c34;
+  }
+  .lol-btn-danger {
+    @apply lol-btn;
+    color: #f2c4c4;
+    border-color: #7a3238;
+    background: linear-gradient(180deg, #3a1d22, #1d1315);
+  }
+  .lol-btn-danger:hover:not(:disabled) {
+    color: #ffe1e1;
+    border-color: #c25560;
+    background: linear-gradient(180deg, #52242b, #2a161a);
+  }
+  .lol-btn:disabled,
+  .lol-btn-play:disabled,
+  .lol-btn-ghost:disabled,
+  .lol-btn-danger:disabled {
+    @apply cursor-not-allowed;
+    color: #5b5a56;
+    border-color: #3c3c41;
+    background: #1e2328;
+  }
+  .lol-btn-sm {
+    @apply h-7 px-3 text-[11px];
+  }
+
+  /* Inputs */
+  .lol-input {
+    @apply h-9 w-full bg-hex-black px-3 font-body text-[13px] text-gold-1 placeholder:text-grey-2;
+    border: 1px solid #3c3c41;
+    transition: border-color 0.15s;
+  }
+  .lol-input:hover {
+    border-color: #5b5a56;
+  }
+  .lol-input:focus {
+    outline: none;
+    border-color: #c8aa6e;
+  }
+  /* The client's framed dropdown: a gold gradient frame, quiet text that lights up. */
+  .lol-select {
+    color: #a09b8c;
+    background: rgba(30, 35, 40, 0.5);
+    border-image: linear-gradient(to top, #695625, #463714) 1;
+    transition: color 0.15s, background-color 0.15s;
+  }
+  .lol-select:hover:not(:disabled),
+  .lol-select:focus-visible,
+  .lol-select[aria-expanded="true"] {
+    color: #f0e6d2;
+    background-color: #1e2328;
+    border-image: linear-gradient(to top, #c89b3c, #f0e6d2) 1;
+  }
+  /* Sliders: a thin gold track filled up to the value (set --fill to the percentage), and a diamond thumb. */
+  .lol-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 18px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .lol-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: linear-gradient(to right, #c8aa6e 0%, #785a28 var(--fill, 0%), #1e2328 var(--fill, 0%), #1e2328 100%);
+    border: 1px solid #3c3c41;
+  }
+  .lol-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px;
+    height: 13px;
+    margin-top: -5.5px;
+    transform: rotate(45deg);
+    background: #010a13;
+    border: 2px solid #c8aa6e;
+    box-shadow: 0 0 6px rgba(200, 170, 110, 0.45);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .lol-range:hover::-webkit-slider-thumb,
+  .lol-range:focus-visible::-webkit-slider-thumb {
+    border-color: #f0e6d2;
+    box-shadow: 0 0 10px rgba(240, 230, 210, 0.5);
+  }
+  .lol-range:focus {
+    outline: none;
+  }
+  /* Dropdowns: own chevron with breathing room on the right. */
+  select.lol-input {
+    appearance: none;
+    padding-right: 2rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c8aa6e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  select.lol-input::picker-icon,
+  select.lol-input::-ms-expand {
+    display: none;
+  }
+  select.lol-input:disabled {
+    opacity: 0.5;
+  }
+  select.lol-input option {
+    background: #010a13;
+    color: #f0e6d2;
+  }
+
+  /* Tabs: client-style uppercase with gold underline */
+  .lol-tab {
+    @apply relative shrink-0 whitespace-nowrap px-1 pb-2 pt-1 font-display text-[12px] font-semibold uppercase tracking-client text-grey-1 outline-none transition-colors focus-visible:text-gold-1;
+  }
+  /* Tab rows wrap instead of scrolling, so no tab is ever hidden off the edge. */
+  .lol-tabs {
+    @apply flex flex-wrap gap-x-5 gap-y-1 border-b border-hex-line;
+  }
+  .lol-tab:hover {
+    @apply text-gold-1;
+  }
+  .lol-tab[data-active="true"] {
+    @apply text-gold-1;
+  }
+  .lol-tab[data-active="true"]::after {
+    content: "";
+    @apply absolute inset-x-0 bottom-0 h-[2px] bg-gold-2;
+  }
+  /* Rows from <Tabs> draw a sliding underline of their own instead. */
+  .lol-tabs[data-slide] .lol-tab[data-active="true"]::after {
+    content: none;
+  }
+
+  /* Ornamental gold divider */
+  .lol-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #785a28 15%, #c8aa6e 50%, #785a28 85%, transparent);
+  }
+
+  /* Small chip / badge */
+  .lol-chip {
+    @apply inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap px-2 font-display text-[10px] font-bold uppercase tracking-[0.1em];
+    border: 1px solid #3c3c41;
+    color: #a09b8c;
+    background: #010a13;
+  }
+
+  /* Circular icon frame (summoner icon) */
+  .lol-icon-ring {
+    @apply relative rounded-full p-[3px];
+    background: linear-gradient(180deg, #c8aa6e, #785a28);
+  }
+  .lol-icon-ring > img {
+    @apply block rounded-full bg-hex-black;
+  }
+
+  .drag-region {
+    -webkit-app-region: drag;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Client shell (src/shell)                                            */
+/* ------------------------------------------------------------------ */
+
+/* Top bar: a darker band than the page, a gold line along the window's top edge and a hairline under it. */
+/* See-through and blurred like the client's: the page's picture shows dimly beneath. */
+.top-nav {
+  pointer-events: auto;
+  /* The client's: the page's picture shows through under a light shade, with no blur. */
+  background: rgba(1, 0, 13, 0.3);
+  border-bottom: 1px solid rgba(240, 230, 210, 0.25);
+}
+/* The player card heads the social column: as dark as the column. */
+.top-nav:not(.top-nav-bare) > .top-nav-player { background: rgba(1, 10, 19, 0.9); }
+.top-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, #463714, #785a28 30%, #785a28 70%, #463714);
+  pointer-events: none;
+}
+
+/* Over the end-of-game screen: see-through, and clicks reach the screen's own header. */
+.top-nav-bare {
+  background: none;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+.top-nav-bare::before { display: none; }
+.top-nav-bare > .top-nav-player,
+.top-nav-bare > button { pointer-events: auto; }
+
+/* Social column: as dark as the top bar. */
+.social-panel {
+  background: rgba(1, 10, 19, 0.9);
+}
+
+/* Presence colours, as the client shows them. */
+.presence-online { color: #00a741; --dot: #1e825a; --dot-edge: #36d987; }
+.presence-ingame { color: #16cae5; --dot: #025579; --dot-edge: #0acbe6; }
+.presence-away { color: #a09b8c; --dot: #400a12; --dot-edge: #be1e37; }
+.presence-mobile,
+.presence-offline { color: #5b5a56; --dot: #010a13; --dot-edge: #5b5a56; }
+/* The client's status dot: a 2px ring around a darker disc, in its own colours. */
+.presence-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--dot, #010a13);
+  box-shadow: inset 0 0 0 2px var(--dot-edge, #5b5a56);
+}
+
+/*
+ * The client's notification light: a small gold lamp that breathes, its glow swelling and
+ * fading. Size it with width/height. With Reduce motion it stays lit (the resting style below).
+ */
+/* In the components layer, so a caller's utilities (absolute, positions) win over its defaults. */
+@layer components {
+  .notify-dot {
+    position: relative;
+    display: inline-block;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 50% 45%, #ffe9a8 0%, #f5c542 35%, #d49a1e 75%, #a8700f 100%);
+    box-shadow: 0 0 4px 1px rgba(245, 185, 50, 0.75);
+    animation: notify-breathe 1.6s ease-in-out infinite;
+  }
+  .notify-dot::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+    background: radial-gradient(circle, rgba(245, 185, 50, 0.6) 0%, rgba(245, 185, 50, 0) 70%);
+    opacity: 0.6;
+    animation: notify-halo 1.6s ease-in-out infinite;
+  }
+}
+@keyframes notify-breathe {
+  0%, 100% { filter: brightness(0.75); box-shadow: 0 0 2px 0 rgba(245, 185, 50, 0.35); }
+  50% { filter: brightness(1.15); box-shadow: 0 0 8px 2px rgba(245, 185, 50, 0.9); }
+}
+@keyframes notify-halo {
+  0%, 100% { opacity: 0; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.35); }
+}
+
+/* A loading mark that shows only when the wait gets noticeable (PageCache.tsx). */
+.late {
+  animation: late 0.2s ease-out 0.25s both;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A setting found with the search in Settings lights up. */
+.setting-found {
+  animation: setting-found 2s ease-out;
+}
+@keyframes setting-found {
+  0%,
+  45% {
+    background-color: rgb(200 170 110 / 0.18);
+    box-shadow: inset 2px 0 0 #c8aa6e;
+  }
+  100% {
+    background-color: rgb(200 170 110 / 0);
+    box-shadow: inset 2px 0 0 rgb(200 170 110 / 0);
+  }
+}
+
+/* Settings › Reduce motion: nothing moves (framer-motion is switched off in JS, see motion.tsx). */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* App backdrop: subtle hextech wash behind the shell */
+.app-backdrop {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(10, 200, 185, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgba(200, 155, 60, 0.05), transparent 60%),
+    #010a13;
+}
+
+/*
+ * "Go to this account" from the Accounts search: the card's frame lights up in
+ * the client's gold (#c8aa6e → #f0e6d2) twice, then fades back.
+ */
+@keyframes accountGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(200, 170, 110, 0);
+    outline-color: rgba(200, 170, 110, 0);
+  }
+  20%,
+  60% {
+    box-shadow: 0 0 22px 4px rgba(200, 155, 60, 0.55), inset 0 0 18px rgba(200, 170, 110, 0.18);
+    outline-color: rgba(240, 230, 210, 0.95);
+  }
+  40% {
+    box-shadow: 0 0 10px 1px rgba(200, 155, 60, 0.3);
+    outline-color: rgba(200, 170, 110, 0.7);
+  }
+}
+.account-glow {
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+  animation: accountGlow 2.4s ease-in-out;
+}
+
+/* A soft light sweeping across a row that is still loading (e.g. a record opening its match). */
+@keyframes record-scan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="record-scan"] {
+    animation: none !important;
+  }
+}
+
+/* Profile banner: a dark hanging banner with a gold edge and a pointed bottom. */
+.profile-banner {
+  background: linear-gradient(180deg, #010a13, #091421);
+  clip-path: polygon(0 0, 100% 0, 100% 88%, 50% 100%, 0 88%);
+  box-shadow: inset 0 0 0 1px rgba(120, 90, 40, 0.55);
+}
+
+/* Headings the client writes in capitals, except in Turkish (as its own styles do). */
+.client-caps {
+  text-transform: uppercase;
+}
+.client-caps:lang(tr) {
+  text-transform: none;
+}
+
+/* The client's own tab bars (lol-uikit-navigation-bar). Top bar: a pointer at the top edge and a
+   light rising from the bottom on the open tab, the light alone on hover. */
+.nav-tab {
+  position: relative;
+}
+.nav-tab::before,
+.nav-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 400ms ease-in;
+  background: linear-gradient(0deg, rgba(205, 190, 145, 0.2), rgba(31, 37, 38, 0) 55%);
+}
+.nav-tab::before {
+  transition: opacity 200ms ease-out;
+  background:
+    url("https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-uikit/global/default/images/nav-pointer.png") center -1px / auto 15px no-repeat,
+    linear-gradient(0deg, rgba(205, 190, 145, 0.15), rgba(31, 37, 38, 0) 55%);
+}
+.nav-tab[aria-current]::before {
+  opacity: 1;
+}
+.nav-tab:hover:not([aria-current])::after {
+  opacity: 1;
+  transition: opacity 100ms ease-out;
+}
+/* Sub-tabs: medium weight, and a 1px line that fades out at both ends. */
+.sub-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-family: theme("fontFamily.display");
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #cdbe91;
+  transition: color 150ms;
+}
+.sub-tab::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% + 10px) 0 auto;
+  height: 1px;
+  opacity: 0;
+  background: linear-gradient(to left, transparent, #cdbe91, transparent);
+  transition: opacity 200ms;
+}
+.sub-tab[aria-current],
+.sub-tab:hover {
+  color: #f0e6d2;
+}
+.sub-tab:active:not([aria-current]) {
+  color: #c89b3c;
+}
+.sub-tab[aria-current]::after {
+  opacity: 1;
+}
+
+/* The LoL home page's left menu, as in the client: nothing behind it, and a line on its right that
+   is barely there. */
+.home-rail::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 30px;
+  right: 0;
+  width: 1px;
+  background: #1e2328;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* The client's scroll box (lol-uikit-scrollable): a thin gold bar, its ends fading out while there
+   is more past them. The bar's column is kept free, so nothing moves when it shows. */
+.client-scroll {
+  scrollbar-gutter: stable;
+  --top: 0px;
+  --end: 0px;
+  mask-image: linear-gradient(180deg, transparent, #000 var(--top), #000 calc(100% - var(--end)), transparent), linear-gradient(#000, #000);
+  mask-size: calc(100% - 10px) 100%, 10px 100%;
+  mask-position: left, right;
+  mask-repeat: no-repeat;
+}
+.client-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+.client-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.client-scroll::-webkit-scrollbar-thumb {
+  background: #785a28 padding-box;
+  border: 2px solid transparent;
+  border-radius: 5px;
+}
+.client-scroll::-webkit-scrollbar-thumb:hover {
+  background: #c8aa6e padding-box;
+}
+
+/* Its pages scroll without a bar, as there; the ends fade out while there is more past them. */
+.home-rail-list {
+  scrollbar-width: none;
+  --top: 0px;
+  --end: 0px;
+  mask-image: linear-gradient(180deg, transparent, #000 var(--top), #000 calc(100% - var(--end)), transparent);
+}
+.home-rail-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* The loot reroll crafter's inner plate turns once every 12 seconds, like the client's. */
+.reroll-plate-spin {
+  animation: reroll-plate-spin 12s linear infinite;
+}
+@keyframes reroll-plate-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The client's animated arrow overlay (ArrowFooter): dashes travelling round the outline. */
+.arrow-magic-dash {
+  stroke-dasharray: 50;
+  animation: arrow-magic-dash linear infinite;
+}
+.arrow-magic-dash.offset {
+  stroke-dashoffset: -50;
+  animation-name: arrow-magic-dash-offset;
+}
+@keyframes arrow-magic-dash {
+  to { stroke-dashoffset: -100; }
+}
+@keyframes arrow-magic-dash-offset {
+  to { stroke-dashoffset: -150; }
+}
+
+/* Honor voting: cyan glow border when a teammate or opponent is selected. */
+.honor-card-glow {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid #00ccff;
+  box-shadow: inset 0 0 15px 0 #00ccff, 0 0 15px 0 #00ccff;
+  opacity: 0;
+  animation: honor-border-pulse 3s linear forwards;
+}
+@keyframes honor-border-pulse {
+  0%, 10% { opacity: 0; }
+  13.33%, 63% { opacity: 1; border-width: 2px; }
+  85% { border-width: 0; }
+  100% { opacity: 0; border-width: 0; }
+}
+
+/* The client's three dots under a party member who isn't back in the lobby yet. */
+.lobby-wait-dot {
+  animation: lobby-wait-dot 1s ease infinite;
+}
+@keyframes lobby-wait-dot {
+  0%, 60%, 100% { transform: scale(1); }
+  30% { transform: scale(1.4); }
+}
+
+/* The light passing over a hovered challenge card that has a level (the client plays a film there). */
+.challenge-card-light {
+  background:
+    linear-gradient(115deg, transparent 35%, rgb(178 217 219 / 0.16) 48%, rgb(240 230 210 / 0.1) 54%, transparent 68%) 0 0 / 250% 100%,
+    radial-gradient(90% 60% at 50% 105%, rgb(178 217 219 / 0.14), transparent);
+  mix-blend-mode: screen;
+}
+.group\/card:hover .challenge-card-light {
+  animation: challenge-card-light 5s linear infinite;
+}
+@keyframes challenge-card-light {
+  from {
+    background-position: 130% 0, 0 0;
+  }
+  to {
+    background-position: -30% 0, 0 0;
+  }
+}
+html.reduce-motion .challenge-card-light {
+  animation: none;
+}

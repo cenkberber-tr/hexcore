@@ -1,0 +1,156 @@
+<!doctype html><meta charset=utf-8><title>Hexcore emblem</title>
+<!-- The Hexcore emblem, rendered by following light: gold, glass and a cut crystal (our own model).
+     Open it with "python scripts/make-logo.py --render"; "Render and save" makes every logo file.
+     One unit is 100 of the opening's 3D scene (src/shell/splash/coreScene.ts): same shapes, keep them in step. -->
+<style>body{margin:0;background:#010a13;color:#f0e6d2;font:14px Segoe UI;display:flex;gap:24px;align-items:center;justify-content:center;min-height:100vh;flex-wrap:wrap}canvas{display:block}#out{width:min(62vw,96vh);height:min(62vw,96vh)}#side{width:290px}label{display:block;margin:0 0 12px}label span{display:flex;justify-content:space-between;margin-bottom:3px}label i{font-style:normal;color:#a09b8c;font-size:12px}input{width:100%;accent-color:#c89b3c}button{background:#1e2328;border:1px solid #785a28;color:#cdbe91;padding:7px 16px;font:inherit;cursor:pointer}#st{color:#a09b8c;font-size:12px;height:16px;margin:10px 0}#small{display:flex;align-items:center;gap:14px}#small canvas{margin:0!important}</style><canvas id=out width=1024 height=1024></canvas><div id=side><div id=ctl></div><button id=rst>Reset</button> <button id=go>Render and save</button><p id=st></p><div id=small></div></div><script>
+const N=1024,FS=`#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D prev; uniform int frame; uniform mat3 turn; uniform float side; uniform float bold,tone,shine,wear,gemS,glowA,baseB,thick,smoke; out vec4 o;
+uint s; float R(){s=s*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;w=(w>>22u)^w;return float(w)/4294967295.;}
+const float PI=3.14159265;
+float h1(vec2 p){uvec2 q=uvec2(ivec2(p)+70000);uint h=q.x*374761393u+q.y*668265263u;h=(h^(h>>13u))*1274126177u;return float((h^(h>>16u))&65535u)/65535.;}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
+float fbm(vec2 p){return noise(p)*.5+noise(p*2.1+7.)*.27+noise(p*4.3+3.)*.15+noise(p*8.7)*.08;}
+float hexd(vec2 p){p=abs(p);return max(p.x,p.x*.5+p.y*.8660254);}
+float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,e=b-a;return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.));}
+float hsd(vec2 p){p=abs(p);
+ float b=bold>.5?.15:.10;
+ vec2 v[7]; if(bold>.5){v=vec2[7](vec2(0,b),vec2(.36,b),vec2(.36,.89),vec2(.20,1.10),vec2(.98,.66),vec2(.80,.56),vec2(.80,0));}
+ else{v=vec2[7](vec2(0,b),vec2(.395,b),vec2(.395,.80),vec2(.26,1.03),vec2(.91,.655),vec2(.735,.56),vec2(.735,0));}
+ float d=9.;for(int i=0;i<6;i++)d=min(d,seg(p,v[i],v[i+1]));
+ bool in_=false; vec2 a=vec2(0); for(int i=0;i<=7;i++){vec2 c=i<7?v[i]:vec2(0);if((a.y>p.y)!=(c.y>p.y)&&p.x<(c.x-a.x)*(p.y-a.y)/(c.y-a.y)+a.x)in_=!in_;a=c;}
+ return (in_?-d:d)-thick;}
+const vec3 DIR[27]=vec3[27](vec3(0.0498,0.0598,0.9970),vec3(0.4653,0.1430,0.8735),vec3(0.0319,0.4741,0.8799),vec3(-0.3651,0.3270,0.8717),vec3(-0.4705,-0.0995,0.8768),vec3(-0.0851,-0.5079,0.8572),vec3(0.2938,-0.3476,0.8904),vec3(0.8266,-0.0179,0.5625),vec3(0.5245,0.5523,0.6480),vec3(-0.0025,0.8388,0.5444),vec3(-0.4765,0.6565,0.5848),vec3(-0.7117,0.2644,0.6508),vec3(-0.6953,-0.3149,0.6461),vec3(-0.3893,-0.6753,0.6264),vec3(0.1109,-0.7908,0.6019),vec3(0.6644,-0.4963,0.5587),vec3(0.9392,0.2793,0.1998),vec3(0.6421,0.7409,0.1968),vec3(0.1453,0.9575,0.2492),vec3(-0.4906,0.8582,0.1508),vec3(-0.8572,0.4784,0.1905),vec3(-0.9662,0.0326,0.2558),vec3(-0.8277,-0.4879,0.2773),vec3(-0.3605,-0.9033,0.2326),vec3(0.1990,-0.9515,0.2345),vec3(0.7052,-0.6880,0.1713),vec3(0.8982,-0.3555,0.2585));
+float RR(){return (bold>.5?.50:.42)*gemS;}
+float coreD(vec2 p){return length(p)-RR();}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float smax(float a,float b,float k){return -smin(-a,-b,k);}
+/* frame: outer bevel, band with an engraved line, step, inner bevel */
+float frame_(vec3 p){float a=hexd(p.xy);float O=1.593,I=1.238;float dO=O-a,dI=a-I;
+ float h=min(.15+dO*.78,.36); h=min(h,.08+dI*1.35);
+ if(bold<.5){float g=abs(dO-.232);h-=.03*smoothstep(.016,.004,g);}
+ h=min(h,.30+.02*smoothstep(.1,.2,dO));
+ return smax(max(a-O,I-a),(p.z-h)*.55,.012);}
+float letter(vec3 p){float d=hsd(p.xy);float h=.15+min(-d*.80,.088)+.012*smoothstep(.11,.16,-d);float k=coreD(p.xy);
+ float body=smax(d,(p.z-h)*.65,.010); body=max(body,-(k-.03));
+ float rim=max(max(k-.062,-(k-.004)),(p.z-(.265-abs(k-.033)*.8))*.75);
+ /* six claws, towards the hexagon's corners */
+ float a=atan(p.y,p.x),q=1.0471976;a=mod(a+q,q)-q*.5;float r=length(p.xy);vec2 w=r*vec2(cos(a),sin(a));
+ float c=max(max(abs(w.y)-mix(.030,.016,smoothstep(.06,-.05,k)),max(k-.075,-.055-k)),(p.z-(.335-max(k+.01,0.)*1.1))*.7);rim=min(rim,c);
+ return min(body,rim);}
+float gem(vec3 p){float R=RR(),Z=min(R*1.05,.27);vec3 q=vec3(p.xy/R,(p.z-.10)/Z);float m=-9.;for(int i=0;i<27;i++)m=max(m,dot(q,DIR[i]));return max(max((m-1.)*min(R,Z),length(p.xy)-R),.05-p.z);}
+float base(vec3 p){float a=hexd(p.xy);float g=0.; float e=abs(a-1.11);g+=.010*smoothstep(.010,.003,e);return (p.z+g)*.9;}
+vec2 map(vec3 p){vec2 r=vec2(base(p),0.);float f=frame_(p);if(f<r.x)r=vec2(f,1.);float l=letter(p);if(l<r.x)r=vec2(l,1.);float g=gem(p);if(g<r.x)r=vec2(g,2.);return r;}
+vec3 nrm(vec3 p){vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
+vec3 gnrm(vec3 p){vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*gem(p+e.xyy)+e.yyx*gem(p+e.yyx)+e.yxy*gem(p+e.yxy)+e.xxx*gem(p+e.xxx));}
+float box(vec3 d,vec3 c,vec3 u,vec2 sz,float so){c=normalize(c);u=normalize(u-c*dot(u,c));vec3 v=cross(c,u);float t=dot(d,c);if(t<=0.)return 0.;vec2 q=abs(vec2(dot(d,v),dot(d,u))/t)-sz;return smoothstep(so,-so,max(q.x,q.y));}
+vec3 env(vec3 d){vec3 c=mix(vec3(.016,.014,.014),vec3(.15,.135,.12),smoothstep(-.6,1.,d.y));
+ c+=vec3(1.,.93,.82)*7.5*box(d,vec3(-.75,.95,.75),vec3(0,1,0),vec2(.55,.42),.12);
+ c+=vec3(1.,.95,.88)*2.2*box(d,vec3(.25,1.2,.9),vec3(0,1,0),vec2(.9,.16),.08);
+ c+=vec3(.92,.86,.84)*1.9*box(d,vec3(1.3,-.05,.75),vec3(0,1,0),vec2(.26,.9),.14);
+ c+=vec3(1.,.66,.36)*1.1*box(d,vec3(-.6,-1.1,.6),vec3(0,1,0),vec2(.6,.22),.15);
+ c+=vec3(1.,.90,.74)*1.25*smoothstep(.78,1.,dot(d,normalize(vec3(-.22,.30,1.))));
+ return c*shine;}
+vec3 cosd(vec3 n){float a=6.2831853*R(),z=2.*R()-1.;vec3 v=vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);return normalize(n+v*.999);}
+vec3 ggx(vec3 n,float r){float a=r*r,u=R(),f=6.2831853*R();float c=sqrt((1.-u)/(1.+(a*a-1.)*u)),q=sqrt(max(0.,1.-c*c));vec3 t=normalize(abs(n.z)<.9?cross(n,vec3(0,0,1)):cross(n,vec3(1,0,0))),b=cross(n,t);return normalize(t*q*cos(f)+b*q*sin(f)+n*c);}
+bool march(inout vec3 p,vec3 d,out float m){m=-1.;for(int i=0;i<130;i++){vec2 r=map(p);if(r.x<.0006){m=r.y;return true;}p+=d*r.x;if(p.z>.46&&d.z>0.||p.z<-.2||dot(p.xy,p.xy)>4.4)return false;}m=map(p).y;return true;}
+vec4 trace(vec3 p,vec3 d){vec3 L=vec3(0),T=vec3(1);float al=1.;
+ float t0=(.45-p.z)/d.z;p+=d*t0;
+ for(int b=0;b<9;b++){
+  float m; if(!march(p,d,m)){if(b==0)return vec4(0);L+=T*env(turn*d);break;}
+  if(b==0&&hexd(p.xy)>1.5935&&m<.5)return vec4(0);
+  vec3 n=nrm(p);
+  if(m<.5){ if(hexd(p.xy)>1.3){break;}
+   float r=length(p.xy);float veins=smoothstep(.62,.9,fbm(p.xy*3.+vec2(3,9)));
+   vec3 glow=glowA*vec3(.03,.36,1.)*(.80*exp(-r*r*7.)+.030*exp(-r*1.2))+glowA*vec3(.30,.80,1.)*7.*step(coreD(p.xy),-.02);
+   float ln=smoothstep(.016,.004,abs(hexd(p.xy)-1.11));glow+=vec3(.08,.45,1.)*(.10+.35*exp(-abs(p.y)*2.2))*ln;
+   L+=T*glow;
+   float F=.05+.95*pow(1.-max(0.,-dot(d,n)),5.);
+   if(R()<F+.06){T*=.30*baseB*F/(F+.06);vec3 h=ggx(n,.10+.1*veins);d=reflect(d,h);if(dot(d,n)<0.)break;}
+   else{T*=baseB*vec3(.003,.017,.055)*(1.+veins*1.6*smoke);d=cosd(n);}
+   p+=n*.003;
+  }else if(m<1.5){
+   float w=fbm(p.xy*9.),sc=noise(vec2(dot(p.xy,vec2(.8,.6))*260.,dot(p.xy,vec2(-.6,.8))*7.)),s2=noise(vec2(dot(p.xy,vec2(.3,-.95))*320.,dot(p.xy,vec2(.95,.3))*5.));
+   vec2 g=vec2(noise(p.xy*38.)-.5,noise(p.xy*38.+19.)-.5)*.035+vec2(fbm(p.xy*5.)-.5,fbm(p.xy*5.+31.)-.5)*.07+vec2(.8,.6)*(smoothstep(.80,.97,sc))*.05*wear+vec2(.3,-.95)*smoothstep(.84,.98,s2)*.05*wear;
+   vec3 q=normalize(n+vec3(g,0));float ro=mix(.17,mix(.17,.30,min(wear,1.)),w)+max(wear-1.,0.)*.10*w;
+   vec3 h=ggx(q,ro);vec3 nd=reflect(d,h);if(dot(nd,n)<=0.){nd=reflect(d,n);}
+   float c=max(dot(nd,h),0.);vec3 F0=mix(mix(vec3(.94,.79,.55),vec3(.95,.70,.36),min(tone,1.)),vec3(.96,.56,.20),max(tone-1.,0.))*(1.-vec3(.18,.31,.44)*smoothstep(.45,.75,w)*.35*wear);
+   T*=F0+(1.-F0)*pow(1.-c,5.);d=nd;p+=n*.003;
+  }else{ /* crystal */
+   vec3 gn=gnrm(p);float c=-dot(d,gn),F=.08+.92*pow(1.-max(c,0.),5.);
+   if(R()<F){d=reflect(d,gn);p+=gn*.003;}
+   else{{float R=RR(),Z=min(R*1.05,.27),a=-9.,b2=-9.;vec3 q=vec3(p.xy/R,(p.z-.10)/Z);for(int i=0;i<27;i++){float v=dot(q,DIR[i]);if(v>a){b2=a;a=v;}else b2=max(b2,v);}float r=length(q.xy);float w=bold>.5?.05:.026;L+=T*glowA*vec3(.50,.93,1.)*5.5*smoothstep(w,w*.25,a-b2)*smoothstep(1.02,.35,r);T*=mix(1.,.45,smoothstep(.45,.95,r));}d=refract(d,gn,1./1.75);p-=gn*.004;
+    for(int k=0;k<7;k++){float len=0.;vec3 p0=p;for(int i=0;i<70;i++){float q=-gem(p);if(q<.0006)break;p+=d*q;len+=q;}
+     vec3 pm=mix(p0,p,R());float f1=abs(fbm(pm.xy*9.+pm.z*5.+4.)-.5),f2=abs(fbm(pm.yx*7.-pm.z*6.+11.)-.5);float cr=2.6*smoothstep(.030,.0,f1)+1.6*smoothstep(.022,.0,f2);
+     T*=exp(-(vec3(8.,2.6,.45))*len);L+=T*len*(vec3(.01,.12,.75)*1.1+glowA*vec3(.45,.92,1.)*cr*7.);
+     vec3 q=gnrm(p);if(p.z<.056){float u=length(p.xy)/RR();L+=T*glowA*(vec3(.10,.55,1.)*7.*exp(-u*u*9.)+vec3(.01,.10,.6)*.35);k=99;b=99;break;}
+     vec3 rf=refract(d,-q,1.75);if(dot(rf,rf)<.01||R()<.06){d=reflect(d,-q);p-=q*.004;if(k==6)b=99;}
+     else{d=rf;p+=q*.004;break;}}
+   }}
+  if(b>3){float q=max(T.x,max(T.y,T.z));if(R()>q)break;T/=q;}
+ }
+ return vec4(min(L,vec3(14.)),al);}
+void main(){ivec2 px=ivec2(gl_FragCoord.xy);s=uint(px.x)*1973u+uint(px.y)*9277u+uint(frame)*26699u|1u;R();R();R();
+ vec2 j=vec2(R()+R(),R()+R())*.5;vec2 uv=((vec2(px)+j*1.3-.15)/side*2.-1.)*2.;
+ vec3 ro=vec3(0,0,11.),tg=vec3(uv,.12);
+ /* The emblem turns, the light stays: the eye goes round it the other way, and env() turns back. */
+ vec4 c=trace(ro*turn,normalize(tg-ro)*turn);vec4 a=texelFetch(prev,px,0);o=a+c;}`;
+const gc=new OffscreenCanvas(N,N),gl=gc.getContext('webgl2',{powerPreference:'high-performance'});gl.getExtension('EXT_color_buffer_float');
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw window.err=gl.getShaderInfoLog(x);return x};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,`#version 300 es
+void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}`));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);gl.bindVertexArray(gl.createVertexArray());gl.viewport(0,0,N,N);
+const T=[0,1].map(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,N,N,0,gl.RGBA,gl.FLOAT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f}});
+const info=gl.getExtension('WEBGL_debug_renderer_info');window.gpu=info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+window.render=async(spp,bold)=>{for(const t of T){gl.bindFramebuffer(gl.FRAMEBUFFER,t.f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
+ gl.uniform1f(gl.getUniformLocation(pr,'bold'),bold?1:0);gl.enable(gl.SCISSOR_TEST);const one=new Uint8Array(4),B=256;const t0=performance.now();
+ for(let i=0;i<spp;i++){gl.bindTexture(gl.TEXTURE_2D,T[i&1].t);gl.bindFramebuffer(gl.FRAMEBUFFER,T[1-(i&1)].f);gl.uniform1i(gl.getUniformLocation(pr,'frame'),i);
+  for(let y=0;y<N;y+=B)for(let x=0;x<N;x+=B){gl.scissor(x,y,B,B);gl.drawArrays(gl.TRIANGLES,0,3);gl.flush()}
+  if(i%4==3){const f=new Float32Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,f);window.done=i+1;await new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=r;c.port2.postMessage(0)})}}
+ gl.disable(gl.SCISSOR_TEST);const f=new Float32Array(N*N*4);gl.bindFramebuffer(gl.FRAMEBUFFER,T[spp&1].f);gl.readPixels(0,0,N,N,gl.RGBA,gl.FLOAT,f);
+ window.buf=f;window.spp=spp;show();window.took=(performance.now()-t0)/1000|0};
+const aces=x=>Math.min(1,Math.max(0,x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)));
+/* Light to picture, with the bright parts' bloom; `n` pixels wide. */
+const paint=(f,spp,N,ex)=>{const C=document.createElement('canvas');C.width=C.height=N;const c=C.getContext('2d'),im=new ImageData(N,N),gm=new ImageData(N,N);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=((N-1-y)*N+x)*4,k=(y*N+x)*4,a=f[i+3]/spp;if(!a)continue;for(let q=0;q<3;q++){const v=f[i+q]/f[i+3]*ex;im.data[k+q]=255*Math.pow(aces(v*.85),1/2.2);gm.data[k+q]=255*Math.min(1,Math.max(0,v-1.1)*.5)}im.data[k+3]=255*a;gm.data[k+3]=255}
+ const g=new OffscreenCanvas(N,N);g.getContext('2d').putImageData(gm,0,0);c.putImageData(im,0,0);c.globalCompositeOperation='source-atop';
+ c.globalCompositeOperation='lighter';for(const[b,o]of[[6,.35],[22,.35],[60,.25]]){const t=new OffscreenCanvas(N,N),u=t.getContext('2d');u.filter='blur('+b*N/1024+'px)';u.drawImage(g,0,0);u.filter='none';u.globalCompositeOperation='destination-in';const m=new OffscreenCanvas(N,N);m.getContext('2d').putImageData(im,0,0);u.drawImage(m,0,0);c.globalAlpha=o;c.drawImage(t,0,0)}c.globalAlpha=1;c.globalCompositeOperation='source-over';return C};
+window.show=(ex=1)=>{const g=out.getContext('2d');g.clearRect(0,0,N,N);g.drawImage(paint(buf,spp,N,ex),0,0);
+ small.innerHTML='';for(const z of[96,64,40,24,16]){const q=document.createElement('canvas');q.width=q.height=z;const w=q.getContext('2d');w.imageSmoothingQuality='high';let s=out,n=N;while(n>z*2){n/=2;const t=new OffscreenCanvas(n,n);const r=t.getContext('2d');r.imageSmoothingQuality='high';r.drawImage(s,0,0,n,n);s=t}w.drawImage(s,0,0,z,z);q.style.margin='14px';small.append(q)}};
+/* name, label, least, most, the emblem's own value */
+const P=[
+ ['tone','Gold, light to deep',0,2,0.46],
+ ['shine','Light',0.5,1.6,0.5],
+ ['wear','Wear and scratches',0,2.5,0.27],
+ ['thick','Letter thickness',-0.03,0.06,0.023],
+ ['gemS','Core size',0.6,1.4,0.64],
+ ['glowA','Core light',0.2,2.4,0.465],
+ ['baseB','Glass, dark to blue',0.15,3,0.525],
+ ['smoke','Smoke in the glass',0,3,1.74],
+];
+window.val=Object.fromEntries(P.map(p=>[p[0],p[4]]));
+const U=n=>gl.getUniformLocation(pr,n);const put=()=>{for(const k in val)gl.uniform1f(U(k),val[k])};put();let ver=0;window.live=async()=>{const me=++ver;put();gl.uniform1f(U('bold'),0);for(const x of T){gl.bindFramebuffer(gl.FRAMEBUFFER,x.f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
+ const B=256,f=new Float32Array(N*N*4);gl.enable(gl.SCISSOR_TEST);for(let i=0;i<1500;i++){gl.bindTexture(gl.TEXTURE_2D,T[i&1].t);gl.bindFramebuffer(gl.FRAMEBUFFER,T[1-(i&1)].f);gl.uniform1i(U('frame'),i);for(let y=0;y<N;y+=B)for(let x=0;x<N;x+=B){gl.scissor(x,y,B,B);gl.drawArrays(gl.TRIANGLES,0,3)}
+  const n=i+1;if([12,60,240,700,1500].includes(n)){gl.readPixels(0,0,N,N,gl.RGBA,gl.FLOAT,f);window.buf=f;window.spp=n;window.show();st.textContent=n<1500?'Sharpening…':'Done'}
+  if(i%4==3){if(i%16==15)gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,new Float32Array(4));await new Promise(r=>setTimeout(r));if(me!==ver)return}}};
+const ui=()=>{ctl.innerHTML='';for(const[k,n,a,b]of P){const e=document.createElement('label');e.innerHTML='<span>'+n+'</span><input type=range min='+a+' max='+b+' step='+(b-a)/100+' value='+val[k]+' data-k='+k+'>';e.lastChild.oninput=x=>{val[k]=+x.target.value;live()};ctl.append(e)}};
+rst.onclick=()=>{for(const p of P)val[p[0]]=p[4];ui();live()};ui();setTimeout(()=>live());
+/* One picture of the emblem turned by `yaw` and `pitch` (radians), `n` pixels wide, with the bolder letter. */
+window.turned=async(yaw,pitch,n,spp)=>{const[cy,sy,cp,sp]=[Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch)];
+ gl.uniformMatrix3fv(U('turn'),false,[cy,sy*sp,-sy*cp,0,cp,sp,sy,-cy*sp,cy*cp]);gl.uniform1f(U('side'),n);gl.uniform1f(U('bold'),1);gl.viewport(0,0,n,n);gl.disable(gl.SCISSOR_TEST);
+ for(const x of T){gl.bindFramebuffer(gl.FRAMEBUFFER,x.f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
+ for(let i=0;i<spp;i++){gl.bindTexture(gl.TEXTURE_2D,T[i&1].t);gl.bindFramebuffer(gl.FRAMEBUFFER,T[1-(i&1)].f);gl.uniform1i(U('frame'),i);gl.drawArrays(gl.TRIANGLES,0,3);
+  if(i%16==15){gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,new Float32Array(4));await new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=r;c.port2.postMessage(0)})}}
+ const f=new Float32Array(n*n*4);gl.bindFramebuffer(gl.FRAMEBUFFER,T[spp&1].f);gl.readPixels(0,0,n,n,gl.RGBA,gl.FLOAT,f);const c=paint(f,spp,n,1);
+ gl.viewport(0,0,N,N);straight();return c};
+const straight=()=>{gl.uniformMatrix3fv(U('turn'),false,[1,0,0,0,1,0,0,0,1]);gl.uniform1f(U('side'),N)};straight();
+/* The emblem's turn for the Play button: a lying figure of eight, at rest in the first picture and in the
+   middle one, so it can stop at either. FRAMES, the columns and the cell are in src/shell/PlayEmblem.tsx too. */
+const FRAMES=72,COLS=12,CELL=112;
+window.sheet=async(spp=600)=>{const c=document.createElement('canvas');c.width=COLS*CELL;c.height=FRAMES/COLS*CELL;const g=c.getContext('2d');g.imageSmoothingQuality='high';
+ for(let i=0;i<FRAMES;i++){const a=i/FRAMES*2*Math.PI;g.drawImage(await turned(.50*Math.sin(a),.20*Math.sin(2*a),CELL*2,spp),i%COLS*CELL,(i/COLS|0)*CELL,CELL,CELL);window.done=i+1;st.textContent='Turning… '+(i+1)+' / '+FRAMES}
+ return c};
+/* The masters: the turn, the emblem, and the one with a bolder letter for small sizes. */
+window.save=async(name,from=out)=>{const b=await new Promise(r=>from.toBlob(r));const a=await fetch('/'+name,{method:'POST',body:b});return a.ok};
+go.onclick=async()=>{ver++;put();go.disabled=true;st.textContent='Rendering…';await new Promise(r=>setTimeout(r,300));
+ await save('emblem-turn.png',await sheet());await render(1600,true);await save('emblem-small.png');await render(3000,false);const ok=await save('emblem.png');st.textContent=ok?'Saved, and every logo file is made.':'Could not save';go.disabled=false};
+</script>
