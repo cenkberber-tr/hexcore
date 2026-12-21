@@ -1,6 +1,6 @@
 # CLAUDE.md — Hexcore
 
-**Hexcore**, v0.1.0 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
+**Hexcore**, v0.1.1 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
 lean core client: the original client is heavy, Hexcore is the light one. Hexcore is its only name:
 no earlier name appears anywhere (code, UI, docs, import formats).
 Tauri v2 (Rust) + React + Vite + Tailwind CSS + TypeScript. It talks to the League client (LCU) and the
@@ -64,7 +64,7 @@ Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm
 `cargo check` after Rust changes), and report what each run actually returned.
 
 pnpm is pinned to 12.26.0 (`packageManager`); another pnpm version rebuilds `node_modules`.
-The version (0.1.0) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
+The version (0.1.1) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
 `src-tauri/tauri.conf.json`.
 
 Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one, the lower
@@ -73,8 +73,11 @@ bug-fix releases. Every release gets its notes at the top of `src/lib/changelog.
 the version notes dialog, which opens on the new version after an update); a test and
 `scripts/release.mjs` refuse a version that breaks the rule or has no notes.
 
-The installer is ours (`src-tauri/installer/`): Tauri's NSIS template with the changes marked
-"Hexcore", its colours, EN/TR texts and the page that attaches Hexcore to the client (ticked).
+The setup window is ours (`setup/`, a small Rust program that draws itself, EN/TR texts in
+`words.rs`, art from `scripts/setup-art.py`). `scripts/release.mjs` appends Tauri's NSIS installer to
+it and signs the whole; the window runs that unseen (`/S`), attaches Hexcore to the client, shows
+updates (the updater's `/P /UPDATE`) and is the uninstaller's window. The NSIS template with our
+changes marked "Hexcore" is in `src-tauri/installer/`; its own pages are no longer seen.
 After a Tauri CLI upgrade, compare the template with the new one. Test installs from a real terminal,
 not from an agent's shell: that one can see a private AppData and registry.
 
@@ -93,6 +96,7 @@ not from an agent's shell: that one can see a private AppData and registry.
   `laneMeta.ts`, `profileActions.ts`, `assets.ts` (CommunityDragon URLs).
 - `src/stores/` (zustand, many persisted), `src/hooks/` (`useLcuQuery`, `useAutomationEngine`…).
 - `src/lib/__tests__/`: vitest suites.
+- `setup/`: the setup, update and uninstall window.
 - `src-tauri/src/`: Rust commands (`commands.rs`, `accounts.rs`, `lcu/`, `riotclient.rs`…).
 - `docs/`: user guide (`KULLANIM.md`, Turkish) and `SECURITY.md` (what the app talks to). Keep
   `SECURITY.md` in step when a new outside service is added.

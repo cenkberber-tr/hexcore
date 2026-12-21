@@ -1,6 +1,6 @@
 // Builds a signed release and writes everything a GitHub release needs into
 // release/<version>/:
-//   Hexcore_<version>_x64-setup.exe      (installer to share / download)
+//   Hexcore_<version>_x64-setup.exe      (installer to share / download, also what the updater runs)
 //   Hexcore_<version>_x64-setup.exe.sig  (updater signature)
 //   latest.json                          (updater manifest)
 // Upload all three to a GitHub release tagged v<version>. The app looks for
@@ -13,6 +13,9 @@
 //
 // The private key never enters the repo: it's read from
 // TAURI_SIGNING_PRIVATE_KEY_PATH or %USERPROFILE%\.tauri\hexcore.key.
+//
+// The installer is our own window (setup/) with Tauri's NSIS installer appended to it: window,
+// installer, its length (8 bytes, little endian), "HXSETUP1". setup/src/steps.rs unpacks it.
 // Usage: node scripts/release.mjs ["release notes"] [--skip-build]
 //
 // Update test (installs side by side as "Hexcore Test", never touches the real app):
@@ -88,13 +91,26 @@ if (!testServer && (!repoMatch || endpoint.includes("GITHUB_USER"))) {
 }
 const repo = repoMatch?.[1];
 
+const signing = () => ({
+  ...process.env,
+  TAURI_SIGNING_PRIVATE_KEY: fs.readFileSync(keyPath, "utf8"),
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
+});
+const productName = testServer ? "Hexcore Test" : conf.productName;
 const keyPath = process.env.TAURI_SIGNING_PRIVATE_KEY_PATH ?? path.join(os.homedir(), ".tauri", "hexcore.key");
 if (!fs.existsSync(keyPath)) {
   console.error(`Signing key not found at ${keyPath}`);
   process.exit(1);
 }
 
+const setupWindow = path.join(root, "setup/target/release/hexcore-setup.exe");
 if (!args.includes("--skip-build")) {
+  // First: the NSIS installer takes the window along, as the uninstaller's.
+  execSync("cargo build --release --locked", {
+    cwd: path.join(root, "setup"),
+    stdio: "inherit",
+    env: { ...process.env, HEXCORE_VERSION: version, HEXCORE_PRODUCT: productName },
+  });
   // A test build installs side by side under its own name and asks the local server.
   const override = testServer
     ? JSON.stringify({
@@ -109,21 +125,16 @@ if (!args.includes("--skip-build")) {
   execSync(override ? `pnpm tauri build --config "${configPath}"` : "pnpm tauri build", {
     cwd: root,
     stdio: "inherit",
-    env: {
-      ...process.env,
-      TAURI_SIGNING_PRIVATE_KEY: fs.readFileSync(keyPath, "utf8"),
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
-    },
+    env: signing(),
   });
 }
 
 const nsisDir = path.join(root, "src-tauri/target/release/bundle/nsis");
 // The exact product name: a test build of the same version ("Hexcore Test_…") sits in the
 // same folder and must never be picked up as the real installer.
-const productName = testServer ? "Hexcore Test" : conf.productName;
 const exe = [`${productName}_${version}_x64-setup.exe`].find((f) => fs.existsSync(path.join(nsisDir, f)));
-if (!exe || !fs.existsSync(path.join(nsisDir, `${exe}.sig`))) {
-  console.error(`No signed ${version} installer in ${nsisDir}`);
+if (!exe || !fs.existsSync(setupWindow)) {
+  console.error(`No ${version} installer in ${nsisDir}, or no setup window at ${setupWindow}`);
   process.exit(1);
 }
 
@@ -131,8 +142,12 @@ if (!exe || !fs.existsSync(path.join(nsisDir, `${exe}.sig`))) {
 const name = `${testServer ? "HexcoreTest" : "Hexcore"}_${version}_x64-setup.exe`;
 const out = path.join(root, "release", ...(testServer ? ["test", version] : [version]));
 fs.mkdirSync(out, { recursive: true });
-fs.copyFileSync(path.join(nsisDir, exe), path.join(out, name));
-fs.copyFileSync(path.join(nsisDir, `${exe}.sig`), path.join(out, `${name}.sig`));
+const inner = fs.readFileSync(path.join(nsisDir, exe));
+const length = Buffer.alloc(8);
+length.writeBigUInt64LE(BigInt(inner.length));
+fs.writeFileSync(path.join(out, name), Buffer.concat([fs.readFileSync(setupWindow), inner, length, Buffer.from("HXSETUP1")]));
+fs.rmSync(path.join(out, `${name}.sig`), { force: true });
+execSync(`pnpm tauri signer sign "${path.join(out, name)}"`, { cwd: root, stdio: ["ignore", "ignore", "inherit"], env: signing() });
 
 const manifest = {
   version,
@@ -140,7 +155,7 @@ const manifest = {
   pub_date: new Date().toISOString(),
   platforms: {
     "windows-x86_64": {
-      signature: fs.readFileSync(path.join(nsisDir, `${exe}.sig`), "utf8").trim(),
+      signature: fs.readFileSync(path.join(out, `${name}.sig`), "utf8").trim(),
       url: testServer ? `${testServer}/${name}` : `https://github.com/${repo}/releases/download/v${version}/${name}`,
     },
   },

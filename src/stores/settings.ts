@@ -15,6 +15,8 @@ export interface Settings {
   notifyOnPhase: boolean;
   reduceMotion: boolean;
   backgroundVideo: boolean;
+  /** The opening and closing animation's own sounds. */
+  openingSound: boolean;
   /** Closing the window hides it to the system tray instead of quitting. */
   closeToTray: boolean;
   /** Accounts page: blur names, Riot IDs, sign-in names and wallets (e.g. while streaming). */
@@ -86,6 +88,7 @@ const defaults: Settings = {
   // Starts as Windows' own "Show animations" choice says.
   reduceMotion: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   backgroundVideo: true,
+  openingSound: true,
   closeToTray: true,
   hideAccountInfo: false,
   discordRpc: false,

@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.1.1",
+    notes: [
+      tk("When parts of the screen go blank inside the client, Hexcore notices, draws them again and keeps a note of what was open."),
+      tk("A new setup window in Hexcore's own look, for installing, updating and uninstalling."),
+      tk("The opening and closing animation has its own sounds. They follow the client's volume and can be turned off in Settings."),
+      tk("While the client starts, a living Hextech screen says what is being waited for, and flows into the opening."),
+      tk("The smoke behind the pages is now drawn live: sharp, smooth and without blocks."),
+      tk("Password boxes say when Caps Lock is on, and an eye button shows what you typed."),
+      tk("Import accounts also takes files from other apps that write the same format."),
+      tk("Icons and pictures can't be dragged out of Hexcore any more, and only chat text can be selected."),
+    ],
+  },
+  {
     version: "0.1.0",
     notes: [
       tk("The first beta of Hexcore: the client's own layout, lighter and faster, with extras on every page."),

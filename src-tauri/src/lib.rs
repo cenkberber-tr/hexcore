@@ -3,6 +3,7 @@ mod bridge;
 mod commands;
 mod discord;
 mod display;
+mod drawing;
 mod error;
 mod lcu;
 mod login;
@@ -78,6 +79,7 @@ pub fn run() {
             // Experimental: the Hexcore plugin inside the client (Pengu Loader) talks to us here.
             tauri::async_runtime::spawn(bridge::run(app.handle().clone()));
             tauri::async_runtime::spawn(bridge::run_ui(app.handle().clone()));
+            tauri::async_runtime::spawn(drawing::watch(app.handle().clone()));
             // The plugin in the client follows this version of Hexcore.
             std::thread::spawn(pengu::refresh);
             Ok(())
@@ -86,6 +88,7 @@ pub fn run() {
             bridge::bridge_send,
             bridge::bridge_status,
             bridge::bridge_in_client,
+            drawing::client_draw_report,
             pengu::client_integration_status,
             pengu::client_integration_dismiss,
             pengu::client_integration_attach,

@@ -15,6 +15,7 @@ import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, type Mo
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronUp, LogIn, UsersRound } from "lucide-react";
 import { AUTO_DETECT_OFF, backendMessage } from "@/components/league";
+import { PasswordInput } from "@/components/PasswordInput";
 import { QuickSignInList } from "@/components/QuickSignIn";
 import { Collapse, DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
 import { Checkbox, Spinner } from "@/components/ui";
@@ -480,10 +481,7 @@ function CompactPanel() {
   return (
     <div className="flex flex-col gap-[12px] px-[20px] pb-[18px] pt-[12px]">
       {working ? (
-        <div className="flex items-center gap-[10px] py-[6px] text-[12px] text-grey-1">
-          <Spinner size={18} />
-          {connecting ? t("Connecting to the client") : t("Signing in and starting the client…")}
-        </div>
+        <Working text={connecting ? t("Connecting to the client") : t("Signing in and starting the client…")} />
       ) : status.message === AUTO_DETECT_OFF ? (
         <>
           <p className="text-[12px] leading-[17px] text-grey-muted">{message}</p>
@@ -502,6 +500,30 @@ function CompactPanel() {
           <UsersRound size={14} /> {t("Saved accounts")}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Once this long has passed (ms), a second line says that it is still going. */
+const SLOW_MS = 12_000;
+
+/** The client is on its way: what is being waited for, over a running light as on the cover in the client. */
+function Working({ text }: { text: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div role="status" className="flex flex-col gap-[10px] py-[6px] text-[12px] text-grey-1">
+      <span className="flex items-center gap-[10px]">
+        <span aria-hidden className="working-core" />
+        {text}
+      </span>
+      <span aria-hidden className="working-line" />
+      <Collapse open={slow}>
+        <span className="block text-grey-muted">{t("Still loading, this can take a while")}</span>
+      </Collapse>
     </div>
   );
 }
@@ -600,7 +622,7 @@ function SignInForm({ onStarted }: { onStarted: () => void }) {
       </label>
       <label className="flex flex-col gap-[4px] text-[12px] text-grey-muted">
         {t("Password")}
-        <input className={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={256} />
+        <PasswordInput className={field} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={256} />
       </label>
       <div className="flex items-center justify-between gap-[10px]">
         <Checkbox label={t("Save account")} checked={remember} onChange={setRemember} />

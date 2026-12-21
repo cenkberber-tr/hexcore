@@ -408,7 +408,7 @@ export function RoomChat({
         tabIndex={log ? -1 : undefined}
         // A click on the open log keeps the box focused, so typing goes on where it was.
         onMouseDown={(e) => open && e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}
-        className={`flex flex-col-reverse pb-[6px] text-[12px] leading-[16px] outline-none ${wrap ? "[&>div>div]:whitespace-pre-wrap [&>div>div]:break-words" : "[&>div>div]:truncate"} ${
+        className={`flex flex-col-reverse pb-[6px] text-[12px] leading-[16px] outline-none ${wrap ? "select-text [&>div>div]:whitespace-pre-wrap [&>div>div]:break-words" : "[&>div>div]:truncate"} ${
           log
             ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-[#463714] bg-[#010a13]/[0.97] px-[8px] backdrop-blur-[2px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
             : "h-[118px] overflow-hidden"

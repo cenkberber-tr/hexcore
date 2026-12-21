@@ -77,6 +77,11 @@ fn running_client_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// The running client's folder.
+pub fn client_dir() -> Option<PathBuf> {
+    running_client_dirs().into_iter().next()
+}
+
 pub enum Detection {
     NotRunning,
     NoLockfile,

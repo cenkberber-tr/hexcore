@@ -207,7 +207,7 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
               ) : (
                 <span
                   title={new Date(m.timestamp).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
-                  className={`relative max-w-[80%] whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] text-[14px] leading-[18px] ${
+                  className={`relative max-w-[80%] select-text whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] text-[14px] leading-[18px] ${
                     mine ? "bg-[#785a28] text-[#f0e6d2]" : "bg-[#1e2328] text-[#f0e6d2]"
                   } ${first ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""}`}
                 >

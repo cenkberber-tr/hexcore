@@ -1,5 +1,6 @@
 // Plays the emblem's 3D scene in an element: loads its worker, keeps it at the window's size and
-// tells it where the pointer is. `stop` frees everything.
+// tells it where the pointer is, with its sounds (sound.ts). `stop` frees everything.
+import { sceneSound } from "./sound";
 import type { FromWorker, Scene, ToWorker } from "./timing";
 
 /** The longest wait for the scene, in ms; after it, the caller does without. Coming over the client it
@@ -18,6 +19,7 @@ export function playCore(host: HTMLElement, scene: Scene, onReady: (began: numbe
   let over = false;
   let worker: Worker | null = null;
   let drawn = { s: 0, at: 0 };
+  const sound = sceneSound(scene);
   const canvas = document.createElement("canvas");
   canvas.className = "absolute inset-0 h-full w-full";
   const measure = () => ({ width: window.innerWidth, height: window.innerHeight, ratio: Math.min(2, window.devicePixelRatio || 1) });
@@ -27,6 +29,7 @@ export function playCore(host: HTMLElement, scene: Scene, onReady: (began: numbe
     send({ type: "point", x: (e.clientX / window.innerWidth) * 2 - 1, y: (e.clientY / window.innerHeight) * 2 - 1 });
   const stop = () => {
     over = true;
+    sound.end();
     window.clearTimeout(patience);
     worker?.terminate();
     worker = null;
@@ -36,6 +39,7 @@ export function playCore(host: HTMLElement, scene: Scene, onReady: (began: numbe
   };
   const giveUp = () => {
     if (over) return;
+    sound.end(true);
     stop();
     onFail();
   };
@@ -48,7 +52,10 @@ export function playCore(host: HTMLElement, scene: Scene, onReady: (began: numbe
     worker.onmessage = (e: MessageEvent<FromWorker>) => {
       if (over) return;
       if (e.data.type === "failed") return giveUp();
-      if (e.data.type === "drawn") drawn = { s: e.data.s, at: performance.now() };
+      if (e.data.type === "drawn") {
+        drawn = { s: e.data.s, at: performance.now() };
+        sound.drawn(e.data.s);
+      }
       if (e.data.type !== "ready") return;
       drawn = { s: 0, at: performance.now() };
       window.clearTimeout(patience);

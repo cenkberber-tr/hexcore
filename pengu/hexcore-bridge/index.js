@@ -81,22 +81,73 @@ async function clientStarted() {
 
 /* ---- The cover ---- */
 
-// The first thing in the client's window and the topmost: dark, with Hexcore's core breathing where
-// the opening lights it. It comes before the client draws anything (init runs before its plugins)
-// and goes once Hexcore's UI is whole. Without Hexcore it must not stay: the client is then its
-// own. It hangs on the page's root: the client re-creates its body.
+// The first thing in the client's window and the topmost: dark, with Hexcore's core alive where the
+// opening lights it: gold frames turn round it, light runs along them, sparks are drawn in, and a
+// line says what is being waited for, as the client can take a while. The opening's own parts come
+// after it, so the emblem isn't shown yet. The cover comes before the client draws anything (init
+// runs before its plugins) and goes once Hexcore's UI is whole. Without Hexcore it must not stay:
+// the client is then its own. It hangs on the page's root: the client re-creates its body.
+// Only transforms and opacity move: those run on while the client's page is stuck loading.
 /** Longest the cover may stay, in ms, whatever happens. */
 const COVER_MS = 80000;
 /** Longest wait for Hexcore to say where its UI is, once it has answered, in ms. */
 const URL_MS = 5000;
 const coverEl = () => document.querySelector(".hexcore-cover");
 
+/** Once this long has passed (ms), a second line says that it is still going. */
+const SLOW_MS = 12000;
+const COVER_WORDS = {
+  en: { client: "The client is loading", hexcore: "Hexcore is getting ready", slow: "Still loading, this can take a while" },
+  tr: { client: "İstemci yükleniyor", hexcore: "Hexcore hazırlanıyor", slow: "Yükleme sürüyor, biraz zaman alabilir" },
+};
+let coverWords = COVER_WORDS.en;
+let coverStage = "client";
+
+/** A hexagon, points up, `r` from its middle to a corner, as an SVG path round 0,0. */
+const hexagon = (r) => `M${[0, 1, 2, 3, 4, 5].map((k) => `${(r * Math.sin((k * Math.PI) / 3)).toFixed(1)} ${(-r * Math.cos((k * Math.PI) / 3)).toFixed(1)}`).join("L")}Z`;
+const drawing = (r, inside) => `<svg viewBox="${-r} ${-r} ${2 * r} ${2 * r}" width="${2 * r}" height="${2 * r}" fill="none">${inside}</svg>`;
+
 function showCover() {
   const cover = document.createElement("div");
   cover.className = "hexcore-cover";
-  cover.append(...["ring", "ring late", "core"].map((name) => Object.assign(document.createElement("i"), { className: name })));
+  // Dashes in shares of one side, so each frame is open in the same places on every side.
+  const frame = (r, dash, colour, width) => drawing(r + 6, `<path d="${hexagon(r)}" pathLength="600" stroke="${colour}" stroke-width="${width}" stroke-dasharray="${dash}"/>`);
+  const sparks = Array.from({ length: 14 }, (_, k) => `<b style="rotate:${(k * 137.5) % 360}deg"><i class="spark" style="animation-delay:${(-k * 0.37).toFixed(2)}s;animation-duration:${(3.2 + (k % 5) * 0.45).toFixed(2)}s"></i></b>`).join("");
+  cover.innerHTML = `<div class="mid">
+      <i class="pulse">${drawing(132, `<path d="${hexagon(130)}" stroke="#5fd8ff" stroke-width="1.5"/>`)}</i>
+      <i class="pulse late">${drawing(132, `<path d="${hexagon(130)}" stroke="#5fd8ff" stroke-width="1.5"/>`)}</i>
+      <i class="turn">${frame(128, "62 38", "#785a28", 1.5)}</i>
+      <i class="turn back">${frame(104, "24 12 28 36", "#c8aa6e", 2.5)}</i>
+      <i class="turn slow">${frame(80, "80 20", "#0a96aa", 1)}</i>
+      <div class="track"><i></i></div>
+      ${sparks}
+      <i class="core"></i>
+    </div>
+    <p><span class="what"></span><u><i></i></u><small></small></p>`;
   document.documentElement.appendChild(cover);
+  sayOnCover();
+  // In the client's language. Asked of the client itself: its page doesn't know it yet.
+  fetch("/riotclient/region-locale")
+    .then((r) => r.json())
+    .then((r) => {
+      if (String(r.locale).startsWith("tr")) coverWords = COVER_WORDS.tr;
+    })
+    .catch(() => {})
+    .finally(() => {
+      sayOnCover();
+      coverEl()?.classList.add("said");
+    });
+  setTimeout(() => coverEl()?.classList.add("long"), SLOW_MS);
   setTimeout(dropCover, COVER_MS);
+}
+
+/** What the cover waits for. */
+function sayOnCover(stage = coverStage) {
+  coverStage = stage;
+  const cover = coverEl();
+  if (!cover) return;
+  cover.querySelector(".what").textContent = coverWords[stage];
+  cover.querySelector("small").textContent = coverWords.slow;
 }
 
 function dropCover() {
@@ -180,7 +231,7 @@ function connect() {
   ws.onclose = () => {
     if (detached) return;
     // After a goodbye the frame may be playing its last moment still: it goes now.
-    if (leaving) frameEl()?.remove();
+    if (leaving) letGo();
     leaving = false;
     const hadFrame = !!frameEl();
     setConnected(false);
@@ -227,6 +278,7 @@ async function openFrame(url) {
     frame.classList.add("over");
     void clientStarted().then(async () => {
       // Never waits for good: a frame left see-through would hide Hexcore and pass its clicks on.
+      sayOnCover("hexcore");
       const until = performance.now() + UP_MS;
       while (frameEl()?.dataset.up !== "1" && performance.now() < until) await new Promise((r) => setTimeout(r, 50));
       start(url);
@@ -298,9 +350,20 @@ function leave() {
   setTimeout(gone, LEAVE_MS);
 }
 
+/** Longest the last sound rings on after the frame has gone from sight, in ms. */
+const RING_MS = 1300;
+
+/** The frame is no longer Hexcore's: unseen and out of the way at once, then taken off. */
+function letGo() {
+  const frame = frameEl();
+  if (!frame) return;
+  frame.className = "hexcore-gone";
+  setTimeout(() => frame.remove(), RING_MS);
+}
+
 function gone() {
   if (!leaving || !frameEl()) return;
-  frameEl().remove();
+  letGo();
   send({ type: "left" });
 }
 
@@ -370,20 +433,45 @@ const CSS = `
 .hexcore-frame.over{z-index:2147483001;background:transparent;color-scheme:normal;pointer-events:none}
 .hexcore-frame.over.up{pointer-events:auto}
 .hexcore-frame.hidden{opacity:0;pointer-events:none}
+.hexcore-gone{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;opacity:0;pointer-events:none}
 .hexcore-cover{position:fixed;inset:0;z-index:2147483000;transition:opacity .35s;
   background:radial-gradient(60% 60% at 50% 45%,#06264d 0%,#021327 45%,#010a13 100%) #010a13}
 .hexcore-cover.out{opacity:0;pointer-events:none}
-.hexcore-cover i{position:absolute;left:50%;top:43%;border-radius:50%;opacity:0}
-.hexcore-cover .core{width:120px;height:120px;margin:-60px;
-  background:radial-gradient(circle,#f2feff 0%,#9feaff 12%,rgba(47,168,255,.55) 30%,rgba(22,99,199,.18) 52%,transparent 70%)}
-.hexcore-cover .ring{width:260px;height:260px;margin:-130px;border:1px solid #5fd8ff}
-.hexcore-cover.on .core{animation:hexcore-core 2.4s ease-in-out infinite}
-.hexcore-cover.on .ring{animation:hexcore-ring 2.4s ease-out infinite}
-.hexcore-cover.on .late{animation-delay:1.2s}
-.hexcore-cover.go i{animation-play-state:paused!important;transition:scale .45s,filter .45s;scale:.2;filter:opacity(0)}
-@keyframes hexcore-core{0%,100%{opacity:.55;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
-@keyframes hexcore-ring{0%{opacity:0;transform:scale(.25)}25%{opacity:.4}100%{opacity:0;transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.hexcore-cover.on i{animation:none}.hexcore-cover.on .core{opacity:.9}}
+.hexcore-cover .mid{position:absolute;left:50%;top:43%;width:0;height:0;opacity:0;scale:.7;transition:opacity .7s,scale .9s cubic-bezier(.2,.8,.2,1)}
+.hexcore-cover.on .mid{opacity:1;scale:1}
+.hexcore-cover .mid i,.hexcore-cover .mid b{position:absolute;left:0;top:0;width:0;height:0;display:block}
+.hexcore-cover svg{display:block;transform:translate(-50%,-50%)}
+.hexcore-cover .mid .core{width:150px;height:150px;margin:-75px;border-radius:50%;animation:hexcore-core 2.4s ease-in-out infinite;
+  background:radial-gradient(circle,#f2feff 0%,#9feaff 11%,rgba(47,168,255,.55) 28%,rgba(22,99,199,.18) 50%,transparent 70%)}
+.hexcore-cover .turn{animation:hexcore-turn 24s linear infinite}
+.hexcore-cover .back{animation-duration:15s;animation-direction:reverse}
+.hexcore-cover .slow{animation-duration:36s}
+.hexcore-cover .pulse{opacity:0;animation:hexcore-pulse 3.6s cubic-bezier(.2,.6,.4,1) infinite}
+.hexcore-cover .late{animation-delay:1.8s}
+/* The light that runs along the outer frame: a turning beam, seen only through the frame. */
+.hexcore-cover .track{position:absolute;left:-134px;top:-134px;width:268px;height:268px;overflow:hidden;
+  -webkit-mask:var(--hexcore-track) center/100% 100% no-repeat}
+.hexcore-cover .mid .track i{left:50%;top:50%;width:400px;height:400px;margin:-200px;animation:hexcore-turn 2.8s linear infinite;
+  background:conic-gradient(transparent 0 58%,rgba(95,216,255,.5) 84%,#eafcff 99%,transparent)}
+.hexcore-cover .mid .spark{width:3px;height:14px;margin:-7px -1.5px;border-radius:2px;opacity:0;
+  background:linear-gradient(transparent,#8fe6ff);animation:hexcore-spark 4s ease-in infinite}
+.hexcore-cover p{position:absolute;left:0;right:0;top:calc(43% + 176px);margin:0;text-align:center;color:#c8aa6e;opacity:0;
+  font:700 14px/20px "LoL Display",Georgia,serif;letter-spacing:.14em;transition:opacity .6s .25s}
+.hexcore-cover.on.said p{opacity:1}
+.hexcore-cover u{position:relative;display:block;width:220px;height:2px;margin:14px auto;overflow:hidden;background:#1e2d3d}
+.hexcore-cover u i{position:absolute;inset:0;background:linear-gradient(90deg,transparent,#0ac8b9 40%,#cdfafa 60%,transparent);
+  animation:hexcore-run 1.7s cubic-bezier(.45,.1,.55,.9) infinite}
+.hexcore-cover small{display:block;color:#a09b8c;font:400 12px/16px "LoL Body",Arial,sans-serif;letter-spacing:.02em;opacity:0;transition:opacity .6s}
+.hexcore-cover.long small{opacity:1}
+/* The opening takes over: everything is drawn into the core, whose light it lights again. */
+.hexcore-cover.go .mid{scale:.12;opacity:0;transition:scale .5s cubic-bezier(.5,0,.8,.4),opacity .2s .32s}
+.hexcore-cover.go p{opacity:0;transition:opacity .2s}
+@keyframes hexcore-core{0%,100%{opacity:.6;transform:scale(.82)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes hexcore-turn{to{transform:rotate(360deg)}}
+@keyframes hexcore-pulse{0%{opacity:0;transform:scale(.3)}30%{opacity:.5}100%{opacity:0;transform:scale(1.32)}}
+@keyframes hexcore-spark{0%{opacity:0;transform:translateY(-168px)}25%{opacity:.9}85%{opacity:.8}100%{opacity:0;transform:translateY(-26px) scaleY(1.6)}}
+@keyframes hexcore-run{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.hexcore-cover i{animation:none!important}.hexcore-cover .track{display:none}}
 .hexcore-toast{position:fixed;left:50%;top:84px;z-index:10000;transform:translate(-50%,-6px);opacity:0;
   padding:8px 16px;border:1px solid #785a28;background:#010a13f2;color:#f0e6d2;font:13px sans-serif;
   transition:opacity .25s,transform .25s;pointer-events:none}
@@ -540,7 +628,9 @@ export function init(context) {
   active = true;
   const style = document.createElement("style");
   // Pengu's own notices ("Pengu Loader is active!", its welcome) have no setting to turn them off.
-  style.textContent = OWN_PENGU ? `${CSS}\n#pengu-root{display:none!important}` : CSS;
+  const track = drawing(134, `<path d="${hexagon(128)}" stroke="#fff" stroke-width="3"/>`).replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+  const css = `:root{--hexcore-track:url("data:image/svg+xml,${encodeURIComponent(track)}")}${CSS}`;
+  style.textContent = OWN_PENGU ? `${css}\n#pengu-root{display:none!important}` : css;
   document.documentElement.appendChild(style);
   showCover();
   document.addEventListener("focusin", keepFocus, true);

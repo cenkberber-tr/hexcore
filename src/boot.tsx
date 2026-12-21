@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import App from "./App";
 import { CLIENT_HOST } from "./host/clientHost";
+import { watchDrawing } from "./host/drawGuard";
 import { isTauri } from "./lib/lcu";
 import { useSettings, type Settings } from "./stores/settings";
 import { t } from "./i18n";
@@ -13,8 +14,9 @@ import { loadClientFonts } from "./clientFonts";
 
 // Load the client's Beaufort & Spiegel fonts (falls back quietly to bundled fonts offline).
 loadClientFonts();
+watchDrawing();
 
-const SETTING_KEYS: (keyof Settings)[] = ["language", "autoDetect", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "closeToTray", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "multiSearchSite", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop"];
+const SETTING_KEYS: (keyof Settings)[] = ["language", "autoDetect", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "openingSound", "closeToTray", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "multiSearchSite", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop"];
 const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as unknown as Settings;
 
 /**

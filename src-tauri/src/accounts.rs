@@ -781,15 +781,27 @@ fn accounts_export_sync(app: tauri::AppHandle, path: String, passphrase: Option<
     Ok(count)
 }
 
+/// An export file's contents. Another program's file with the same layout is taken too: its format
+/// is named "<program>-accounts", and what is inside decides.
+fn parse_export(raw: &str) -> AppResult<ExportFile> {
+    let bad = || err("NOT_AN_EXPORT");
+    let file: ExportFile = serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|_| bad())?;
+    let program = file.format.strip_suffix("-accounts").unwrap_or_default();
+    let whole = if file.encrypted { !file.data.is_empty() } else { file.accounts.is_some() };
+    if program.is_empty() || !matches!(file.version, 1 | 2) || !whole {
+        return Err(bad());
+    }
+    Ok(file)
+}
+
+fn read_export(path: &str) -> AppResult<ExportFile> {
+    parse_export(&std::fs::read_to_string(path).map_err(|e| err(format!("could not read the file: {e}")))?)
+}
+
 /// Whether an export file needs a passphrase (so the import dialog can ask only when it does).
 #[tauri::command]
 pub fn accounts_import_inspect(path: String) -> AppResult<bool> {
-    let raw = std::fs::read_to_string(&path).map_err(|e| err(format!("could not read the file: {e}")))?;
-    let file: ExportFile = serde_json::from_str(&raw).map_err(|_| err("NOT_AN_EXPORT"))?;
-    if file.format != EXPORT_FORMAT {
-        return Err(err("NOT_AN_EXPORT"));
-    }
-    Ok(file.encrypted)
+    Ok(read_export(&path)?.encrypted)
 }
 
 fn getrandom_fill(buf: &mut [u8]) -> AppResult<()> {
@@ -808,11 +820,7 @@ pub struct ImportResult {
 #[tauri::command]
 pub async fn accounts_import(app: tauri::AppHandle, path: String, passphrase: Option<String>) -> AppResult<ImportResult> {
     tauri::async_runtime::spawn_blocking(move || {
-        let raw = std::fs::read_to_string(&path).map_err(|e| err(format!("could not read the file: {e}")))?;
-        let file: ExportFile = serde_json::from_str(&raw).map_err(|_| err("NOT_AN_EXPORT"))?;
-        if file.format != EXPORT_FORMAT {
-            return Err(err("NOT_AN_EXPORT"));
-        }
+        let file = read_export(&path)?;
         let items = if file.encrypted {
             let passphrase = passphrase.filter(|p| !p.is_empty()).ok_or_else(|| err("PASSPHRASE_REQUIRED"))?;
             decrypt_export(&file, &passphrase)?
@@ -903,4 +911,45 @@ fn import_items(app: &tauri::AppHandle, items: Vec<ExportedAccount>) -> AppResul
     write_index(app, &list)?;
     log::info!("imported accounts: {added} added, {updated} updated");
     Ok(ImportResult { added, updated })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plain(format: &str) -> String {
+        format!(r#"{{"format":"{format}","version":2,"encrypted":false,"accounts":[{{"label":"Main","username":"someone","password":"x"}}]}}"#)
+    }
+
+    #[test]
+    fn imports_our_files_and_others_with_the_same_layout() {
+        for format in [EXPORT_FORMAT, "another-app-accounts"] {
+            let file = parse_export(&plain(format)).ok().expect(format);
+            assert_eq!(file.accounts.unwrap()[0].username, "someone");
+        }
+    }
+
+    #[test]
+    fn opens_another_programs_encrypted_file() {
+        use aes_gcm::aead::{Aead, KeyInit};
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::STANDARD;
+        let (salt, nonce) = ([7u8; 16], [9u8; 12]);
+        let cipher = aes_gcm::Aes256Gcm::new_from_slice(&export_key("secret1", &salt, 100_000)).unwrap();
+        let data = cipher.encrypt(aes_gcm::Nonce::from_slice(&nonce), br#"[{"label":"","username":"someone"}]"#.as_ref()).unwrap();
+        let raw = format!(
+            r#"{{"format":"another-app-accounts","version":1,"kdf":"pbkdf2-sha256","iterations":100000,"salt":"{}","nonce":"{}","data":"{}"}}"#,
+            b64.encode(salt), b64.encode(nonce), b64.encode(data)
+        );
+        let file = parse_export(&raw).ok().unwrap();
+        assert_eq!(decrypt_export(&file, "secret1").ok().unwrap()[0].username, "someone");
+        assert!(decrypt_export(&file, "wrong").is_err());
+    }
+
+    #[test]
+    fn refuses_everything_else() {
+        for raw in [plain("something-else"), plain("-accounts"), plain("hexcore-accounts").replace("\"version\":2", "\"version\":9"), r#"{"format":"hexcore-accounts","version":2,"encrypted":false}"#.into(), "[]".into()] {
+            assert!(parse_export(&raw).is_err(), "{raw}");
+        }
+    }
 }

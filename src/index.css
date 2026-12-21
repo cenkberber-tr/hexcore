@@ -105,6 +105,14 @@
   select {
     user-select: text;
   }
+  /* Nothing is dragged out of the window, as in the client; a friend's row, which can be, says so. */
+  :not([draggable="true"]) {
+    -webkit-user-drag: none;
+  }
+  /* The webview's own eye in password boxes: ours is there (PasswordInput.tsx). */
+  input::-ms-reveal {
+    display: none;
+  }
   /* Checkboxes styled like the client's: dark square, thin border, gold tick. */
   input[type="checkbox"] {
     appearance: none;
@@ -774,5 +782,41 @@ html.reduce-motion *::after {
   }
 }
 html.reduce-motion .challenge-card-light {
+  animation: none;
+}
+
+/* Waiting for the client (sign-in panel): the core breathes and a light runs along the line, as on
+   the plugin's cover in the client. */
+.working-core {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f2feff 0%, #9feaff 14%, rgba(47, 168, 255, 0.6) 36%, rgba(22, 99, 199, 0.2) 60%, transparent 72%);
+  animation: working-core 2.4s ease-in-out infinite;
+}
+.working-line {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: #1e2d3d;
+}
+.working-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #0ac8b9 40%, #cdfafa 60%, transparent);
+  animation: working-run 1.7s cubic-bezier(0.45, 0.1, 0.55, 0.9) infinite;
+}
+@keyframes working-core {
+  0%, 100% { opacity: 0.6; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes working-run {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+html.reduce-motion .working-core,
+html.reduce-motion .working-line::after {
   animation: none;
 }

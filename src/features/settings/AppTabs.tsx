@@ -86,6 +86,14 @@ export function LookTab() {
           onChange={(v) => s.set("backgroundVideo", v)}
         />
       </Item>
+      <Item id="openingSound">
+        <Toggle
+          label={t("Opening sounds")}
+          detail={t("The opening and closing animation's sounds. In the client they follow its own volume.")}
+          checked={s.openingSound}
+          onChange={(v) => s.set("openingSound", v)}
+        />
+      </Item>
       <Item id="hdSplash">
         <Toggle label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash} onChange={(v) => s.set("hdSplash", v)} />
       </Item>

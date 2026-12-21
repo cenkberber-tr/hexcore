@@ -44,6 +44,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "updates", section: "general", label: tk("Updates"), words: tk("new version download") },
   { id: "reduceMotion", section: "look", label: tk("Reduce motion"), words: tk("animations effects") },
   { id: "backgroundVideo", section: "look", label: tk("Animated background"), words: tk("smoke video") },
+  { id: "openingSound", section: "look", label: tk("Opening sounds"), words: tk("splash intro animation volume mute") },
   { id: "hdSplash", section: "look", label: tk("4K splash art"), words: tk("skin picture quality") },
   { id: "attach", section: "window", label: tk("Hexcore in the client"), words: tk("attach detach Pengu plugin") },
   { id: "autoDetect", section: "window", label: tk("Detect the client automatically"), words: tk("connection find") },

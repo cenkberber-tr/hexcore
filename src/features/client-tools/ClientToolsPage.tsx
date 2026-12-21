@@ -333,7 +333,7 @@ function ApiConsole() {
           }
         >
           {current ? (
-            <pre className="select-text whitespace-pre-wrap break-all p-4 font-mono text-[12px] leading-relaxed text-grey-muted">
+            <pre className="whitespace-pre-wrap break-all p-4 font-mono text-[12px] leading-relaxed text-grey-muted">
               {"error" in current.result ? current.result.error : JSON.stringify(current.result.body, null, 2)}
             </pre>
           ) : (

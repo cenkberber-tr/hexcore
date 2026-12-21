@@ -5,6 +5,29 @@ is the current state and what comes next; everything below it is the record of e
 
 ## Start here
 
+### 0.1.1 (2026-12-21)
+- **New setup window** (`setup/`), see CLAUDE.md. Tried in a real terminal as "Hexcore Test": install, uninstall, and an update with the arguments
+  the updater gives. Not tried: attaching with a real administrator approval; the update from a published 0.1.0 is first tried by the maintainer.
+- **Blank or missing parts of the screen inside the client** (reported by the maintainer and several
+  friends). The client's browser stops drawing a page whose layers pass 512 MB and writes "tile memory
+  limits exceeded" to `debug.log` in the client's folder. Filling that budget by hand gives the same
+  kind of picture; **what fills it in real use is not known**. Ordinary pages use 20 to 80 MB, and long
+  tours, minimizing and window sizes didn't bring it on. `src-tauri/src/drawing.rs` watches the line,
+  `src/host/drawGuard.ts` redraws (then reloads) and writes what was on screen to `Hexcore.log`:
+  ask for that log when it is reported again.
+- **Password boxes** (`components/PasswordInput.tsx`): Caps Lock note and an eye button.
+- **Import accounts** takes any "<program>-accounts" file with our layout (`parse_export` in `accounts.rs`).
+- Dragging is off everywhere but friend rows; only chat text can be selected.
+- **Background smoke** is a shader now (`components/layout/smoke.ts`, `BackgroundSmoke.tsx`), 560 px wide
+  at most and 30 frames a second: 0.2 ms a frame on an RX 7600 XT. Not tried on integrated graphics.
+- **Opening sounds** (`shell/splash/sound.ts`): five files made by `scripts/opening-sounds.mjs` (all synthesized),
+  each started when the scene has drawn its moment; Settings › Appearance › Opening sounds. When leaving, the
+  plugin keeps the unseen frame for 1.3 s so the last sound can ring out.
+- **Waiting for the client**: the plugin's start cover (`showCover`) has turning frames, sparks and a line
+  that says what is waited for; the sign-in panel's waiting state matches it.
+  Smoke, sounds and this cover were tried in the dev app through a real sign-in and client start (2026-12-21):
+  cover, opening and pages follow each other without a gap, and the maintainer approved them.
+
 ### Session handoff (2026-12-19): continuing from another Claude account
 The maintainer moved to another Claude account. That account starts with no memory of earlier
 sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read both first.
@@ -32,9 +55,6 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
   Plugin edits need a Rust rebuild (touch `src-tauri/src/pengu.rs`) and a client restart; in the dev app
   that rebuild also closes a client that Hexcore started.
   Still to check: an early card in a real Mayhem match. Left out: Gift, Report (both dimmed).
-- **Asked for next by the maintainer** (2026-12-20, not started): the Hextech smoke behind the
-  pages drawn live by a shader instead of the video (no blocking, our own colors and speed); sounds
-  for the opening animation.
 - **Sign-in screen videos** (2026-12-20): besides the animated skins, Riot's short cuts from the
   Media, Esports and Game Updates pages of leagueoflegends.com (`lib/loginVideos.ts`, kept for half a
   day; Yunara, Viktor and Mel are named by hand, as only other languages' pages carry them). These are
@@ -221,8 +241,8 @@ two (honor sound, lobby members) they have not reported on yet.
   browser pane at 1280×720, and delete both files afterwards. Nothing real is sent this way.
 - **Releases:** move the version one step in the three files, add notes at the top of
   `changelog.ts`, run `pnpm release` (signing key `%USERPROFILE%\.tauri\hexcore.key`), upload the
-  three files in `release/<version>/` to a GitHub release `v<version>`. Before uploading, check
-  that the installer matches `src-tauri/target/release/bundle/nsis/Hexcore_<version>_x64-setup.exe`.
+  three files in `release/<version>/` to a GitHub release `v<version>`. The
+  installer is the setup window with `src-tauri/target/release/bundle/nsis/Hexcore_<version>_x64-setup.exe` in it.
   An old "Hexcore Test" installer once went up by mistake. Only with the maintainer's go-ahead.
 - **Pengu plugin:** its source `pengu/hexcore-bridge/index.js` is copied in at every app start;
   the client picks it up only when its page reloads after that, so start the app, then restart it

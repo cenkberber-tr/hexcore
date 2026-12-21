@@ -344,6 +344,7 @@ LangString choowHowToInstall 0 ""
   !include "{{this}}"
 {{/each}}
 ; Hexcore
+!define SETUPWINDOW "${TAURIDIR}\..\setup\target\release\hexcore-setup.exe"
 !include "${TAURIDIR}\installer\strings.nsh"
 
 Function .onInit
@@ -478,6 +479,10 @@ Section Install
 
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  ; Hexcore: the window in front of it (setup/).
+  !if /FileExists "${SETUPWINDOW}"
+    File "/oname=hexcore-setup.exe" "${SETUPWINDOW}"
+  !endif
 
   ; Save $INSTDIR in registry for future installations
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
@@ -504,7 +509,13 @@ Section Install
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
   WriteRegStr SHCTX "${UNINSTKEY}" "InstallLocation" "$\"$INSTDIR$\""
-  WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+  ; Hexcore
+  !if /FileExists "${SETUPWINDOW}"
+    WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\hexcore-setup.exe$\" --uninstall"
+    WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
+  !else
+    WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+  !endif
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoModify" "1"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoRepair" "1"
 
@@ -631,6 +642,7 @@ Section Uninstall
 
   ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
+  Delete "$INSTDIR\hexcore-setup.exe" ; Hexcore
 
   {{#each resources_ancestors}}
   RMDir /REBOOTOK "$INSTDIR\\{{this}}"

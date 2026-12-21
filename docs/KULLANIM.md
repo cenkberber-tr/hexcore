@@ -4,9 +4,9 @@ Hexcore, League of Legends istemcisinin yanında çalışan bir yardımcı uygul
 
 ## Kurulum
 
-`Hexcore_<sürüm>_x64-setup.exe` kurulum sihirbazını çalıştır. Yalnızca senin kullanıcı hesabına kurulur ve Başlat menüsüne kısayol ekler. Kurulumdaki **Hexcore'u istemcinin içinde aç** seçeneği işaretli gelir: bunun için Windows bir kez yönetici onayı ister. İşaretini kaldırırsan Hexcore kendi penceresinde açılır; sonradan **Ayarlar → Pencere ve bağlantı**'dan değiştirebilirsin. Yeni sürümü kurmak için aynı sihirbazı tekrar çalıştırman yeterli; hazır ayarların ve ayarların korunur. Kaldırmak için **Windows Ayarları → Uygulamalar**'ı kullan.
+`Hexcore_<sürüm>_x64-setup.exe` dosyasını çalıştır, **Kur**'a tıkla. Yalnızca senin kullanıcı hesabına kurulur ve Başlat menüsüne kısayol ekler. Kurulumdaki **İstemcinin içinde aç** seçeneği işaretli gelir: bunun için Windows bir kez yönetici onayı ister. İşaretini kaldırırsan Hexcore kendi penceresinde açılır; sonradan **Ayarlar → Pencere ve bağlantı**'dan değiştirebilirsin. Yeni sürümü kurmak için kurulum dosyasını çalıştırman yeterli; hazır ayarların ve ayarların korunur. Kaldırmak için **Windows Ayarları → Uygulamalar**'ı kullan.
 
-Windows 10 veya 11 ve Microsoft Edge WebView2 gerekir (Windows 11'de hazır gelir; eksikse kurulum sihirbazı yükler).
+Windows 10 veya 11 ve Microsoft Edge WebView2 gerekir (Windows 11'de hazır gelir; eksikse kurulum yükler).
 
 Hexcore'un ekranı boş kalırsa yaklaşık 40 saniye bekle: ekran kartı olmadan yeniden başlayıp kendini onarır. Aynı onarım tepsi simgesinin menüsünde de var.
 

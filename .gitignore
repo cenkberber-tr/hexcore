@@ -2,6 +2,7 @@ node_modules
 dist
 release
 src-tauri/target
+setup/target
 src-tauri/gen
 *.tsbuildinfo
 *.log

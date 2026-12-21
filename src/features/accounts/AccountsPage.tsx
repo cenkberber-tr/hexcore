@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AnimatePresence, animate, motion, useMotionValue } from "framer-motion";
 import { open as openFile, save } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, CheckCircle2, ChevronDown, ShoppingBag, Download, Search, Eye, EyeOff, GripVertical, KeyRound, LockOpen, LogIn, Pencil, Save, ShieldCheck, Trash2, UserRoundPlus, X, XCircle, FileOutput, RefreshCcw } from "lucide-react";
+import { PasswordInput } from "@/components/PasswordInput";
 import { cancelRefresh, refreshAllShops, useRefreshShops, type StepStatus } from "@/lib/refreshShops";
 import { ChampionIcon, SummonerIcon } from "@/components/league";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, InlineError, Panel, Select, Spinner, Tabs, useEscape } from "@/components/ui";
@@ -818,7 +819,6 @@ function AccountForm({ account, onClose, onSaved }: { account: SavedAccount | nu
     password: "",
     riotId: account?.gameName ? `${account.gameName}#${account.tagLine}` : "",
   });
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editing = !!account;
@@ -875,20 +875,14 @@ function AccountForm({ account, onClose, onSaved }: { account: SavedAccount | nu
         {field("username", t("Sign-in name"), { placeholder: t("The name you sign in to the Riot Client with") })}
         <label className="block">
           <span className="lol-eyebrow mb-1.5 block">{t("Password")}</span>
-          <div className="relative">
-            <input
-              className="lol-input w-full pr-9"
-              type={show ? "text" : "password"}
-              value={v.password}
-              maxLength={256}
-              placeholder={editing && account.hasPassword ? t("Leave empty to keep the saved password") : ""}
-              autoComplete="new-password"
-              onChange={(e) => setV((s) => ({ ...s, password: e.target.value }))}
-            />
-            <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-grey-2 hover:text-gold-1" onClick={() => setShow((x) => !x)} aria-label={show ? t("Hide password") : t("Show password")}>
-              {show ? <EyeOff size={14} /> : <Eye size={14} />}
-            </button>
-          </div>
+          <PasswordInput
+            className="lol-input w-full"
+            value={v.password}
+            maxLength={256}
+            placeholder={editing && account.hasPassword ? t("Leave empty to keep the saved password") : ""}
+            autoComplete="new-password"
+            onChange={(e) => setV((s) => ({ ...s, password: e.target.value }))}
+          />
         </label>
         {field("riotId", "Riot ID", { placeholder: t("Name#TAG"), optional: true, max: 22 })}
         <p className="text-[11px] text-grey-faint">{t("The password is encrypted so only your Windows user on this PC can read it, and is only ever put into the Riot Client's own sign-in form. The Riot ID is filled in by itself after the first sign-in.")}</p>
@@ -1027,8 +1021,8 @@ function TransferDialog({ mode, onClose, onDone }: { mode: "export" | "import"; 
             {encrypt ? (
               <>
                 <p>{t("Sign-in names, passwords, nicknames and Riot IDs are written to a file encrypted with the password you choose here. Keep the file and the password safe; anyone with both can sign in to your accounts.")}</p>
-                <input className="lol-input w-full" type="password" autoComplete="new-password" placeholder={t("File password")} value={pass} onChange={(e) => setPass(e.target.value)} />
-                <input className="lol-input w-full" type="password" autoComplete="new-password" placeholder={t("Repeat the file password")} value={pass2} onChange={(e) => setPass2(e.target.value)} />
+                <PasswordInput className="lol-input w-full" autoComplete="new-password" placeholder={t("File password")} value={pass} onChange={(e) => setPass(e.target.value)} />
+                <PasswordInput className="lol-input w-full" autoComplete="new-password" placeholder={t("Repeat the file password")} value={pass2} onChange={(e) => setPass2(e.target.value)} />
                 {pass.length > 0 && pass.length < 6 && <div className="text-[12px] text-grey-faint">{t("At least 6 characters.")}</div>}
                 {pass2.length > 0 && pass !== pass2 && <div className="text-[12px] text-loss">{t("The passwords don't match.")}</div>}
               </>
@@ -1048,10 +1042,10 @@ function TransferDialog({ mode, onClose, onDone }: { mode: "export" | "import"; 
         ) : encryptedFile ? (
           <>
             <p>{t("This file is protected. Enter the password it was exported with.")}</p>
-            <input className="lol-input w-full" type="password" autoComplete="off" autoFocus placeholder={t("File password")} value={pass} onChange={(e) => setPass(e.target.value)} />
+            <PasswordInput className="lol-input w-full" autoComplete="off" autoFocus placeholder={t("File password")} value={pass} onChange={(e) => setPass(e.target.value)} />
           </>
         ) : (
-          <p>{t("Choose a file exported from Hexcore. Protected files ask for their password next. Accounts with the same sign-in name are updated, the rest are added.")}</p>
+          <p>{t("Choose a file exported from Hexcore or from another app that writes the same format. Protected files ask for their password next. Accounts with the same sign-in name are updated, the rest are added.")}</p>
         )}
         {error && <div className="text-[12px] text-loss">{error}</div>}
       </div>

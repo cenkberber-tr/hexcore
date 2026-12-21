@@ -487,7 +487,7 @@
   "Chomp bonus AD": "Koparan ilave SG",
   "Choose a champion": "Şampiyon seç",
   "Choose a file": "Bir dosya seç",
-  "Choose a file exported from Hexcore. Protected files ask for their password next. Accounts with the same sign-in name are updated, the rest are added.": "Hexcore'dan dışa aktarılmış bir dosya seç. Şifreli dosyalar ardından şifresini sorar. Aynı giriş adına sahip hesaplar güncellenir, diğerleri eklenir.",
+  "Choose a file exported from Hexcore or from another app that writes the same format. Protected files ask for their password next. Accounts with the same sign-in name are updated, the rest are added.": "Hexcore'dan ya da aynı biçimi kullanan başka bir uygulamadan dışa aktarılmış bir dosya seç. Şifreli dosyalar ardından şifresini sorar. Aynı giriş adına sahip hesaplar güncellenir, diğerleri eklenir.",
   "Choose a position": "Pozisyon seç",
   "Choose a spell": "Büyü seç",
   "Choose an item": "Bir eşya seç",
@@ -3470,5 +3470,18 @@
   "Profile, match details, challenges and Behavior Standing as in the client, and a studio to customize your profile.": "İstemcideki gibi profil, maç ayrıntıları, iddialar ve Davranış Durumu; ayrıca profilini özelleştirebileceğin bir stüdyo.",
   "Collection, Loot, Your Shop and the store in the client's look, with item sets and Patch Summary.": "İstemcinin görünümünde Koleksiyon, Ganimet, Sana Özel ve mağaza; eşya setleri ve Yama Özeti ile.",
   "Player Lookup, with names that complete as you type.": "İsimleri yazarken tamamlayan Oyuncu Arama.",
-  "Updates arrive in the app, signed and checked, and install only when you say so.": "Güncellemeler uygulamanın içinden, imzalı ve doğrulanmış olarak gelir; yalnızca sen onaylayınca kurulur."
+  "Updates arrive in the app, signed and checked, and install only when you say so.": "Güncellemeler uygulamanın içinden, imzalı ve doğrulanmış olarak gelir; yalnızca sen onaylayınca kurulur.",
+  "Caps Lock is on": "Caps Lock açık",
+  "When parts of the screen go blank inside the client, Hexcore notices, draws them again and keeps a note of what was open.": "İstemcinin içinde ekranın bir kısmı boş kalırsa Hexcore bunu fark eder, yeniden çizer ve o an nelerin açık olduğunu kaydeder.",
+  "A new setup window in Hexcore's own look, for installing, updating and uninstalling.": "Kurulum, güncelleme ve kaldırma için Hexcore'un kendi görünümünde yeni bir pencere.",
+  "Password boxes say when Caps Lock is on, and an eye button shows what you typed.": "Şifre alanları Caps Lock açıkken uyarır, göz düğmesi yazdığını gösterir.",
+  "Import accounts also takes files from other apps that write the same format.": "Hesapları içe aktarma, aynı biçimi kullanan başka uygulamaların dosyalarını da kabul eder.",
+  "Icons and pictures can't be dragged out of Hexcore any more, and only chat text can be selected.": "Simgeler ve görseller artık Hexcore'un dışına sürüklenemez, yalnızca sohbet metinleri seçilebilir.",
+  "Opening sounds": "Açılış sesleri",
+  "splash intro animation volume mute": "açılış animasyon ses kapat",
+  "The opening and closing animation's sounds. In the client they follow its own volume.": "Açılış ve kapanış animasyonunun sesleri. İstemcinin içinde istemcinin ses ayarına uyar.",
+  "The opening and closing animation has its own sounds. They follow the client's volume and can be turned off in Settings.": "Açılış ve kapanış animasyonunun artık kendi sesleri var. İstemcinin ses ayarına uyar, Ayarlar'dan kapatılabilir.",
+  "While the client starts, a living Hextech screen says what is being waited for, and flows into the opening.": "İstemci açılırken canlı bir hextech ekranı neyin beklendiğini söyler ve açılış animasyonuna kesintisiz bağlanır.",
+  "The smoke behind the pages is now drawn live: sharp, smooth and without blocks.": "Sayfaların arkasındaki duman artık canlı çiziliyor: net, akıcı ve karelenmesiz.",
+  "Still loading, this can take a while": "Yükleme sürüyor, biraz zaman alabilir"
 }

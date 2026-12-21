@@ -13,7 +13,7 @@ import { TopNav } from "@/shell/TopNav";
 import { SubNav } from "@/shell/SubNav";
 import { SocialPanel } from "@/shell/SocialPanel";
 import { ChatWindow } from "@/shell/ChatWindow";
-import { BackgroundVideo } from "@/components/layout/BackgroundVideo";
+import { BackgroundSmoke } from "@/components/layout/BackgroundSmoke";
 import { Toasts } from "@/components/layout/Toasts";
 import { Tooltips } from "@/components/layout/Tooltips";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
@@ -290,8 +290,17 @@ export default function App() {
     const block = (e: MouseEvent) => {
       if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
     };
+    // Nor is anything dragged out of it (marked text, links, pictures): only what is made to be.
+    const hold = (e: DragEvent) => {
+      const from = e.target instanceof Element ? e.target : e.target instanceof Node ? e.target.parentElement : null;
+      if (!from?.closest('[draggable="true"]')) e.preventDefault();
+    };
     window.addEventListener("contextmenu", block);
-    return () => window.removeEventListener("contextmenu", block);
+    window.addEventListener("dragstart", hold, true);
+    return () => {
+      window.removeEventListener("contextmenu", block);
+      window.removeEventListener("dragstart", hold, true);
+    };
   }, []);
 
   useEffect(() => {
@@ -331,7 +340,7 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden" style={{ paddingTop: TOP_H }}>
             {/* The smoke runs behind the sub-tab bar too: the bar itself is see-through. */}
-            <BackgroundVideo />
+            <BackgroundSmoke />
             <PageBackdropSlot />
             {home && <HomeBackdrop />}
             <SubNav />
