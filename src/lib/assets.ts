@@ -58,6 +58,18 @@ export function skinSplashUrl(skinId: number): string {
   return `https://cdn.communitydragon.org/latest/champion/${champ}/splash-art/centered/skin/${num}`;
 }
 
+/**
+ * The centred splash of the skin a client path belongs to (".../skins/skin11/images/…",
+ * "…/champion-splashes/uncentered/103/103001.jpg"), whichever cut of it the path names. A narrow card
+ * shows the middle of its picture: on the whole splash the champion often stands beside it and came out cut in half.
+ */
+export function centeredSplashUrl(championId: number, path?: string | null): string {
+  const folder = path?.match(/\/skins\/skin(\d+)\//i);
+  const file = path?.match(/\/(\d+)\.\w+$/);
+  const num = folder ? Number(folder[1]) : file && Math.floor(Number(file[1]) / 1000) === championId ? Number(file[1]) % 1000 : 0;
+  return skinSplashUrl(championId * 1000 + num);
+}
+
 /** A skin's whole splash, not cropped around the champion: what the client's skin pages show. */
 export function skinFullSplashUrl(skinId: number): string {
   return skinSplashUrl(skinId).replace("/centered/", "/");

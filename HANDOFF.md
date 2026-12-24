@@ -13,6 +13,8 @@ is the current state and what comes next; everything below it is the record of e
 - **Trolls are for everyone**: a section of their own in the panel (`panel/TrollsSection.tsx`). Their limits stay as they were.
 - **Diagnostics** (connections and log) moved from the Admin section to a tab of the Debug window (`shell/Diagnostics.tsx`). In a release that window
   now needs the code word on the maintainer's computer too; in the dev app its button is always in Settings › Client and data.
+- **Honor cards** (`centeredSplashUrl` in `lib/assets.ts`): the maintainer saw champions cut in half. The card drew whatever splash path the client named; the whole (uncentered)
+  splashes look just like that in it, the centred ones never do, so the centred one of the same skin is now always taken. Not reproduced with a real ballot: ask if it is gone.
 - Next: the maintainer has two new features in mind and will describe them.
 
 ### 0.2.0 (2026-12-21 to 2026-12-24, published)

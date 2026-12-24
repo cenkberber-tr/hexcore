@@ -19,6 +19,7 @@ export const CHANGELOG: Release[] = [
     notes: [
       tk("Everything in Hexcore is free for everyone. Premium and its codes are gone: themes, automation profiles, the automatic item set, backup and the rest are open, and what you had turned on before works again."),
       tk("Trolls, in the Hexcore Panel: harmless pranks on one friend, with limits. You can try each one first, and it ends when your friend writes \"stop\"."),
+      tk("On the honor screen no champion is cut in half any more: every card shows the skin with its champion in the middle."),
     ],
   },
   {

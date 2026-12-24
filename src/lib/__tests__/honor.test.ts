@@ -67,6 +67,17 @@ describe("honor voting logic", () => {
         championId: 103,
         skinSplashPath: "/lol-game-data/assets/v1/champion-splashes/103/103001.jpg",
       }),
-    ).toContain("/plugins/rcp-be-lol-game-data/global/default/v1/champion-splashes/103/103001.jpg");
+    ).toBe("https://cdn.communitydragon.org/latest/champion/103/splash-art/centered/skin/1");
+  });
+
+  it("shows the champion in the middle whichever cut of the splash the client names", () => {
+    const skins = "lol-game-data/assets/ASSETS/Characters/Caitlyn/Skins";
+    const of = (path: string) => candidateSplashUrl({ puuid: "1", championId: 51, skinSplashPath: path }).split("/champion/")[1];
+    for (const cut of ["uncentered", "centered", "tile"]) {
+      expect(of(`/${skins}/Skin13/Images/caitlyn_splash_${cut}_13.jpg`)).toBe("51/splash-art/centered/skin/13");
+      expect(of(`${skins}/Base/Images/caitlyn_splash_${cut}_0.jpg`)).toBe("51/splash-art/centered/skin/0");
+    }
+    expect(of("/lol-game-data/assets/v1/champion-splashes/uncentered/51/51022.jpg")).toBe("51/splash-art/centered/skin/22");
+    expect(of("/something/else.jpg")).toBe("51/splash-art/centered/skin/0");
   });
 });

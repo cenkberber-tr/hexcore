@@ -1,4 +1,4 @@
-import { lcuAssetUrl, skinSplashUrl } from "./assets";
+import { centeredSplashUrl } from "./assets";
 
 const STATIC = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default";
 
@@ -114,11 +114,4 @@ export function cardEntranceDelay(index: number, total: number, isOpponent: bool
   return Math.abs(index - (total - 1) / 2) * 0.06 + (isOpponent ? 0.14 : 0.06);
 }
 
-export function candidateSplashUrl(c: HonorCandidate): string {
-  if (c.skinSplashPath) {
-    const normalized = c.skinSplashPath.startsWith("/") ? c.skinSplashPath : `/${c.skinSplashPath}`;
-    const mapped = lcuAssetUrl(normalized);
-    if (mapped) return mapped;
-  }
-  return skinSplashUrl(c.championId * 1000);
-}
+export const candidateSplashUrl = (c: HonorCandidate): string => centeredSplashUrl(c.championId, c.skinSplashPath);
