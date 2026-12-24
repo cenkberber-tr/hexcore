@@ -2,6 +2,8 @@
 // magic, and how tough, controlling and mobile they are. From the game's own champion data
 // (tacticalInfo and playstyleInfo, rated 1 to 3), so it works for every mode and champion.
 
+import { tk } from "@/i18n";
+
 export interface ChampionTraits {
   title?: string;
   roles?: string[];
@@ -51,6 +53,16 @@ export function standsOut(p: TeamProfile, side: "ally" | "enemy"): TeamTrait | n
   if (p.physical <= 25) return "onlyMagic";
   return levelOf(p.crowdControl) === 0 ? "littleControl" : null;
 }
+
+/** The one line under a team: for the enemy what to do about it, for yours what it lacks. */
+export const TEAM_NOTES: Record<TeamTrait, string> = {
+  armor: tk("Mostly physical damage: armor goes a long way"),
+  magicResist: tk("Mostly magic damage: magic resist goes a long way"),
+  noFront: tk("Nobody to stand in front yet"),
+  onlyPhysical: tk("Little magic damage: they only need armor"),
+  onlyMagic: tk("Little physical damage: they only need magic resist"),
+  littleControl: tk("Little crowd control"),
+};
 
 /** 0 low, 1 medium, 2 high, for an average of 1..3. */
 export const levelOf = (average: number): 0 | 1 | 2 => (average < 1.65 ? 0 : average < 2.25 ? 1 : 2);

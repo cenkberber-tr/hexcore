@@ -145,6 +145,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "alwaysOnTop", section: "hexcore", label: tk("Always on top"), words: tk("window front"), ownWindow: true },
   { id: "followChampSelect", section: "champselect", label: tk("Open Champion Select when it starts"), words: tk("page switch automatic") },
   { id: "raise", section: "champselect", label: tk("Bring Hexcore forward in champion select"), words: tk("window front over the client"), ownWindow: true },
+  { id: "liveGame", section: "champselect", label: tk("Show the live game panel"), words: tk("ranks win rates players in game OP.GG Porofessor") },
   { id: "benchQueue", section: "champselect", label: tk("Take bench cards early"), words: tk("ARAM Mayhem bench swap") },
   { id: "hiddenTeam", section: "champselect", label: tk("Show hidden teammates"), words: tk("names Riot ID") },
   { id: "multiSearch", section: "champselect", label: tk("Search the team automatically"), words: tk("multi-search") },

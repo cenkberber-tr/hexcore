@@ -13,9 +13,16 @@ is the current state and what comes next; everything below it is the record of e
 - **Trolls are for everyone**: a section of their own in the panel (`panel/TrollsSection.tsx`). Their limits stay as they were.
 - **Diagnostics** (connections and log) moved from the Admin section to a tab of the Debug window (`shell/Diagnostics.tsx`). In a release that window
   now needs the code word on the maintainer's computer too; in the dev app its button is always in Settings › Client and data.
+- **Live game panel** (`features/livegame/`, logic in `lib/liveGame.ts` with tests, loading in `stores/liveGames.ts`): fills the game screen (`InGameScreen`) while the
+  phase is GameStart or InProgress, so it is there on alt-tab (the maintainer's wish); Reconnect and the waiting screens stay as they were. Yours comes from the client
+  (`/lol-gameflow/v1/session`: teams, spells, `teamParticipantId` as party; then summoner, ranked stats and 20 games each) and OP.GG (`opgg_live_game`, the v3 API's
+  `spectates/{puuid}`); others' come from OP.GG, opened with the button in `ProfileTools`. Asked once per game, no polling. Who isn't in OP.GG's public list hides their
+  name: `mergeLive` drops what the client says about them. Looked at with a real OP.GG answer and the sample (Debug › In-game screen). **Not seen with a real own game:**
+  the session's fields (written from what is known of the client's API), party numbers, ARAM: Mayhem and Arena.
 - **Honor cards** (`centeredSplashUrl` in `lib/assets.ts`): the maintainer saw champions cut in half. The card drew whatever splash path the client named; the whole (uncentered)
   splashes look just like that in it, the centred ones never do, so the centred one of the same skin is now always taken. Not reproduced with a real ballot: ask if it is gone.
-- Next: the maintainer has two new features in mind and will describe them.
+- **Rose** was asked for again (2026-12-25) and declined again, for the reason below.
+- Next: nothing agreed yet; ask the maintainer.
 
 ### 0.2.0 (2026-12-21 to 2026-12-24, published)
 - **Runes without a free slot** (`writeRunes` in `lib/runes.ts`): like the client's recommender, a `POST /lol-perks/v1/pages`

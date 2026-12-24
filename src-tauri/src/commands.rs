@@ -850,6 +850,98 @@ pub async fn opgg_v3_games(
     Ok(Value::Array(Vec::new()))
 }
 
+/// Player fields of OP.GG's live game the app reads (`fromOpgg` in liveGame.ts); the answer also carries
+/// pros' real names and careers, which are left out here.
+const LIVE_SUMMONER_KEYS: &[&str] = &["game_name", "tagline", "profile_image_url", "level"];
+const LIVE_STAT_KEYS: &[&str] = &["play", "win", "kill", "death", "assist"];
+
+fn trim_live_game(data: &Value) -> Value {
+    let object = |v: Option<&Value>, keys: &[&str]| v.and_then(Value::as_object).map_or(Value::Null, |o| Value::Object(pick(o, keys)));
+    let tier = |v: Option<&Value>| object(v, &["tier", "division", "lp"]);
+    let Some(game) = data.as_object() else {
+        return Value::Null;
+    };
+    let mut out = pick(game, &["game_id", "created_at", "game_map", "game_type", "queue_id"]);
+    let list = |key: &str| game.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
+    let teams = list("teams").iter().map(|t| serde_json::json!({ "key": t.get("key"), "banned_champions": t.get("banned_champions") })).collect();
+    out.insert("teams".into(), Value::Array(teams));
+    let players = list("participants")
+        .iter()
+        .map(|p| {
+            let summoner = p.get("summoner");
+            let leagues: Vec<Value> = summoner
+                .and_then(|s| s.get("league_stats"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|l| serde_json::json!({ "game_type": l.get("game_type"), "win": l.get("win"), "lose": l.get("lose"), "tier_info": tier(l.get("tier_info")) }))
+                .collect();
+            let last = summoner.and_then(|s| s.pointer("/previous_seasons/0/tier_info"));
+            serde_json::json!({
+                "team_key": p.get("team_key"),
+                "champion_id": p.get("champion_id"),
+                "position": p.get("position"),
+                "spells": p.get("spells"),
+                "rune_build": object(p.get("rune_build"), &["primary_rune_ids", "secondary_page_id"]),
+                "most_champion_stat": object(p.get("most_champion_stat"), LIVE_STAT_KEYS),
+                "champion_mastery": object(p.get("champion_mastery"), &["level", "points"]),
+                "season_kda": object(p.get("season_kda"), LIVE_STAT_KEYS),
+                "summoner": object(summoner, LIVE_SUMMONER_KEYS),
+                "league_stats": leagues,
+                "last_season": tier(last),
+            })
+        })
+        .collect();
+    out.insert("participants".into(), Value::Array(players));
+    Value::Object(out)
+}
+
+/// The game a player is in now, from OP.GG v3 (`GET .../spectates/{puuid}`); null when they aren't in one.
+#[tauri::command]
+pub async fn opgg_live_game(region: String, puuid: String) -> AppResult<Value> {
+    let slug = opgg_region_slug(&region)?;
+    let puuid = puuid.trim();
+    if !is_valid_puuid(puuid) {
+        return Err(AppError::InvalidRequest("invalid puuid".into()));
+    }
+    let url = format!("https://lol-api-summoner.op.gg/api/v3/{slug}/spectates/{puuid}");
+    let answer = opgg_http_client()?.get(url).send().await?;
+    if answer.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(Value::Null);
+    }
+    let body: Value = answer.error_for_status()?.json().await?;
+    Ok(body.get("data").map_or(Value::Null, trim_live_game))
+}
+
+#[cfg(test)]
+mod live_game_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_what_the_panel_reads_and_no_real_names() {
+        let out = trim_live_game(&serde_json::json!({
+            "game_id": "g", "queue_id": 420, "record_status": "NONE",
+            "teams": [{ "key": "BLUE", "banned_champions": [1, null], "average_tier_info": {} }],
+            "participants": [{
+                "team_key": "BLUE", "champion_id": 236, "spells": [4, 3], "most_champion_stat": { "play": 43, "win": 20, "op_score": 1 }, "champion_mastery": null,
+                "summoner": {
+                    "game_name": "A", "tagline": "TR1", "level": 5, "player": { "real_name": "Someone" },
+                    "league_stats": [{ "game_type": "SOLORANKED", "win": 2, "lose": 1, "tier_info": { "tier": "GOLD", "division": 2, "lp": 7, "tier_image_url": "x" } }],
+                    "previous_seasons": [{ "season_id": 31, "tier_info": { "tier": "SILVER", "division": 1, "lp": null } }]
+                }
+            }]
+        }));
+        let p = &out["participants"][0];
+        assert_eq!(p["summoner"]["game_name"], "A");
+        assert_eq!(p["league_stats"][0]["tier_info"], serde_json::json!({ "tier": "GOLD", "division": 2, "lp": 7 }));
+        assert_eq!(p["last_season"]["tier"], "SILVER");
+        assert_eq!(p["most_champion_stat"], serde_json::json!({ "play": 43, "win": 20 }));
+        assert!(p["champion_mastery"].is_null());
+        assert!(!out.to_string().contains("Someone") && out.get("record_status").is_none());
+        assert!(trim_live_game(&Value::Null).is_null());
+    }
+}
+
 /// Trigger a live Riot sync on OP.GG v3 (`POST .../renewal`) for a player's PUUID.
 #[tauri::command]
 pub async fn opgg_v3_renew(region: String, puuid: String) -> AppResult<Value> {

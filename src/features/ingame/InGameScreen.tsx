@@ -1,22 +1,31 @@
+// While a game runs, the live game panel (features/livegame) fills it, so it is there the moment you switch
+// back from the game; without it (turned off, or nobody to show) it is the client's plain screen.
+//
 // The client's game-in-progress, reconnect, failed-to-launch and waiting-for-stats screens:
 // occupies the main column left of SocialPanel (TopNav fades down to only the player card).
 // "Back to Hexcore" lets the player browse Hexcore while a match is running; Play brings it back.
 
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftToLine } from "lucide-react";
 import { ClientBackground } from "@/components/layout/ClientBackground";
 import { AppLogo } from "@/components/layout/AppLogo";
 import { useQueueName } from "@/components/league";
 import { FadeSwitch, useReduceMotion } from "@/components/motion";
 import { GameImage, Spinner } from "@/components/ui";
+import { LiveGameBoard } from "@/features/livegame/LiveGameBoard";
+import { sampleLiveGame } from "@/features/livegame/sample";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { formatElapsed, skipDelayMs, skipLabelKey, type InGameMode } from "@/lib/inGame";
 import { isTauri, lcu } from "@/lib/lcu";
+import type { LivePlayer } from "@/lib/liveGame";
 import type { GameflowSession } from "@/lib/types";
 import { useInGame } from "@/stores/inGame";
+import { clientPlatform, useLiveGames } from "@/stores/liveGames";
+import { useNav } from "@/stores/navigation";
+import { useSettings } from "@/stores/settings";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
@@ -208,6 +217,19 @@ export default function InGameScreen({
     }
   }
 
+  const withPanel = useSettings((s) => s.liveGame);
+  const mine = useLiveGames((s) => s.mine);
+  const made = useMemo(() => (sample ? sampleLiveGame() : null), [sample]);
+  const players = withPanel && (mode === "loading" || mode === "in-progress") ? (made ?? mine) : null;
+
+  /** Their profile, with this screen out of the way; Play brings it back. */
+  async function openPlayer(p: LivePlayer) {
+    if (sample) return;
+    const platform = await clientPlatform();
+    useInGame.getState().setDismissed(true);
+    useNav.getState().go("player-lookup", { lookupRiotId: `${p.gameName}#${p.tagLine}`, lookupPuuid: p.puuid, lookupPlatformId: platform ?? undefined });
+  }
+
   const waiting = mode === "waiting-stats" || mode === "waiting-pre-eog";
   const reconnect = mode === "reconnect" || mode === "failed-to-launch";
 
@@ -249,8 +271,38 @@ export default function InGameScreen({
       />
 
       {/* Centered status / controls */}
-      <FadeSwitch id={mode} className="relative z-10 flex h-full w-full flex-col items-center justify-center px-8 text-center">
-        {waiting ? (
+      <FadeSwitch id={players ? "players" : mode} className={`relative z-10 flex h-full w-full flex-col ${players ? "px-[16px] pt-[14px]" : "items-center justify-center px-8 text-center"}`}>
+        {players ? (
+          <>
+            <header className="flex h-[42px] shrink-0 items-start gap-[12px]">
+              {mapIconUrl ? <GameImage src={mapIconUrl} alt="" className="h-[30px] w-[30px] object-contain" /> : <AppLogo size={30} />}
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-[16px] font-bold leading-[18px] tracking-[0.03em] text-gold-1">{queueLabel || mapLabel}</h2>
+                <p className="text-[12px] leading-[15px] text-[#a09b8c]">{mode === "loading" ? t("Game is loading") : mapLabel}</p>
+              </div>
+              <div className="ml-auto flex h-[30px] items-center gap-[14px] text-[13px] tabular-nums text-gold-soft">
+                {live && (
+                  <>
+                    <span>{t("Lv {level}", { level: live.level })}</span>
+                    <span>
+                      {live.kills} / {live.deaths} / {live.assists}
+                    </span>
+                    <span>{t("{cs} CS", { cs: live.creepScore })}</span>
+                    <span className="font-display text-[18px] font-bold text-gold-1">{formatElapsed(live.gameTime + tickOffset)}</span>
+                  </>
+                )}
+                {spectating && (
+                  <button type="button" onClick={() => void onQuitSpectate()} className="lol-btn-ghost lol-btn-sm">
+                    {t("Quit")}
+                  </button>
+                )}
+              </div>
+            </header>
+            <div className="h-[600px] shrink-0 overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+              <LiveGameBoard game={players} onOpen={(p) => void openPlayer(p)} />
+            </div>
+          </>
+        ) : waiting ? (
           <div className="relative flex h-full w-full flex-col items-center justify-center">
             <Spinner size={36} />
             <h2 className="mt-5 font-display text-[18px] font-bold tracking-[0.04em] text-gold-1">

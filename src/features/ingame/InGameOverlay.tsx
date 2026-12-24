@@ -8,6 +8,8 @@ import type { PreEndOfGameSequenceEvent } from "@/lib/honor";
 import { inGameModeOf, type InGameMode } from "@/lib/inGame";
 import { isTauri, subscribe } from "@/lib/lcu";
 import type { GameflowPhase, GameflowSession } from "@/lib/types";
+import { followMine, forgetMine } from "@/stores/liveGames";
+import { useSettings } from "@/stores/settings";
 import { SOCIAL_W } from "@/shell/metrics";
 import { useHonor } from "@/stores/honor";
 import { useInGame } from "@/stores/inGame";
@@ -44,6 +46,14 @@ export function InGameOverlay() {
     refetchOn: ["/lol-gameflow/v1/session"],
     retry: false,
   });
+
+  // Who plays, for the live game panel: asked once, as soon as the client says who is in the game.
+  const withPanel = useSettings((s) => s.liveGame);
+  const playing = liveMode === "loading" || liveMode === "in-progress" || liveMode === "reconnect";
+  useEffect(() => {
+    if (playing && withPanel) void followMine(session);
+    else if (!playing) forgetMine();
+  }, [playing, withPanel, session]);
 
   // Restore the overlay automatically when leaving in-game or entering an urgent phase.
   const prevMode = useRef<InGameMode | null>(null);

@@ -3089,7 +3089,7 @@ function recordKnownOpggPuuid(opggRegion: string, gameName: string, tagLine: str
   if (g && t) opggPuuidCache.set(`${opggRegion}:${g}#${t}`, puuid);
 }
 
-async function resolveOpggPuuid(
+export async function resolveOpggPuuid(
   gameName: string,
   tagLine: string,
   platformOrRegion: string,

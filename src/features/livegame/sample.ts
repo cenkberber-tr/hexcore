@@ -1,0 +1,46 @@
+// Made-up players for the game screen's sample in the Debug window: nobody's real numbers.
+import type { LiveGame, LivePlayer, LiveRank } from "@/lib/liveGame";
+
+const rank = (tier: string, division: string, lp: number, wins: number, losses: number): LiveRank => ({ queue: "solo", tier, division, lp, wins, losses });
+const wins = (pattern: string) => [...pattern].map((c) => c === "W");
+
+function player(i: number, championId: number, gameName: string, more: Partial<LivePlayer> & { form?: string }): LivePlayer {
+  const { form, ...rest } = more;
+  const results = form ? wins(form) : [];
+  return {
+    key: `${i < 5 ? 100 : 200}:${i % 5}`,
+    teamId: i < 5 ? 100 : 200,
+    championId,
+    gameName,
+    tagLine: gameName ? "HEX" : "",
+    lane: (["top", "jungle", "middle", "bottom", "utility"] as const)[i % 5]!,
+    spells: [4, [12, 11, 14, 7, 3][i % 5]!],
+    keystone: [8010, 8112, 8112, 8005, 8465][i % 5]!,
+    subStyle: 8300,
+    level: 60 + i * 47,
+    ...(results.length ? { recent: { games: results.length, wins: results.filter(Boolean).length, kills: 90 + i * 9, deaths: 80 - i * 3, assists: 110 + i * 11, results, onChampion: 6, championWins: 3 } } : {}),
+    ...rest,
+  };
+}
+const record = (games: number, won: number, kills = games * 6, deaths = games * 5, assists = games * 7) => ({ games, wins: won, kills, deaths, assists });
+
+export const sampleLiveGame = (): LiveGame => ({
+  id: "sample",
+  queueId: 420,
+  gameMode: "CLASSIC",
+  rift: true,
+  startedAt: null,
+  bans: { 100: [157, 238, 555, 875, 350], 200: [64, 53, 119, 200, 141] },
+  players: [
+    player(0, 266, "Kuzey", { rank: rank("EMERALD", "II", 48, 96, 81), champion: record(112, 66), season: record(177, 96), mastery: { level: 31, points: 402_118 }, party: 1, form: "WWWLWLWWLWWLWLLWWLWL" }),
+    player(1, 64, "Lumina", { me: true, rank: rank("PLATINUM", "I", 75, 120, 118), champion: record(38, 21), season: record(240, 122), mastery: { level: 14, points: 151_900 }, party: 1, form: "LWLWWLLWWLWLWWLLWLWW" }),
+    player(2, 103, "Uzun Bir Oyuncu Adı", { rank: rank("PLATINUM", "III", 12, 44, 51), champion: record(2, 0), season: record(95, 44), mastery: { level: 3, points: 4_310 }, form: "LLLLWWLWLLWLWWLWLLWL" }),
+    player(3, 222, "Vesper", { rank: rank("EMERALD", "IV", 0, 210, 206), champion: record(64, 33), season: record(416, 210), mastery: { level: 22, points: 288_002 }, form: "WLWLWWLWLLWLWWLWLWLW" }),
+    player(4, 412, "Soren", { rank: null, champion: record(0, 0), season: record(18, 9), mastery: { level: 9, points: 88_400 }, form: "WLLWWLWL" }),
+    player(5, 122, "Bora", { rank: rank("DIAMOND", "IV", 21, 152, 130), champion: record(140, 83), season: record(282, 152), mastery: { level: 40, points: 611_000 }, form: "WWWWWLWWLWWLWLWWLWLW" }),
+    player(6, 234, "", { spells: [4, 11], level: undefined }),
+    player(7, 99, "Mirei", { rank: rank("EMERALD", "I", 90, 77, 60), champion: record(31, 20), season: record(137, 77), mastery: { level: 18, points: 205_555 }, party: 2, form: "WLWWLWWLLWWLWWLWLWWL" }),
+    player(8, 145, "Rivenge", { rank: rank("EMERALD", "III", 33, 88, 90), champion: record(22, 9), season: record(178, 88), mastery: { level: 11, points: 120_020 }, party: 2, form: "LLWLWLLWWLWLLWWLWLLW" }),
+    player(9, 111, "Nox", { rank: rank("PLATINUM", "II", 61, 60, 58), season: record(118, 60), champion: record(17, 9), mastery: { level: 8, points: 70_000 }, form: "LWLWLWWLWLLWLWWLLWLW" }),
+  ],
+});

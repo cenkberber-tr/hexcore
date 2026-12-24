@@ -1,0 +1,294 @@
+// The running game's players, a team in a row: who queued together, everyone's rank, how they do on the
+// champion they play and in their last games, and beside each team what it adds up to. Drawn for the game
+// screen (InGameScreen) and for another player's game (LiveGameDialog).
+import { useMemo, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { EyeOff, Users } from "lucide-react";
+import { ChampionIcon } from "@/components/league";
+import { SpellsRunes } from "@/components/Loadout";
+import { useTransition } from "@/components/motion";
+import { GameImage } from "@/components/ui";
+import { useTraits } from "@/hooks/useChampionTraits";
+import { useChampions } from "@/hooks/useGameData";
+import { rankMiniCrestUrl } from "@/lib/assets";
+import { recordTone, standsOut, TEAM_NOTES, teamProfile } from "@/lib/enemyIntel";
+import { formatNumber, formatRank } from "@/lib/format";
+import { byLane, kdaOf, missingFrom, rateOf, tagsOf, teamNumbers, type LiveGame, type LivePlayer, type LiveTag } from "@/lib/liveGame";
+import { formatPercent } from "@/lib/statNames";
+import type { MatchParticipantStats } from "@/lib/types";
+import { localeTag, t, tk } from "@/i18n";
+
+const TONE = { good: "text-[#0acbe6]", bad: "text-[#e84057]", none: "text-gold-1" };
+const FAINT = "text-[11px] leading-[14px] text-[#a09b8c]";
+const TEAM = { 100: { line: "bg-[#0a96aa]", name: tk("Blue team") }, 200: { line: "bg-[#be1e37]", name: tk("Red team") } } as const;
+const QUEUE = { solo: tk("Solo/Duo"), flex: tk("Flex") };
+const TAGS: Record<LiveTag, { text: string; tone: string }> = {
+  main: { text: tk("Mains this champion"), tone: "border-gold-4 text-gold-2" },
+  strong: { text: tk("Strong on this champion"), tone: "border-[#0a96aa] text-[#0acbe6]" },
+  new: { text: tk("New to this champion"), tone: "border-[#785a28] text-[#f0b232]" },
+  winStreak: { text: tk("{n} wins in a row"), tone: "border-[#0a96aa] text-[#0acbe6]" },
+  loseStreak: { text: tk("{n} losses in a row"), tone: "border-[#7d2434] text-[#f28b98]" },
+};
+
+const one = (n: number) => n.toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const short = (n: number) => n.toLocaleString(localeTag(), { notation: "compact", maximumFractionDigits: 0 });
+
+/** What arrives late fades in where its place already was. */
+function Late({ ready, children }: { ready: boolean; children: ReactNode }) {
+  const fade = useTransition();
+  return (
+    <motion.div key={ready ? "known" : "waiting"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
+      {children}
+    </motion.div>
+  );
+}
+
+const Dash = () => <span className="text-[#5b5a56]">—</span>;
+
+function Rate({ games, wins }: { games: number; wins: number }) {
+  const rate = rateOf({ games, wins });
+  return rate === null ? <Dash /> : <span className={`font-bold tabular-nums ${TONE[recordTone(games, rate)]}`}>{formatPercent(Math.round(rate))}</span>;
+}
+
+function Champion({ p }: { p: LivePlayer }) {
+  const champions = useChampions();
+  const c = p.champion;
+  // Without the season's record, the last games on it say something too.
+  const lately = !c && p.recent ? { games: p.recent.onChampion, wins: p.recent.championWins } : null;
+  const shown = c ?? lately;
+  const kda = kdaOf(c);
+  return (
+    <div className="h-[84px]">
+      <div className="flex gap-[8px]">
+        <span title={champions?.get(p.championId)?.name}>
+          <ChampionIcon id={p.championId} size={44} />
+        </span>
+        <SpellsRunes size={21} spell1Id={p.spells[0]} spell2Id={p.spells[1]} stats={{ perk0: p.keystone, perkSubStyle: p.subStyle } as MatchParticipantStats} />
+        <div className="min-w-0 flex-1 text-right" title={p.mastery ? t("Mastery {level}, {points} points", { level: p.mastery.level, points: formatNumber(p.mastery.points) }) : undefined}>
+          {p.mastery && (
+            <Late ready>
+              <div className="text-[12px] font-bold leading-[16px] text-gold-2">{t("M{level}", { level: p.mastery.level })}</div>
+              <div className={`${FAINT} truncate tabular-nums`}>{short(p.mastery.points)}</div>
+            </Late>
+          )}
+        </div>
+      </div>
+      <Late ready={!!shown}>
+        <div className="mt-[7px] flex items-baseline justify-between gap-[4px] text-[13px] leading-[16px]">
+          <span className="min-w-0 truncate">
+            {shown ? (
+              shown.games > 0 ? (
+                <>
+                  <Rate {...shown} /> <span className={FAINT}>{t("{n} games", { n: shown.games })}</span>
+                </>
+              ) : (
+                <span className={FAINT}>{lately ? t("Not in the last {n}", { n: p.recent!.games }) : t("First time this season")}</span>
+              )
+            ) : (
+              <Dash />
+            )}
+          </span>
+          {kda !== null && <span className="shrink-0 text-[12px] tabular-nums text-gold-soft">{t("{n} KDA", { n: one(kda) })}</span>}
+        </div>
+      </Late>
+    </div>
+  );
+}
+
+function Rank({ p }: { p: LivePlayer }) {
+  const r = p.rank;
+  const games = r ? r.wins + r.losses : 0;
+  const last = p.lastSeason ? t("Last season: {rank}", { rank: formatRank(p.lastSeason.tier, p.lastSeason.division) }) : "";
+  return (
+    <div className="h-[36px]" title={r ? [`${t(QUEUE[r.queue])}: ${t("{w}W {l}L", { w: r.wins, l: r.losses })}`, last].filter(Boolean).join("\n") : last || undefined}>
+      <Late ready={r !== undefined}>
+        <div className="flex h-[36px] items-center gap-[8px]">
+          <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center">
+            {r ? <GameImage src={rankMiniCrestUrl(r.tier)} alt="" className="h-[32px] w-[32px] object-contain" /> : <span className="block h-[12px] w-[12px] rotate-45 border border-[#3c3c41]" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className={`truncate text-[12px] font-bold leading-[16px] ${r ? "text-gold-1" : "text-[#a09b8c]"}`}>{r === undefined ? <Dash /> : r ? formatRank(r.tier, r.division) : t("Unranked")}</div>
+            {r && (
+              <div className={`${FAINT} truncate tabular-nums`}>
+                {t("{n} LP", { n: formatNumber(r.lp) })}
+                {games > 0 && (
+                  <>
+                    {" · "}
+                    <Rate games={games} wins={r.wins} />
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </Late>
+    </div>
+  );
+}
+
+const DOTS = 10;
+function Recent({ p }: { p: LivePlayer }) {
+  // OP.GG's games come without the last ones: the season's numbers stand in.
+  const r = p.recent;
+  const base: { games: number; wins?: number; kills: number; deaths: number; assists: number } | undefined = r ?? (p.season?.games ? p.season : undefined);
+  const kda = kdaOf(base);
+  return (
+    <div className="h-[36px]">
+      <Late ready={!!base}>
+        {r && r.games > 0 ? (
+          <div className="mb-[5px] flex gap-[3px]" title={t("Last {n} games, newest first", { n: Math.min(DOTS, r.games) })}>
+            {Array.from({ length: DOTS }, (_, i) => (
+              <span key={i} className={`h-[8px] min-w-0 flex-1 ${r.results[i] === undefined ? "bg-[#1e2328]" : r.results[i] ? "bg-[#0a96aa]" : "bg-[#7d2434]"}`} />
+            ))}
+          </div>
+        ) : (
+          <div className={`${FAINT} mb-[5px] h-[8px] leading-[8px]`}>{base ? t("This season") : ""}</div>
+        )}
+        <div className="flex items-baseline justify-between gap-[4px] text-[12px] leading-[16px]">
+          <span className="min-w-0 truncate">
+            {base ? (
+              <>
+                {base.wins !== undefined && <Rate games={base.games} wins={base.wins} />} <span className={FAINT}>{t("{n} games", { n: base.games })}</span>
+              </>
+            ) : (
+              <Dash />
+            )}
+          </span>
+          {kda !== null && <span className="shrink-0 tabular-nums text-gold-soft">{t("{n} KDA", { n: one(kda) })}</span>}
+        </div>
+      </Late>
+    </div>
+  );
+}
+
+function PlayerCard({ p, focus, onOpen }: { p: LivePlayer; focus: boolean; onOpen?: (p: LivePlayer) => void }) {
+  const hidden = !p.gameName && !p.puuid && !p.bot;
+  const tags = tagsOf(p).slice(0, 2);
+  const open = p.gameName && onOpen ? () => onOpen(p) : undefined;
+  return (
+    <article className={`group relative h-[270px] min-w-0 border bg-hex-panel/85 transition-colors duration-150 ${focus ? "border-gold-3" : "border-hex-line"} ${open ? "hover:border-gold-4" : ""}`}>
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${TEAM[p.teamId].line}`} />
+      {/* The whole card opens the profile; what has a note of its own lies over it. */}
+      {open && <button type="button" onClick={open} aria-label={t("Open {name} in Profile Analysis", { name: p.gameName })} className="absolute inset-0 outline-none focus-visible:bg-gold-1/[0.05]" />}
+      <div className="pointer-events-none relative px-[10px] pt-[9px] [&_[title]]:pointer-events-auto">
+        <header className="flex h-[36px] items-start justify-between gap-[6px]">
+          <div className="min-w-0">
+            <div className={`truncate text-[13px] font-bold leading-[17px] transition-colors duration-150 ${hidden ? "italic text-[#a09b8c]" : focus ? "text-gold-2" : "text-gold-1"} ${open ? "group-hover:text-gold-2" : ""}`}>
+              {p.bot ? t("Bot##player") : hidden ? t("Hidden name") : p.gameName || <Dash />}
+            </div>
+            <div className={`${FAINT} truncate`}>{[p.tagLine && `#${p.tagLine}`, p.level && t("Lv {level}", { level: p.level })].filter(Boolean).join(" · ")}</div>
+          </div>
+          {p.party && (
+            <span title={t("Queued together")} className="mt-[1px] flex h-[16px] shrink-0 items-center gap-[3px] border border-gold-5 bg-hex-black px-[4px] text-[11px] font-bold leading-none text-gold-2">
+              <Users size={10} /> {p.party}
+            </span>
+          )}
+        </header>
+        <Champion p={p} />
+        {hidden ? (
+          <p className={`${FAINT} mt-[10px] flex items-start gap-[6px] border-t border-hex-line pt-[10px]`}>
+            <EyeOff size={13} className="mt-[1px] shrink-0" /> {t("This player hides their name, so nothing else is shown.")}
+          </p>
+        ) : p.bot ? null : (
+          <>
+            <div className="border-t border-hex-line py-[6px]">
+              <Rank p={p} />
+            </div>
+            <div className="border-t border-hex-line pt-[9px]">
+              <Recent p={p} />
+            </div>
+            <div className="mt-[6px] flex flex-col items-start gap-[3px]">
+              {tags.map(({ tag, n }) => (
+                <span key={tag} className={`max-w-full truncate border bg-hex-black/60 px-[5px] text-[10px] font-bold leading-[14px] ${TAGS[tag].tone}`}>
+                  {t(TAGS[tag].text, { n })}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+const Figure = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div>
+    <div className={FAINT}>{label}</div>
+    <div className="mt-[1px] h-[18px] text-[14px] font-bold leading-[18px] tabular-nums text-gold-1">{children}</div>
+  </div>
+);
+
+function TeamCard({ name, teamId, players, bans, side }: { name: string; teamId: 100 | 200; players: LivePlayer[]; bans: number[]; side: "ally" | "enemy" }) {
+  const n = useMemo(() => teamNumbers(players), [players]);
+  const traits = teamProfile(useTraits(players.map((p) => p.championId)));
+  const trait = traits && standsOut(traits, side);
+  return (
+    <section className="relative h-[270px] min-w-0 border border-hex-line bg-hex-black/80 px-[12px] pt-[11px]">
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${TEAM[teamId].line}`} />
+      <h3 className="truncate font-display text-[14px] font-bold leading-[18px] tracking-[0.03em] text-gold-1">{name}</h3>
+      <div className="mt-[8px] flex flex-col gap-[6px]">
+        <Figure label={t("Average rank")}>{n.rank ? formatRank(n.rank.tier, n.rank.division) : <Dash />}</Figure>
+        <Figure label={t("Win rate")}>{n.winRate === null ? <Dash /> : formatPercent(Math.round(n.winRate))}</Figure>
+        <Figure label={t("KDA")}>{n.kda === null ? <Dash /> : one(n.kda)}</Figure>
+      </div>
+      <div className="mt-[8px] h-[62px] border-t border-hex-line pt-[7px]">
+        {traits && (
+          <Late ready>
+            <div className="flex justify-between text-[11px] font-bold leading-[14px] tabular-nums">
+              <span className="text-[#ff9d5c]" title={t("Physical damage")}>{formatPercent(traits.physical)}</span>
+              <span className="text-[#6fb7ff]" title={t("Magic damage")}>{formatPercent(100 - traits.physical)}</span>
+            </div>
+            <div className="mt-[3px] h-[4px] bg-[#3f84c4]">
+              <div className="h-full bg-[#d9793a]" style={{ width: `${traits.physical}%` }} />
+            </div>
+            <p className="mt-[5px] line-clamp-2 text-[11px] leading-[13px] text-gold-2">{trait && t(TEAM_NOTES[trait])}</p>
+          </Late>
+        )}
+      </div>
+      {bans.length > 0 && (
+        <div className="absolute bottom-[8px] left-[12px] flex gap-[3px]" title={t("Bans")}>
+          {bans.slice(0, 5).map((id, i) => (
+            <span key={i} className="opacity-70 grayscale">
+              <ChampionIcon id={id} size={20} />
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LiveGameBoard({ game, focus, onOpen }: { game: LiveGame; /** Whose game it is, when it isn't yours. */ focus?: string; onOpen?: (p: LivePlayer) => void }) {
+  const isFocus = (p: LivePlayer) => p.me || (!!focus && !!p.gameName && `${p.gameName}#${p.tagLine}`.toLocaleLowerCase("en") === focus.toLocaleLowerCase("en"));
+  const mine = game.players.find((p) => p.me)?.teamId;
+  const first = game.players.find(isFocus)?.teamId ?? 100;
+  const order: (100 | 200)[] = first === 200 ? [200, 100] : [100, 200];
+  return (
+    <div className="flex flex-col gap-[8px]">
+      {order.map((id) => {
+        const players = byLane(game.players.filter((p) => p.teamId === id));
+        if (players.length === 0) return null;
+        const name = mine ? (id === mine ? t("Your team##draft") : t("Enemy team")) : t(TEAM[id].name);
+        return (
+          <div key={id} className="grid grid-cols-[142px_repeat(5,minmax(0,1fr))] gap-[6px]">
+            <TeamCard name={name} teamId={id} players={players} bans={game.bans[id]} side={id === first ? "ally" : "enemy"} />
+            {players.map((p, i) => (
+              // Past five (Arena) the next row starts under the first card, clear of the team's own.
+              <div key={p.key} style={i >= 5 && i % 5 === 0 ? { gridColumnStart: 2 } : undefined} className="min-w-0">
+                <PlayerCard p={p} focus={isFocus(p)} onOpen={onOpen} />
+              </div>
+            ))}
+            {/* Whoever the public game leaves out: only that they are there. */}
+            {!mine &&
+              Array.from({ length: missingFrom(game, id) }, (_, i) => (
+                <div key={`hidden:${i}`} className="flex h-[270px] flex-col items-center justify-center gap-[8px] border border-dashed border-hex-line bg-hex-black/50 px-[14px] text-center">
+                  <EyeOff size={18} className="text-[#5b5a56]" />
+                  <p className={FAINT}>{t("This player hides their name, so nothing else is shown.")}</p>
+                </div>
+              ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

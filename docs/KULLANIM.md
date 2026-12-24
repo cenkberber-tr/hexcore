@@ -43,7 +43,7 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 - **Genel Bakış:** panel burada açılır. Otomasyon ve Discord'un durumu, en çok kullanılan sekiz anahtar ve temalar. Soldaki menüde her bölümün altında şu anki durumu yazar.
 - **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, açılış sesleri ve açılışta oynayacak kendi videon.
 - **Otomasyon:** otomatik seçenekler, otomasyon profilleri, koridora göre listeler ve zamanlayıcılar. Bir profile mod seçersen o modda lobi kurulunca kendiliğinden o profile geçilir.
-- **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma, gizli takım arkadaşları.
+- **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma, gizli takım arkadaşları, oyun sürerken canlı oyun paneli.
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
 - **Troller:** tek bir arkadaşına şakalar (aynı mesaj, papağan, davet yağmuru…). **Önce dene** hiçbir şey göndermeden ne olacağını gösterir. Bir seferde en çok 20 mesaj ya da 10 davet gider, sonra o arkadaş iki dakika dinlenir; arkadaşın "dur" ya da "yeter" yazınca şaka biter. Riot bunları spam sayabilir: kullanım riski sana aittir.
 - **Hesaplar:** her hesabın kendi teması ve otomasyon profili.
@@ -141,6 +141,11 @@ Profil › Maç Geçmişi istemcideki gibi son 20 oyununu gösterir. Bir maça t
 Profil › İddialar istemcideki gibi kategorileri, mihenk taşlarını ve grupları gösterir. Seviye simgelerinden birine tıklayınca iddialar aşamaya göre sıralanır. Sol alttaki beş iddia seviye atlamaya en yakın olanlardır. Sağ üstteki harita simgeleri yalnızca o haritanın iddialarını bırakır. Şampiyon, kostüm veya eşya toplatan bir iddiaya tıklayınca neyin eksik olduğu açılır.
 
 Maç ayrıntılarındaki büyüteç, maçı Araçlar › Profil Analizi'nde açar. Orada son maçlarının kazanma oranı, KDA'sı, dakika başı CS'i, ortalama hasarı ve görüşü de var. Sıra, şampiyon ve sonuca göre filtrelenir; bir maça tıklayınca iki takımın 10 oyuncusu; sihirdar büyüleri, ana rün, ikincil yol ve eşyalarıyla birlikte açılır. Bir oyuncu adına sağ tıklayıp profilini açabilirsin. Maç ayrıntılarında sağ tıklama menüsünden oyuncunun eşyalarını set olarak da yükleyebilirsin. İstemci yalnızca son 20 maçı verir; daha eskisi istemciden alınamıyor.
+
+### Canlı oyun
+Oyundayken istemciye döndüğünde (alt-tab) oyun ekranında iki takım açık durur. Her oyuncuda aşaması, oynadığı şampiyondaki kazanma oranı ve KDA'sı, ustalığı, son maçları ve kiminle birlikte sıraya girdiği yazar. Soldaki kutuda takımın ortalaması ve hasar dağılımı var. Bir oyuncuya tıklayınca Profil Analizi'nde açılır; **OYNA** düğmesi seni oyun ekranına geri götürür. Adını gizleyen oyuncular gizli kalır. Paneli **Hexcore Paneli → Şampiyon seçimi → Oyun sürerken** bölümünden kapatabilirsin.
+
+Başka birinin maçını görmek için onu Profil Analizi'nde aç ve **Canlı oyun**'a bas. Oyuncu maçtaysa düğme "Şu an oyunda" yazar.
 
 ### Profil Analizi
 Profil kartındaki **Karşılaştır** bir oyuncuyu ikinci biriyle bu sezonun sayılarında yan yana koyar, **Bu hafta** son yedi günü önceki haftayla karşılaştırır.

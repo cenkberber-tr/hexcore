@@ -1,5 +1,6 @@
-// Hexcore Panel › Champion select: what happens as the draft opens and how Hexcore helps during it.
-import { Eye, LayoutPanelTop, LogIn, Maximize2, Search, Timer, Zap } from "lucide-react";
+// Hexcore Panel › Champion select: what happens as the draft opens, how Hexcore helps during it, and what the
+// game screen shows after it.
+import { BarChart3, Eye, LayoutPanelTop, LogIn, Maximize2, Search, Timer, Zap } from "lucide-react";
 import { Collapse } from "@/components/motion";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { Item } from "@/features/settings/parts";
@@ -10,7 +11,7 @@ import { t } from "@/i18n";
 import { Box, Group, Option, Way } from "./ui";
 
 /** Those the menu counts as on. */
-export const CHAMP_SELECT_SWITCHES = ["followChampSelect", "benchQueue", "revealTeamNames", "autoMultiSearch"] as const;
+export const CHAMP_SELECT_SWITCHES = ["followChampSelect", "benchQueue", "revealTeamNames", "autoMultiSearch", "liveGame"] as const;
 
 export function ChampSelectSection() {
   const s = useSettings();
@@ -51,6 +52,13 @@ export function ChampSelectSection() {
           </Item>
           <Item id="multiSearch" flush>
             <Option icon={Search} label={t("Search the team automatically")} detail={t("Opens the whole team in Profile Analysis once per champion select.")} checked={s.autoMultiSearch} onChange={(v) => s.set("autoMultiSearch", v)} />
+          </Item>
+        </Box>
+      </Group>
+      <Group title={t("While the game runs")}>
+        <Box>
+          <Item id="liveGame" flush>
+            <Option icon={BarChart3} label={t("Show the live game panel")} detail={t("Every player's rank, record on their champion and last games on the game screen, as soon as you switch back from the game. Your Riot ID is looked up on OP.GG for it.")} checked={s.liveGame} onChange={(v) => s.set("liveGame", v)} />
           </Item>
         </Box>
       </Group>

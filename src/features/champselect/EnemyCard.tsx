@@ -7,16 +7,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChampionIcon } from "@/components/league";
 import { EASE } from "@/components/motion";
 import { GameImage } from "@/components/ui";
+import { useTraits } from "@/hooks/useChampionTraits";
 import { useDDragonChampions } from "@/hooks/useDDragon";
 import type { VsEnemyBreakdown } from "@/lib/champRecommend";
 import { ddImg, getChampionDetail, type DDChampionDetail } from "@/lib/ddragon";
 import type { CounterData, LaneMetaEntry } from "@/lib/draftMeta";
-import { ENOUGH_GAMES, headToHead, levelOf, recordTone, standsOut, teamProfile, type ChampionTraits, type TeamTrait } from "@/lib/enemyIntel";
+import { ENOUGH_GAMES, headToHead, levelOf, recordTone, standsOut, TEAM_NOTES, teamProfile, type ChampionTraits } from "@/lib/enemyIntel";
 import { formatNumber } from "@/lib/format";
-import { loadGameData, useGameData } from "@/lib/gameData";
+import { useGameData } from "@/lib/gameData";
 import type { Lane } from "@/lib/laneMeta";
 import { formatPercent } from "@/lib/statNames";
-import { t, tk, useLang } from "@/i18n";
+import { t, tk } from "@/i18n";
 import { ROLES } from "./ChampionCard";
 
 export interface EnemyIntel {
@@ -205,35 +206,6 @@ function shortCooldown(burn?: string): string {
   return first === last ? first : `${first}–${last}`;
 }
 
-/** The game data of the enemy champions, as it arrives. */
-function useTraits(ids: number[]): (ChampionTraits | undefined)[] {
-  const lang = useLang();
-  const [known, setKnown] = useState<Map<number, ChampionTraits>>(new Map());
-  const key = ids.join();
-  useEffect(() => {
-    let alive = true;
-    for (const id of ids)
-      void loadGameData<ChampionTraits>(`champions/${id}.json`, lang)
-        .then((c) => alive && setKnown((m) => (m.get(id) === c ? m : new Map(m).set(id, c))))
-        .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, lang]);
-  return ids.map((id) => known.get(id));
-}
-
-/** The one line under a team: for the enemy what to do about it, for yours what it lacks. */
-const NOTES: Record<TeamTrait, string> = {
-  armor: tk("Mostly physical damage: armor goes a long way"),
-  magicResist: tk("Mostly magic damage: magic resist goes a long way"),
-  noFront: tk("Nobody to stand in front yet"),
-  onlyPhysical: tk("Little magic damage: they only need armor"),
-  onlyMagic: tk("Little physical damage: they only need magic resist"),
-  littleControl: tk("Little crowd control"),
-};
-
 /**
  * A team as a whole, under its column. Yours stands where the chat opens: the chat covers it while
  * it is in use (BottomBar).
@@ -274,7 +246,7 @@ export function TeamSummary({ ids, side }: { ids: number[]; side: "ally" | "enem
               </div>
             ))}
           </div>
-          <div className="mt-[8px] min-h-[14px] text-gold-2">{trait && t(NOTES[trait])}</div>
+          <div className="mt-[8px] min-h-[14px] text-gold-2">{trait && t(TEAM_NOTES[trait])}</div>
         </motion.section>
       )}
     </AnimatePresence>

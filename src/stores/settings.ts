@@ -53,6 +53,8 @@ export interface Settings {
   matchClientWindow: boolean;
   /** Champion select: a bench card the client refuses for now is asked for again until it can be had. */
   benchQueue: boolean;
+  /** The players of the running game on the game screen (features/livegame). */
+  liveGame: boolean;
   /** Caching mode: pages you left stay loaded (their data, place and scroll) until memory runs short. */
   cacheMode: boolean;
   /** Caching mode's memory limit for the whole app, in GB. */
@@ -119,6 +121,7 @@ const defaults: Settings = {
   raiseOnChampSelect: true,
   matchClientWindow: false,
   benchQueue: true,
+  liveGame: true,
   cacheMode: true,
   cacheLimitGb: 1,
   savedProfiles: 10,

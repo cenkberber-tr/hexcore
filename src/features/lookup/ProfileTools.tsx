@@ -1,9 +1,10 @@
-// Two extras on a profile's card in Profile Analysis: the player beside another one, and their last seven
-// days beside the week before. Both read the season's matches the page already has; the other player's are
+// Extras on a profile's card in Profile Analysis: the game the player is in now (features/livegame), the player
+// beside another one, and their last seven days beside the week before. The last two read the season's matches the page already has; the other player's are
 // loaded when they are chosen.
 import { useMemo, useRef, useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, Scale, X } from "lucide-react";
 import { ChampionIcon, SummonerIcon } from "@/components/league";
+import { LiveGameButton } from "@/features/livegame/LiveGameDialog";
 import { Modal } from "@/components/Modal";
 import { Collapse, FadeSwitch } from "@/components/motion";
 import { InlineError, Select, Spinner } from "@/components/ui";
@@ -58,6 +59,7 @@ export function ProfileTools({ player, games, loading, find }: { player: ToolPla
   const close = () => setShown(null);
   return (
     <>
+      <LiveGameButton player={player} />
       <ToolButton icon={<Scale size={12} />} label={t("Compare")} onClick={() => setShown("compare")} />
       <ToolButton icon={<CalendarDays size={12} />} label={t("This week")} onClick={() => setShown("week")} />
       <Modal open={shown === "compare"} onClose={close} label={t("Compare players")} className="flex h-[592px] w-[720px] flex-col">

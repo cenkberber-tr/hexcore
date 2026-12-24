@@ -129,6 +129,7 @@ pub fn run() {
             commands::opgg_champion_build,
             commands::opgg_v3_profile,
             commands::opgg_v3_games,
+            commands::opgg_live_game,
             commands::opgg_v3_renew,
             commands::opgg_v3_by_puuid,
             commands::opgg_v3_summary,
