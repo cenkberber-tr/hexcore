@@ -40,14 +40,14 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 
 ### Hexcore Paneli (Araçlar)
 
-- **Genel Bakış:** panel burada açılır. Otomasyon, Discord ve Premium'un durumu, en çok kullanılan sekiz anahtar ve temalar. Soldaki menüde her bölümün altında şu anki durumu yazar.
+- **Genel Bakış:** panel burada açılır. Otomasyon ve Discord'un durumu, en çok kullanılan sekiz anahtar ve temalar. Soldaki menüde her bölümün altında şu anki durumu yazar.
 - **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, açılış sesleri ve açılışta oynayacak kendi videon.
 - **Otomasyon:** otomatik seçenekler, otomasyon profilleri, koridora göre listeler ve zamanlayıcılar. Bir profile mod seçersen o modda lobi kurulunca kendiliğinden o profile geçilir.
 - **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma, gizli takım arkadaşları.
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
+- **Troller:** tek bir arkadaşına şakalar (aynı mesaj, papağan, davet yağmuru…). **Önce dene** hiçbir şey göndermeden ne olacağını gösterir. Bir seferde en çok 20 mesaj ya da 10 davet gider, sonra o arkadaş iki dakika dinlenir; arkadaşın "dur" ya da "yeter" yazınca şaka biter. Riot bunları spam sayabilir: kullanım riski sana aittir.
 - **Hesaplar:** her hesabın kendi teması ve otomasyon profili.
-- **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler, kodlar ve sohbetler dosyaya girmez.
-- **Premium:** premium kodunu buraya girersin. Kod internete bağlanmadan bu bilgisayarda doğrulanır. Sayfa, premium'da neler olduğunu ve hangilerinin açık olduğunu gösterir.
+- **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler ve sohbetler dosyaya girmez.
 
 ### Eşya setleri (Koleksiyon › Eşyalar)
 Oyun içi mağazada görünen özel eşya setlerin, istemcideki ekranla aynı düzende.
@@ -143,7 +143,7 @@ Profil › İddialar istemcideki gibi kategorileri, mihenk taşlarını ve grupl
 Maç ayrıntılarındaki büyüteç, maçı Araçlar › Profil Analizi'nde açar. Orada son maçlarının kazanma oranı, KDA'sı, dakika başı CS'i, ortalama hasarı ve görüşü de var. Sıra, şampiyon ve sonuca göre filtrelenir; bir maça tıklayınca iki takımın 10 oyuncusu; sihirdar büyüleri, ana rün, ikincil yol ve eşyalarıyla birlikte açılır. Bir oyuncu adına sağ tıklayıp profilini açabilirsin. Maç ayrıntılarında sağ tıklama menüsünden oyuncunun eşyalarını set olarak da yükleyebilirsin. İstemci yalnızca son 20 maçı verir; daha eskisi istemciden alınamıyor.
 
 ### Profil Analizi
-Profil kartındaki **Karşılaştır** bir oyuncuyu ikinci biriyle bu sezonun sayılarında yan yana koyar, **Bu hafta** son yedi günü önceki haftayla karşılaştırır (ikisi de premium).
+Profil kartındaki **Karşılaştır** bir oyuncuyu ikinci biriyle bu sezonun sayılarında yan yana koyar, **Bu hafta** son yedi günü önceki haftayla karşılaştırır.
 
 Riot ID (`Ad#ETİKET`) ile oyuncu ara: derece, son maçlar ve şampiyon istatistikleri. Başka sunuculardaki oyuncular ve istemci kapalıyken yapılan aramalar OP.GG ve U.GG üzerinden gelir. Son açtığın 10 profil bu bilgisayarda saklanır: hemen açılır, yenileyince yalnızca yeni maçlar indirilir. Sayıyı **Ayarlar → İstemci ve veriler → Saklanan profiller**'den değiştirebilirsin.
 

@@ -15,6 +15,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.0",
+    notes: [
+      tk("Everything in Hexcore is free for everyone. Premium and its codes are gone: themes, automation profiles, the automatic item set, backup and the rest are open, and what you had turned on before works again."),
+      tk("Trolls, in the Hexcore Panel: harmless pranks on one friend, with limits. You can try each one first, and it ends when your friend writes \"stop\"."),
+    ],
+  },
+  {
     version: "0.2.0",
     notes: [
       tk("The Hexcore Panel, under Tools: an overview with the switches you use most, and looks, automation, champion select, social, accounts and backup in one place."),

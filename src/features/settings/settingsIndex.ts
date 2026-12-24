@@ -16,7 +16,7 @@ import {
   type GameKey,
 } from "@/lib/clientSettings";
 import { PANEL_NAV } from "@/features/panel/nav";
-import type { PanelSection } from "@/lib/features";
+import type { PanelSection } from "@/stores/panel";
 import type { SettingsSection } from "@/stores/settingsDialog";
 import { t, tk } from "@/i18n";
 

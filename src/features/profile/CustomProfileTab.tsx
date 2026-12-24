@@ -8,10 +8,8 @@ import { skinSplashUrl } from "@/lib/assets";
 import { notify } from "@/stores/notifications";
 import { usePresets, type Preset } from "@/stores/presets";
 import type { ProfileSnapshot } from "@/stores/profileHistory";
-import { PremiumOnly } from "@/components/Premium";
 import { errorMessage } from "@/lib/format";
 import { readLayout, type ProfileLayout } from "@/lib/profileLayout";
-import { useFeature } from "@/stores/premium";
 import { t } from "@/i18n";
 
 function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -74,13 +72,10 @@ export function CustomProfileTab({
   const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<Preset | null>(null);
 
-  const wholeOpen = useFeature("profileLayouts");
-  const whole = wholeOpen && includeLayout;
-
   async function store(asNew: boolean) {
     let layout: ProfileLayout | undefined;
     try {
-      if (whole) layout = await readLayout();
+      if (includeLayout) layout = await readLayout();
     } catch (e) {
       return notify.error(t("Could not read your border, banner, title and tokens"), errorMessage(e));
     }
@@ -129,12 +124,10 @@ export function CustomProfileTab({
           <input type="checkbox" checked={includeStatus} onChange={(e) => onIncludeStatus(e.target.checked)} />
           <span>{t("Include current status message")}</span>
         </label>
-        <PremiumOnly id="profileLayouts" className="-my-1.5 py-1.5">
-          <label className="flex cursor-pointer items-center gap-2 text-[12px] text-grey-muted">
-            <input type="checkbox" checked={whole} onChange={(e) => onIncludeLayout(e.target.checked)} />
-            <span>{t("Include border, banner, title and tokens")}</span>
-          </label>
-        </PremiumOnly>
+        <label className="flex cursor-pointer items-center gap-2 text-[12px] text-grey-muted">
+          <input type="checkbox" checked={includeLayout} onChange={(e) => onIncludeLayout(e.target.checked)} />
+          <span>{t("Include border, banner, title and tokens")}</span>
+        </label>
       </Panel>
 
       <div className="flex items-center justify-between gap-2">

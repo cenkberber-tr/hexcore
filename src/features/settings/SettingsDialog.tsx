@@ -17,7 +17,7 @@ import type { CurrentSummoner } from "@/lib/types";
 import { useIsConnected } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { openPanel } from "@/stores/panel";
-import type { PanelSection } from "@/lib/features";
+import type { PanelSection } from "@/stores/panel";
 import { useSettings, type WindowSize } from "@/stores/settings";
 import { useSettingsDialog, type SettingsSection } from "@/stores/settingsDialog";
 import { t } from "@/i18n";

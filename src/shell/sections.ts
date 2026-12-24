@@ -39,7 +39,7 @@ export const SECTIONS: Record<SectionId, Section> = {
       // Hexcore's detailed match history and player summary.
       { id: "player-lookup", label: tk("Profile Analysis") },
       { id: "scenario", label: tk("Scenario Builder") },
-      // Hexcore's own look, automation, Discord, premium… (features/panel).
+      // Hexcore's own look, automation, Discord, trolls… (features/panel).
       { id: "panel", label: tk("Hexcore Panel") },
       { id: "champions", label: tk("Champion Info") },
       { id: "item-info", label: tk("Item Info") },

@@ -1,6 +1,5 @@
 // Runs the pranks of lib/trolls.ts, one at a time, in the UI where they were started: closing or
-// reloading it ends them. Only for the maintainer (premium.ts `admin`). In practice nothing leaves
-// Hexcore: the lines show beside the button, and a made-up friend answers the parrot.
+// reloading it ends them. In practice nothing leaves Hexcore: the lines show beside the button, and a made-up friend answers the parrot.
 import { create } from "zustand";
 import { choosePick } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
@@ -12,7 +11,6 @@ import {
 import type { ChampSelectSession, Friend, Lobby } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { persist } from "@/stores/persist";
-import { usePremium } from "@/stores/premium";
 import { t } from "@/i18n";
 
 export interface TrollRun {
@@ -38,7 +36,7 @@ interface TrollStore {
   run: TrollRun | null;
   /** What practice "sent". */
   lines: string[];
-  /** The Trolls tab is on screen, with a Stop button of its own. */
+  /** The Trolls section is on screen, with a Stop button of its own. */
   tabOpen: boolean;
   /** When each friend's last prank ended, by puuid: kept, so a reload doesn't cut their rest short. */
   last: Record<string, number>;
@@ -205,7 +203,7 @@ export const useTrolls = create<TrollStore>()(
         wake = [];
       },
       start: async (kind, order = {}) => {
-        if (!usePremium.getState().admin || get().run || working) return;
+        if (get().run || working) return;
         const { target, practice = false } = order;
         const friendly = (FRIEND_TROLLS as readonly TrollKind[]).includes(kind);
         if (friendly && !target) return;

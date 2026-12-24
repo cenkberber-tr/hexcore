@@ -48,7 +48,7 @@ normalde ayrı ayrı sitelerden baktığın bilgileri de aynı ekrana getirmesi.
 | 🎨 **Görünüm** | Hazır temalar ya da kendi rengin; arkada istersen kendi fotoğrafın veya videon. |
 | ⚙️ **Otomasyon** | Maçı kabul etme, yasaklama, seçme, rün ve büyüler. Sen açana kadar hepsi kapalıdır. |
 
-Temalar ve bazı ek özellikler **Hexcore Premium** kodu ister, gerisi ücretsizdir.
+Hexcore'un tamamı ücretsizdir.
 
 <p align="center">
   <img src="docs/images/panel.webp" width="49%" alt="Hexcore Paneli">
@@ -99,7 +99,7 @@ several websites is on the same screen.
 | 🎨 **Looks** | Ready themes or any colour you like, with your own photo or video behind the pages. |
 | ⚙️ **Automation** | Accepting matches, bans, picks, runes and spells. All of it is off until you turn it on. |
 
-Themes and some extras need a **Hexcore Premium** code; the rest is free.
+All of Hexcore is free.
 
 ### How do I install it?
 

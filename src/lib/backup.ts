@@ -1,4 +1,4 @@
-// Hexcore's own settings in one file. Only what a player set up: no accounts, passwords or codes, no
+// Hexcore's own settings in one file. Only what a player set up: no accounts or passwords, no
 // saved matches, chats or names of others. A file is read part by part and only for the parts listed here,
 // so nothing else can be written with it.
 import { tk } from "@/i18n";

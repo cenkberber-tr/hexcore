@@ -1,28 +1,9 @@
-// What automation does now: the settings without the parts that aren't open, the lists of the lane
-// you got, and which automation profile a mode and an account ask for. Pure; useAutomationEngine and
+// What automation does now: the lists of the lane you got, and which automation profile a mode and an
+// account ask for. Pure; useAutomationEngine and
 // usePersonalEngine act on it.
-import type { FeatureId } from "./features";
 import { normalizeLane } from "./laneMeta";
 import type { AutomationSettings } from "@/stores/automation";
 import { tk } from "@/i18n";
-
-/** The switches a feature can close, by the feature. */
-const SWITCHES = {
-  autoAccept: "autoAccept",
-  autoBan: "autoBan",
-  autoPick: "autoPick",
-  autoSpells: "autoSpells",
-  autoRunes: "autoRunes",
-  autoItemSet: "autoItemSet",
-  autoChat: "autoChat",
-  laneLists: "laneLists",
-} as const satisfies Partial<Record<FeatureId, keyof AutomationSettings>>;
-
-/** The settings as they count: a switch whose feature isn't open is off, its choices kept. */
-export function openAutomation<T extends AutomationSettings>(s: T, open: (id: FeatureId) => boolean): T {
-  const off = (Object.keys(SWITCHES) as (keyof typeof SWITCHES)[]).filter((id) => s[SWITCHES[id]] && !open(id));
-  return off.length ? { ...s, ...Object.fromEntries(off.map((id) => [SWITCHES[id], false])) } : s;
-}
 
 /** The settings with the pick and ban lists of your lane in place of the general ones, where it has its own. */
 export function forLane<T extends AutomationSettings>(s: T, position: string | undefined): T {

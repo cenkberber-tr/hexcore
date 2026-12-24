@@ -27,8 +27,6 @@ import { ddImg, getChampionDetail, stripTags, type DDChampion, type DDChampionDe
 import { errorMessage } from "@/lib/format";
 import type { CurrentSummoner, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
-import { hasFeature, useSettingOn } from "@/stores/premium";
-import { openPanel } from "@/stores/panel";
 import { useSettings } from "@/stores/settings";
 import { loadGameData, useGameData } from "@/lib/gameData";
 
@@ -454,7 +452,7 @@ export function ChampionDetail({
   // Closing: clicks go through to the page while the card shrinks away.
   const present = useIsPresent();
   // HD: the 4K splash from Nerfplz for the skin shown, Riot's splash meanwhile or when there's none.
-  const hd = useSettingOn("hdSplash");
+  const hd = useSettings((x) => x.hdSplash);
   const setSetting = useSettings((x) => x.set);
   // The result is kept with the skin it is for: right after a switch to another champion or skin
   // the previous one's 4K art never shows for a frame.
@@ -603,7 +601,7 @@ export function ChampionDetail({
           )}
           {hd && hdState === "missing" && <span className="rounded bg-hex-black/80 px-2 py-1 text-[11px] text-grey-1">{t("No 4K version of this skin")}</span>}
           <button
-            onClick={() => (hasFeature("hdSplash") ? setSetting("hdSplash", !hd) : (onClose(), openPanel("premium", "hdSplash")))}
+            onClick={() => setSetting("hdSplash", !hd)}
             aria-pressed={hd}
             title={hd ? t("Back to Riot's splash (1215×717)") : t("Load 4K splash art from Nerfplz, an unofficial fan site")}
             className={`flex h-9 items-center gap-1.5 rounded-full border-2 bg-hex-black/80 px-3 font-display text-[12px] font-bold tracking-wider transition-colors ${

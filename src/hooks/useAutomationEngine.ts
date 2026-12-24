@@ -24,9 +24,8 @@ import { normalizeLane } from "@/lib/laneMeta";
 import { baseChampionId } from "@/lib/champions";
 import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
-import { forLane, openAutomation } from "@/lib/automationRules";
+import { forLane } from "@/lib/automationRules";
 import { useAutomation } from "@/stores/automation";
-import { hasFeature } from "@/stores/premium";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -36,8 +35,8 @@ interface ReadyCheck {
   playerResponse: string; // "None" | "Accepted" | "Declined"
 }
 
-/** The automation settings as they count now (what isn't open is off). */
-const settings = () => openAutomation(useAutomation.getState(), hasFeature);
+/** The automation settings as they are now. */
+const settings = () => useAutomation.getState();
 
 const championName = (id: number) => `#${id}`; // replaced by names in notifications via lookup below
 
@@ -516,7 +515,7 @@ export function useAutomationEngine() {
     // Spells changed in the app (or auto spells turned on) during champion select:
     // send them to the client right away instead of only once at the start.
     const offSpells = useAutomation.subscribe((now, before) => {
-      if (!now.autoSpells || !hasFeature("autoSpells")) return;
+      if (!now.autoSpells) return;
       if (now.spell1 === before.spell1 && now.spell2 === before.spell2 && before.autoSpells) return;
       void (async () => {
         const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);

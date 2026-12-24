@@ -1,8 +1,9 @@
 // The Hexcore Panel (page "panel"): which of its sections is open, and the setting a search led to.
 import { create } from "zustand";
-import type { PanelSection } from "@/lib/features";
 import { useNav } from "@/stores/navigation";
 import { useSettingsDialog } from "@/stores/settingsDialog";
+
+export type PanelSection = "overview" | "look" | "automation" | "champselect" | "social" | "trolls" | "accounts" | "backup";
 
 interface PanelStore {
   section: PanelSection;

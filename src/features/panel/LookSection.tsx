@@ -4,14 +4,12 @@ import { createPortal } from "react-dom";
 import { Expand, ImageIcon, Pipette, Play, Volume2, Wind } from "lucide-react";
 import { ColourField } from "@/components/ColourField";
 import { Collapse } from "@/components/motion";
-import { PremiumOnly } from "@/components/Premium";
 import { OwnMediaTiles, PageBackgroundPanel, Tile } from "@/features/settings/PageBackgroundPanel";
 import { Item } from "@/features/settings/parts";
 import { THEMES, themeOf, themeVars, TONES, toRgb } from "@/lib/themes";
 import { useOwnMedia } from "@/lib/ownMedia";
 import { OpeningVideo } from "@/shell/splash/OpeningVideo";
 import { notify } from "@/stores/notifications";
-import { useFeature } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
 import { useAccountTheme, useGeneralTheme, useThemeTry } from "@/stores/theme";
 import { t } from "@/i18n";
@@ -53,34 +51,32 @@ function ThemePanel() {
   };
   return (
     <Item id="theme" flush>
-      <PremiumOnly id="themes">
-        <Group title={t("Theme")} note={t("Every page, menu, frame and icon takes the theme's colours, and so does the smoke. RP, ranks, mastery, honor and rarities keep their own.")}>
-          <div className="grid grid-cols-4 gap-[12px]">
-            {THEMES.map((x) => (
-              <Tile key={x.id} name={t(x.name)} selected={!picking && themeOf(theme).id === x.id} onClick={() => choose(x.id)}>
-                <ThemeSwatch choice={x.id} />
-              </Tile>
-            ))}
-            <Tile name={t("Your own colour")} selected={picking || own} onClick={() => setPicking(true)}>
-              {own ? <ThemeSwatch choice={theme} /> : <span className="absolute inset-0 flex items-center justify-center text-gold-3"><Pipette size={20} /></span>}
+      <Group title={t("Theme")} note={t("Every page, menu, frame and icon takes the theme's colours, and so does the smoke. RP, ranks, mastery, honor and rarities keep their own.")}>
+        <div className="grid grid-cols-4 gap-[12px]">
+          {THEMES.map((x) => (
+            <Tile key={x.id} name={t(x.name)} selected={!picking && themeOf(theme).id === x.id} onClick={() => choose(x.id)}>
+              <ThemeSwatch choice={x.id} />
             </Tile>
+          ))}
+          <Tile name={t("Your own colour")} selected={picking || own} onClick={() => setPicking(true)}>
+            {own ? <ThemeSwatch choice={theme} /> : <span className="absolute inset-0 flex items-center justify-center text-gold-3"><Pipette size={20} /></span>}
+          </Tile>
+        </div>
+        <Collapse open={picking || own}>
+          <div className="w-[260px] pt-[14px]">
+            <ColourField
+              saved={own ? theme : undefined}
+              start="#c8aa6e"
+              onTry={(colour) => useThemeTry.getState().attempt(colour)}
+              onChoose={(colour) => {
+                useThemeTry.getState().attempt(null);
+                if (colour) set("theme", colour);
+              }}
+            />
           </div>
-          <Collapse open={picking || own}>
-            <div className="w-[260px] pt-[14px]">
-              <ColourField
-                saved={own ? theme : undefined}
-                start="#c8aa6e"
-                onTry={(colour) => useThemeTry.getState().attempt(colour)}
-                onChoose={(colour) => {
-                  useThemeTry.getState().attempt(null);
-                  if (colour) set("theme", colour);
-                }}
-              />
-            </div>
-          </Collapse>
-          <AccountThemeNote />
-        </Group>
-      </PremiumOnly>
+        </Collapse>
+        <AccountThemeNote />
+      </Group>
     </Item>
   );
 }
@@ -92,28 +88,26 @@ function OpeningPanel() {
   return (
     <Group title={t("Opening")} note={t("Plays up to 30 seconds when Hexcore opens; a click skips it. With Reduce motion Hexcore opens without either.")}>
       <Item id="openingVideo" flush>
-        <PremiumOnly id="openingVideo">
-          <OwnMediaTiles
-            only="video"
-            chosen={s.openingVideo}
-            onChoose={(id) => s.set("openingVideo", id)}
-            builtIn={{
-              name: t("Hexcore's opening"),
-              picture: (
-                <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(60%_60%_at_50%_45%,#06264d_0%,#021327_45%,rgb(var(--hex-black))_100%)]">
-                  <span className="font-display text-[13px] font-bold uppercase tracking-[0.3em] text-gold-1">Hexcore</span>
-                </span>
-              ),
-            }}
-          />
-          <Collapse open={!!own}>
-            <div className="pt-[10px]">
-              <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => setShown(true)}>
-                <Play size={12} /> {t("Watch it")}
-              </button>
-            </div>
-          </Collapse>
-        </PremiumOnly>
+        <OwnMediaTiles
+          only="video"
+          chosen={s.openingVideo}
+          onChoose={(id) => s.set("openingVideo", id)}
+          builtIn={{
+            name: t("Hexcore's opening"),
+            picture: (
+              <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(60%_60%_at_50%_45%,#06264d_0%,#021327_45%,rgb(var(--hex-black))_100%)]">
+                <span className="font-display text-[13px] font-bold uppercase tracking-[0.3em] text-gold-1">Hexcore</span>
+              </span>
+            ),
+          }}
+        />
+        <Collapse open={!!own}>
+          <div className="pt-[10px]">
+            <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => setShown(true)}>
+              <Play size={12} /> {t("Watch it")}
+            </button>
+          </div>
+        </Collapse>
       </Item>
       <Box className="mt-[12px]">
         <Item id="openingSound" flush>
@@ -141,7 +135,6 @@ function OpeningPanel() {
 
 function Pictures() {
   const s = useSettings();
-  const hd = useFeature("hdSplash");
   return (
     <Group title={t("Animation and pictures")}>
       <Box>
@@ -158,9 +151,7 @@ function Pictures() {
           />
         </Item>
         <Item id="hdSplash" flush>
-          <PremiumOnly id="hdSplash">
-            <Option icon={Expand} label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash && hd} onChange={(v) => s.set("hdSplash", v)} />
-          </PremiumOnly>
+          <Option icon={Expand} label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash} onChange={(v) => s.set("hdSplash", v)} />
         </Item>
       </Box>
     </Group>

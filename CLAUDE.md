@@ -1,6 +1,6 @@
 # CLAUDE.md — Hexcore
 
-**Hexcore**, v0.2.0 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
+**Hexcore**, v0.3.0 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
 lean core client: the original client is heavy, Hexcore is the light one. Hexcore is its only name:
 no earlier name appears anywhere (code, UI, docs, import formats).
 Tauri v2 (Rust) + React + Vite + Tailwind CSS + TypeScript. It talks to the League client (LCU) and the
@@ -33,16 +33,14 @@ anything, ask where the real client puts it. The maintainer sends client screens
 - Missions are the client's Objectives window (`features/missions/ObjectivesDialog.tsx`), opened from the bottom bar, not a page.
 - Keys: F5 (reload the UI) is the only shortcut for now. Development-only actions (samples of
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
-  (`src/shell/DebugDialog.tsx`, opened from Hexcore Panel › Admin, or Settings › Client and data for the
-  code-word developer path; there is no floating button), never on a key.
+  (`src/shell/DebugDialog.tsx`, opened from Settings › Client and data: always in the dev app, with the
+  code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log.
 - Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
   `openSettings()` from the gear and "?" buttons), not a page. They hold the client's settings and how
   Hexcore itself runs; everything else of its own is in the **Hexcore Panel** (`src/features/panel/`, page
   `panel` under Tools, opened with `openPanel(section, settingId)`); its sections are in `nav.ts`, and their
   groups and rows are made of `panel/ui.tsx`.
-- Premium: which features there are and which are premium is one table, `src/lib/features.ts`. Ask with
-  `useFeature(id)` / `hasFeature(id)` and show a closed one with `PremiumOnly`. Never sell what leans on
-  Riot's rules. Codes: `src-tauri/src/premium.rs`; the private key (`scripts/premium-key.mjs`) never enters the repo.
+- Hexcore is wholly free: every feature is open to everyone. No premium, codes, tiers or admin-only parts.
 - Colours: use the Tailwind tones (`gold-*`, `teal-*`, `hex-*`) or `rgb(var(--gold-2))`, never their hex codes:
   themes move the variables (`src/lib/themes.ts`, `src/index.css`). The client's interface pictures are coloured by a
   filter (`src/lib/themeArt.ts`) that finds them by itself; one with content on top goes in `ArtBack`, one the filter
@@ -76,7 +74,7 @@ Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm
 `cargo check` after Rust changes), and report what each run actually returned.
 
 pnpm is pinned to 12.26.0 (`packageManager`); another pnpm version rebuilds `node_modules`.
-The version (0.2.0) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
+The version (0.3.0) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
 `src-tauri/tauri.conf.json`.
 
 Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one, the lower

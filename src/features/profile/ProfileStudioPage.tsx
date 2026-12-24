@@ -16,7 +16,6 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { LEVEL_FRAME, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankedWingsUrl, skinSplashUrl, WINGS_GEOMETRY } from "@/lib/assets";
 import { errorMessage, timeAgo } from "@/lib/format";
 import { applyLayout } from "@/lib/profileLayout";
-import { hasFeature } from "@/stores/premium";
 import { applyProfile, describeFields, PartialApplyError } from "@/lib/profileActions";
 import type { ChallengeSummary, CurrentSummoner, Regalia } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -572,10 +571,6 @@ function Studio() {
     });
     const { layout } = p;
     if (!layout) return;
-    if (!hasFeature("profileLayouts")) {
-      notify.info(t("Only the icon and background changed"), t("The border, banner, title and tokens of this preset need premium."));
-      return;
-    }
     // After the icon and background, in the same line of changes.
     applyChainRef.current = applyChainRef.current.then(async () => {
       setApplying(true);

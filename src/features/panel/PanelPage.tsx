@@ -1,32 +1,29 @@
 // The Hexcore Panel: everything that is Hexcore's own to set up, in one place. Its sections stand on
 // the left, each with how it stands now under its name; how Hexcore itself runs (language, updates,
 // its place in the client) stays in Settings.
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Gem, LayoutGrid, Palette, Save, ShieldCheck, Swords, Users, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { LayoutGrid, Laugh, Palette, Save, Swords, Users, UsersRound, Zap, type LucideIcon } from "lucide-react";
 import { english } from "@/components/EnglishWords";
 import { FadeSwitch, useTransition } from "@/components/motion";
 import { PageHeader } from "@/components/ui";
 import { AutomationPage, TurnAllOff, useAutomationsOn } from "@/features/client-tools/AutomationPanel";
 import { Item, useFound } from "@/features/settings/parts";
-import type { PanelSection } from "@/lib/features";
 import { themeOf } from "@/lib/themes";
 import { useLastBackup } from "@/stores/lastBackup";
-import { usePanel } from "@/stores/panel";
-import { useIsPremium, usePremium } from "@/stores/premium";
+import { usePanel, type PanelSection } from "@/stores/panel";
 import { useSettings } from "@/stores/settings";
 import { useShownTheme } from "@/stores/theme";
 import { localeTag, t } from "@/i18n";
 import { AccountsSection } from "./AccountsSection";
 import { useAccountRows } from "./accountsList";
-import { AdminSection } from "./AdminSection";
 import { BackupSection } from "./BackupSection";
 import { ChampSelectSection, CHAMP_SELECT_SWITCHES } from "./ChampSelectSection";
 import { LookSection } from "./LookSection";
 import { PANEL_NAV } from "./nav";
 import { OverviewSection } from "./OverviewSection";
-import { PremiumSection } from "./PremiumSection";
 import { SocialSection } from "./SocialSection";
+import { TrollsSection } from "./TrollsSection";
 
 const ICONS: Record<PanelSection, LucideIcon> = {
   overview: LayoutGrid,
@@ -34,10 +31,9 @@ const ICONS: Record<PanelSection, LucideIcon> = {
   automation: Zap,
   champselect: Swords,
   social: UsersRound,
+  trolls: Laugh,
   accounts: Users,
   backup: Save,
-  premium: Gem,
-  admin: ShieldCheck,
 };
 
 const SECTIONS: Record<PanelSection, ReactNode> = {
@@ -50,10 +46,9 @@ const SECTIONS: Record<PanelSection, ReactNode> = {
   ),
   champselect: <ChampSelectSection />,
   social: <SocialSection />,
+  trolls: <TrollsSection />,
   accounts: <AccountsSection />,
   backup: <BackupSection />,
-  premium: <PremiumSection />,
-  admin: <AdminSection />,
 };
 
 /** At the right end of a section's head. */
@@ -67,7 +62,6 @@ function useStanding(): Partial<Record<PanelSection, string>> {
   const discord = useSettings((s) => s.discordRpc);
   const accounts = useAccountRows().length;
   const backup = useLastBackup((s) => s.at);
-  const premium = useIsPremium();
   const count = (n: number) => (n ? t("{n} on", { n }) : t("Off"));
   return {
     look: t(themeOf(theme).name),
@@ -76,7 +70,6 @@ function useStanding(): Partial<Record<PanelSection, string>> {
     social: discord ? t("Discord on") : t("Discord off"),
     accounts: accounts ? t("{n} accounts", { n: accounts }) : t("None yet"),
     backup: backup ? new Date(backup).toLocaleDateString(localeTag(), { day: "numeric", month: "long" }) : t("Never saved"),
-    premium: premium ? t("On") : t("Off"),
   };
 }
 
@@ -84,10 +77,8 @@ export default function PanelPage() {
   // Its own name for each mount: a new mount never slides in from where an old one was.
   const rail = useId();
   const slide = useTransition(0.24);
-  const admin = usePremium((s) => s.admin);
-  const chosen = usePanel((s) => s.section);
+  const section = usePanel((s) => s.section);
   const setSection = usePanel((s) => s.setSection);
-  const section = chosen === "admin" && !admin ? "overview" : chosen;
   const here = PANEL_NAV.find((x) => x.id === section)!;
   const standing = useStanding();
   const page = useRef<HTMLDivElement>(null);
@@ -95,14 +86,12 @@ export default function PanelPage() {
     if (page.current) page.current.scrollTop = 0;
   }, [section]);
   useFound(page, usePanel((s) => s.found));
-  // Whether a code still counts is asked again when the panel opens.
-  useEffect(() => void usePremium.getState().refresh(), []);
   return (
     <>
       <PageHeader title={t("Hexcore Panel")} />
       <div className="grid h-[calc(100vh-158px)] min-h-[400px] grid-cols-[206px_minmax(0,1fr)] gap-[24px]">
         <nav aria-label={t("Hexcore Panel")} className="flex min-h-0 flex-col overflow-y-auto border-r border-hex-line [scrollbar-width:none]">
-          {PANEL_NAV.filter((x) => !x.admin || admin).map((x) => {
+          {PANEL_NAV.map((x) => {
             const active = x.id === section;
             const Icon = ICONS[x.id];
             const how = standing[x.id];
@@ -112,7 +101,7 @@ export default function PanelPage() {
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => setSection(x.id)}
-                className={`group relative h-[52px] w-full shrink-0 text-left outline-none transition-colors duration-150 ${active ? "" : "hover:bg-gold-1/[0.04] focus-visible:bg-gold-1/[0.06]"} ${x.admin ? "mt-auto" : ""}`}
+                className={`group relative h-[52px] w-full shrink-0 text-left outline-none transition-colors duration-150 ${active ? "" : "hover:bg-gold-1/[0.04] focus-visible:bg-gold-1/[0.06]"}`}
               >
                 {active && <motion.span layoutId={`panel-rail-${rail}`} transition={slide} className="absolute inset-0 border-l-[3px] border-gold-2 bg-gradient-to-r from-gold-3/25 to-transparent" />}
                 <Icon size={18} strokeWidth={1.9} className={`absolute left-[18px] top-[17px] transition-colors duration-150 ${active ? "text-gold-2" : "text-[#a09b8c] group-hover:text-gold-1"}`} />

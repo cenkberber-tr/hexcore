@@ -1,5 +1,5 @@
 // The rest of a profile beside its icon and background: border, banner, title and tokens, read from the
-// client and put back in one go. Kept with a profile preset (premium).
+// client and put back in one go. Kept with a profile preset.
 import { parseSelected } from "./challengePrefs";
 import { saveIdentity, toSlots } from "./identity";
 import { lcu } from "./lcu";

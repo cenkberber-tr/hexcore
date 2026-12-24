@@ -1,10 +1,9 @@
-// The pranks of champion select (lib/trolls.ts), in the tools drawer under Automation; only on the
-// maintainer's computer. They go on with the drawer closed; the card at the bottom stops them.
+// The pranks of champion select (lib/trolls.ts), in the Draft Assistant under Automation.
+// They go on with its window closed; the card at the bottom stops them.
 import { useEffect, useRef } from "react";
 import { Laugh } from "lucide-react";
 import { TROLLS } from "@/lib/trolls";
 import type { ChampSelectSession } from "@/lib/types";
-import { usePremium } from "@/stores/premium";
 import { setDraftPort, useTrolls } from "@/stores/trolls";
 import { t } from "@/i18n";
 import { phaseTimeLeft, type ChampSelectCalls } from "./model";
@@ -36,10 +35,8 @@ export function useDraftPort(session: ChampSelectSession, calls: ChampSelectCall
 }
 
 export function DraftTrolls({ session }: { session: ChampSelectSession }) {
-  const admin = usePremium((s) => s.admin);
   const run = useTrolls((s) => s.run);
   const start = useTrolls((s) => s.start);
-  if (!admin) return null;
   const kind = session.benchEnabled ? "bench" : "undecided";
   const mine = run?.kind === kind;
   return (

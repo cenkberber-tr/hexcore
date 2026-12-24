@@ -30,21 +30,10 @@ Signing in decrypts the password in Rust and fills the Riot Client's own sign-in
 
 Export files are encrypted with AES-256-GCM under a key from the user's passphrase (PBKDF2-SHA256, 600 000 rounds). Without a passphrase the file is plain JSON and passwords go in only after an explicit warning. Sessions are never exported (they only work on this PC).
 
-## Premium codes
-
-A premium code holds a random id, the name it was made for and its last day, signed with Ed25519. Hexcore
-checks the signature with the public key built into it (`src-tauri/premium.pub`); nothing is sent anywhere
-and there is no server. The code is kept in the data folder (`premium.txt`). A code can't be taken back and
-works on any computer. The private key is only on the maintainer's computer
-(`%USERPROFILE%\.tauri\hexcore-premium.key`), outside the repo; finding it is what shows the admin page.
-Because the source is open, the check can be removed by whoever builds Hexcore themselves.
-
-The admin page also has pranks on friends (messages, repeated invites, taking bench champions in turn). They
-exist only where the private key is, reach one friend at a time with fixed limits (`src/lib/trolls.ts`), and end when
-the friend writes "stop". Riot may still count them as spam.
+## Settings backup
 
 A settings backup (Hexcore Panel › Backup) holds only the stores listed in `src/lib/backup.ts`: no accounts,
-passwords, codes, chats or other players' names; passwords of saved lobbies are left out.
+passwords, chats or other players' names; passwords of saved lobbies are left out.
 
 ## Automation and features against Riot's rules
 
@@ -59,6 +48,7 @@ Everything here is off by default and only runs after the user turns it on.
 | Dodge | Leaves champion select with the client's quit call, or where the server refuses it by closing the client through its own API (it signs out) and reopening it. | Riot counts it as a dodge (LP and time penalty). |
 | Auto-dodge | Dodges when the first champion of the pick list is banned. | Same penalty as a manual dodge. |
 | Invite auto-answer | Accepts or declines game invites. | Never accepts while queued, in champion select or in a game. |
+| Trolls | Pranks on one friend (messages, repeated invites) and in champion select (taking bench champions in turn, changing the pick intent). | Fixed limits in `src/lib/trolls.ts`: one friend at a time, 20 messages or 10 invites, two minutes of rest, over when the friend writes "stop"; the bench only with a team of friends. Riot may still count them as spam. |
 | Hexcore inside the client | Pengu Loader loads Hexcore's plugin into the client's UI, which shows Hexcore over the client's own screens. | **A client modification Riot does not approve: use at your own risk.** Detach in Settings › Client and data undoes it. |
 | Team reveal | Shows teammates' Riot IDs that ranked hides, read from the Riot Client's chat room (like KBotExt). | **Against Riot's rules.** The setting says so. |
 

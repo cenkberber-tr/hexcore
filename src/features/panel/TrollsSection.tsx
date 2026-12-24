@@ -1,5 +1,5 @@
-// Hexcore Panel › Admin › Trolls: pranks on one friend. Each can be tried first: nothing is sent then,
-// and what would be shows on the right. The ones of champion select are in its tools drawer.
+// Hexcore Panel › Trolls: pranks on one friend. Each can be tried first: nothing is sent then,
+// and what would be shows on the right. The ones of champion select are in its Draft Assistant.
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { usePageActive } from "@/components/PageActive";
@@ -19,7 +19,7 @@ import { t } from "@/i18n";
 const MADE_UP: Target = { id: "practice", puuid: "practice", summonerId: -1, name: "" };
 const reachable = (f: Friend) => f.availability !== "offline" && f.availability !== "mobile";
 
-export function TrollsTab() {
+export function TrollsSection() {
   const { data } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { retry: false, keep: true, refetchOn: ["/lol-chat/v1/friends"] });
   const friends = useMemo(() => (Array.isArray(data) ? data : []).filter((f) => f.gameName).sort((a, b) => Number(reachable(b)) - Number(reachable(a)) || a.gameName.localeCompare(b.gameName)), [data]);
   const [puuid, setPuuid] = useSessionState<string>("trolls.friend", "");
@@ -116,7 +116,7 @@ export function TrollsTab() {
         </Card>
       </div>
       <p className="text-[12px] leading-[17px] text-grey-faint">
-        {t("Bench dance and Undecided are in champion select: Hexcore's tools on the right, under Automation. One friend at a time, {m} messages or {i} invites at most, then two minutes of rest for that friend.", { m: LIMITS.messages, i: LIMITS.invites })}
+        {t("Bench dance and Undecided are in champion select: the Draft Assistant, under Automation. One friend at a time, {m} messages or {i} invites at most, then two minutes of rest for that friend.", { m: LIMITS.messages, i: LIMITS.invites })}
       </p>
     </Page>
   );

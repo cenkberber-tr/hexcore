@@ -1,11 +1,21 @@
-# HANDOFF — where Hexcore stands (2026-12-23)
+# HANDOFF — where Hexcore stands (2026-12-24)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
 is the current state and what comes next; everything below it is the record of earlier work.
 
 ## Start here
 
-### 0.2.0 (in work, started 2026-12-21)
+### 0.3.0 (in work, started 2026-12-24, branch `0.3.0`)
+- **No premium and no admin any more** (the maintainer's decision: Hexcore is a wholly free project, everyone can use every feature). Gone:
+  `lib/features.ts`, `stores/premium.ts`, `components/Premium.tsx`, the panel's Premium and Admin sections, `premium.rs`, `premium.pub`,
+  `scripts/premium-key.mjs` and the `ed25519-dalek` crate. Settings are read directly now; one saved as on while it was closed in 0.2.0 counts again.
+  A 0.2.0 install may keep an unused `premium.txt` in its data folder and `hexcore.premium` in its storage; nothing reads them.
+- **Trolls are for everyone**: a section of their own in the panel (`panel/TrollsSection.tsx`). Their limits stay as they were.
+- **Diagnostics** (connections and log) moved from the Admin section to a tab of the Debug window (`shell/Diagnostics.tsx`). In a release that window
+  now needs the code word on the maintainer's computer too; in the dev app its button is always in Settings › Client and data.
+- Next: the maintainer has two new features in mind and will describe them.
+
+### 0.2.0 (2026-12-21 to 2026-12-24, published)
 - **Runes without a free slot** (`writeRunes` in `lib/runes.ts`): like the client's recommender, a `POST /lol-perks/v1/pages`
   with `isTemporary: true`, then `PUT currentpage`. A kept "Hexcore" page is written over instead. Read from the client's own
   script (16.24) and tested with a made-up client; **not yet seen with the real client**.
@@ -35,52 +45,38 @@ is the current state and what comes next; everything below it is the record of e
 - **Copies of champions** (ids 60000+) are filtered with `isRealChampionId`; the Swiftplay picker and `draftMeta.ts` had missed it.
 - **Opening**: the stone's gold setting no longer stays behind as an empty ring (`coreScene.ts`); `scripts/opening-sounds.mjs` remade the five sounds,
   softer and with a quiet lightning. Not listened to yet by anyone but the meters.
-- Next: nothing agreed yet; ask the maintainer.
 
 #### Trolls (2026-12-23)
 
-- Pranks on friends, only for the admin: `lib/trolls.ts` (scripts over `Hands`, limits, tested on a made-up client), `stores/trolls.ts` (runs one at
-  a time in the UI it was started in; practice sends nothing), `features/panel/TrollsTab.tsx`, `champselect/DraftTrolls.tsx`, `shell/TrollCard.tsx` (Stop, Escape).
+- Pranks on friends (only for the admin in 0.2.0): `lib/trolls.ts` (scripts over `Hands`, limits, tested on a made-up client), `stores/trolls.ts` (runs one at
+  a time in the UI it was started in; practice sends nothing), `features/panel/TrollsSection.tsx`, `champselect/DraftTrolls.tsx`, `shell/TrollCard.tsx` (Stop, Escape).
 - The limits are the agreement with the maintainer: one friend, 20 messages or 10 invites, two minutes' rest, over when the friend writes "dur"/"yeter",
-  bench dance only with a team of friends. No mass messages to the friends list. Never premium or for other users.
+  bench dance only with a team of friends. No mass messages to the friends list.
 - Seen in practice and in the sample drafts. **Not tried on real people** (never do it as a test): sending, invites, the bench with the real server.
 
-#### Debug entry and premium/admin hardening (2026-12-24)
-
-- The floating bug button in the top-left corner is gone (`DebugButton` removed from `TopNav`). The Debug window opens from
-  Hexcore Panel › Admin (admin only) and, for the code-word developer path, from Settings › Client and data (`openDebug`).
-- `stores/premium.ts` no longer trusts persisted `admin`/`license`: `partialize` keeps only the admin's own scratch
-  (`viewAs`, `tiers`, `issued`), and `merge` never takes either from storage (it keeps what Rust said: the store is read again each time the
-  UI inside the client saves it), so the Rust check (`refresh`,
-  `src-tauri/src/premium.rs`) is the only source of truth. A hand-edited `hexcore.premium` can no longer open premium, the
-  Admin section or the trolls. Checked in the browser: a forged store stays locked (admin false), a genuine admin (as refresh
-  sets it) still unlocks everything and opens the Admin section and the Debug window. The code signature itself (Ed25519
-  `verify_strict`) is unforgeable and expired codes can't be extended; read, not re-proven here.
+#### The bridge (2026-12-24)
 
 - **The bridge's door** (`origin_allowed` in `bridge.rs`): the whole address of a page is compared. Before, any page on this computer
   (`http://localhost:3000`) could call Hexcore's commands. Allowed: the client's page, `http://127.0.0.1:47311` and, in development only,
   `http://localhost:1420`. Tried against the running app, and with the client: the plugin and the UI in its frame still connect.
 
-#### Hexcore Panel, premium and admin (2026-12-23)
+#### Hexcore Panel (2026-12-23)
 
 - **Panel** (`features/panel/`, page `panel`, replaces pages `automation` and `discord`): Overview, Look, Automation, Champion select,
-  Social, Accounts, Backup, Premium and, on the maintainer's computer, Admin (`nav.ts`). Redesigned 2026-12-24: it opens on Overview (what is on,
+  Social, Accounts and Backup (`nav.ts`; Trolls since 0.3.0). Redesigned 2026-12-24: it opens on Overview (what is on,
   eight quick switches, themes), each menu entry says how it stands, Automation runs down in the order things happen (`Step`). Its look
   comes from `panel/ui.tsx` (Group, Card, Option, Line, Way, Choice): new settings there use these, not `Panel` in `Panel`. Settings › Hexcore keeps General and Client and data; its search
   also finds the panel's settings (`PLACES` in `settingsIndex.ts`). Settings' About pages are gone, at the maintainer's wish.
-- **Premium**: table and rules in `lib/features.ts`, state in `stores/premium.ts`, codes in `src-tauri/src/premium.rs`. Admin is on
-  where the private key is. Admin's tiers and "seen as" are local; a release goes by the table. Closed since 0.1.1: 4K splash,
-  automatic item set, automatic chat message.
 - **Themes**: `lib/themes.ts` moves the CSS variables to the theme's hue at the same visible brightness. The client's interface pictures (frames,
   buttons, icons) follow through one SVG filter (`lib/themeArt.ts`, 2026-12-24): gold becomes the accent, blue-green the second colour, greys, reds and
   greens stay. It finds them by address (`rcp-fe-lol-…`); `OWN_COLOURS` there lists what keeps its gold (RP, ranks, mastery, honor, rarities, artwork).
   Looked over in five themes in Chrome; in the client's own browser the start page was seen in Silver.
-- **Automation profiles / lane lists**: pure rules in `lib/automationRules.ts`; the engine reads settings through `openAutomation` and
+- **Automation profiles / lane lists**: pure rules in `lib/automationRules.ts`; the engine reads its lists through
   `forLane`. `usePersonalEngine` (app only) switches profiles by mode, then account, then the one chosen by hand.
 - **App to client**: what the engine changes in a saved store by itself must be followed by `shareStore(key)` (`lib/clientBridge.ts`), or the
   UI inside the client keeps the old one and writes it back.
 - **Own opening**: `shell/splash/OpeningVideo.tsx`; one that can't start within 2.5 s gives way to Hexcore's opening.
-- Seen with the real client: codes, locked look, themes, profile switch by lobby, comparison, week, whole-profile layout and back.
+- Seen with the real client: themes, profile switch by lobby, comparison, week, whole-profile layout and back.
 - Tried for real on 2026-12-24 (XLR8 to Hiraeth, inside the client): theme and automation profile change with the account, a backup is saved and
   restored through the file window, the own opening plays, skips with a click and gives way to the UI. **Not seen:** lane lists in a real draft.
 
@@ -795,7 +791,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
       last season's rank in its own column. TFT and Double Up left out.
 - [x] Top bar: drop the Missions and Profile icon tabs (profile = the player card, missions = the
       bottom bar button).
-- [x] F5 is the only key shortcut for now; every development action (samples, reload, reset window) is in the dev app's Debug window (opened from Hexcore Panel › Admin, or Settings › Client and data, top left corner).
+- [x] F5 is the only key shortcut for now; every development action (samples, reload, reset window) is in the dev app's Debug window (opened from Settings › Client and data).
 - [x] Player card: hovering the status line opens the status menu (client), not "View profile".
 - [x] Overview: the gap by the social column was the reserved scrollbar strip; full-bleed pages
       (`FULL_BLEED` in `App.tsx`: profile pages, loot, home event pages) no longer reserve it.

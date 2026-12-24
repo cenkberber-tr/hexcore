@@ -11,7 +11,7 @@ import { EASE, FadeSwitch } from "@/components/motion";
 import type { Lane } from "@/lib/laneMeta";
 import type { ChampSelectSession } from "@/lib/types";
 import { useSessionState } from "@/stores/sessionState";
-import { useSettingOn } from "@/stores/premium";
+import { useSettings } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 import { DraftTrolls } from "./DraftTrolls";
 import { AUTOMATION_RISK_TEXT, AutomationPanel, useAutomationsOn } from "../client-tools/AutomationPanel";
@@ -65,8 +65,8 @@ export function ToolsDrawer({
   const running = useAutomationsOn();
   const risk = tab === "automation" ? AUTOMATION_RISK_TEXT : tab === "reveal" ? REVEAL_RISK_TEXT : null;
   // Searching the team automatically doesn't need the tab open.
-  const reveal = useSettingOn("revealTeamNames");
-  const search = useSettingOn("autoMultiSearch");
+  const reveal = useSettings((s) => s.revealTeamNames);
+  const search = useSettings((s) => s.autoMultiSearch);
   const searchTeam = reveal && search && !sample && !(open && tab === "reveal");
   return (
     <>

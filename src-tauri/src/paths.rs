@@ -106,7 +106,7 @@ pub fn data_dirs() -> DataDirs {
 /// How much of the end of the log `log_tail` reads, in bytes.
 const TAIL: u64 = 256 * 1024;
 
-/// The last lines of the newest log file, for the panel's admin page.
+/// The last lines of the newest log file, for the Debug window.
 #[tauri::command]
 pub fn log_tail(lines: usize) -> Vec<String> {
     use std::io::{Read, Seek, SeekFrom};

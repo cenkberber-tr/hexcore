@@ -1,6 +1,6 @@
 [package]
 name = "hexcore"
-version = "0.2.0"
+version = "0.3.0"
 description = "League of Legends client companion"
 edition = "2021"
 license = "MIT"
@@ -39,7 +39,6 @@ tauri-plugin-dialog = "2"
 aes-gcm = "0.10"
 pbkdf2 = "0.12"
 sha2 = "0.10"
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "zeroize"] }
 tauri-plugin-notification = "2"
 
 [profile.release]

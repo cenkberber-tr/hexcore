@@ -6,7 +6,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { Panel, Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
 import { isTauri } from "@/lib/lcu";
-import { DEVELOPER_WORD, useDeveloper } from "@/stores/developer";
+import { DEVELOPER_WORD, useDeveloper, useDeveloperTools } from "@/stores/developer";
 import { notify } from "@/stores/notifications";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openDebug } from "@/shell/DebugDialog";
@@ -37,12 +37,14 @@ export function AboutPanels() {
     void getVersion().then(setVersion);
   }, []);
   const developer = useDeveloper();
+  // In the dev app they are there without the code word.
+  const tools = useDeveloperTools();
   const clicks = useRef({ n: 0, at: 0 });
   const [asking, setAsking] = useState(false);
   function click() {
     const now = Date.now();
     clicks.current = { n: now - clicks.current.at > 2000 ? 1 : clicks.current.n + 1, at: now };
-    if (clicks.current.n >= CLICKS && !developer.on) setAsking(true);
+    if (clicks.current.n >= CLICKS && !tools) setAsking(true);
   }
 
   return (
@@ -55,18 +57,20 @@ export function AboutPanels() {
               v{version} {t("Beta")}
             </button>
           </div>
-          <Collapse open={asking || developer.on}>
-            {developer.on ? (
+          <Collapse open={asking || tools}>
+            {tools ? (
               <div className="space-y-2">
-                <Toggle
-                  label={t("Developer tools")}
-                  detail={t("Sample screens for development, from the button below. They never send anything to the client.")}
-                  checked
-                  onChange={() => {
-                    developer.set(false);
-                    setAsking(false);
-                  }}
-                />
+                {developer.on && (
+                  <Toggle
+                    label={t("Developer tools")}
+                    detail={t("Sample screens for development, from the button below. They never send anything to the client.")}
+                    checked
+                    onChange={() => {
+                      developer.set(false);
+                      setAsking(false);
+                    }}
+                  />
+                )}
                 <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={openDebug}>
                   {t("Open the Debug window")}
                 </button>

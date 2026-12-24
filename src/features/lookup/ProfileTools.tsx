@@ -2,7 +2,7 @@
 // days beside the week before. Both read the season's matches the page already has; the other player's are
 // loaded when they are chosen.
 import { useMemo, useRef, useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, Lock, Scale, X } from "lucide-react";
+import { CalendarDays, Scale, X } from "lucide-react";
 import { ChampionIcon, SummonerIcon } from "@/components/league";
 import { Modal } from "@/components/Modal";
 import { Collapse, FadeSwitch } from "@/components/motion";
@@ -13,10 +13,7 @@ import { compareRows, kdaOf, numbersOf, sharedChampions, weekOf, type CompareRow
 import { matchesQueueFilter, type QueueFilterId } from "@/lib/playerProfileAnalytics";
 import { loadPlayerSeasonDetails, matchDetailToSummary } from "@/lib/seasonMatchLoader";
 import type { MatchGame, RankedQueue } from "@/lib/types";
-import { openPanel } from "@/stores/panel";
-import { useFeature } from "@/stores/premium";
 import { localeTag, t, tk } from "@/i18n";
-import type { FeatureId } from "@/lib/features";
 import { RiotIdInput } from "./RiotIdInput";
 
 export interface ToolPlayer {
@@ -48,11 +45,10 @@ const show = (v: number | null, digits: number, percent?: boolean) => {
   return percent ? t("{n}%", { n }) : n;
 };
 
-function ToolButton({ id, icon, label, onClick }: { id: FeatureId; icon: ReactNode; label: string; onClick: () => void }) {
-  const open = useFeature(id);
+function ToolButton({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <button type="button" className="lol-btn-ghost lol-btn-sm !gap-1.5 !px-2" title={open ? undefined : t("Premium feature: see what it is")} onClick={() => (open ? onClick() : openPanel("premium", id))}>
-      {open ? icon : <Lock size={12} />} {label}
+    <button type="button" className="lol-btn-ghost lol-btn-sm !gap-1.5 !px-2" onClick={onClick}>
+      {icon} {label}
     </button>
   );
 }
@@ -62,8 +58,8 @@ export function ProfileTools({ player, games, loading, find }: { player: ToolPla
   const close = () => setShown(null);
   return (
     <>
-      <ToolButton id="compare" icon={<Scale size={12} />} label={t("Compare")} onClick={() => setShown("compare")} />
-      <ToolButton id="weeklySummary" icon={<CalendarDays size={12} />} label={t("This week")} onClick={() => setShown("week")} />
+      <ToolButton icon={<Scale size={12} />} label={t("Compare")} onClick={() => setShown("compare")} />
+      <ToolButton icon={<CalendarDays size={12} />} label={t("This week")} onClick={() => setShown("week")} />
       <Modal open={shown === "compare"} onClose={close} label={t("Compare players")} className="flex h-[592px] w-[720px] flex-col">
         <Compare player={player} games={games} loading={loading} find={find} onClose={close} />
       </Modal>

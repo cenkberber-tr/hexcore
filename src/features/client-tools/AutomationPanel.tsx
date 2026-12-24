@@ -4,9 +4,7 @@ import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { AlertTriangle, Ban, Bell, CircleCheckBig, Crosshair, DoorOpen, Flag, MessageSquareText, Route, ShoppingBag, Sparkles, Swords, Wand2, X, type LucideIcon } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
 import { Collapse } from "@/components/motion";
-import { PremiumOnly } from "@/components/Premium";
 import { LANES, type Lane } from "@/lib/laneMeta";
-import { useFeature } from "@/stores/premium";
 import { Checkbox, GameImage, Panel, Select, Toggle } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { lcuAssetUrl } from "@/lib/assets";
@@ -84,7 +82,7 @@ function ChampionSlots({ value, onChange, wide }: { value: number[]; onChange: (
 /** The pick or ban list, with one for each lane beside the general one while those are on. */
 function LaneSlots({ kind, wide }: { kind: "pick" | "ban"; wide: boolean }) {
   const a = useAutomation();
-  const lanes = useFeature("laneLists") && a.laneLists;
+  const lanes = a.laneLists;
   const [chosen, setLane] = useState<Lane | null>(null);
   const lane = lanes ? chosen : null;
   const [general, own] = kind === "pick" ? (["pickChampions", "lanePicks"] as const) : (["banChampions", "laneBans"] as const);
@@ -152,8 +150,6 @@ function useAutomationParts(wide: boolean) {
     [spells],
   );
   const spellById = useMemo(() => new Map((spells ?? []).map((s) => [s.id, s])), [spells]);
-
-  const open = { laneLists: useFeature("laneLists"), autoItemSet: useFeature("autoItemSet"), autoChat: useFeature("autoChat") };
 
   const under = wide ? "pb-[14px] pl-[66px] pr-[16px]" : "pb-3";
 
@@ -233,16 +229,14 @@ function useAutomationParts(wide: boolean) {
     ),
     lanes: (
       <Collapse open={a.autoBan || a.autoPick}>
-        <PremiumOnly id="laneLists">
-          <Switchable
-            wide={wide}
-            icon={Route}
-            label={t("Lists for each lane")}
-            detail={t("The pick and ban lists get one of their own for each lane. A lane without one uses the general list.")}
-            checked={a.laneLists && open.laneLists}
-            onChange={(laneLists) => a.set({ laneLists })}
-          />
-        </PremiumOnly>
+        <Switchable
+          wide={wide}
+          icon={Route}
+          label={t("Lists for each lane")}
+          detail={t("The pick and ban lists get one of their own for each lane. A lane without one uses the general list.")}
+          checked={a.laneLists}
+          onChange={(laneLists) => a.set({ laneLists })}
+        />
       </Collapse>
     ),
     spells: (
@@ -295,31 +289,31 @@ function useAutomationParts(wide: boolean) {
       />
     ),
     items: (
-      <PremiumOnly id="autoItemSet"><Switchable
+      <Switchable
         wide={wide}
         icon={ShoppingBag}
         label={t("Auto item set")}
         detail={t("After you lock in, writes the suggested items (against your lane opponent and the enemy team) as an item set named \"Hexcore\", shown in the in-game shop. Your own item sets stay as they are.")}
-        checked={a.autoItemSet && open.autoItemSet}
+        checked={a.autoItemSet}
         onChange={(v) => a.set({ autoItemSet: v })}
-      /></PremiumOnly>
+      />
     ),
     chat: (
-      <PremiumOnly id="autoChat">
+      <div>
         <Switchable
           wide={wide}
           icon={MessageSquareText}
           label={t("Auto chat message")}
           detail={t("Writes your lines in the champion select chat when it starts. Teammates see them; spamming can get you reported and chat-restricted.")}
-          checked={a.autoChat && open.autoChat}
+          checked={a.autoChat}
           onChange={(v) => a.set({ autoChat: v })}
         />
-        <Collapse open={a.autoChat && open.autoChat}>
+        <Collapse open={a.autoChat}>
           <div className={under}>
             <ChatSettings />
           </div>
         </Collapse>
-      </PremiumOnly>
+      </div>
     ),
   };
 }
@@ -328,11 +322,7 @@ function useAutomationParts(wide: boolean) {
 const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoChat"] as const;
 
 /** How many of them work now. */
-export const useAutomationsOn = () => {
-  const a = useAutomation();
-  const locked = { autoItemSet: !useFeature("autoItemSet"), autoChat: !useFeature("autoChat") } as Partial<Record<(typeof SWITCHES)[number], boolean>>;
-  return SWITCHES.filter((k) => a[k] && !locked[k]).length;
-};
+export const useAutomationsOn = () => useAutomation((a) => SWITCHES.filter((k) => a[k]).length);
 
 /** By the moment they act, for champion select's assistant window. */
 export function AutomationPanel() {
@@ -424,9 +414,7 @@ export function AutomationPage() {
           {parts.items}
         </Step>
       </div>
-      <PremiumOnly id="queueTimers">
-        <QueueTimers />
-      </PremiumOnly>
+      <QueueTimers />
     </div>
   );
 }

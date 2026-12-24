@@ -5,7 +5,7 @@
 // lang="en" so the browser uppercases them the English way.
 import type { ReactNode } from "react";
 
-const ENGLISH = /\b(Teamfight|Tactics|Discord|Riot|Client|Windows|Builds?|Vanguard|Dragon|Developer|Portal|Tauri|Meraki|Analytics|Application|Hextech|Twitch|Nerfplz|DeepLOL|Swiftplay|Mythic|Prestige|Victorious|Points|Legends|Games|Premium|Admin)\b/g;
+const ENGLISH = /\b(Teamfight|Tactics|Discord|Riot|Client|Windows|Builds?|Vanguard|Dragon|Developer|Portal|Tauri|Meraki|Analytics|Application|Hextech|Twitch|Nerfplz|DeepLOL|Swiftplay|Mythic|Prestige|Victorious|Points|Legends|Games|Admin)\b/g;
 
 export function english(text: ReactNode): ReactNode {
   if (typeof text !== "string" || !ENGLISH.test(text)) return text;

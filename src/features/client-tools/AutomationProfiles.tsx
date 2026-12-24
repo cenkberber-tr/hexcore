@@ -3,11 +3,9 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Collapse } from "@/components/motion";
-import { PremiumOnly } from "@/components/Premium";
 import { ConfirmDialog } from "@/components/ui";
 import { MODE_KINDS, MODE_LABEL, STANDARD } from "@/lib/automationRules";
 import { useAutomationProfiles } from "@/stores/automationProfiles";
-import { useFeature } from "@/stores/premium";
 import { Card } from "../panel/ui";
 import { t } from "@/i18n";
 
@@ -36,13 +34,12 @@ function NameBox({ start, onDone, onCancel }: { start: string; onDone: (name: st
 
 export function AutomationProfiles() {
   const s = useAutomationProfiles();
-  const usable = useFeature("automationProfiles");
   const [naming, setNaming] = useState<"new" | "rename" | null>(null);
   const [removing, setRemoving] = useState(false);
   const active = s.profiles.find((p) => p.id === s.active) ?? s.profiles[0]!;
   const nameOf = (p: typeof active) => (p.id === STANDARD ? t("Standard") : p.name);
   return (
-    <PremiumOnly id="automationProfiles">
+    <>
       <Card title={t("Profiles")} bodyClassName="px-[16px] py-[14px]">
         <div className="flex min-h-[32px] flex-wrap items-center gap-2">
           {s.profiles.map((p) => {
@@ -79,7 +76,7 @@ export function AutomationProfiles() {
             )
           )}
         </div>
-        <Collapse open={usable && s.profiles.length > 1}>
+        <Collapse open={s.profiles.length > 1}>
           <div className="mt-3 flex min-h-[32px] items-center gap-3 border-t border-hex-line pt-3">
             {active.id === STANDARD ? (
               <p className="text-[12px] leading-[17px] text-grey-faint">{t("In use when no mode or account calls for another profile. Choose one above to say which modes it is for.")}</p>
@@ -143,6 +140,6 @@ export function AutomationProfiles() {
       >
         {t("“{name}” and its automation settings are deleted. Standard is used from then on.", { name: nameOf(active) })}
       </ConfirmDialog>
-    </PremiumOnly>
+    </>
   );
 }

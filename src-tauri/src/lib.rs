@@ -13,7 +13,6 @@ mod own_media;
 mod paths;
 mod payments;
 mod pengu;
-mod premium;
 mod riotclient;
 mod startup;
 mod tray;
@@ -144,10 +143,6 @@ pub fn run() {
             window::window_bring_to_front,
             window::app_memory_mb,
             payments::payments_open,
-            premium::premium_status,
-            premium::premium_redeem,
-            premium::premium_remove,
-            premium::premium_create,
             paths::log_tail,
             window::window_match_client,
             paths::data_dirs,

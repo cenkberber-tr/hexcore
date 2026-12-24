@@ -2,7 +2,6 @@
 import { useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Download, Upload, type LucideIcon } from "lucide-react";
-import { PremiumOnly } from "@/components/Premium";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { Item } from "@/features/settings/parts";
 import { BACKUP_MAX, BACKUP_PARTS, makeBackup, readBackup } from "@/lib/backup";
@@ -61,26 +60,24 @@ export function BackupSection() {
   return (
     <div className="flex flex-col gap-[22px]">
       <Item id="backup" flush>
-        <PremiumOnly id="backup">
-          <div className="grid grid-cols-2 gap-[14px]">
-            <Action
-              icon={Download}
-              title={t("Save to a file")}
-              detail={at ? t("Last saved on this computer: {date}", { date: new Date(at).toLocaleString(localeTag(), { dateStyle: "long", timeStyle: "short" }) }) : t("Nothing has been saved on this computer yet.")}
-            >
-              <button type="button" className="lol-btn lol-btn-sm" disabled={!isTauri()} onClick={() => void save()}>
-                {t("Save")}
-              </button>
-            </Action>
-            <Action icon={Upload} title={t("Restore from a file")} detail={t("You choose which parts come back. What they replace is lost, so save a backup first if you want to keep it.")}>
-              <button type="button" className="lol-btn-ghost lol-btn-sm" disabled={!isTauri()} onClick={() => void open()}>
-                {t("Choose a file")}
-              </button>
-            </Action>
-          </div>
-        </PremiumOnly>
+        <div className="grid grid-cols-2 gap-[14px]">
+          <Action
+            icon={Download}
+            title={t("Save to a file")}
+            detail={at ? t("Last saved on this computer: {date}", { date: new Date(at).toLocaleString(localeTag(), { dateStyle: "long", timeStyle: "short" }) }) : t("Nothing has been saved on this computer yet.")}
+          >
+            <button type="button" className="lol-btn lol-btn-sm" disabled={!isTauri()} onClick={() => void save()}>
+              {t("Save")}
+            </button>
+          </Action>
+          <Action icon={Upload} title={t("Restore from a file")} detail={t("You choose which parts come back. What they replace is lost, so save a backup first if you want to keep it.")}>
+            <button type="button" className="lol-btn-ghost lol-btn-sm" disabled={!isTauri()} onClick={() => void open()}>
+              {t("Choose a file")}
+            </button>
+          </Action>
+        </div>
       </Item>
-      <Group title={t("What is in the file")} note={t("Accounts, passwords, codes and chats are never in it, nor your own photos and videos: on another computer, add those again and choose them.")}>
+      <Group title={t("What is in the file")} note={t("Accounts, passwords and chats are never in it, nor your own photos and videos: on another computer, add those again and choose them.")}>
         <Box>
           {BACKUP_PARTS.map((p) => (
             <div key={p.id} className="flex items-start gap-[12px] px-[16px] py-[11px]">

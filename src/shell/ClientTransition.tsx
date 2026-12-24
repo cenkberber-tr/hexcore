@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CLIENT_HOST, CLIENT_INTRO, toPlugin } from "@/host/clientHost";
 import { useReduceMotion } from "@/components/motion";
-import { hasFeature } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
 import { makeCells, openPath, spreadAt } from "./splash/cells";
 import { useOpening } from "./splash/opening";
@@ -66,7 +65,7 @@ export function ClientTransition() {
   const plainly = useRef(false);
   const [started, setStarted] = useState(false);
   /** The player's own video for the coming; null once it couldn't play. */
-  const [own, setOwn] = useState(() => (hasFeature("openingVideo") ? useSettings.getState().openingVideo : null));
+  const [own, setOwn] = useState(() => useSettings.getState().openingVideo);
   const box = useRef<HTMLDivElement>(null);
   const name = useRef<HTMLDivElement>(null);
 

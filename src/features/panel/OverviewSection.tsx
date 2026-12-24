@@ -2,21 +2,17 @@
 // change most, a click away. Everything here is also in its own section.
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { AlertTriangle, EyeOff, Gem, ImageIcon, Pipette, Radio, ScrollText, Sparkles, UserRoundSearch, Wand2, Wind, Zap, type LucideIcon } from "lucide-react";
+import { AlertTriangle, EyeOff, ImageIcon, Pipette, Radio, ScrollText, Sparkles, UserRoundSearch, Wand2, Wind, Zap, type LucideIcon } from "lucide-react";
 import { AppLogo } from "@/components/layout/AppLogo";
-import { PremiumOnly } from "@/components/Premium";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { useAutomationsOn } from "@/features/client-tools/AutomationPanel";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isTauri } from "@/lib/lcu";
-import type { FeatureId, PanelSection } from "@/lib/features";
 import { THEMES, themeOf } from "@/lib/themes";
 import type { CurrentSummoner } from "@/lib/types";
 import { useAutomation } from "@/stores/automation";
 import { useConnection } from "@/stores/connection";
-import { openPanel, usePanel } from "@/stores/panel";
-import { useIsPremium, usePremium } from "@/stores/premium";
-import { isOpen } from "@/lib/features";
+import { openPanel, usePanel, type PanelSection } from "@/stores/panel";
 import { useSettings } from "@/stores/settings";
 import { useGeneralTheme } from "@/stores/theme";
 import { t } from "@/i18n";
@@ -45,7 +41,6 @@ function Head() {
   const connected = useConnection((s) => s.status.state === "connected");
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { keep: true, refetchOn: ["/lol-summoner/v1/current-summoner"] });
   const hidden = useSettings((s) => s.hideAccountInfo);
-  const premium = useIsPremium();
   const running = useAutomationsOn();
   const discord = useSettings((s) => s.discordRpc);
   return (
@@ -76,7 +71,6 @@ function Head() {
       <div className="relative flex shrink-0 self-center">
         <Figure icon={Zap} label={t("Automation")} value={running ? t("{n} on", { n: running }) : t("Off")} lit={running > 0} onClick={() => goTo("automation")} />
         <Figure icon={Radio} label="Discord" value={discord ? t("On") : t("Off")} lit={discord} onClick={() => goTo("social")} />
-        <Figure icon={Gem} label={t("Premium")} value={premium ? t("On") : t("Off")} lit={premium} onClick={() => goTo("premium")} />
       </div>
     </section>
   );
@@ -85,12 +79,8 @@ function Head() {
 interface Quick {
   icon: LucideIcon;
   label: string;
-  /** The feature it stands on: gone with it when it is off. */
-  feature?: FeatureId;
   on: boolean;
   set: (on: boolean) => void;
-  /** Leans on Riot's rules: the line under the switches is about these. */
-  risky?: boolean;
 }
 
 function Tile({ q }: { q: Quick }) {
@@ -119,32 +109,28 @@ function Tile({ q }: { q: Quick }) {
 function QuickSwitches() {
   const a = useAutomation();
   const s = useSettings();
-  const access = usePremium();
   const all: Quick[] = [
-    { icon: Zap, label: t("Auto-accept matches"), feature: "autoAccept", on: a.autoAccept, set: (v) => a.set({ autoAccept: v }), risky: true },
-    { icon: Sparkles, label: t("Auto runes"), feature: "autoRunes", on: a.autoRunes, set: (v) => a.set({ autoRunes: v }), risky: true },
-    { icon: Wand2, label: t("Auto summoner spells"), feature: "autoSpells", on: a.autoSpells, set: (v) => a.set({ autoSpells: v }), risky: true },
-    { icon: UserRoundSearch, label: t("Show hidden teammates"), feature: "revealTeamNames", on: s.revealTeamNames, set: (v) => s.set("revealTeamNames", v), risky: true },
-    { icon: Radio, label: t("Discord Presence"), feature: "discordRpc", on: s.discordRpc, set: (v) => s.set("discordRpc", v) },
+    { icon: Zap, label: t("Auto-accept matches"), on: a.autoAccept, set: (v) => a.set({ autoAccept: v }) },
+    { icon: Sparkles, label: t("Auto runes"), on: a.autoRunes, set: (v) => a.set({ autoRunes: v }) },
+    { icon: Wand2, label: t("Auto summoner spells"), on: a.autoSpells, set: (v) => a.set({ autoSpells: v }) },
+    { icon: UserRoundSearch, label: t("Show hidden teammates"), on: s.revealTeamNames, set: (v) => s.set("revealTeamNames", v) },
+    { icon: Radio, label: t("Discord Presence"), on: s.discordRpc, set: (v) => s.set("discordRpc", v) },
     { icon: Wind, label: t("Animated background"), on: s.backgroundVideo, set: (v) => s.set("backgroundVideo", v) },
     { icon: ImageIcon, label: t("The client's own backgrounds"), on: s.clientBackgrounds, set: (v) => s.set("clientBackgrounds", v) },
     { icon: EyeOff, label: t("Hide account info"), on: s.hideAccountInfo, set: (v) => s.set("hideAccountInfo", v) },
   ];
-  const shown = all.filter((q) => !q.feature || isOpen(access, q.feature));
   return (
     <Group
       title={t("Quick switches")}
       note={
-        shown.some((q) => q.risky) && (
-          <span className="flex items-start gap-[8px]">
-            <AlertTriangle size={14} className="mt-[1px] shrink-0 text-loss" />
-            {t("Automation and hidden teammates act or show more than Riot offers: your account could be penalized. Use them at your own risk.")}
-          </span>
-        )
+        <span className="flex items-start gap-[8px]">
+          <AlertTriangle size={14} className="mt-[1px] shrink-0 text-loss" />
+          {t("Automation and hidden teammates act or show more than Riot offers: your account could be penalized. Use them at your own risk.")}
+        </span>
       }
     >
       <div className="grid grid-cols-4 gap-[10px]">
-        {shown.map((q) => (
+        {all.map((q) => (
           <Tile key={q.label} q={q} />
         ))}
       </div>
@@ -165,26 +151,24 @@ function ThemeStrip() {
         </button>
       }
     >
-      <PremiumOnly id="themes">
-        <div className="grid grid-cols-8 gap-[10px]">
-          {/* The ready ones, then your own colour, or the way to choose one. */}
-          {[...THEMES.map((x) => x.id), ...(own ? [theme] : [])].map((id) => {
-            const on = themeOf(theme).id === id;
-            const name = t(themeOf(id).name);
-            return (
-              <button key={id} type="button" aria-pressed={on} aria-label={name} title={name} onClick={() => set("theme", id)} className={`relative h-[50px] overflow-hidden border outline-none transition-colors duration-150 focus-visible:border-gold-1 ${on ? "border-gold-2" : "border-hex-line2 hover:border-gold-4"}`}>
-                <ThemeSwatch choice={id} />
-              </button>
-            );
-          })}
-          {!own && (
-            <button type="button" aria-label={t("Your own colour")} title={t("Your own colour")} onClick={() => openPanel("look", "theme")} className="relative h-[50px] border border-dashed border-gold-5 text-gold-3 outline-none transition-colors duration-150 hover:border-gold-3 hover:text-gold-1 focus-visible:border-gold-1">
-              <Pipette size={17} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+      <div className="grid grid-cols-8 gap-[10px]">
+        {/* The ready ones, then your own colour, or the way to choose one. */}
+        {[...THEMES.map((x) => x.id), ...(own ? [theme] : [])].map((id) => {
+          const on = themeOf(theme).id === id;
+          const name = t(themeOf(id).name);
+          return (
+            <button key={id} type="button" aria-pressed={on} aria-label={name} title={name} onClick={() => set("theme", id)} className={`relative h-[50px] overflow-hidden border outline-none transition-colors duration-150 focus-visible:border-gold-1 ${on ? "border-gold-2" : "border-hex-line2 hover:border-gold-4"}`}>
+              <ThemeSwatch choice={id} />
             </button>
-          )}
-        </div>
-        <AccountThemeNote />
-      </PremiumOnly>
+          );
+        })}
+        {!own && (
+          <button type="button" aria-label={t("Your own colour")} title={t("Your own colour")} onClick={() => openPanel("look", "theme")} className="relative h-[50px] border border-dashed border-gold-5 text-gold-3 outline-none transition-colors duration-150 hover:border-gold-3 hover:text-gold-1 focus-visible:border-gold-1">
+            <Pipette size={17} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+          </button>
+        )}
+      </div>
+      <AccountThemeNote />
     </Group>
   );
 }

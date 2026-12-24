@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forLane, modeKind, openAutomation, STANDARD, wantedProfile } from "@/lib/automationRules";
+import { forLane, modeKind, STANDARD, wantedProfile } from "@/lib/automationRules";
 import { automationDefaults, useAutomation } from "@/stores/automation";
 import { useAutomationProfiles } from "@/stores/automationProfiles";
 
 const s = { ...automationDefaults, autoPick: true, autoChat: true, pickChampions: [1], banChampions: [2], laneLists: true, lanePicks: { top: [86], jungle: [] }, laneBans: { top: [122] } };
 
 describe("automation", () => {
-  it("turns off what isn't open, and keeps its choices", () => {
-    const now = openAutomation(s, (id) => id !== "autoChat" && id !== "laneLists");
-    expect(now).toMatchObject({ autoPick: true, autoChat: false, laneLists: false, lanePicks: s.lanePicks });
-    expect(openAutomation(s, () => true)).toBe(s);
-  });
   it("uses the lane's own lists, else the general ones", () => {
     expect(forLane(s, "TOP")).toMatchObject({ pickChampions: [86], banChampions: [122] });
     expect(forLane(s, "jungle")).toMatchObject({ pickChampions: [1], banChampions: [2] });

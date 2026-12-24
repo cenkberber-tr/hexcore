@@ -11,7 +11,6 @@ import { errorMessage } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import type { ChampSelectSession, CurrentSummoner, GameflowPhase, RegionLocale } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
-import { useSettingOn } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 
@@ -41,8 +40,8 @@ export function TeamReveal({
   session?: ChampSelectSession | null;
 } = {}) {
   const s = useSettings();
-  const reveal = useSettingOn("revealTeamNames");
-  const search = useSettingOn("autoMultiSearch");
+  const reveal = s.revealTeamNames;
+  const search = s.autoMultiSearch;
   const hasPhaseProp = inChampSelectProp !== undefined;
   const { data: phase } = useLcuQuery<GameflowPhase>(
     !hasPhaseProp ? "/lol-gameflow/v1/gameflow-phase" : null,

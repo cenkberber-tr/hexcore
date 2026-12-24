@@ -13,7 +13,7 @@ export function TrollCard() {
   const run = useTrolls((s) => s.run);
   const fade = useTransition(DURATION.fade);
   const on = !!run;
-  // In champion select above the chat, clear of the spells; the Trolls tab has its own Stop button.
+  // In champion select above the chat, clear of the spells; the panel's Trolls section has its own Stop button.
   const draft = useChampSelectShown();
   const tab = useTrolls((s) => s.tabOpen);
   useEffect(() => {

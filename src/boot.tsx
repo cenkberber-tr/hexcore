@@ -6,7 +6,6 @@ import App from "./App";
 import { CLIENT_HOST } from "./host/clientHost";
 import { watchDrawing } from "./host/drawGuard";
 import { isTauri } from "./lib/lcu";
-import { usePremium } from "./stores/premium";
 import { useSettings, type Settings } from "./stores/settings";
 import { t } from "./i18n";
 import "./index.css";
@@ -75,8 +74,7 @@ function reportDisplay() {
   requestAnimationFrame(() => requestAnimationFrame(() => window.clearTimeout(timer)));
 }
 
-// Premium is known before the first picture: the theme and the player's own opening go by it.
-void Promise.allSettled([usePremium.getState().refresh(), loadSettings()]).then(() => {
+void Promise.allSettled([loadSettings()]).then(() => {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <App />

@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/format";
 import { logInfo } from "@/lib/log";
 import type { ChampSelectSession } from "@/lib/types";
 import { notify } from "@/stores/notifications";
-import { useSettingOn } from "@/stores/premium";
+import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
 
 /** How long until the next try: often once the cards are dealt, seldom before. Null: too late. */
@@ -19,7 +19,7 @@ export function retryDelay(phase: string | undefined): number | null {
 }
 
 export function useBenchQueue(session: ChampSelectSession, swap: (championId: number) => Promise<unknown>) {
-  const early = useSettingOn("benchQueue");
+  const early = useSettings((s) => s.benchQueue);
   const [queued, setQueued] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const phase = session.timer?.phase;

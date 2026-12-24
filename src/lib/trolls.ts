@@ -1,10 +1,10 @@
-// The maintainer's pranks on friends (Hexcore Panel › Admin › Trolls). Each one is a small script over
+// Pranks on friends (Hexcore Panel › Trolls). Each one is a small script over
 // `Hands`, so the same script runs on the client, in practice (nothing is sent) and in the tests.
 //
 // The limits are part of the pranks, not of the UI: one friend at a time, so many messages or
 // invites and no more, a rest before the same friend's turn comes again, and it ends the moment the
 // friend writes that they have had enough. Strangers never feel any of it: the bench dance needs a
-// team of friends. Not premium and never for sale.
+// team of friends. Everyone can use them, so the limits stay as they are.
 import { choosePick, myOpenPick } from "./champSelectLogic";
 import type { ChampSelectSession, Lobby } from "./types";
 import { t, tk } from "@/i18n";
