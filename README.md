@@ -1,80 +1,136 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="128" height="128" alt="Hexcore">
+  <img src="docs/images/logo.png" width="150" alt="Hexcore">
 </p>
 
 <h1 align="center">Hexcore</h1>
 
 <p align="center">
-  A light companion for the League of Legends client on Windows.<br>
-  Familiar where you expect it, better where it counts.
+  <b>League of Legends istemcisi, daha hızlı ve daha çok şey bilen hâliyle.</b><br>
+  <i>The League of Legends client, faster and knowing more.</i>
+</p>
+
+<p align="center">
+  <a href="https://github.com/cenkberber-tr/hexcore/releases/latest"><img src="https://img.shields.io/github/v/release/cenkberber-tr/hexcore?style=for-the-badge&label=Hexcore&color=c8aa6e&labelColor=0b1924" alt="Son sürüm / Latest version"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0397ab?style=for-the-badge&labelColor=0b1924" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/Beta-785a28?style=for-the-badge" alt="Beta">
+</p>
+
+<h3 align="center">
+  <a href="https://github.com/cenkberber-tr/hexcore/releases/latest">⬇️ İndir / Download</a>
+</h3>
+
+<p align="center">
+  <a href="#türkçe">🇹🇷 Türkçe</a> &nbsp;·&nbsp; <a href="#english">🇬🇧 English</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/champion-select.webp" width="900" alt="Hexcore'da şampiyon seçimi / Champion select in Hexcore">
 </p>
 
 ---
 
-## Mission
+## Türkçe
 
-The League client does a lot, and it is heavy doing it. Hexcore is the light core beside it: a
-small, fast desktop app that shows what the client knows, lets you act on it in fewer clicks, and
-adds the tools players otherwise piece together from websites and spreadsheets: accounts, profile
-customization, champion select help, match history and loot.
+### Hexcore nedir?
 
-## Vision
+Hexcore, League of Legends istemcisinin **içinde** açılan ücretsiz bir Windows uygulamasıdır. Düğmeler,
+sekmeler ve arkadaş listesi istemcide neredeyse orada durur, yani yeniden öğrenecek bir şey yok. Farkı,
+normalde ayrı ayrı sitelerden baktığın bilgileri de aynı ekrana getirmesi.
 
-Hexcore copies the client's own layout, 1:1: the Play button, the top tabs, the sub-tabs and the
-social column sit where they sit in the client, so your muscle memory works from the first click.
-Where the client stops, Hexcore goes on, with every change animated briefly and smoothly, and
-nothing that reads the game's memory or network traffic. The goal is a client you would rather keep
-open.
+### Ne işine yarar?
 
-## Features
+| Nerede | Ne yapar |
+|---|---|
+| 🎯 **Şampiyon seçimi** | Rakibin seçtiği şampiyona karşı kaydını, onu kimlerin yendiğini ve iki takımın güçlü, zayıf yanlarını gösterir. Bu yamanın en iyi rünlerini tek tıkla takarsın. |
+| 📊 **Profil Analizi** | Riot ID'sini yazdığın oyuncunun sezonunu açar: aşaması, şampiyonları, maçları. İki oyuncuyu yan yana koyabilirsin. |
+| 👤 **Hesaplar** | Hesaplarını kaydedip tek tıkla giriş yaparsın. Şifreler bu bilgisayarda Windows ile şifrelenerek saklanır. |
+| 🎁 **Koleksiyon ve Ganimet** | Kostümlerin, simgelerin ve ifadelerin düzenli listelerde. Ganimetini üretir, toplu olarak çözersin. |
+| 🎨 **Görünüm** | Hazır temalar ya da kendi rengin; arkada istersen kendi fotoğrafın veya videon. |
+| ⚙️ **Otomasyon** | Maçı kabul etme, yasaklama, seçme, rün ve büyüler. Sen açana kadar hepsi kapalıdır. |
 
-- **Sign-in screen and accounts**: a login screen in the style of the old client, with the newest
-  animated skins turning in the background. Save your accounts (passwords sealed with Windows),
-  sign in with one click, see every account's rank, wallet and collection at a glance, search
-  across them, sort them or drag them into your own order.
-- **The client's layout**: top bar, sub-tabs, friends and chat in the social column, missions,
-  patch notes and the client's own event pages.
-- **Profile**: overview with your banner and crest, challenges, recent games, ranked ladders and a
-  customization studio for icons, backgrounds, titles, tokens and status.
-- **Play**: lobby tools, custom games, and a champion select overlay with automatic ban, pick and
-  lock, summoner spells, rune pages and lane matchup tips (all off by default).
-- **Profile Analysis**: any Riot ID's season, built from the client and OP.GG / U.GG.
-- **Collection, Loot and Store**: champions, skins, icons and emotes laid out like the client's;
-  crafting with the client's own animations, the Mythic Shop and the store.
-- **Discord presence**: show what you are doing in the client on Discord.
-- **Updates**: Hexcore checks for new versions, asks before installing and verifies every update's
-  signature.
-- **English and Turkish**, the client's window sizes (1024×576, 1280×720 and 1600×900) and a Reduce
-  motion setting.
+Temalar ve bazı ek özellikler **Hexcore Premium** kodu ister, gerisi ücretsizdir.
 
-## Safety
+<p align="center">
+  <img src="docs/images/panel.webp" width="49%" alt="Hexcore Paneli">
+  <img src="docs/images/collection.webp" width="49%" alt="Koleksiyon">
+</p>
 
-Hexcore talks only to the League client and the Riot Client on your computer, to Riot's regional
-match history service, and to OP.GG and U.GG. It never reads game memory or network traffic and
-never touches the game itself. Your data stays on your computer. See
-[docs/SECURITY.md](docs/SECURITY.md) for the full list of what it connects to and why.
+### Nasıl kurarım?
 
-To open inside the client, Hexcore uses [Pengu Loader](https://github.com/PenguLoader/PenguLoader), which changes the client in a way
-Riot does not approve. It is on by default; untick it during setup, or detach in Settings › Client
-and data, to keep Hexcore in its own window.
+1. [**Son sürümü aç**](https://github.com/cenkberber-tr/hexcore/releases/latest) ve `Hexcore_…_x64-setup.exe` dosyasını indir.
+2. Dosyayı çalıştır, **Kur**'a tıkla. Windows bir kez yönetici onayı ister.
+3. Hexcore'u aç ve hesabına giriş yap. Sonraki sürümleri Hexcore sana kendisi haber verir.
 
-Some options (showing items you do not own through chat presence, champion select automation) are
-outside Riot's usual rules; Hexcore says so wherever they are offered, and they are off by
-default. Use them at your own risk.
+> Windows "Bilgisayarınızı korudu" derse **Ek bilgi › Yine de çalıştır**'a tıkla. Kurulum dosyasında ücretli yayıncı
+> sertifikası olmadığı için çıkar. Dosyayı yalnızca bu sayfadan indir.
 
-## Install
+### Güvenli mi?
 
-Download `Hexcore_<version>_x64-setup.exe` from the
-[latest release](https://github.com/cenkberber-tr/hexcore/releases/latest) and run it. Setup
-speaks English and Turkish, installs for your Windows user only and adds WebView2 if it is missing.
-Windows asks for administrator approval once, only to open Hexcore inside the client. Windows 10 or
-11. **Hexcore is in beta.** Later versions arrive through the app's own updater.
+- **Oyuna dokunmaz.** Oyunun belleğini ve ağ trafiğini okumaz, oyun dosyalarını değiştirmez.
+- **Verilerin sende kalır.** Ayarların ve hesapların kendi bilgisayarındadır. Hexcore'un neye, neden bağlandığı
+  [burada](docs/SECURITY.md) tek tek yazar (İngilizce).
+- **Riskleri bil.** Hexcore istemcinin içinde açılmak için [Pengu Loader](https://github.com/PenguLoader/PenguLoader)
+  kullanır; Riot bunu onaylamaz. Otomasyon gibi bazı seçenekler de Riot'un sunduğundan fazlasını yapar. Bunları
+  kullanıp kullanmamak sana kalmış, **risk sana aittir**. Kurulumda *İstemcinin içinde aç*'ın işaretini kaldırırsan
+  Hexcore kendi penceresinde çalışır.
 
-The user guide is in Turkish: [docs/KULLANIM.md](docs/KULLANIM.md).
+### Daha fazlası
 
-## Build from source
+📖 [Kullanım kılavuzu](docs/KULLANIM.md) &nbsp;·&nbsp; 🐞 [Hata bildir veya fikir ver](https://github.com/cenkberber-tr/hexcore/issues)
 
-Requirements: Node.js, pnpm 12.26.0, Rust (stable) and the
+---
+
+## English
+
+### What is Hexcore?
+
+Hexcore is a free Windows app that opens **inside** the League of Legends client. Buttons, tabs and the friends list
+stay where the client has them, so there is nothing to learn again. The difference: what you would usually look up on
+several websites is on the same screen.
+
+### What does it do for you?
+
+| Where | What it does |
+|---|---|
+| 🎯 **Champion select** | Shows your record against the enemy's pick, who beats it, and what both teams are strong and weak at. This patch's best runes go on with one click. |
+| 📊 **Profile Analysis** | Type a Riot ID and see that player's season: rank, champions, matches. Put two players side by side. |
+| 👤 **Accounts** | Save your accounts and sign in with one click. Passwords are encrypted with Windows and stay on this computer. |
+| 🎁 **Collection and Loot** | Your skins, icons and emotes in tidy lists. Craft your loot, or disenchant many at once. |
+| 🎨 **Looks** | Ready themes or any colour you like, with your own photo or video behind the pages. |
+| ⚙️ **Automation** | Accepting matches, bans, picks, runes and spells. All of it is off until you turn it on. |
+
+Themes and some extras need a **Hexcore Premium** code; the rest is free.
+
+### How do I install it?
+
+1. [**Open the latest release**](https://github.com/cenkberber-tr/hexcore/releases/latest) and download `Hexcore_…_x64-setup.exe`.
+2. Run it and click **Install**. Windows asks for administrator approval once.
+3. Open Hexcore and sign in to your account. It tells you about new versions by itself.
+
+> If Windows says it "protected your PC", click **More info › Run anyway**. It shows because the installer has no paid
+> publisher certificate. Only download it from this page.
+
+### Is it safe?
+
+- **It doesn't touch the game.** It never reads the game's memory or network traffic, and changes no game files.
+- **Your data stays with you.** Settings and accounts are kept on your computer. What Hexcore connects to, and why, is
+  listed [here](docs/SECURITY.md).
+- **Know the risks.** To open inside the client Hexcore uses [Pengu Loader](https://github.com/PenguLoader/PenguLoader),
+  which Riot does not approve. Some options, such as automation, also do more than Riot offers. Whether you use them is
+  up to you, **at your own risk**. Untick *Open inside the client* during setup and Hexcore runs in its own window.
+
+### More
+
+📖 [User guide](docs/KULLANIM.md) (Turkish) &nbsp;·&nbsp; 🐞 [Report a problem or share an idea](https://github.com/cenkberber-tr/hexcore/issues)
+
+---
+
+<details>
+<summary><b>Geliştiriciler için / For developers</b></summary>
+
+<br>
+
+Tauri v2 (Rust), React, Vite, Tailwind CSS, TypeScript. You need Node.js, pnpm 12.26.0, Rust (stable) and the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for Windows.
 
 ```powershell
@@ -82,20 +138,25 @@ pnpm install
 pnpm tauri dev
 ```
 
-Checks: `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`, `pnpm build`. Built with Tauri v2
-(Rust), React, Vite, Tailwind CSS and TypeScript.
+Checks: `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`, `pnpm build`.
 
-## Credits
+</details>
 
-Game assets and data come from [CommunityDragon](https://www.communitydragon.org/), Riot's Data
-Dragon and Meraki Analytics. The Riot Client sign-in method is adapted from
-[LeagueAccounts](https://github.com/Tariolle/LeagueAccounts) (MIT), and the Discord presence draws
-on ideas from [league-rpc](https://github.com/Its-Haze/league-rpc).
+<details>
+<summary><b>Teşekkürler / Credits</b></summary>
 
-## License
+<br>
 
-[MIT](LICENSE)
+Game assets and data come from [CommunityDragon](https://www.communitydragon.org/), Riot's Data Dragon and Meraki
+Analytics; player statistics from OP.GG and U.GG. Hexcore opens inside the client with
+[Pengu Loader](https://github.com/PenguLoader/PenguLoader). The Riot Client sign-in method is adapted from
+[LeagueAccounts](https://github.com/Tariolle/LeagueAccounts) (MIT), and the Discord presence draws on ideas from
+[league-rpc](https://github.com/Its-Haze/league-rpc).
 
-Hexcore isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or
-anyone officially involved in producing or managing Riot Games properties. Riot Games and all
-associated properties are trademarks or registered trademarks of Riot Games, Inc.
+</details>
+
+<p align="center"><sub>
+  <a href="LICENSE">MIT</a> · Hexcore isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
+  officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are
+  trademarks or registered trademarks of Riot Games, Inc.
+</sub></p>

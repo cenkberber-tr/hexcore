@@ -491,6 +491,9 @@ two (honor sound, lobby members) they have not reported on yet.
   three files in `release/<version>/` to a GitHub release `v<version>`. The
   installer is the setup window with `src-tauri/target/release/bundle/nsis/Hexcore_<version>_x64-setup.exe` in it.
   An old "Hexcore Test" installer once went up by mistake. Only with the maintainer's go-ahead.
+- **Before a release, try the built UI**: it runs under a CSP that the dev server doesn't send (a `<style>` put on the page may be
+  blocked: use `adoptedStyleSheets`, as `lib/themeArt.ts` does). `pnpm build`, then `HEXCORE_SERVE_UI=1 pnpm tauri dev` shows it inside
+  the client with the dev app's accounts, and a browser can open `http://127.0.0.1:47311/?host=client` to look for blocked addresses.
 - **Pengu plugin:** its source `pengu/hexcore-bridge/index.js` is copied in at every app start;
   the client picks it up only when its page reloads after that, so start the app, then restart it
   once more. The plugin only displays and passes shortcuts and sounds; automation stays in Hexcore.
@@ -500,6 +503,7 @@ two (honor sound, lobby members) they have not reported on yet.
 
 
 ### Git and releases
+- **0.2.0** went out on 2026-12-24, built from branch `0.2.0`, which `main` was moved up to.
 - All work is on **`main`**, pushed to `origin`. The `lobby-leftovers` branch was merged and is gone.
 - **Fresh start (2026-12-20):** the maintainer restarted the repo and the versions as a beta at
   **0.1.0**; earlier releases and history are gone from GitHub. Updates go on from here with the same

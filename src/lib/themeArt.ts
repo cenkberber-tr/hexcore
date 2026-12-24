@@ -71,11 +71,18 @@ function artRule(): string {
   return `.theme-art, .nav-tab::before, :is(img, video):is([src*="game-select-icon"], [src*="/icon-empty"]), :is(img, video)[src*="/rcp-fe-lol-"]${not("src")}, :empty[style*="/rcp-fe-lol-"]:not([style*="mask"])${not("style")} { filter: url(#theme-art) ${ours}; }`;
 }
 
+/** The rule's stylesheet. Made in script: a `<style>` put on the page is blocked by the release build's CSP. */
+let sheet: CSSStyleSheet | null = null;
+
 /** Puts the theme's filter on the page, and the rule that says where it lies. */
 export function applyArtFilter(choice: string) {
   const inside = artFilter(choice);
   let box = document.getElementById("theme-art-box");
-  if (!inside) return box?.remove();
+  const others = document.adoptedStyleSheets.filter((s) => s !== sheet);
+  if (!inside) {
+    document.adoptedStyleSheets = others;
+    return box?.remove();
+  }
   if (!box) {
     box = document.createElement("div");
     box.id = "theme-art-box";
@@ -83,5 +90,10 @@ export function applyArtFilter(choice: string) {
     box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
     document.body.append(box);
   }
-  box.innerHTML = `<svg width="0" height="0"><filter id="theme-art" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">${inside}</filter></svg><style>${artRule()}</style>`;
+  box.innerHTML = `<svg width="0" height="0"><filter id="theme-art" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">${inside}</filter></svg>`;
+  if (!sheet) {
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(artRule());
+  }
+  document.adoptedStyleSheets = [...others, sheet];
 }
