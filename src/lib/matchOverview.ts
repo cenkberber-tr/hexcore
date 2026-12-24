@@ -5,6 +5,8 @@
 // ---------------------------------------------------------------------------
 // Results
 
+import { tk } from "@/i18n";
+
 export type HistoryResult = "victory" | "defeat" | "remake" | "remake-loss" | "remake-leaver" | "terminated";
 
 export interface ResultStats {
@@ -24,6 +26,9 @@ export function historyResult(s: ResultStats, endOfGameResult?: string): History
   if (early && s.earlySurrenderAccomplice) return "remake-loss";
   return s.win ? "victory" : "defeat";
 }
+
+/** Why a terminated game was cut off, for the match's own page (the list only says it was). */
+export const terminatedLabel = (endOfGameResult?: string) => (endOfGameResult === "Abort_AntiCheatExit" ? tk("Cancelled by Vanguard") : tk("Terminated - Disruptive Behavior"));
 
 // ---------------------------------------------------------------------------
 // The summary beside the list

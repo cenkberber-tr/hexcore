@@ -17,6 +17,7 @@ import { discordClientId } from "@/lib/discord";
 import { isTauri } from "@/lib/lcu";
 import type { ChampSelectSession, ChatMe, CurrentSummoner, RankedStats } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
+import { useSettingOn } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
 
@@ -88,7 +89,7 @@ const QUEUE_SHORT: Record<string, string> = {
 };
 
 export function useDiscordPresence() {
-  const enabled = useSettings((s) => s.discordRpc);
+  const enabled = useSettingOn("discordRpc");
   const clientId = discordClientId(useSettings((s) => s.discordClientId));
   const showRank = useSettings((s) => s.discordShowRank);
   const connected = useConnection((s) => s.status.state === "connected");

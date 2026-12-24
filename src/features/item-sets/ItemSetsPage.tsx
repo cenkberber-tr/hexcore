@@ -3,6 +3,7 @@
 // with its recommended sets; here it makes one from this patch's most successful items.
 // An unsaved set is kept for the session, so leaving the page doesn't lose it.
 import { useCallback, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Download, MoreHorizontal, Plus, Search, Upload, Wand2 } from "lucide-react";
 import { RequiresClient, RoundChampionIcon } from "@/components/league";
 import { Modal } from "@/components/Modal";
@@ -40,13 +41,13 @@ export default function ItemSetsPage() {
   );
 }
 
-function download(text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${t("ItemSet")}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+/** Files go through Hexcore's own dialogs: the client's browser, which shows Hexcore there, has none. */
+async function download(text: string) {
+  try {
+    await invoke("json_file_save", { label: t("Item sets"), name: `${t("ItemSet")}.json`, text });
+  } catch (e) {
+    notify.error(t("Couldn't save the file"), errorMessage(e));
+  }
 }
 
 async function copy(text: string) {
@@ -176,7 +177,7 @@ function Sets() {
             onClear={() => setAsk({ kind: "clear" })}
             onDeleteBlock={(block) => setAsk({ kind: "block", block })}
             onCopy={() => void copy(exportSets([set]))}
-            onFile={() => download(exportSets([set]))}
+            onFile={() => void download(exportSets([set]))}
           />
         ) : (
           <SetList
@@ -277,13 +278,21 @@ function SetList({
   const menuAnchor = useRef<HTMLElement | null>(null);
   menuAnchor.current = menu?.el ?? null;
   const closeMenu = useCallback(() => setMenu(null), []);
-  const file = useRef<HTMLInputElement>(null);
 
   const q = query.trim().toLocaleLowerCase(localeTag());
   const shown = sets.filter((s) => !q || s.title.toLocaleLowerCase(localeTag()).includes(q));
   const chosen = sets.filter((s) => picked.includes(s.uid));
   const cannotAdd = full || busy;
 
+  const importFile = async () => {
+    try {
+      const file = await invoke<{ text: string; tooBig: boolean } | null>("json_file_open", { label: t("Item sets"), max: MAX_IMPORT });
+      if (file?.tooBig) notify.error(t("This file is too big"), t("Choose one smaller than 1 MB."));
+      else if (file) await importText(file.text);
+    } catch (e) {
+      notify.error(t("Couldn't open the file"), errorMessage(e));
+    }
+  };
   const importText = async (text: string) => {
     setPasting(false);
     const read = importSets(text);
@@ -296,7 +305,7 @@ function SetList({
   };
   const importMenu: MenuItem[] = [
     { label: t("Paste a set"), onClick: () => setPasting(true) },
-    { label: t("Choose a file"), onClick: () => file.current?.click() },
+    { label: t("Choose a file"), onClick: () => void importFile() },
   ];
 
   const pasteBox = (
@@ -317,22 +326,9 @@ function SetList({
 
   return (
     <div className="-mt-[7px] ml-[11px] flex h-[calc(100vh-161px)] min-h-[477px] w-[calc(100%+2px)] max-w-[1002px] flex-col">
-      <input
-        ref={file}
-        type="file"
-        accept=".json"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (!f) return;
-          if (f.size > MAX_IMPORT) notify.error(t("This file is too big"), t("Choose one smaller than 1 MB."));
-          else void f.text().then(importText);
-        }}
-      />
       {sets.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-          <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.025em] text-[#f0e6d2]">{t("Custom item sets")}</h2>
+          <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.025em] text-gold-1">{t("Custom item sets")}</h2>
           <p className="mt-[16px] w-[500px] text-center text-[14px] leading-[20px] text-[#a09b8c]">{t("You have no custom item sets yet. Make a new one, import one from the clipboard or a file, or have one recommended for a champion below.")}</p>
           <div className="mt-[26px] flex h-[36px] items-center gap-[30px]">
             {pasting ? (
@@ -360,7 +356,7 @@ function SetList({
                   disabled={!chosen.length}
                   items={[
                     { label: t("Copy to clipboard"), onClick: () => void copy(exportSets(chosen)) },
-                    { label: t("Export to a file"), onClick: () => download(exportSets(chosen)) },
+                    { label: t("Export to a file"), onClick: () => void download(exportSets(chosen)) },
                   ]}
                 />
               </>
@@ -368,10 +364,10 @@ function SetList({
             <RoundButton icon={<Plus size={15} />} title={full ? t("You already have the most item sets you can ({max})", { max: maxSets }) : t("Create an empty set")} disabled={cannotAdd} onClick={onNew} />
             <div className="relative w-[305px]">
               <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
-              <input className="lol-input h-[30px] border-[#785a28] pl-[26px] text-[12px]" maxLength={30} placeholder={t("Search item sets")} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input className="lol-input h-[30px] border-gold-4 pl-[26px] text-[12px]" maxLength={30} placeholder={t("Search item sets")} value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
-          <div className={`mt-[26px] h-[32px] shrink-0 bg-[#1e2328] font-display text-[14px] font-bold tracking-[0.0375em] text-[#f0e6d2] ${COLS}`}>
+          <div className={`mt-[26px] h-[32px] shrink-0 bg-[#1e2328] font-display text-[14px] font-bold tracking-[0.0375em] text-gold-1 ${COLS}`}>
             <span className="flex items-center gap-[10px] pl-[6px]">
               {sharing && <input type="checkbox" title={t("Select every set for export")} aria-label={t("Select every set for export")} checked={chosen.length === sets.length} onChange={(e) => setPicked(e.target.checked ? sets.map((s) => s.uid) : [])} />}
               {t("Name")}
@@ -395,7 +391,7 @@ function SetList({
                       onChange={(e) => setPicked((p) => (e.target.checked ? [...p, s.uid] : p.filter((x) => x !== s.uid)))}
                     />
                   )}
-                  <span className="line-clamp-2 min-w-0 break-words font-display text-[14px] font-bold leading-[18px] tracking-[0.0375em] text-[#a09b8c] transition-colors duration-150 group-hover:text-[#cdbe91]">{s.title}</span>
+                  <span className="line-clamp-2 min-w-0 break-words font-display text-[14px] font-bold leading-[18px] tracking-[0.0375em] text-[#a09b8c] transition-colors duration-150 group-hover:text-gold-soft">{s.title}</span>
                 </span>
                 <span className="pointer-events-none relative flex items-center gap-[10px]">
                   {s.associatedChampions.length ? (
@@ -419,7 +415,7 @@ function SetList({
                     title={t("Actions")}
                     aria-label={t("Actions")}
                     onClick={(e) => setMenu({ set: s, el: e.currentTarget })}
-                    className="pointer-events-auto flex h-[40px] w-[30px] items-center justify-center text-[#a09b8c] transition-colors duration-150 hover:text-[#f0e6d2]"
+                    className="pointer-events-auto flex h-[40px] w-[30px] items-center justify-center text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
                   >
                     <MoreHorizontal size={18} />
                   </button>
@@ -513,13 +509,13 @@ function Recommend({ disabled, items, onAdd }: { disabled: boolean; items: Retur
   };
 
   return (
-    <div className="mt-[12px] flex h-[62px] shrink-0 items-center gap-[16px] border-t border-[#463714] pt-[8px]">
-      <h2 className="flex w-[230px] shrink-0 items-center gap-[10px] pl-[8px] font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.025em] text-[#cdbe91]">
+    <div className="mt-[12px] flex h-[62px] shrink-0 items-center gap-[16px] border-t border-gold-5 pt-[8px]">
+      <h2 className="flex w-[230px] shrink-0 items-center gap-[10px] pl-[8px] font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.025em] text-gold-soft">
         <Wand2 size={17} /> {t("Recommend a set")}
       </h2>
       <button ref={anchor} type="button" onClick={() => setPicking((o) => !o)} className="flex w-[230px] items-center gap-[14px] text-left transition-[filter] duration-150 hover:brightness-125">
-        {champion ? <RoundChampionIcon id={champion} size={44} /> : <GameImage src={`${COLLECTIONS}/no_champ.png`} alt="" className="h-[44px] w-[44px] shrink-0 rounded-full border-2 border-[#785a28] object-cover" />}
-        <span className="min-w-0 truncate font-display text-[16px] font-bold text-[#cdbe91]">{name ?? t("Choose a champion")}</span>
+        {champion ? <RoundChampionIcon id={champion} size={44} /> : <GameImage src={`${COLLECTIONS}/no_champ.png`} alt="" className="h-[44px] w-[44px] shrink-0 rounded-full border-2 border-gold-4 object-cover" />}
+        <span className="min-w-0 truncate font-display text-[16px] font-bold text-gold-soft">{name ?? t("Choose a champion")}</span>
       </button>
       <MapMarks size={36} gap={8} isOn={(m) => m === map} onToggle={setMap} />
       <Select

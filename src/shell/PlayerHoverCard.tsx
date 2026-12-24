@@ -233,8 +233,8 @@ function Frame({ height, f }: { height: number; f: number }) {
     <svg aria-hidden className="pointer-events-none absolute inset-0 overflow-visible" width={CARD_W} height={height}>
       <defs>
         <linearGradient id="hover-card-edge" x1="100%" y1="0%" x2="0%" y2="0%">
-          <stop offset="60%" stopColor="#785a28" />
-          <stop offset="100%" stopColor="#463714" />
+          <stop offset="60%" stopColor="rgb(var(--gold-4))" />
+          <stop offset="100%" stopColor="rgb(var(--gold-5))" />
         </linearGradient>
       </defs>
       <path d={`M 1 1 H ${r} V ${f - 11} l 11 11 l -11 11 V ${b} H 1 Z`} fill="none" stroke="url(#hover-card-edge)" strokeWidth={2} />
@@ -251,9 +251,10 @@ function Dot({ presence }: { presence: ReturnType<typeof presenceOf> }) {
 /**
  * The card itself, in the client's sizes (its hover card's own styles at 1280x720): a strip of art
  * fading into a grey card, the crest over its edge, and the status at the foot. `notch` is the
- * pointer's height on the right edge. `d` is what `loadCardDetails` returned for this player.
+ * pointer's height on the right edge; with `flip` the card is mirrored, its pointer on the left,
+ * and what is written in it turned back. `d` is what `loadCardDetails` returned for this player.
  */
-export function PlayerHoverCard({ p, notch, d }: { p: CardPlayer; notch: number; d: CardDetails }) {
+export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: number; d: CardDetails; flip?: boolean }) {
   const card = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   useLayoutEffect(() => setHeight(card.current?.offsetHeight ?? 0));
@@ -289,11 +290,12 @@ export function PlayerHoverCard({ p, notch, d }: { p: CardPlayer; notch: number;
   const message = p.statusMessage?.trim();
   const apex = tier === "MASTER" || tier === "GRANDMASTER" || tier === "CHALLENGER";
   const art = { backgroundImage: `url("${skin ? skinSplashUrl(skin) : `${SOCIAL_ART}/hovercard_default_bg.jpg`}")` };
+  const back = flip ? { transform: "scaleX(-1)" } : undefined;
   const f = Math.max(20, Math.min(height - 20, notch));
   const clip = height ? `polygon(0 0, 394px 0, 394px ${f - 11}px, 405px ${f}px, 394px ${f + 11}px, 394px 100%, 0 100%)` : undefined;
 
   return (
-    <div ref={card} className="relative p-[2px] text-[12px] tracking-[0.05em] text-[#a09b8c]" style={{ width: CARD_W }}>
+    <div ref={card} className="relative p-[2px] text-[12px] tracking-[0.05em] text-[#a09b8c]" style={{ width: CARD_W, transform: flip ? "scaleX(-1)" : undefined }}>
       <div className="relative bg-[#06080d]" style={{ clipPath: clip && clip.replace(/(\d+(?:\.\d+)?)px/g, (_, n: string) => `${Number(n) - 2}px`) }}>
         {/* The art goes on under the dark lower part, and where it ends the card's own colour takes
             over: the card itself is solid, nothing behind it shows. The strip on top is the
@@ -306,19 +308,19 @@ export function PlayerHoverCard({ p, notch, d }: { p: CardPlayer; notch: number;
         {/* The pointer lies past the art's edge: there the art goes on mirrored. */}
         {skin && <div aria-hidden className="absolute left-[390px] top-0 h-full w-[390px] -scale-x-100 bg-[length:390px_auto] bg-[position:0_-15px] bg-no-repeat" style={art} />}
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,13,0)_34px,rgba(6,8,13,0.8)_118px,rgba(6,8,13,0.86)_160px,#06080d_203px)]" />
-        <div className="relative mr-[12px] h-[137px]">
+        <div className="relative mr-[12px] h-[137px]" style={back}>
           {lol.legendaryMasteryScore && (
-            <div className="absolute left-[9px] top-[11px] flex h-[18px] items-center font-display text-[14px] font-bold tracking-[0.03em] text-[#f0e6d2]" title={t("Mastery Score")}>
+            <div className="absolute left-[9px] top-[11px] flex h-[18px] items-center font-display text-[14px] font-bold tracking-[0.03em] text-gold-1" title={t("Mastery Score")}>
               <span
                 aria-hidden
-                className="mr-[4px] h-[20px] w-[20px] bg-[#f0e6d2]"
+                className="mr-[4px] h-[20px] w-[20px] bg-gold-1"
                 style={{ mask: `url(${SHARED}/generic-mastery-icon.svg) center / contain no-repeat`, WebkitMask: `url(${SHARED}/generic-mastery-icon.svg) center / contain no-repeat` }}
               />
               {lol.legendaryMasteryScore}
             </div>
           )}
         </div>
-        <div className="relative mr-[12px] mt-[-35px] flex min-h-[100px] items-start">
+        <div className="relative mr-[12px] mt-[-35px] flex min-h-[100px] items-start" style={back}>
           <div className="relative ml-[40px] mr-[30px] h-[100px] w-[79px] shrink-0">
             {/* The crest, centred on the client's spot: division plate on top, challenge crystal at the bottom. */}
             <div className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: crestType === 2 && ranked ? 37 : 42 }}>
@@ -333,7 +335,7 @@ export function PlayerHoverCard({ p, notch, d }: { p: CardPlayer; notch: number;
             </div>
           </div>
           <div className="ml-[10px] mr-[37px] mt-[5px] min-w-0 flex-1">
-            <div className="truncate font-display text-[18px] font-bold leading-[20px] tracking-[0.025em] text-[#f0e6d2]">{p.gameName}</div>
+            <div className="truncate font-display text-[18px] font-bold leading-[20px] tracking-[0.025em] text-gold-1">{p.gameName}</div>
             <div className="font-bold leading-[16px] text-[#5b5a56]">#{p.gameTag}</div>
             {title && <div className="truncate italic leading-[16px]">{title}</div>}
             <div className="mt-[5px] border-t border-[#3c3c41] pt-[5px]">
@@ -356,7 +358,7 @@ export function PlayerHoverCard({ p, notch, d }: { p: CardPlayer; notch: number;
             </div>
           </div>
         </div>
-        <div className="relative mr-[12px] mt-[5px] min-h-[24px] border-t border-[#1e2328] leading-[20px]">
+        <div className="relative mr-[12px] mt-[5px] min-h-[24px] border-t border-[#1e2328] leading-[20px]" style={back}>
           <div className={`px-[16px] pt-[2px] ${party?.open ? "text-[#00a741]" : presence === "offline" || presence === "mobile" ? "" : `presence-${presence}`}`}>
             <div className="flex items-center">
               {party?.open ? (

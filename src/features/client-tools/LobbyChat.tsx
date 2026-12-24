@@ -4,6 +4,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChatInput } from "@/components/ChatInput";
+import { ChatText } from "@/components/ChatText";
+import { EmojiButton } from "@/components/EmojiButton";
 import { EASE } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { SYSTEM_LINES, chatLineKind } from "@/lib/lobbyChat";
@@ -11,6 +13,9 @@ import type { Lobby, LobbyMember } from "@/lib/types";
 import { t } from "@/i18n";
 import { useRoomChat, type Message } from "../champselect/BottomBar";
 import { samePlayer, senderIds } from "../champselect/mutes";
+
+/** The longest line the client's lobby chat takes. */
+const MAX_LENGTH = 200;
 
 /** Someone no longer in the lobby: the client still knows their name. */
 function FoundName({ puuid, children }: { puuid: string; children: (name: string) => ReactNode }) {
@@ -61,7 +66,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
       return (
         <span className={mine ? "text-[#a09b8c]" : undefined}>
           {named(m, (name) => name && <span className={mine ? "text-[#16cae5]" : "text-[#a09b8c]"}>{name}: </span>)}
-          {m.body}
+          <ChatText text={m.body} />
         </span>
       );
     }
@@ -72,7 +77,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
   return (
     <div
       className={`absolute bottom-[18px] left-[34px] z-20 flex w-[322px] flex-col border transition-[height,background-color,border-color] duration-200 ease-out ${
-        focused ? "h-[227px] border-[#1e282d] bg-[#010a13]/95" : "h-[116px] border-transparent"
+        focused ? "h-[227px] border-[#1e282d] bg-hex-black/95" : "h-[116px] border-transparent"
       }`}
       // At rest it shows four whole lines under the banners' tips; the fade is over in the space
       // above them, so no line is cut in half.
@@ -89,7 +94,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
         tabIndex={-1}
         // A click goes to the box; text that was selected stays selected, to copy.
         onMouseUp={() => !window.getSelection()?.toString() && input.current?.focus()}
-        className="client-chat-log flex min-h-0 flex-1 select-text flex-col-reverse overflow-y-auto overflow-x-hidden bg-gradient-to-b from-transparent to-[#010a13] pb-[7px] pl-[10px] pt-[5px] text-[12px] leading-[16px] tracking-[0.05em] text-[#f0e6d2] outline-none [scrollbar-gutter:stable]"
+        className="client-chat-log flex min-h-0 flex-1 select-text flex-col-reverse overflow-y-auto overflow-x-hidden bg-gradient-to-b from-transparent to-hex-black pb-[7px] pl-[10px] pt-[5px] text-[12px] leading-[16px] tracking-[0.05em] text-gold-1 outline-none [scrollbar-gutter:stable]"
       >
         <div className="flex shrink-0 flex-col">
           <AnimatePresence initial={false}>
@@ -109,20 +114,23 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
         </div>
       </div>
       <span aria-hidden className={`pointer-events-none absolute inset-0 shadow-[inset_0_15px_15px_-8px_rgba(0,0,0,.75)] transition-opacity duration-200 ${focused ? "opacity-100" : "opacity-0"}`} />
-      <ChatInput
-        ref={input}
-        value={text}
-        onText={setText}
-        onSend={() => void send()}
-        onEscape={() => input.current?.blur()}
-        maxLength={200}
-        disabled={!path}
-        aria-label={t("Type here...")}
-        placeholder={t("Type here...")}
-        className="client-chat-box relative mt-px max-h-[96px] min-h-[32px] shrink-0 rounded-[1px] border border-[#3e3501] bg-[#010a13] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]"
-        pad="px-[10px] py-[6px]"
-        inputClassName="client-chat-input"
-      />
+      <div className="relative mt-px shrink-0">
+        <ChatInput
+          ref={input}
+          value={text}
+          onText={setText}
+          onSend={() => void send()}
+          onEscape={() => input.current?.blur()}
+          maxLength={MAX_LENGTH}
+          disabled={!path}
+          aria-label={t("Type here...")}
+          placeholder={t("Type here...")}
+          className="client-chat-box relative max-h-[96px] min-h-[32px] rounded-[1px] border border-[#3e3501] bg-hex-black text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]"
+          pad="pl-[10px] pr-[34px] py-[6px]"
+          inputClassName="client-chat-input"
+        />
+        <EmojiButton input={input} value={text} onText={setText} max={MAX_LENGTH} disabled={!path} className="absolute bottom-[4px] right-[6px]" />
+      </div>
     </div>
   );
 }

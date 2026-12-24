@@ -155,18 +155,18 @@ export function ServiceStatus() {
           </button>
           <div className="absolute left-[6px] top-[calc(50%+30px)] z-50 w-[300px] -translate-x-1/2">
             <Pop show={open}>
-              <div className="relative border border-[#463714] bg-[#010a13] shadow-[0_8px_30px_rgba(0,0,0,0.85)]">
-                <span aria-hidden className="absolute left-1/2 top-[-6px] h-[10px] w-[10px] -translate-x-1/2 rotate-45 border-l border-t border-[#463714] bg-[#010a13]" />
+              <div className="relative border border-gold-5 bg-hex-black shadow-[0_8px_30px_rgba(0,0,0,0.85)]">
+                <span aria-hidden className="absolute left-1/2 top-[-6px] h-[10px] w-[10px] -translate-x-1/2 rotate-45 border-l border-t border-gold-5 bg-hex-black" />
                 <div className="max-h-[420px] overflow-y-auto p-[18px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
                   {last.current.map((x, i) => (
                     <section key={`${x.severity}${i}`} className="border-t border-[#3c3c41] py-[15px] first:border-t-0 first:pt-0 last:pb-0">
-                      {x.heading && <h5 className="mb-[10px] font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-[#f0e6d2] [overflow-wrap:anywhere]">{x.heading}</h5>}
+                      {x.heading && <h5 className="mb-[10px] font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-gold-1 [overflow-wrap:anywhere]">{x.heading}</h5>}
                       {x.message && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{x.message}</p>}
                     </section>
                   ))}
                   {url && (
                     <div className="mt-[12px] text-right">
-                      <button type="button" onClick={() => void openUrl(url).catch(() => undefined)} className="inline-flex items-center gap-[5px] uppercase tracking-[0.05em] text-[#0596aa] transition-colors duration-150 hover:text-[#cdfafa]">
+                      <button type="button" onClick={() => void openUrl(url).catch(() => undefined)} className="inline-flex items-center gap-[5px] uppercase tracking-[0.05em] text-[#0596aa] transition-colors duration-150 hover:text-teal-1">
                         {t("Service status")}
                         <span aria-hidden className="h-[9px] w-[9px] bg-current" style={{ mask: LINK_MASK, WebkitMask: LINK_MASK }} />
                       </button>

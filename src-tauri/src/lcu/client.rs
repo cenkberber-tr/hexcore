@@ -1,10 +1,12 @@
 //! HTTP client for the LCU REST API.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use reqwest::{header, Method};
 use serde::Serialize;
 use serde_json::Value;
+use tokio::sync::Semaphore;
 
 use super::lockfile::Credentials;
 use crate::error::{AppError, AppResult};
@@ -17,9 +19,18 @@ pub struct LcuResponse {
     pub elapsed_ms: u64,
 }
 
+/// Connections Hexcore has open to the client at most, and so requests on their way at once; the
+/// rest wait their turn. The client's server takes about 60 connections in all and leaves every
+/// further one hanging, its own window's included. The pages ask for dozens of things at once after
+/// a sign-in: without a limit Hexcore alone held up to 58, for as long as it kept them open.
+const MAX_CONNECTIONS: usize = 12;
+
 #[derive(Clone)]
 pub struct LcuClient {
     http: reqwest::Client,
+    base: String,
+    /// One permit per request on its way; shared by the clones.
+    turns: Arc<Semaphore>,
     pub creds: Credentials,
 }
 
@@ -38,16 +49,24 @@ impl LcuClient {
             .default_headers(headers)
             .timeout(Duration::from_secs(10))
             .connect_timeout(Duration::from_secs(3))
+            .pool_max_idle_per_host(MAX_CONNECTIONS)
+            .pool_idle_timeout(Duration::from_secs(30))
             .no_proxy()
             .build()?;
-        Ok(Self { http, creds })
+        Ok(Self { http, base: creds.base_url(), turns: Arc::new(Semaphore::new(MAX_CONNECTIONS)), creds })
     }
 
     pub async fn request(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<LcuResponse> {
+        // Held until the answer is read. Never closed, so waiting for one can't fail.
+        let _turn = self.turns.acquire().await.ok();
+        self.send(method, path, body).await
+    }
+
+    async fn send(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<LcuResponse> {
         let method = parse_method(method)?;
         validate_path(path)?;
 
-        let url = format!("{}{}", self.creds.base_url(), path);
+        let url = format!("{}{}", self.base, path);
         let started = Instant::now();
         let mut req = self.http.request(method.clone(), url);
         if let Some(b) = body.filter(|b| !b.is_null()) {
@@ -71,8 +90,9 @@ impl LcuClient {
         Ok(LcuResponse { status, body, elapsed_ms })
     }
 
+    /// Doesn't wait its turn: slow requests must not make the client look closed.
     pub async fn healthy(&self) -> bool {
-        matches!(self.request("GET", "/riotclient/region-locale", None).await, Ok(r) if r.status == 200)
+        matches!(self.send("GET", "/riotclient/region-locale", None).await, Ok(r) if r.status == 200)
     }
 }
 
@@ -120,5 +140,35 @@ mod tests {
     fn method_parsing() {
         assert!(parse_method("get").is_ok());
         assert!(parse_method("TRACE").is_err());
+    }
+
+    /// Fifty requests at once, as after a sign-in: all are answered, over a few connections.
+    #[tokio::test]
+    async fn a_burst_stays_within_the_limit() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let opened = Arc::new(AtomicUsize::new(0));
+        let count = opened.clone();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                count.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    while matches!(stream.read(&mut buf).await, Ok(n) if n > 0) {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await;
+                    }
+                });
+            }
+        });
+
+        let mut client = LcuClient::new(super::super::lockfile::parse("LeagueClient:1:2:x:https").unwrap()).unwrap();
+        client.base = base;
+        let answers = futures_util::future::join_all((0..50).map(|_| client.request("GET", "/x", None))).await;
+        assert!(answers.iter().all(|a| matches!(a, Ok(r) if r.status == 200)));
+        assert!(opened.load(Ordering::SeqCst) <= MAX_CONNECTIONS, "{} connections", opened.load(Ordering::SeqCst));
     }
 }

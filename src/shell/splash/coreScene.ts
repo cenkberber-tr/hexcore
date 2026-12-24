@@ -395,16 +395,15 @@ export interface CoreScene {
   /** Where the pointer is, -1 to 1 from the window's middle. */
   point(x: number, y: number): void;
   /**
-   * Draws the moment `t` (seconds). `still` (0 to 1) turns the emblem flat to the viewer, `gone`
-   * (0 to 1) puts it out.
+   * Draws the moment `t` (seconds): at OPEN the emblem flies apart and the cells spread from it.
+   * `gone` (0 to 1) puts it out.
    */
-  render(t: number, still?: number, gone?: number): void;
+  render(t: number, gone?: number): void;
   /** Settles once the graphics card has everything. */
   ready(): Promise<unknown>;
 }
 
-/** `bursts`: at OPEN the emblem flies apart and the cells spread from it (inside the client). */
-export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bursts = false): CoreScene {
+export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement): CoreScene {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha: true,
@@ -762,7 +761,7 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bur
   rims.visible = false;
   let cells: ReturnType<typeof makeCells> = [];
   let state = new THREE.InstancedBufferAttribute(new Float32Array(0), 2);
-  if (bursts) scene.add(rims);
+  scene.add(rims);
 
   function tile(width: number, height: number) {
     cells = makeCells(width, height);
@@ -850,10 +849,10 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bur
 
   const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
 
-  function pose(t: number, still: number, gone = 0) {
+  function pose(t: number, gone = 0) {
     uTime.value = t;
     // Bursting open, and going out.
-    const burst = bursts ? span(t, OPEN, OPEN + 0.62) : 0;
+    const burst = span(t, OPEN, OPEN + 0.62);
     const here = (1 - span(burst, 0.15, 0.9)) * (1 - gone);
     const lit = outCubic(span(t, 0.05, 0.55)) * here;
     const flash =
@@ -866,14 +865,16 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bur
     uHot.value = flash * 1.4;
     heart.intensity = lit * 110 + flash * 2600;
     uGlow.uOn.value = lit;
-    if (bursts) lightRims(t);
+    lightRims(t);
     uGlow.uFlash.value = flash + strike * 0.45;
     // Large while it is alone, then drawn into its setting.
     const size = 1.75 - 0.75 * inOut(span(t, LOCK - 0.55, LOCK - 0.02));
-    gem.scale.setScalar(Math.max(0.001, size * snap(span(t, 0, 0.5)) * (1 - outCubic(span(burst, 0.1, 0.8)))));
+    /** What is left of the stone as the emblem bursts, gone while the flash still covers it. */
+    const stone = 1 - outCubic(span(burst, 0.06, 0.4));
+    gem.scale.setScalar(Math.max(0.001, size * snap(span(t, 0, 0.5)) * stone));
     gem.visible = gem.scale.x > 0.002;
     // Comes to rest as the render shows it.
-    gem.rotation.set((1 - outCubic(span(t, 0, 2.2))) * 2.6, (1 - outCubic(span(t, 0, 2.4))) * -5 + Math.sin(t * 0.7) * 0.12 * (1 - still), 0);
+    gem.rotation.set((1 - outCubic(span(t, 0, 2.2))) * 2.6, (1 - outCubic(span(t, 0, 2.4))) * -5 + Math.sin(t * 0.7) * 0.12, 0);
 
     // The parts gather round the crystal, hang there, and all shut at once.
     const shut = span(t, LOCK - 0.17, LOCK) ** 2.6;
@@ -886,11 +887,17 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bur
       if (burst) {
         // Straight out from the middle and past the viewer.
         const way = burst ** 1.7;
-        const reach = Math.hypot(p.rest.x, p.rest.y) || 1;
-        p.home.position.x += (p.rest.x / reach) * 1350 * way;
-        p.home.position.y += (p.rest.y / reach) * 1350 * way;
-        p.home.position.z += 950 * way;
-      }
+        const reach = Math.hypot(p.rest.x, p.rest.y);
+        if (reach > 1) {
+          p.home.position.x += (p.rest.x / reach) * 1350 * way;
+          p.home.position.y += (p.rest.y / reach) * 1350 * way;
+          p.home.position.z += 950 * way;
+        }
+        // The stone's setting has nowhere to fly: it goes into the light with the stone, never
+        // left hanging empty in the middle.
+        else p.home.visible = stone > 0.002;
+        p.home.scale.setScalar(reach > 1 ? 1 : Math.max(0.001, stone));
+      } else p.home.scale.setScalar(1);
       const tumble = turn - burst * 0.45;
       p.home.rotation.set(p.spin.x * tumble, p.spin.y * tumble, p.spin.z * tumble);
     }
@@ -910,13 +917,13 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bur
     pointer.x += (pointer.toX - pointer.x) * 0.08;
     pointer.y += (pointer.toY - pointer.y) * 0.08;
     const face = 1 - inOut(span(t, 0.15, 1.75));
-    const free = span(t, LOCK, LOCK + 0.5) * (1 - still);
+    const free = span(t, LOCK, LOCK + 0.5);
     const kick = t < LOCK ? 0 : Math.exp(-(t - LOCK) * 6) * Math.sin((t - LOCK) * 22);
     core.rotation.set(face * 0.55 + free * (pointer.y * 0.2 + Math.sin(t * 0.9) * 0.02), face * -0.95 + free * (pointer.x * 0.3 + Math.sin(t * 0.7) * 0.05), face * 0.12);
     core.rotation.z += gone ** 2 * 1.4;
     core.scale.setScalar(Math.max(0.001, (1 + kick * 0.05) * (1 - gone ** 2.2)));
 
-    const behind = outCubic(span(t, 0.1, 0.9)) * (1 - 0.6 * span(t, LOCK, LOCK + 0.8)) * (1 - still) * here;
+    const behind = outCubic(span(t, 0.1, 0.9)) * (1 - 0.6 * span(t, LOCK, LOCK + 0.8)) * here;
     rings.forEach(({ u, mesh }, n) => {
       u.uOn.value = behind;
       u.uTurn.value = (n ? -0.35 : 0.5) * t + (n ? -0.56 : 0.77) * outExpo(span(t, LOCK - 0.1, LOCK + 0.7));
@@ -936,14 +943,14 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement, bur
       camera.position.set(0, 0, height / perUnit / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       camera.setViewOffset(width, height, 0, height * (0.5 - CENTRE_Y), width, height);
       uScale.value = ratio;
-      if (bursts) tile(width, height);
+      tile(width, height);
     },
     point(x, y) {
       pointer.toX = x;
       pointer.toY = y;
     },
-    render(t, still = 0, gone = 0) {
-      pose(t, still, gone);
+    render(t, gone = 0) {
+      pose(t, gone);
       composer.render();
     },
     ready() {

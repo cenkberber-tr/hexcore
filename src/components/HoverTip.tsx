@@ -33,12 +33,13 @@ export function HoverTip({ tip, side = "top", className = "", style, delay = 120
       onMouseDown={close}
     >
       {children}
-      {createPortal(<AnimatePresence>{open && tip && <Card anchor={anchor.current} side={side} tip={tip} onClose={close} />}</AnimatePresence>, document.body)}
+      {createPortal(<AnimatePresence>{open && tip && <TipCard anchor={anchor.current} side={side} tip={tip} onClose={close} />}</AnimatePresence>, document.body)}
     </span>
   );
 }
 
-function Card({ anchor, side, tip, onClose }: { anchor: HTMLElement | null; side: Side; tip: ReactNode; onClose: () => void }) {
+/** The card itself, for a caller that shows one over many anchors (keep it in an AnimatePresence). */
+export function TipCard({ anchor, side, tip, onClose }: { anchor: HTMLElement | null; side: Side; tip: ReactNode; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number; point: number } | null>(null);
   const fade = useTransition(DURATION.micro);
@@ -88,10 +89,10 @@ function Card({ anchor, side, tip, onClose }: { anchor: HTMLElement | null; side
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={fade}
-      className="pointer-events-none fixed z-[200] w-max border-2 border-[#614a1f] bg-[#1a1c21] text-[12px] leading-[16px] text-[#a09b8c] shadow-[0_0_14px_rgba(0,0,0,0.6)]"
+      className="pointer-events-none fixed z-[200] w-max border-2 border-[rgb(var(--gold-tip))] bg-[#1a1c21] text-[12px] leading-[16px] text-[#a09b8c] shadow-[0_0_14px_rgba(0,0,0,0.6)]"
       style={at ? { left: at.left, top: at.top } : { left: 0, top: 0, visibility: "hidden" }}
     >
-      <span aria-hidden className={`absolute h-[10px] w-[10px] rotate-45 border-[#614a1f] bg-[#1a1c21] ${pointer}`} style={at ? { [across ? "left" : "top"]: at.point - 6 } : undefined} />
+      <span aria-hidden className={`absolute h-[10px] w-[10px] rotate-45 border-[rgb(var(--gold-tip))] bg-[#1a1c21] ${pointer}`} style={at ? { [across ? "left" : "top"]: at.point - 6 } : undefined} />
       <div className="relative">{tip}</div>
     </motion.div>
   );

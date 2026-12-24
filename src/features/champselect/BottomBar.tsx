@@ -3,17 +3,18 @@
 // has no Quit button), then Hexcore's own buttons: its tools and the way back to the app.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { DoorOpen, PenLine, Send, Sparkles, Users, Wand2 } from "lucide-react";
+import { DoorOpen, PenLine, Send, Sparkles, Users } from "lucide-react";
 import { ChatInput } from "@/components/ChatInput";
-import { MorphSource, useMorph } from "@/components/MorphDialog";
+import { ChatText } from "@/components/ChatText";
+import { EmojiButton } from "@/components/EmojiButton";
 import { GameImage, Select, Spinner } from "@/components/ui";
-import { EASE, Pop } from "@/components/motion";
+import { EASE } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { applyBestRunes, setCurrentPage, type RunePage } from "@/lib/runes";
+import { setCurrentPage, type RunePage } from "@/lib/runes";
 import type { ChampSelectPlayer } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useChat } from "@/stores/chat";
@@ -23,23 +24,18 @@ import { SOCIAL_W } from "@/shell/metrics";
 import { BarButton, SocialPanel } from "@/shell/SocialPanel";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { localeTag, t } from "@/i18n";
-import { RuneEditDialog } from "../client-tools/RuneEditDialog";
 import { VoiceButton, VoicePanel } from "../voice/VoicePanel";
 import type { ChampSelectCalls } from "./model";
-
-interface SpellInfo {
-  id: number;
-  name: string;
-  iconPath?: string;
-  gameModes: string[];
-}
-
-const APP_PAGE = "Hexcore";
+import { Cosmetics } from "./Cosmetics";
+import { RuneWindow, type RuneTab } from "./RuneWindow";
+import { SmiteNote } from "./SmiteNote";
+import { SpellPicker } from "./SpellPicker";
+import { SpellTip, type SpellInfo } from "./SpellTip";
 
 export function useSpellIcons() {
   const { data } = useGameData<SpellInfo[]>("summoner-spells.json");
   const byId = useMemo(() => new Map((data ?? []).map((s) => [s.id, s])), [data]);
-  return { all: data ?? [], byId, icon: (id?: number) => (id ? lcuAssetUrl(byId.get(id)?.iconPath) ?? undefined : undefined) };
+  return { all: data ?? [], byId };
 }
 
 export function BottomBar({
@@ -57,6 +53,9 @@ export function BottomBar({
   onTools,
   senderName,
   mutes,
+  notices,
+  ready,
+  planning,
 }: {
   me: ChampSelectPlayer | undefined;
   championId: number;
@@ -73,6 +72,12 @@ export function BottomBar({
   /** A chat message's sender, from champion select's players. */
   senderName: (m: MessageSender) => string;
   mutes: Mutes;
+  /** The app's own lines in the chat: mutes and reports. */
+  notices: ChatNotice[];
+  /** Your champion is locked in and the game isn't starting yet: ward skin and emotes can change. */
+  ready: boolean;
+  /** Planning, with the opening map gone. */
+  planning: boolean;
 }) {
   const chatOpen = useChat((s) => s.open);
   const unread = useUnreadCount();
@@ -93,9 +98,9 @@ export function BottomBar({
   }, [friendsOpen]);
   return (
     <>
-      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={mutes.notices} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] h-[152px] w-[316px] justify-end" />
+      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={notices} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] h-[152px] w-[316px] justify-end" />
       <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
-      {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} calls={calls} sample={sample} />}
+      {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} calls={calls} sample={sample} ready={ready} planning={planning} />}
       <span aria-hidden className="absolute left-[890px] top-[683px] h-px w-[60px] bg-[#3c3c41]" />
       <button type="button" onClick={onQuit} className="lol-btn absolute left-[970px] top-[664px] h-[37px] w-[124px] justify-center">
         {quitLabel === t("Quit") ? null : <DoorOpen size={13} />}
@@ -120,11 +125,11 @@ export function BottomBar({
         {friendsOpen && (
           <motion.div
             ref={friendsBox}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: EASE }}
-            className="absolute bottom-[62px] right-[22px] top-[70px] flex overflow-hidden border border-[#785a28] bg-[#010a13]/[0.97] shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
+            className="absolute bottom-[62px] right-[22px] top-[70px] flex overflow-hidden border border-gold-4 bg-hex-black/[0.97] shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
           >
             <SocialPanel draft />
           </motion.div>
@@ -139,7 +144,7 @@ export function BottomBar({
 }
 
 /** Rune buttons, the rune page, and the summoner spells (each opens the spell list above it). */
-function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, calls, sample }: { me: ChampSelectPlayer; championId: number; queueId?: number; gameMode?: string; mapId?: number; laneOpponentId?: number; calls: ChampSelectCalls; sample: boolean }) {
+function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, calls, sample, ready, planning }: { me: ChampSelectPlayer; ready: boolean; planning: boolean; championId: number; queueId?: number; gameMode?: string; mapId?: number; laneOpponentId?: number; calls: ChampSelectCalls; sample: boolean }) {
   const spells = useSpellIcons();
   const hasRunes = modeHasRunes(queueId, gameMode, mapId);
   const { data: pages, refetch } = useLcuQuery<RunePage[]>(hasRunes ? "/lol-perks/v1/pages" : null, { refetchOn: ["/lol-perks/v1/pages", "/lol-perks/v1/currentpage"] });
@@ -147,7 +152,13 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
   const current = (pages ?? []).find((p) => (chosen !== null ? p.id === chosen : p.current));
   const [busy, setBusy] = useState<string | null>(null);
   const [slot, setSlot] = useState<1 | 2 | null>(null);
-  const morph = useMorph();
+  // The rune window stays on its tab while it closes.
+  const [runes, setRunes] = useState<RuneTab | null>(null);
+  const [runeTab, setRuneTab] = useState<RuneTab>("recommended");
+  const openRunes = (tab: RuneTab) => {
+    setRuneTab(tab);
+    setRunes(tab);
+  };
   const mode = (gameMode || "CLASSIC").toUpperCase();
   const choices = useMemo(() => spells.all.filter((s) => s.id > 0 && s.name && s.gameModes.includes(mode)).sort((a, b) => a.name.localeCompare(b.name, localeTag())), [spells.all, mode]);
   const s1 = me.spell1Id ?? 0;
@@ -171,17 +182,6 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
     const next = which === 1 ? { spell1Id: id, spell2Id: other === id ? s1 : s2 } : { spell1Id: other === id ? s2 : s1, spell2Id: id };
     void run(`spell${which}`, () => calls.selection(next), t("Could not change summoner spells"));
   };
-  const recommend = () =>
-    run(
-      "runes",
-      async () => {
-        const res = await applyBestRunes(championId, { position: me.assignedPosition?.toUpperCase() ?? "", mapId: mapId ?? 11, pageName: APP_PAGE, opponentId: laneOpponentId });
-        setChosen(null);
-        await refetch();
-        notify.success(res.opponentId ? t("Runes set against your lane opponent") : t("Recommended runes applied"));
-      },
-      t("Could not apply runes"),
-    );
 
   // The spell list closes on a click outside it.
   const box = useRef<HTMLDivElement>(null);
@@ -194,27 +194,32 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
 
   return (
     <>
-      {hasRunes && !sample && (
-        <RuneEditDialog
-          morph={morph}
-          pages={pages ?? []}
-          currentPage={current}
-          onSaved={() => {
-            setChosen(null);
-            void refetch();
-          }}
-        />
-      )}
       {hasRunes && (
         <>
-          <RoundButton className="left-[401px]" label={t("Recommended runes")} disabled={!championId || !!busy || sample} onClick={() => void recommend()}>
-            {busy === "runes" ? <Spinner size={12} /> : <Wand2 size={14} />}
+          <RuneWindow
+            open={runes !== null}
+            tab={runeTab}
+            onTab={openRunes}
+            onClose={() => setRunes(null)}
+            championId={championId}
+            target={{ position: me.assignedPosition?.toUpperCase() ?? "", mapId: mapId ?? 11, opponentId: laneOpponentId }}
+            pages={pages ?? []}
+            current={current}
+            refetch={() => {
+              setChosen(null);
+              return refetch();
+            }}
+            spellById={spells.byId}
+            spellAllowed={(id) => choices.some((c) => c.id === id)}
+            onSpells={(spell1Id, spell2Id) => calls.selection({ spell1Id, spell2Id })}
+            sample={sample}
+          />
+          <RoundButton className="left-[401px]" label={championId ? t("Recommended runes") : t("Please select or lock in a champion to view.")} disabled={!championId} onClick={() => openRunes("recommended")}>
+            <img src={RUNE_ICON} alt="" className="h-[15px] w-[15px] object-contain" />
           </RoundButton>
-          <MorphSource morph={morph} className="absolute left-[443px] top-[668px]" frameClassName="rounded-full">
-            <RoundButton className="static" label={t("Edit runes")} disabled={!pages || sample} onClick={morph.show}>
-              <PenLine size={14} />
-            </RoundButton>
-          </MorphSource>
+          <RoundButton className="left-[443px]" label={t("Edit runes")} disabled={!pages && !sample} onClick={() => openRunes("editor")}>
+            <PenLine size={14} />
+          </RoundButton>
           <Select
             className="absolute left-[484px] top-[664px] w-[192px]"
             buttonClassName="!h-[37px]"
@@ -240,38 +245,33 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
           const id = n === 1 ? s1 : s2;
           const sp = spells.byId.get(id);
           return (
+            <SpellTip key={n} spell={slot === null ? sp : undefined}>
             <button
-              key={n}
               type="button"
-              title={sp?.name ?? t("Choose a spell")}
+              data-spell-slot={n}
+              aria-label={sp?.name ?? t("Choose a spell")}
               onClick={() => setSlot(slot === n ? null : n)}
-              className={`relative h-[37px] w-[37px] overflow-hidden border transition-colors duration-200 ${slot === n ? "border-[#f0e6d2]" : "border-[#785a28] hover:border-[#c8aa6e]"}`}
+              className={`relative h-[37px] w-[37px] overflow-hidden border transition-colors duration-200 ${slot === n ? "border-gold-1" : "border-gold-4 hover:border-gold-2"}`}
             >
-              {spells.icon(id) && <GameImage src={spells.icon(id)!} alt="" className="h-full w-full" />}
+              {sp?.iconPath && <GameImage src={lcuAssetUrl(sp.iconPath)} alt="" className="h-full w-full" />}
               {busy === `spell${n}` && (
-                <span className="absolute inset-0 flex items-center justify-center bg-[#010a13]/70">
+                <span className="absolute inset-0 flex items-center justify-center bg-hex-black/70">
                   <Spinner size={12} />
                 </span>
               )}
             </button>
+            </SpellTip>
           );
         })}
-        <Pop show={slot !== null} className="absolute bottom-[46px] left-[-103px] z-[150]">
-          <div className="grid w-max grid-cols-6 gap-[6px] border border-[#785a28] bg-[#010a13]/95 p-[10px] shadow-[0_0_24px_rgba(0,0,0,.6)]">
-            {choices.map((sp) => {
-              const on = (slot === 1 ? s1 : s2) === sp.id;
-              return (
-                <button key={sp.id} type="button" title={sp.name} onClick={() => slot && pick(slot, sp.id)} className={`h-[40px] w-[40px] overflow-hidden border transition-transform duration-150 hover:scale-105 ${on ? "border-[#f0e6d2]" : "border-[#3c3c41]"}`}>
-                  {sp.iconPath && <GameImage src={lcuAssetUrl(sp.iconPath)!} alt="" className="h-full w-full" />}
-                </button>
-              );
-            })}
-          </div>
-        </Pop>
+        <SmiteNote active={planning && !sample} />
+        <SpellPicker slot={slot} spells={choices} current={slot === 2 ? s2 : s1} onPick={(id) => slot && pick(slot, id)} />
       </div>
+      <Cosmetics left={hasRunes ? 791 : 697} mapId={mapId} ready={ready} sample={sample} />
     </>
   );
 }
+
+const RUNE_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-champ-select/global/default/images/perks/rune-recommender-icon.png";
 
 function RoundButton({ className, label, disabled, onClick, children }: { className: string; label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -281,7 +281,7 @@ function RoundButton({ className, label, disabled, onClick, children }: { classN
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`${className.includes("static") ? "" : "absolute top-[668px]"} ${className} flex h-[29px] w-[29px] items-center justify-center rounded-full border border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors duration-200 hover:border-[#c8aa6e] hover:text-[#f0e6d2] disabled:opacity-40`}
+      className={`absolute top-[668px] ${className} flex h-[29px] w-[29px] items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-200 hover:border-gold-2 hover:text-gold-1 disabled:opacity-40`}
     >
       {children}
     </button>
@@ -410,7 +410,7 @@ export function RoomChat({
         onMouseDown={(e) => open && e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}
         className={`flex flex-col-reverse pb-[6px] text-[12px] leading-[16px] outline-none ${wrap ? "select-text [&>div>div]:whitespace-pre-wrap [&>div>div]:break-words" : "[&>div>div]:truncate"} ${
           log
-            ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-[#463714] bg-[#010a13]/[0.97] px-[8px] backdrop-blur-[2px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
+            ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-gold-5 bg-hex-black/[0.97] px-[8px] backdrop-blur-[2px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
             : "h-[118px] overflow-hidden"
         }`}
         style={
@@ -429,9 +429,9 @@ export function RoomChat({
             <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="shrink-0 text-[#a09b8c]">
               {(() => {
                 const who = m.fromId === me?.id ? (me?.gameName ?? "") : senderName(m);
-                return who ? <span className={m.fromId === me?.id ? "text-[#c8aa6e]" : "text-[#cdbe91]"}>{who}: </span> : null;
+                return who ? <span className={m.fromId === me?.id ? "text-gold-2" : "text-gold-soft"}>{who}: </span> : null;
               })()}
-              <span className="text-[#f0e6d2]">{m.body}</span>
+              <span className="text-gold-1"><ChatText text={m.body} /></span>
             </motion.div>
           ))}
           {notes.map((n) => (
@@ -442,7 +442,7 @@ export function RoomChat({
         </AnimatePresence>
         </div>
       </div>
-      <label className={`relative flex min-h-[34px] shrink-0 items-center border bg-[#010a13]/85 px-[10px] ${lead ? "border-[#785a28] focus-within:border-[#c8aa6e]" : "border-[#463714] focus-within:border-[#785a28]"}`}>
+      <label className={`relative flex min-h-[34px] shrink-0 items-center border bg-hex-black/85 px-[10px] ${lead ? "border-gold-4 focus-within:border-gold-2" : "border-gold-5 focus-within:border-gold-4"}`}>
         {lead?.(open)}
         <span className="relative flex min-w-0 flex-1 items-center">
           {prompt && !text && (
@@ -461,12 +461,13 @@ export function RoomChat({
             disabled={!path && !(sample && log)}
             readOnly={!path}
             placeholder={prompt ? undefined : path ? t("Type a message…") : sample ? t("Chat (not in the sample)") : ""}
-            className="relative -ml-[4px] max-h-[96px] min-h-[32px] min-w-0 flex-1 text-[12px] leading-[16px] text-[#f0e6d2]"
+            className="relative -ml-[4px] max-h-[96px] min-h-[32px] min-w-0 flex-1 text-[12px] leading-[16px] text-gold-1"
             pad="px-[3px] py-[7px]"
           />
         </span>
+        <EmojiButton input={input} value={text} onText={setText} disabled={!path && !(sample && log)} className="-mr-[4px]" />
         {text.trim() && (
-          <button type="button" onClick={() => void send()} aria-label={t("Send")} className="text-[#c8aa6e] hover:text-[#f0e6d2]">
+          <button type="button" onClick={() => void send()} aria-label={t("Send")} className="text-gold-2 hover:text-gold-1">
             {sending ? <Spinner size={11} /> : <Send size={13} />}
           </button>
         )}

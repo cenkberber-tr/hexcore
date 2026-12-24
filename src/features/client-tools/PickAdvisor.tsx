@@ -2,7 +2,7 @@
 // matches (Client + OP.GG + U.GG), your mastery, your team's comp and this patch's OP.GG data.
 // Each pick has a fit score (0..100) made of five parts, shown as small bars; a row opens to say
 // why. The data comes from usePickAdvice, shared with the top picks and the enemy team panel.
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Award, ChevronDown, Info, Lock, RefreshCw, Swords, ThumbsDown, ThumbsUp } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
@@ -10,11 +10,8 @@ import { Collapse, EASE, FadeSwitch, useReduceMotion } from "@/components/motion
 import { Panel, Select, Spinner } from "@/components/ui";
 import type { ChampionRecommendation, PerformanceBucket, RecommendModeFilter, ScoreParts } from "@/lib/champRecommend";
 import { LANES, type Lane } from "@/lib/laneMeta";
-import type { ServiceSource } from "@/lib/seasonMatchLoader";
 import { t, tk } from "@/i18n";
-import { usePickAdvice, type PickAdvice, type PickAdviceInput } from "./usePickAdvice";
-
-export type { DraftPrepConfig } from "./usePickAdvice";
+import type { PickAdvice } from "./usePickAdvice";
 
 const LANE_KEY: Record<Lane, string> = {
   top: tk("Top"),
@@ -29,11 +26,6 @@ function formatMasteryPoints(pts: number): string {
   if (pts >= 1_000_000) return `${(pts / 1_000_000).toFixed(2)}M`;
   if (pts >= 1_000) return `${(pts / 1_000).toFixed(1)}k`;
   return String(pts);
-}
-
-function formatSourceLabel(s: ServiceSource): string {
-  if (s === "client") return t("Client");
-  return s === "opgg" ? "OP.GG" : "U.GG";
 }
 
 export function wrColorClass(wr: number, games: number): string {
@@ -73,35 +65,11 @@ function FitBadge({ fit, size = "md" }: { fit: number; size?: "md" | "lg" }) {
   );
 }
 
-/** Five tiny bars, one per part of the score; a part without data is a dash. */
-function PartBars({ parts }: { parts: ScoreParts }) {
-  const tip = PARTS.map((p) => `${t(p.labelKey)}: ${parts[p.key] === null ? "—" : Math.round(parts[p.key]!)}`).join("\n");
-  return (
-    <span className="flex h-6 items-end gap-[3px]" title={tip}>
-      {PARTS.map((p) => {
-        const v = parts[p.key];
-        return (
-          <span key={p.key} className="relative h-full w-[7px] bg-hex-black/70">
-            {v === null ? (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-hex-line" />
-            ) : (
-              <span
-                className="absolute inset-x-0 bottom-0 transition-[height] duration-300 ease-out"
-                style={{ height: `${Math.max(8, v)}%`, backgroundColor: p.color, opacity: v >= 50 ? 1 : 0.55 }}
-              />
-            )}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
 /** Select (hover) or Lock in, as the draft allows. */
 export function PickButton({ advice, championId }: { advice: PickAdvice; championId: number }) {
   if (!advice.canActOnPick(championId)) return null;
   const busy = advice.hoveringId !== null || advice.lockingId !== null;
-  if (!advice.isPrep && advice.canLock && advice.activeHoveredId === championId) {
+  if (advice.canLock && advice.activeHoveredId === championId) {
     return (
       <button
         type="button"
@@ -126,8 +94,8 @@ export function PickButton({ advice, championId }: { advice: PickAdvice; champio
   return (
     <button
       type="button"
-      disabled={!advice.isPrep && (!advice.canHover || busy)}
-      title={advice.isPrep || advice.canHover ? t("Select this champion") : t("Available during planning or your pick turn")}
+      disabled={!advice.canHover || busy}
+      title={advice.canHover ? t("Select this champion") : t("Available during planning or your pick turn")}
       className="lol-btn-ghost lol-btn-sm shrink-0"
       onClick={(e) => {
         e.stopPropagation();
@@ -157,7 +125,7 @@ function Record({ b, short = false }: { b: PerformanceBucket; short?: boolean })
 export function pickHighlights(advice: PickAdvice): { kind: "best" | "counter" | "team"; rec: ChampionRecommendation }[] {
   const a = advice.analysis;
   if (!a) return [];
-  const all = [...a.recommendations, ...a.metaRecommendations].filter((r) => advice.canActOnPick(r.championId) || advice.isPrep);
+  const all = [...a.recommendations, ...a.metaRecommendations].filter((r) => advice.canActOnPick(r.championId));
   if (all.length === 0) return [];
   const used = new Set<number>();
   const out: { kind: "best" | "counter" | "team"; rec: ChampionRecommendation }[] = [];
@@ -180,13 +148,12 @@ export function pickHighlights(advice: PickAdvice): { kind: "best" | "counter" |
 const HIGHLIGHT_LABEL = { best: tk("Best pick"), counter: tk("Best counter"), team: tk("Best for your team") } as const;
 
 /** The three highlighted picks as cards, for the top of the page while you still have to pick. */
-export function TopPicks({ advice, compact = false }: { advice: PickAdvice; compact?: boolean }) {
+export function TopPicks({ advice }: { advice: PickAdvice }) {
   const reduceMotion = useReduceMotion();
   const picks = pickHighlights(advice);
   return (
     <Collapse open={picks.length > 0}>
-      {/* One card a row in a narrow column, three side by side on a page. */}
-      <div className={`grid grid-cols-1 gap-2 ${compact ? "" : "sm:grid-cols-3"}`}>
+      <div className="grid grid-cols-1 gap-2">
         <AnimatePresence initial={false} mode="popLayout">
           {picks.map(({ kind, rec }) => (
             <motion.div
@@ -267,18 +234,13 @@ function DraftSummary({ advice }: { advice: PickAdvice }) {
   );
 }
 
-/** Columns of the list. The last one fits "Lock in" with the chevron, so the button never covers the stats. */
-const ROW_GRID = "grid-cols-[minmax(0,1fr)_44px_52px_116px_138px]";
 /**
- * In a narrow column (champion select's tools drawer) rows keep the champion, the fit and the
- * pick button; the parts and your stats move into the row's details, which stack in one column.
+ * Columns of the list: the champion, the fit and the pick button (wide enough for "Lock in" with the
+ * chevron). The parts and your stats are in the row's details.
  */
-const COMPACT_GRID = "grid-cols-[minmax(0,1fr)_40px_144px]";
-const Compact = createContext(false);
+const ROW_GRID = "grid-cols-[minmax(0,1fr)_40px_144px]";
 
 function RecommendationRow({ advice, rec, expanded, onToggle }: { advice: PickAdvice; rec: ChampionRecommendation; expanded: boolean; onToggle: () => void }) {
-  const ov = advice.period === "30d" ? rec.overall.last30 : rec.overall.season;
-  const compact = useContext(Compact);
   return (
     <div className={expanded ? "bg-hex-raised/20" : ""}>
       <div
@@ -292,7 +254,7 @@ function RecommendationRow({ advice, rec, expanded, onToggle }: { advice: PickAd
             onToggle();
           }
         }}
-        className={`grid cursor-pointer items-center gap-3 py-1.5 transition-colors hover:bg-hex-raised/25 ${compact ? `px-3 ${COMPACT_GRID}` : `px-4 ${ROW_GRID}`}`}
+        className={`grid cursor-pointer items-center gap-3 py-1.5 transition-colors hover:bg-hex-raised/25 px-3 ${ROW_GRID}`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <ChampionIcon id={rec.championId} size={30} />
@@ -310,14 +272,6 @@ function RecommendationRow({ advice, rec, expanded, onToggle }: { advice: PickAd
           </div>
         </div>
         <FitBadge fit={rec.fit} />
-        {!compact && <PartBars parts={rec.parts} />}
-        {/* Two short lines, so nothing is cut in the narrow column. */}
-        {!compact && (
-          <div className="min-w-0 text-[11.5px] leading-tight">
-            <Record b={ov} short />
-            {ov.games > 0 && <div className="mt-0.5 text-[10.5px] tabular-nums text-grey-faint">{ov.kda.toFixed(1)} KDA</div>}
-          </div>
-        )}
         <div className="flex items-center justify-end gap-1">
           <PickButton advice={advice} championId={rec.championId} />
           <ChevronDown size={14} className={`shrink-0 text-grey-faint transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
@@ -338,11 +292,10 @@ function RecommendationDetail({ advice, rec }: { advice: PickAdvice; rec: Champi
     !!rec.reason && a.text === rec.reason.text && JSON.stringify(a.vars) === JSON.stringify(rec.reason.vars);
   const pros = rec.pros.filter((p) => !same(p)).slice(0, 4);
   const cons = rec.cons.slice(0, 2);
-  const compact = useContext(Compact);
   return (
-    <div className={`flex flex-col gap-3 border-t border-hex-line/60 bg-hex-black/40 py-3 text-[11.5px] ${compact ? "px-3" : "px-4"}`}>
-      {/* The five parts of the fit score in one line (three and two in a narrow column). */}
-      <div className={`grid gap-3 ${compact ? "grid-cols-3" : "grid-cols-5"}`}>
+    <div className="flex flex-col gap-3 border-t border-hex-line/60 bg-hex-black/40 px-3 py-3 text-[11.5px]">
+      {/* The five parts of the fit score in two lines, three and two. */}
+      <div className="grid grid-cols-3 gap-3">
         {PARTS.map((p) => {
           const v = rec.parts[p.key];
           return (
@@ -359,7 +312,7 @@ function RecommendationDetail({ advice, rec }: { advice: PickAdvice; rec: Champi
         })}
       </div>
 
-      <div className={`grid grid-cols-1 gap-4 border-t border-hex-line/50 pt-3 ${compact ? "" : "md:grid-cols-2"}`}>
+      <div className="grid grid-cols-1 gap-4 border-t border-hex-line/50 pt-3">
         <div className="flex flex-col gap-1.5">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-grey-faint">{t("Why recommended?")}</div>
           {pros.length === 0 && cons.length === 0 ? (
@@ -472,20 +425,6 @@ function LoadingSkeleton() {
 }
 
 /** The advisor on its own data (draft prep) or on data the page already has (live draft). */
-export function PickAdvisor({ compact = false, ...props }: PickAdviceInput & { advice?: PickAdvice; compact?: boolean }) {
-  return <Compact.Provider value={compact}>{props.advice ? <PickAdvisorView advice={props.advice} /> : <StandalonePickAdvisor {...props} />}</Compact.Provider>;
-}
-
-function StandalonePickAdvisor(props: PickAdviceInput) {
-  const advice = usePickAdvice(props);
-  return (
-    <div className="flex flex-col gap-3">
-      {advice.isPrep && <TopPicks advice={advice} />}
-      <PickAdvisorView advice={advice} />
-    </div>
-  );
-}
-
 const MODE_OPTIONS: { value: RecommendModeFilter; labelKey: string }[] = [
   { value: "all", labelKey: tk("All modes") },
   { value: "solo", labelKey: tk("Solo / Duo") },
@@ -497,11 +436,10 @@ const MODE_OPTIONS: { value: RecommendModeFilter; labelKey: string }[] = [
   { value: "arena", labelKey: tk("Arena") },
 ];
 
-function PickAdvisorView({ advice }: { advice: PickAdvice }) {
+/** The whole ranked list, in champion select's tools drawer. */
+export function PickAdvisor({ advice }: { advice: PickAdvice }) {
   const { analysis, snapshot, period } = advice;
-  const compact = useContext(Compact);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const sourcesText = snapshot.sources.map(formatSourceLabel).join(" + ");
   const initialLoading = snapshot.loading && snapshot.details.length === 0;
   // Your pool and the picks from outside it in one list, best fit first.
   const rows = analysis ? [...analysis.recommendations, ...analysis.metaRecommendations].sort((a, b) => b.fit - a.fit) : [];
@@ -523,12 +461,6 @@ function PickAdvisorView({ advice }: { advice: PickAdvice }) {
         actions={
           <div className="flex items-center gap-2">
             {(snapshot.loading || advice.intelLoading) && <Spinner size={12} />}
-            {sourcesText && !compact && (
-              <span className="hidden text-[10px] font-semibold uppercase tracking-wider text-gold-2 lg:inline-block">
-                {sourcesText}
-                {advice.hasPatchData && <span className="text-teal-2"> · {t("Patch data")}</span>}
-              </span>
-            )}
             {analysis && (
               <span className="text-[11px] tabular-nums text-grey-muted">
                 {t("{n} games", { n: period === "30d" ? analysis.stats.last30Matches : analysis.stats.filteredMatches })}
@@ -549,7 +481,7 @@ function PickAdvisorView({ advice }: { advice: PickAdvice }) {
         bodyClassName="p-0"
       >
         {/* Filters: what your stats count (period, mode) and the lane the picks are for. */}
-        <div className={`flex items-center gap-2 border-b border-hex-line py-2 ${compact ? "px-3" : "flex-wrap px-4"}`}>
+        <div className="flex items-center gap-2 border-b border-hex-line px-3 py-2">
           <div className="inline-flex h-7 items-stretch border border-hex-line2 bg-hex-black/80 p-0.5" role="group" aria-label={t("Time range")}>
             {(
               [
@@ -571,7 +503,7 @@ function PickAdvisorView({ advice }: { advice: PickAdvice }) {
           </div>
           <Select
             size="xs"
-            className={compact ? "min-w-0 flex-1" : "w-36 shrink-0"}
+            className="min-w-0 flex-1"
             aria-label={t("Mode")}
             value={advice.modeFilter}
             onChange={(v) => advice.setModeFilter(v as RecommendModeFilter)}
@@ -580,7 +512,7 @@ function PickAdvisorView({ advice }: { advice: PickAdvice }) {
           {advice.isRift && (
             <Select
               size="xs"
-              className={compact ? "min-w-0 flex-1" : "w-36 shrink-0"}
+              className="min-w-0 flex-1"
               aria-label={t("Position")}
               value={advice.activeLane ?? "all"}
               onChange={(v) => advice.setLaneOverride(v === "all" ? "all" : (v as Lane))}
@@ -588,7 +520,7 @@ function PickAdvisorView({ advice }: { advice: PickAdvice }) {
                 { value: "all", label: t("All lanes") },
                 ...LANES.map((l) => ({
                   value: l,
-                  label: l === advice.assignedLane && !advice.isPrep ? `${laneLabel(l)} · ${t("assigned")}` : laneLabel(l),
+                  label: l === advice.assignedLane ? `${laneLabel(l)} · ${t("assigned")}` : laneLabel(l),
                 })),
               ]}
             />
@@ -607,12 +539,10 @@ function PickAdvisorView({ advice }: { advice: PickAdvice }) {
             ) : (
               <div>
                 <div
-                  className={`grid items-center gap-3 border-b border-hex-line bg-hex-black/25 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-grey-faint ${compact ? `px-3 ${COMPACT_GRID}` : `px-4 ${ROW_GRID}`}`}
+                  className={`grid items-center gap-3 border-b border-hex-line bg-hex-black/25 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-grey-faint px-3 ${ROW_GRID}`}
                 >
                   <span>{t("Champion")}</span>
                   <span title={t("Fit score: how good a pick this is for you here (0–100)")}>{t("Fit")}</span>
-                  {!compact && <span title={PARTS.map((p) => t(p.labelKey)).join(" · ")}>{t("Parts")}</span>}
-                  {!compact && <span>{t("Your stats")}</span>}
                   <span />
                 </div>
                 <div className="divide-y divide-hex-line/70">

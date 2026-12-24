@@ -1,8 +1,8 @@
-// Settings › About: the version (its notes a click away), what Hexcore talks to, and licenses.
+// Settings › Hexcore › Client and data: the version (its notes a click away), what Hexcore talks to, and licenses.
 // Seven clicks on the version open a box for a code word; the right one turns the developer
 // tools on (stores/developer.ts), which are turned off from the same place.
 import { useEffect, useRef, useState } from "react";
-import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
+import { getVersion } from "@tauri-apps/api/app";
 import { Panel, Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
 import { isTauri } from "@/lib/lcu";
@@ -10,7 +10,7 @@ import { DEVELOPER_WORD, useDeveloper } from "@/stores/developer";
 import { notify } from "@/stores/notifications";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { t } from "@/i18n";
-import { Item, Page } from "./parts";
+import { Item } from "./parts";
 
 /** [project, copyright holder, license] */
 const LICENSES: [string, string, string][] = [
@@ -29,11 +29,11 @@ const LICENSES: [string, string, string][] = [
 
 const CLICKS = 7;
 
-export function AboutTab() {
-  const [versions, setVersions] = useState({ app: "dev", tauri: "—" });
+export function AboutPanels() {
+  const [version, setVersion] = useState("dev");
   useEffect(() => {
     if (!isTauri()) return;
-    void Promise.all([getVersion(), getTauriVersion()]).then(([app, tauri]) => setVersions({ app, tauri }));
+    void getVersion().then(setVersion);
   }, []);
   const developer = useDeveloper();
   const clicks = useRef({ n: 0, at: 0 });
@@ -45,18 +45,14 @@ export function AboutTab() {
   }
 
   return (
-    <Page>
-      <Item id="version" flush>
-        <Panel title={t("About")} bodyClassName="space-y-2 p-5 text-[13px]">
+    <>
+      <Item id="about" flush>
+        <Panel title={t("About Hexcore")} bodyClassName="space-y-2 p-5 text-[13px]">
           <div className="flex justify-between">
             <span className="text-grey-muted">Hexcore</span>
             <button type="button" data-sound="none" className="cursor-default select-none text-gold-1" onClick={click}>
-              v{versions.app} {t("Beta")}
+              v{version} {t("Beta")}
             </button>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-grey-muted">{t("Tauri runtime")}</span>
-            <span className="text-gold-1">{versions.tauri}</span>
           </div>
           <Collapse open={asking || developer.on}>
             {developer.on ? (
@@ -92,7 +88,7 @@ export function AboutTab() {
       <Item id="licenses" flush>
         <LicensesPanel />
       </Item>
-    </Page>
+    </>
   );
 }
 
@@ -131,8 +127,18 @@ function CodeBox({ onRight }: { onRight: () => void }) {
 }
 
 function LicensesPanel() {
+  const [open, setOpen] = useState(false);
   return (
-    <Panel title={t("Open-source licenses")} bodyClassName="p-0">
+    <Panel
+      title={t("Open-source licenses")}
+      bodyClassName="p-0"
+      actions={
+        <button type="button" className="text-[12px] text-grey-muted transition-colors hover:text-gold-1" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t("Hide") : t("Show")}
+        </button>
+      }
+    >
+      <Collapse open={open}>
       <p className="border-b border-hex-line px-5 py-3 text-[12px] leading-relaxed text-grey-faint">
         {t("Hexcore is built on these open-source projects. Each one is used under its own license, and the copyright stays with its authors.")}
       </p>
@@ -145,6 +151,7 @@ function LicensesPanel() {
           <span className="shrink-0 text-grey-faint">{lic}</span>
         </div>
       ))}
+      </Collapse>
     </Panel>
   );
 }

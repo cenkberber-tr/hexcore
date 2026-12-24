@@ -1,24 +1,21 @@
-// Settings › Game (Champion select, Game invites, Notifications; Voice chat is in features/voice)
-// and Settings › Account (Privacy and Discord).
-import { Panel, Select, Toggle } from "@/components/ui";
+// The Hexcore Panel's champion select settings, and from Social invites, notifications and privacy.
+import { Panel, Toggle } from "@/components/ui";
 import { Collapse, FadeSwitch } from "@/components/motion";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { matchClientWindow } from "@/lib/bringForward";
-import { MULTI_SEARCH_SITES, toMultiSearchSite } from "@/lib/external";
 import { useAutomation } from "@/stores/automation";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
-import { goTo, Item, Page, Row, Rows } from "./parts";
+import { Item, Rows } from "./parts";
 
-export function ChampSelectTab() {
+export function ChampSelectPanels() {
   const s = useSettings();
   return (
-    <Page>
+    <>
       <Rows title={t("When it starts")}>
         <Item id="followChampSelect">
           <Toggle
             label={t("Open Champion Select when it starts")}
-            detail={t("Whatever page you are on, Hexcore switches to Champion Select.")}
             checked={s.followChampSelect}
             onChange={(v) => s.set("followChampSelect", v)}
           />
@@ -46,7 +43,7 @@ export function ChampSelectTab() {
           </Item>
         )}
       </Rows>
-      <Rows title={t("ARAM and Mayhem")}>
+      <Rows title={t("During the draft")}>
         <Item id="benchQueue">
           <Toggle
             label={t("Take bench cards early")}
@@ -55,12 +52,9 @@ export function ChampSelectTab() {
             onChange={(v) => s.set("benchQueue", v)}
           />
         </Item>
-      </Rows>
-      <Rows title={t("Your team")}>
         <Item id="hiddenTeam">
           <Toggle
             label={t("Show hidden teammates")}
-            detail={t("Lists your teammates' Riot IDs during champion select.")}
             checked={s.revealTeamNames}
             onChange={(v) => s.set("revealTeamNames", v)}
           />
@@ -68,36 +62,18 @@ export function ChampSelectTab() {
         <Item id="multiSearch">
           <Toggle
             label={t("Search the team automatically")}
-            detail={t("Opens the whole team in Player Lookup once per champion select.")}
+            detail={t("Opens the whole team in Profile Analysis once per champion select.")}
             checked={s.autoMultiSearch}
             onChange={(v) => s.set("autoMultiSearch", v)}
           />
         </Item>
-        <Item id="multiSearchSite">
-          <Row title={t("Multi-search site")} detail={t("Where the team's multi-search opens.")}>
-            <Select
-              size="sm"
-              className="w-32"
-              value={s.multiSearchSite}
-              onChange={(v) => s.set("multiSearchSite", toMultiSearchSite(v))}
-              options={MULTI_SEARCH_SITES.map((x) => ({ value: x.id, label: x.label }))}
-            />
-          </Row>
-        </Item>
-        <Item id="automation">
-          <Row title={t("Automation")} detail={t("Auto accept, ban, pick, spells, runes and chat are set up in Champion Select.")}>
-            <button className="lol-btn-ghost lol-btn-sm" onClick={() => goTo("champselect")}>
-              {t("Open")}
-            </button>
-          </Row>
-        </Item>
       </Rows>
-    </Page>
+    </>
   );
 }
 
 /** Game invites from others (see useAutomationEngine). */
-export function InvitesTab() {
+export function InvitesPanel() {
   const action = useAutomation((s) => s.inviteAction);
   const set = useAutomation((s) => s.set);
   const options: { id: typeof action; label: string }[] = [
@@ -127,22 +103,20 @@ export function InvitesTab() {
   );
 }
 
-export function NotificationsTab() {
+export function NotificationsPanel() {
   const s = useSettings();
   return (
     <Rows title={t("Notifications")}>
       <Item id="notifyConnection">
         <Toggle
-          label={t("Client connection")}
-          detail={t("Notify when the client connects or disconnects.")}
+          label={t("When the client connects or disconnects")}
           checked={s.notifyOnConnection}
           onChange={(v) => s.set("notifyOnConnection", v)}
         />
       </Item>
       <Item id="notifyPhase">
         <Toggle
-          label={t("Game phase changes")}
-          detail={t("Notify on lobby, queue, champion select and game start.")}
+          label={t("On lobby, queue, champion select and game start")}
           checked={s.notifyOnPhase}
           onChange={(v) => s.set("notifyOnPhase", v)}
         />
@@ -151,10 +125,9 @@ export function NotificationsTab() {
   );
 }
 
-export function PrivacyTab() {
+export function PrivacyPanel() {
   const s = useSettings();
   return (
-    <Page>
       <Rows title={t("Privacy")}>
         <Item id="hideAccount">
           <Toggle
@@ -165,16 +138,5 @@ export function PrivacyTab() {
           />
         </Item>
       </Rows>
-      <Rows title={t("Discord")}>
-        <Item id="discord">
-          <Toggle label={t("Show your client status on Discord")} checked={s.discordRpc} onChange={(v) => s.set("discordRpc", v)} />
-          <Row title={t("More Discord options")} detail={t("The rank shown, your own Discord app and a preview are on the Discord page.")}>
-            <button className="lol-btn-ghost lol-btn-sm" onClick={() => goTo("discord")}>
-              {t("Open")}
-            </button>
-          </Row>
-        </Item>
-      </Rows>
-    </Page>
   );
 }

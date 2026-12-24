@@ -1,13 +1,20 @@
-// How the client groups and sorts the Collection's Icons, Wards, Chromas and Finishers
+// How the client groups and sorts the Collection's Skins, Icons, Wards, Chromas and Finishers
 // (its rcp-fe-lol-collections script): a "group by", the sorts each group allows, and headed
 // groups with "owned / available" counts. No React here, so the rules can be tested.
 
-export type CollectibleTab = "icons" | "wards" | "chromas" | "finishers";
+export type CollectibleTab = "skins" | "icons" | "wards" | "chromas" | "finishers";
 export type GroupBy = "mine" | "all" | "champion" | "set" | "esports" | "tier";
-export type GroupSort = "acquired" | "released" | "alpha" | "mastery" | "rarest" | "owned" | "complete" | "event" | "team" | "tier";
+export type GroupSort = "acquired" | "released" | "alpha" | "mastery" | "rarest" | "owned" | "complete" | "event" | "team" | "universe" | "tier";
 
 /** The sorts each tab offers per group; the first group and the keys' order are the client's. */
 export const GROUP_SORTS: Record<CollectibleTab, Partial<Record<GroupBy, GroupSort[]>>> = {
+  skins: {
+    mine: ["acquired", "released", "alpha"],
+    all: ["released", "alpha"],
+    champion: ["mastery", "owned", "complete", "alpha"],
+    set: ["owned", "complete", "alpha", "universe"],
+    tier: ["tier"],
+  },
   icons: {
     mine: ["acquired", "released", "alpha"],
     all: ["released", "alpha"],
@@ -53,6 +60,8 @@ export interface GroupItem {
   champion?: { id: number; name: string };
   /** The skin a chroma belongs to. */
   parent?: string;
+  /** The world a skin's set is part of (K/DA, Star Guardian…), and what the client says about it. */
+  universe?: { name: string; description: string };
 }
 
 export interface ItemGroup<T> {
@@ -62,6 +71,10 @@ export interface ItemGroup<T> {
   major: boolean;
   /** An esports event: its name stands in the middle between two ornaments. */
   event?: boolean;
+  /** A line or two under a heading in the middle (a universe). */
+  note?: string;
+  /** Drawn without its heading. */
+  bare?: boolean;
   /** The tier this group holds, for the rarity buttons. */
   tier?: number;
   items: T[];
@@ -152,6 +165,17 @@ export function groupItems<T extends GroupItem>(items: T[], by: GroupBy, sort: G
     const inner = sort === "rarest" ? (a: T, b: T) => b.rarity - a.rarity || byName(a, b) : byOwned;
     // Icons outside every set are left out; the others' go under "Others" (set: null).
     const listed = items.filter((i) => i.set !== undefined && !i.esports).sort(inner);
+    if (sort === "universe") {
+      // Each world, then its sets by name.
+      return split(listed.filter((i) => i.universe), (i) => i.universe!.name)
+        .sort((a, b) => name(a[0], b[0]))
+        .flatMap(([k, l]) => [
+          { ...group(k, l, { event: true, note: l[0]!.universe!.description }), items: [] },
+          ...split(l, (i) => i.set ?? labels.others)
+            .sort((a, b) => name(a[0], b[0]))
+            .map(([p, c]) => group(p, c, { key: `${k}/${p}`, major: false })),
+        ]);
+    }
     return order(split(listed, (i) => i.set ?? labels.others)).flatMap(([k, l]) => {
       if (!l.some((i) => i.parent)) return [group(k, l)];
       // Chromas: the set's name, then each skin of it.
@@ -192,13 +216,15 @@ export function groupItems<T extends GroupItem>(items: T[], by: GroupBy, sort: G
 export type GridRow<T> = { kind: "head"; group: ItemGroup<T>; top: number; height: number; first: boolean } | { kind: "tiles"; key: string; items: T[]; top: number; height: number };
 
 /** The grid's lines with their places, so only those in view need drawing. */
-export function layoutRows<T extends GroupItem>(groups: ItemGroup<T>[], cols: number, rowHeight: number, headHeight: number): { rows: GridRow<T>[]; height: number } {
+export function layoutRows<T>(groups: ItemGroup<T>[], cols: number, rowHeight: number, headHeight: number): { rows: GridRow<T>[]; height: number } {
   const rows: GridRow<T>[] = [];
   let top = 0;
   groups.forEach((g, n) => {
-    const height = g.event ? 110 : headHeight;
-    rows.push({ kind: "head", group: g, top, height, first: n === 0 });
-    top += height;
+    if (!g.bare) {
+      const height = g.note ? 125 : g.event ? 110 : headHeight;
+      rows.push({ kind: "head", group: g, top, height, first: n === 0 });
+      top += height;
+    }
     for (let i = 0; i < g.items.length; i += cols) {
       rows.push({ kind: "tiles", key: `${g.key}#${i}`, items: g.items.slice(i, i + cols), top, height: rowHeight });
       top += rowHeight;

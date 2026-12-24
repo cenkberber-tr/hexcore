@@ -3,16 +3,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ChevronRight, ExternalLink, Search, Settings as Gear, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronRight, ExternalLink, ImagePlus, Search, Settings as Gear, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { Collapse, DURATION, useTransition } from "@/components/motion";
 import { ToolbarPopover } from "@/components/Popover";
 import { Checkbox, Spinner, Toggle } from "@/components/ui";
 import { t, tk } from "@/i18n";
 import { isTauri } from "@/lib/lcu";
+import { useOwnMedia } from "@/lib/ownMedia";
 import { searchBackdrops, type Backdrop, type LoginBackdrop } from "@/lib/loginBackdrop";
 import { BACKDROP_KINDS, useSettings, type BackdropKind } from "@/stores/settings";
 
 const KIND_LABEL: Record<BackdropKind, string> = {
+  own: tk("Your own"),
   logins: tk("Old login screens"),
   skins: tk("Animated skins"),
   champions: tk("Champion trailers"),
@@ -183,22 +185,69 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
     },
     [hint],
   );
+  const own = useOwnMedia();
+  const { load } = own;
+  useEffect(() => void load(), [load]);
+  const hasOwn = own.items.length > 0;
+  // The player's own are a kind to choose only once there are some.
+  const kinds = BACKDROP_KINDS.filter((k) => k !== "own" || hasOwn);
   const toggle = (kind: BackdropKind, on: boolean) => {
     const off = BACKDROP_KINDS.filter((k) => (k === kind ? !on : s.loginKindsOff.includes(k)));
     // One kind always stays: with none there is nothing to play.
-    if (off.length < BACKDROP_KINDS.length) s.set("loginKindsOff", off);
+    if (kinds.some((k) => !off.includes(k))) s.set("loginKindsOff", off);
+  };
+  const others = BACKDROP_KINDS.filter((k) => k !== "own");
+  const onlyOwn = hasOwn && !s.loginKindsOff.includes("own") && others.every((k) => s.loginKindsOff.includes(k));
+  const setOnlyOwn = (only: boolean) => {
+    s.set("loginKindsOff", only ? others : []);
+    // Without a change by itself, the one on show would stay.
+    const first = login.all.find((b) => b.kind === "own");
+    if (only && !s.loginRotate && onShow.kind !== "own" && first) login.choose(first);
+  };
+  const add = async () => {
+    const [first] = await own.add();
+    // The new one shows at once.
+    if (first) pending.current = `own:${first.id}`;
+    setAsked((n) => n + 1);
+  };
+  const pending = useRef<string | null>(null);
+  const [, setAsked] = useState(0);
+  useEffect(() => {
+    const fresh = pending.current && login.all.find((b) => b.key === pending.current);
+    if (!fresh) return;
+    pending.current = null;
+    login.choose(fresh);
+    setTyped("");
+    box.current?.scrollTo({ top: 0 });
+  });
+  const [removing, setRemoving] = useState<string | null>(null);
+  const remove = async (b: Backdrop) => {
+    setRemoving(null);
+    rest(null);
+    hint(null);
+    await own.remove(b.key.slice(4));
+    // Nothing of their own is left to play alone.
+    if (!useOwnMedia.getState().items.length && onlyOwn) s.set("loginKindsOff", []);
   };
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="flex flex-col">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="flex max-h-[calc(100vh-62px)] flex-col">
       <div className="flex flex-col gap-[10px] px-[16px] pt-[14px]">
         <span className="lol-eyebrow">{t("Background videos")}</span>
         <div className="grid grid-cols-2 gap-x-[12px] gap-y-[8px]">
-          {BACKDROP_KINDS.map((k) => (
+          {kinds.map((k) => (
             <Checkbox key={k} label={t(KIND_LABEL[k])} checked={!s.loginKindsOff.includes(k)} onChange={(on) => toggle(k, on)} />
           ))}
         </div>
+        <button className="lol-btn-ghost w-full justify-center" disabled={own.adding || !isTauri()} onClick={() => void add()}>
+          {own.adding ? <Spinner size={14} /> : <ImagePlus size={14} />} {own.adding ? t("Adding…") : t("Add photo or video")}
+        </button>
       </div>
       <div className="mx-[16px] mt-[8px] border-t border-hex-line">
+        <Collapse open={hasOwn}>
+          <div className="border-b border-hex-line">
+            <Toggle label={t("Show only my own")} checked={onlyOwn} onChange={setOnlyOwn} />
+          </div>
+        </Collapse>
         <Toggle label={t("Change automatically")} detail={t("When this is off, the current video plays again and again.")} checked={s.loginRotate} onChange={(v) => s.set("loginRotate", v)} />
         {moving ? (
           <div className="border-t border-hex-line pb-[4px]">
@@ -234,7 +283,7 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
           </p>
         )}
       </div>
-      <label className="mx-[16px] mb-[10px] flex h-[30px] items-center gap-[8px] border border-grey-3 bg-hex-black/60 px-[8px] text-grey-muted transition-colors focus-within:border-gold-3 hover:border-gold-5">
+      <label className="mx-[16px] mb-[10px] flex h-[30px] shrink-0 items-center gap-[8px] border border-grey-3 bg-hex-black/60 px-[8px] text-grey-muted transition-colors focus-within:border-gold-3 hover:border-gold-5">
         <Search size={14} className="shrink-0" />
         <input
           value={typed}
@@ -253,10 +302,10 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
           </button>
         )}
       </label>
-      <div ref={box} className="h-[212px] overflow-y-auto border-t border-hex-line py-[6px] [scrollbar-gutter:stable]">
+      <div ref={box} className="h-[212px] min-h-[96px] shrink overflow-y-auto border-t border-hex-line py-[6px] [scrollbar-gutter:stable]">
         {!list.length && <p className="px-[16px] py-[10px] text-[12px] text-grey-faint">{t("No videos found")}</p>}
         {list.map((b, i) => (
-          <div key={b.key}>
+          <div key={b.key} className="group relative">
             {list[i - 1]?.kind !== b.kind && <div className="lol-eyebrow px-[16px] pb-[4px] pt-[8px]">{t(KIND_LABEL[b.kind])}</div>}
             <button
               className={`flex h-[44px] w-full items-center gap-[10px] px-[16px] text-left text-[12px] transition-colors hover:bg-gold-5/20 hover:text-gold-1 ${b.key === picked ? "bg-gold-5/25 text-gold-1" : "text-grey-1"}`}
@@ -268,7 +317,21 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
               <img src={b.thumb} alt="" loading="lazy" draggable={false} className={`h-[36px] w-[64px] shrink-0 border object-cover transition-colors ${b.key === picked ? "border-gold-3" : "border-hex-line"}`} />
               <span className="line-clamp-2 min-w-0 flex-1 leading-[15px]">{b.name}</span>
               {coming?.key === b.key && <Spinner size={14} />}
+              {/* Room for the button that lies over the row's end. */}
+              {b.kind === "own" && <span className="w-[24px] shrink-0" />}
             </button>
+            {b.kind === "own" && (
+              <button
+                className={`absolute bottom-[8px] right-[12px] flex h-[28px] items-center justify-center border text-[12px] transition-colors ${removing === b.key ? "border-[#7a3238] bg-[#2a1216] px-[10px] text-[#f2c4c4] hover:border-[#b0474f]" : "w-[28px] border-transparent text-grey-muted hover:text-gold-1"}`}
+                onClick={() => (removing === b.key ? void remove(b) : setRemoving(b.key))}
+                onPointerLeave={() => setRemoving(null)}
+                onBlur={() => setRemoving(null)}
+                aria-label={removing === b.key ? undefined : t("Remove {name}", { name: b.name })}
+                title={removing === b.key ? t("Your original file stays where it is.") : t("Remove")}
+              >
+                {removing === b.key ? t("Remove") : <Trash2 size={14} />}
+              </button>
+            )}
           </div>
         ))}
       </div>

@@ -84,7 +84,7 @@ export function PostGameOverlay() {
           className="absolute inset-y-0 left-0 z-[29]"
           style={{ right: SOCIAL_W }}
         >
-          <Suspense fallback={<div className="h-full w-full bg-[#010a13]" />}>
+          <Suspense fallback={<div className="h-full w-full bg-hex-black" />}>
             <Screen game={game} place={{ ...place, mapName }} xp={sample ? sample.progress?.xp : block} progress={sample?.progress} lp={lpChange(sample ? sample.lp : lp, { gameId: game.gameId, won: game.result === "victory", lossPrevented: game.lossPrevented })} sample={!!sample} />
           </Suspense>
         </motion.div>

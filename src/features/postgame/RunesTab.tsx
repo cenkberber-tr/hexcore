@@ -37,7 +37,7 @@ function statLine(desc: string, player: PostPlayer, slot: number): ReactNode[] {
     .split(/@eogvar(\d)@/)
     .map((part, i) =>
       i % 2 === 1 ? (
-        <span key={i} className="font-bold text-[#f0e6d2]">
+        <span key={i} className="font-bold text-gold-1">
           {formatNumber(player.stats[`perk${slot}Var${part}`] ?? 0)}
         </span>
       ) : (
@@ -70,7 +70,7 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
         <span className="relative ml-[29px] shrink-0">
           <RoundChampionIcon id={player.championId} size={56} ring={1} />
           {player.level > 0 && (
-            <span className="absolute -bottom-[2px] -right-[4px] flex h-[20px] w-[20px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13] text-[10px] font-bold tabular-nums text-[#f0e6d2]">
+            <span className="absolute -bottom-[2px] -right-[4px] flex h-[20px] w-[20px] items-center justify-center rounded-full border border-gold-4 bg-hex-black text-[10px] font-bold tabular-nums text-gold-1">
               {player.level}
             </span>
           )}
@@ -88,7 +88,7 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
             </span>
           ))}
         </span>
-        <span className="flex flex-1 items-center justify-around font-display text-[15px] font-bold tabular-nums text-[#f0e6d2]">
+        <span className="flex flex-1 items-center justify-around font-display text-[15px] font-bold tabular-nums text-gold-1">
           <span>
             {s.kills ?? 0} / {s.deaths ?? 0} / {s.assists ?? 0}
           </span>
@@ -112,12 +112,12 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
               {slot === 0 ? (
                 <GameImage src={lcuAssetUrl(perk.iconPath)} alt={perk.name} className="h-[52px] w-[52px] object-contain" />
               ) : (
-                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13]">
+                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-gold-4 bg-hex-black">
                   <GameImage src={lcuAssetUrl(perk.iconPath)} alt={perk.name} className="h-[28px] w-[28px] object-contain" />
                 </span>
               )}
             </span>
-            <span className="ml-[44px] w-[219px] shrink-0 truncate font-display text-[12px] font-bold text-[#cdbe91]">{perk.name}</span>
+            <span className="ml-[44px] w-[219px] shrink-0 truncate font-display text-[12px] font-bold text-gold-soft">{perk.name}</span>
             <span className="flex min-w-0 flex-1 flex-col text-[12px] leading-[17px] text-[#a09b8c]">
               {(perk.endOfGameStatDescs ?? []).map((d, i) => (
                 <span key={i} className="truncate">

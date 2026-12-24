@@ -158,21 +158,21 @@ function MythicCard({ item, mythicIcon, wide, showTimer, onClick }: { item: Stor
       type="button"
       onClick={onClick}
       disabled={item.owned}
-      className={`group relative h-[235px] overflow-hidden border border-[#1e2328] bg-[#010a13] text-center transition-colors hover:border-gold-4 ${wide ? "col-span-2" : ""} ${item.owned ? "cursor-default" : ""}`}
+      className={`group relative h-[235px] overflow-hidden border border-[#1e2328] bg-hex-black text-center transition-colors hover:border-gold-4 ${wide ? "col-span-2" : ""} ${item.owned ? "cursor-default" : ""}`}
     >
       <GameImage
         src={img}
         alt={item.name}
         className={splash || item.subInventoryType === "finisher" ? "absolute inset-0 h-full w-full object-cover object-[center_20%]" : "absolute inset-x-0 top-4 mx-auto h-[150px] w-[85%] object-contain"}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#010a13] via-[#010a13]/50 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-hex-black via-hex-black/50 to-transparent" />
       {left && (
-        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-[#c89b3c] px-2 py-0.5 text-[12px] font-bold text-[#010a13]">
+        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-gold-3 px-2 py-0.5 text-[12px] font-bold text-hex-black">
           <Clock size={12} strokeWidth={2.5} /> {left}
         </span>
       )}
       <div className="absolute inset-x-3 bottom-3 flex flex-col items-center gap-1">
-        <div className="line-clamp-2 text-[15px] font-semibold leading-tight text-[#f0e6d2]">{item.name}</div>
+        <div className="line-clamp-2 text-[15px] font-semibold leading-tight text-gold-1">{item.name}</div>
         {item.owned ? (
           <div className="flex items-center gap-1 text-[13px] font-semibold text-teal-soft">
             <Check size={13} strokeWidth={3} /> {t("Owned")}
@@ -216,7 +216,7 @@ function PurchaseWindow({
   return (
     <Modal open onClose={onClose} label={item.name} className="relative w-[700px] max-w-[92vw]">
         <button
-          className="absolute -right-4 -top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#785a28] bg-[#1e2328] text-[#cdbe91] hover:border-gold-2 hover:text-gold-1"
+          className="absolute -right-4 -top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft hover:border-gold-2 hover:text-gold-1"
           onClick={onClose}
           aria-label={t("Close")}
         >
@@ -225,7 +225,7 @@ function PurchaseWindow({
         {splash || item.subInventoryType === "finisher" ? (
           <div className="relative h-[320px] overflow-hidden">
             <GameImage src={img} alt={item.name} className="h-full w-full object-cover object-[center_20%]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#010a13] via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-hex-black via-transparent to-transparent" />
           </div>
         ) : (
           <div className="flex justify-center pt-8">
@@ -233,7 +233,7 @@ function PurchaseWindow({
           </div>
         )}
         <div className="flex flex-col items-center gap-3 px-8 pb-7 pt-4 text-center">
-          <h3 className="text-[20px] font-bold text-[#f0e6d2]">{item.name}</h3>
+          <h3 className="text-[20px] font-bold text-gold-1">{item.name}</h3>
           <p className="text-[14px] text-grey-1">{t("This purchase gives you a licence to this digital content.")}</p>
           {item.owned ? (
             <p className="flex items-center gap-1.5 text-[14px] font-semibold text-teal-soft">
@@ -245,7 +245,7 @@ function PurchaseWindow({
           <button
             disabled={!canBuy || busy}
             onClick={onBuy}
-            className="mt-1 flex min-w-[110px] items-center justify-center gap-2 border-2 border-[#785a28] bg-[#1e2328] px-5 py-1.5 text-[16px] font-bold text-[#f0e6d2] transition-colors enabled:hover:border-gold-2 enabled:hover:bg-[#2a2f36] disabled:border-[#3c3c41] disabled:text-grey-2"
+            className="mt-1 flex min-w-[110px] items-center justify-center gap-2 border-2 border-gold-4 bg-[#1e2328] px-5 py-1.5 text-[16px] font-bold text-gold-1 transition-colors enabled:hover:border-gold-2 enabled:hover:bg-[#2a2f36] disabled:border-[#3c3c41] disabled:text-grey-2"
           >
             {busy ? <Spinner size={14} /> : mythicIcon && <GameImage src={mythicIcon} alt="" className="h-4 w-4 object-contain" />}
             {formatNumber(price)}
@@ -384,7 +384,7 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
                 disabled={!has}
                 onClick={() => jump(s.id)}
                 className={`border-l-2 px-4 py-2.5 text-left text-[16px] font-bold transition-colors ${
-                  active === s.id && has ? "border-gold-3 bg-[#1e2328] text-[#f0e6d2]" : has ? "border-transparent text-grey-1 hover:text-[#f0e6d2]" : "border-transparent text-grey-3"
+                  active === s.id && has ? "border-gold-3 bg-[#1e2328] text-gold-1" : has ? "border-transparent text-grey-1 hover:text-gold-1" : "border-transparent text-grey-3"
                 }`}
               >
                 {t(s.label)}
@@ -397,7 +397,7 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Balance pill, top right, as in the client. */}
         <div className="mb-3 flex justify-end">
-          <span className="flex items-center gap-1.5 rounded-full border border-[#3c3c41] bg-[#010a13]/80 px-3 py-1 text-[15px] font-bold text-[#f0e6d2]" title={t("Mythic Essence")}>
+          <span className="flex items-center gap-1.5 rounded-full border border-[#3c3c41] bg-hex-black/80 px-3 py-1 text-[15px] font-bold text-gold-1" title={t("Mythic Essence")}>
             {mythicIcon && <GameImage src={mythicIcon} alt="" className="h-4 w-4 object-contain" />}
             {formatNumber(balance)}
           </span>
@@ -419,9 +419,9 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
               return (
                 <section key={g.id} ref={(el) => (sectionRefs.current[g.id] = el)} className="mb-6">
                   <div className="mb-3 flex items-center gap-3 border-b border-gold-5/70 pb-2">
-                    <h3 className="text-[16px] font-bold text-[#f0e6d2]">{t(g.label)}</h3>
+                    <h3 className="text-[16px] font-bold text-gold-1">{t(g.label)}</h3>
                     {left && (
-                      <span className="flex items-center gap-1 rounded-full bg-[#c89b3c] px-2 py-0.5 text-[12px] font-bold text-[#010a13]" title={t("Changes {when}", { when: new Date(sectionEnd!).toLocaleString(localeTag(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) })}>
+                      <span className="flex items-center gap-1 rounded-full bg-gold-3 px-2 py-0.5 text-[12px] font-bold text-hex-black" title={t("Changes {when}", { when: new Date(sectionEnd!).toLocaleString(localeTag(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) })}>
                         <Clock size={12} strokeWidth={2.5} /> {left}
                       </span>
                     )}

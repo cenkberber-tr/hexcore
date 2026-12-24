@@ -1,5 +1,5 @@
-// The pieces every Settings section is made of.
-import type { ReactNode } from "react";
+// The pieces every section of Settings and of the Hexcore Panel is made of.
+import { useEffect, type ReactNode, type RefObject } from "react";
 import { Panel } from "@/components/ui";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettingsDialog } from "@/stores/settingsDialog";
@@ -38,6 +38,32 @@ export function Row({ title, detail, children }: { title: string; detail?: React
       <div className="flex shrink-0 gap-2">{children}</div>
     </div>
   );
+}
+
+/** A setting chosen in the search: its row comes into view and lights up briefly. */
+export function useFound(page: RefObject<HTMLElement>, found: { id: string } | null) {
+  useEffect(() => {
+    if (!found) return;
+    let row: Element | null = null;
+    let tries = 0;
+    let timer = 0;
+    // Some panels come a moment later, once the app has answered.
+    const look = () => {
+      row = page.current?.querySelector(`[data-setting="${found.id}"]`) ?? null;
+      if (!row) {
+        if (++tries < 20) timer = window.setTimeout(look, 50);
+        return;
+      }
+      row.scrollIntoView({ block: "nearest" });
+      row.classList.add("setting-found");
+      timer = window.setTimeout(() => row?.classList.remove("setting-found"), 2000);
+    };
+    look();
+    return () => {
+      window.clearTimeout(timer);
+      row?.classList.remove("setting-found");
+    };
+  }, [found, page]);
 }
 
 /** Open another page from Settings: the dialog closes on the way. */

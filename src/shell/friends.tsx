@@ -1,10 +1,11 @@
 // Friend helpers shared by the social column, its menus and the lobby: a friend's status line,
 // the "tell me when they're free" bell, and removing every friend at once.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui";
-import { lcu } from "@/lib/lcu";
+import { lcu, LcuError } from "@/lib/lcu";
+import { removeFriends } from "@/lib/removeFriends";
 import type { Friend } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useFriendAlerts } from "@/stores/friendAlerts";
@@ -60,35 +61,50 @@ export function AlertBell({ f }: { f: Friend }) {
   );
 }
 
-/** Friend ids look like "uuid@eu1.pvp.net"; the "@" must be encoded in the path. */
-const removeFriend = (f: Friend) => lcu.del(`/lol-chat/v1/friends/${encodeURIComponent(f.id)}`);
+/** Friend ids look like "uuid@eu1.pvp.net"; the "@" must be encoded in the path. Gone already is fine. */
+const removeFriend = (id: string) =>
+  lcu.del(`/lol-chat/v1/friends/${encodeURIComponent(id)}`).catch((e) => {
+    if (!(e instanceof LcuError && e.status === 404)) throw e;
+  });
 
-/** Removes every friend one by one, with a typed confirmation and progress. */
+/**
+ * Removes every friend (lib/removeFriends) with a typed confirmation and progress. The list as it was
+ * at the start is what is worked through: the live one shrinks meanwhile. Stop leaves the rest.
+ */
 export function RemoveAllFriendsDialog({ friends, open, onClose }: { friends: Friend[]; open: boolean; onClose: () => void }) {
   const [typed, setTyped] = useState("");
-  const [progress, setProgress] = useState<{ done: number; failed: number } | null>(null);
-  const total = friends.length;
-  const running = progress !== null && progress.done + progress.failed < total;
+  const [work, setWork] = useState<{ total: number; done: number } | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const stop = useRef(false);
+  const total = work?.total ?? friends.length;
+
+  // Signing out closes the dialog: another account's list must not be touched.
+  useEffect(() => {
+    if (!open) stop.current = true;
+  }, [open]);
+  useEffect(
+    () => () => {
+      stop.current = true;
+    },
+    [],
+  );
 
   async function run() {
-    let done = 0;
-    let failed = 0;
-    setProgress({ done, failed });
-    for (const f of friends) {
-      try {
-        await removeFriend(f);
-        done++;
-      } catch {
-        failed++;
-      }
-      setProgress({ done, failed });
-      // Small pause so the chat service isn't flooded.
-      await new Promise((r) => setTimeout(r, 120));
-    }
-    if (failed) notify.error(t("Removed {done} friends, {failed} failed", { done, failed }));
+    const ids = friends.map((f) => f.id);
+    stop.current = false;
+    setStopping(false);
+    setWork({ total: ids.length, done: 0 });
+    const done = await removeFriends(ids, {
+      remove: removeFriend,
+      list: async () => (await lcu.get<Friend[]>("/lol-chat/v1/friends")).map((f) => f.id),
+      onProgress: (n) => setWork({ total: ids.length, done: n }),
+      stopped: () => stop.current,
+    });
+    const failed = ids.length - done;
+    if (failed && !stop.current) notify.error(t("Removed {done} friends, {failed} failed", { done, failed }));
     else notify.success(t("Removed {done} friends", { done }));
     setTyped("");
-    setProgress(null);
+    setWork(null);
     onClose();
   }
 
@@ -97,27 +113,37 @@ export function RemoveAllFriendsDialog({ friends, open, onClose }: { friends: Fr
       open={open}
       title={t("Remove all friends?")}
       confirmLabel={t("Remove all")}
+      cancelLabel={work ? t("Stop") : undefined}
       danger
-      busy={running}
-      confirmDisabled={total === 0 || typed.trim() !== String(total)}
+      confirmDisabled={!!work || total === 0 || typed.trim() !== String(total)}
       onCancel={() => {
-        if (running) return;
+        if (work) {
+          stop.current = true;
+          setStopping(true);
+          return;
+        }
         setTyped("");
         onClose();
       }}
       onConfirm={() => void run()}
     >
       <p>{t("This removes all {n} friends from your friend list. To add someone back you'll need to send a new friend request.", { n: total })}</p>
-      <p className="mt-3 text-gold-1">{t("Type {n} to confirm.", { n: total })}</p>
-      <input className="lol-input mt-2 text-center" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={running} autoFocus />
-      {progress && (
-        <div className="mt-3">
-          <div className="h-1 bg-hex-line">
-            <div className="h-full bg-loss transition-all" style={{ width: `${((progress.done + progress.failed) / Math.max(1, total)) * 100}%` }} />
-          </div>
-          <div className="mt-1 text-[12px]">{t("{done} of {total} removed", { done: progress.done, total })}</div>
-        </div>
-      )}
+      {/* The question gives way to the progress in the same space: the dialog keeps its size. */}
+      <div className="mt-3 flex h-[66px] flex-col justify-center">
+        {work ? (
+          <>
+            <div className="h-1 bg-hex-line">
+              <div className="h-full origin-left bg-loss transition-transform duration-200" style={{ transform: `scaleX(${work.done / Math.max(1, total)})` }} />
+            </div>
+            <div className="mt-2 tabular-nums text-gold-1">{stopping ? t("Stopping...") : t("{done} of {total} removed", { done: work.done, total })}</div>
+          </>
+        ) : (
+          <>
+            <p className="text-gold-1">{t("Type {n} to confirm.", { n: total })}</p>
+            <input className="lol-input mt-2 text-center" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+          </>
+        )}
+      </div>
     </ConfirmDialog>
   );
 }

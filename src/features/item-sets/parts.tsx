@@ -23,7 +23,7 @@ export function RoundButton({ icon, title, disabled, onClick, buttonRef }: { ico
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border-2 border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors duration-150 hover:border-[#c8aa6e] hover:text-[#f0e6d2] disabled:cursor-default disabled:border-[#3c3c41] disabled:text-[#5c5b57]"
+      className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:cursor-default disabled:border-[#3c3c41] disabled:text-[#5c5b57]"
     >
       {icon}
     </button>
@@ -50,7 +50,7 @@ export function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => v
             onDone();
             i.onClick();
           }}
-          className="block h-[32px] w-full truncate px-[16px] text-left text-[13px] text-[#a09b8c] transition-colors duration-100 hover:bg-[#1e2328] hover:text-[#f0e6d2] disabled:pointer-events-none disabled:text-[#5c5b57]"
+          className="block h-[32px] w-full truncate px-[16px] text-left text-[13px] text-[#a09b8c] transition-colors duration-100 hover:bg-[#1e2328] hover:text-gold-1 disabled:pointer-events-none disabled:text-[#5c5b57]"
         >
           {i.label}
         </button>
@@ -127,7 +127,7 @@ export function ChampionPicker({ selected, onToggle, onClear, single }: { select
     [mastery, champions],
   );
   const icon = (id: number) => (
-    <span className={`block rounded-full transition-shadow duration-150 ${selected.includes(id) ? "shadow-[0_0_0_2px_#c8aa6e]" : "shadow-[0_0_0_2px_#1e2328]"}`}>
+    <span className={`block rounded-full transition-shadow duration-150 ${selected.includes(id) ? "shadow-[0_0_0_2px_rgb(var(--gold-2))]" : "shadow-[0_0_0_2px_#1e2328]"}`}>
       <RoundChampionIcon id={id} size={25} ring={0} />
     </span>
   );
@@ -144,7 +144,7 @@ export function ChampionPicker({ selected, onToggle, onClear, single }: { select
                 </button>
               ))}
               {selected.length > 8 && <span>+{selected.length - 8}</span>}
-              <button type="button" title={t("Remove all selections")} aria-label={t("Remove all selections")} onClick={onClear} className="ml-auto text-[#cdbe91] transition-colors hover:text-[#f0e6d2]">
+              <button type="button" title={t("Remove all selections")} aria-label={t("Remove all selections")} onClick={onClear} className="ml-auto text-gold-soft transition-colors hover:text-gold-1">
                 <Trash2 size={15} />
               </button>
             </>
@@ -178,12 +178,12 @@ export function ChampionPicker({ selected, onToggle, onClear, single }: { select
           <input className="lol-input h-[28px] pl-[26px] text-[12px]" autoFocus placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
-      <div className="mt-[12px] h-[205px] overflow-y-auto border-b border-[#785a28]" style={{ scrollbarGutter: "stable" }}>
+      <div className="mt-[12px] h-[205px] overflow-y-auto border-b border-gold-4" style={{ scrollbarGutter: "stable" }}>
         <div className="grid grid-cols-4">
           {shown.map((c) => (
             <button key={c.id} type="button" data-sound="gridClick" aria-pressed={selected.includes(c.id)} onClick={() => onToggle(c.id)} className="group flex h-[41px] min-w-0 items-center gap-[8px] pl-[3px] text-left">
               {icon(c.id)}
-              <span className={`truncate text-[12px] transition-colors duration-100 group-hover:text-[#cdbe91] ${selected.includes(c.id) ? "text-[#cdbe91]" : "text-[#a09b8c]"}`}>{c.name}</span>
+              <span className={`truncate text-[12px] transition-colors duration-100 group-hover:text-gold-soft ${selected.includes(c.id) ? "text-gold-soft" : "text-[#a09b8c]"}`}>{c.name}</span>
             </button>
           ))}
         </div>

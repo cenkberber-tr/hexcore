@@ -17,6 +17,10 @@ export const ESSENCE_ICON = {
   rp: `${STATIC}/images/icon-rp-24.png`,
 } as const;
 
+/** The store's own pictures for these are bare file names it can't be asked for. */
+export const BOOST_ICON = `${CDRAGON}/plugins/rcp-fe-lol-navigation/global/default/reward_ipboost_double.png`;
+export const RUNE_PAGE_ICON = "https://d392eissrffsyf.cloudfront.net/en/live-banners/special/7RunePageBundle.jpg";
+
 /** The essence icon for a loot currency id ("CURRENCY_champion" …), or null for anything else. */
 export function essenceIconOf(lootId: string): string | null {
   if (lootId === "CURRENCY_champion") return ESSENCE_ICON.blue;

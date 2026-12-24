@@ -5,6 +5,7 @@ import { motion, PresenceContext, useIsPresent } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, FlaskConical, History, ScrollText, Star, X } from "lucide-react";
 import { openInScenario, openMyMatchesWith, openPatchNotesFor } from "@/lib/links";
 import { withEnglishName } from "@/components/EnglishWords";
+import { ChampionProgress } from "./ChampionProgress";
 import { ChromaViewer, type ChromaInfo } from "./ChromaViewer";
 import { GameImage, InlineError, Spinner, useEscape } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -26,6 +27,8 @@ import { ddImg, getChampionDetail, stripTags, type DDChampion, type DDChampionDe
 import { errorMessage } from "@/lib/format";
 import type { CurrentSummoner, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
+import { hasFeature, useSettingOn } from "@/stores/premium";
+import { openPanel } from "@/stores/panel";
 import { useSettings } from "@/stores/settings";
 import { loadGameData, useGameData } from "@/lib/gameData";
 
@@ -52,7 +55,7 @@ import { catalogDate, fallbackChampionRelease, patchForDate, patchLabel, type Re
 import { listPatches, type PatchEntry } from "@/lib/patchNotes";
 import type { CatalogItem } from "@/lib/store";
 
-type Tab = "abilities" | "stats" | "skins" | "lore";
+type Tab = "abilities" | "stats" | "progress" | "skins" | "lore";
 
 const ROLE_LABELS: Record<string, string> = {
   Assassin: tk("Assassin"),
@@ -102,7 +105,7 @@ function RatingBar({ label, value, max = 3, tooltip }: { label: string; value: n
       <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold-1/80">{label}</div>
       <div className="flex gap-1">
         {Array.from({ length: max }, (_, i) => (
-          <span key={i} className={`h-1.5 flex-1 skew-x-[-20deg] ${i < value ? "bg-gradient-to-r from-gold-4 to-gold-1 shadow-[0_0_6px_rgba(200,170,110,0.45)]" : "bg-white/10"}`} />
+          <span key={i} className={`h-1.5 flex-1 skew-x-[-20deg] ${i < value ? "bg-gradient-to-r from-gold-4 to-gold-1 shadow-[0_0_6px_rgb(var(--gold-2)/0.45)]" : "bg-white/10"}`} />
         ))}
       </div>
     </div>
@@ -451,7 +454,7 @@ export function ChampionDetail({
   // Closing: clicks go through to the page while the card shrinks away.
   const present = useIsPresent();
   // HD: the 4K splash from Nerfplz for the skin shown, Riot's splash meanwhile or when there's none.
-  const hd = useSettings((x) => x.hdSplash);
+  const hd = useSettingOn("hdSplash");
   const setSetting = useSettings((x) => x.set);
   // The result is kept with the skin it is for: right after a switch to another champion or skin
   // the previous one's 4K art never shows for a frame.
@@ -499,8 +502,10 @@ export function ChampionDetail({
       : id === "abilities"
         ? t("Abilities")
         : id === "stats"
-          ? t("Base stats")
-          : t("Story summary");
+          ? t("Stats")
+          : id === "progress"
+            ? t("Progression")
+            : t("Story");
 
   // Insets from each window edge: from the tile to the whole window under the title bar.
   const vw = window.innerWidth;
@@ -559,8 +564,8 @@ export function ChampionDetail({
       </motion.div>
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
         exit={fadeOut(0.12)}
         transition={late(0.28)}
         className="relative flex h-full gap-10 overflow-clip px-12 pb-8 pt-10"
@@ -598,7 +603,7 @@ export function ChampionDetail({
           )}
           {hd && hdState === "missing" && <span className="rounded bg-hex-black/80 px-2 py-1 text-[11px] text-grey-1">{t("No 4K version of this skin")}</span>}
           <button
-            onClick={() => setSetting("hdSplash", !hd)}
+            onClick={() => (hasFeature("hdSplash") ? setSetting("hdSplash", !hd) : (onClose(), openPanel("premium", "hdSplash")))}
             aria-pressed={hd}
             title={hd ? t("Back to Riot's splash (1215×717)") : t("Load 4K splash art from Nerfplz, an unofficial fan site")}
             className={`flex h-9 items-center gap-1.5 rounded-full border-2 bg-hex-black/80 px-3 font-display text-[12px] font-bold tracking-wider transition-colors ${
@@ -619,7 +624,7 @@ export function ChampionDetail({
         <FadeSwitch id={champ.id} className="flex w-[380px] shrink-0 flex-col">
           <div className="lol-eyebrow text-gold-3">{champ.title}</div>
           <div className="mt-1 flex items-center gap-3">
-            <h2 lang="en" className="font-display text-[54px] font-bold uppercase leading-none tracking-wide text-gold-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">{champ.name}</h2>
+            <h2 lang="en" className={`whitespace-nowrap font-display font-bold uppercase leading-[54px] tracking-wide text-gold-1 ${champ.name.length > 12 ? "text-[32px]" : champ.name.length > 9 ? "text-[40px]" : "text-[54px]"} drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]`}>{champ.name}</h2>
             <button onClick={() => toggleChampion(champ.id)} aria-label={t("Favorite")} className={fav ? "text-gold-2" : "text-grey-1 hover:text-gold-3"}>
               <Star size={22} fill={fav ? "currentColor" : "none"} />
             </button>
@@ -648,7 +653,7 @@ export function ChampionDetail({
             )}
           </div>
 
-          <p className="mt-8 line-clamp-5 text-[13px] leading-relaxed text-grey-1">{stripTags(champ.blurb)}</p>
+          <p className="mb-3 mt-8 line-clamp-5 text-[13px] leading-relaxed text-grey-1">{stripTags(champ.blurb)}</p>
 
           <div className="mt-auto">
             {skinNum > 0 && skinName && <div className="mb-3 text-[12px] text-gold-2">{skinName}</div>}
@@ -703,8 +708,8 @@ export function ChampionDetail({
           */}
           <PresenceContext.Provider value={null}>
           <div className="lol-tabs shrink-0 px-6" data-slide>
-            {(["abilities", "stats", "skins", "lore"] as const).map((id) => (
-              <button key={id} className="lol-tab pt-3" data-active={tab === id} onClick={() => setTab(id)}>
+            {(["abilities", "stats", "progress", "skins", "lore"] as const).map((id) => (
+              <button key={id} className="lol-tab pt-[18px]" data-active={tab === id} onClick={() => setTab(id)}>
                 {tabLabel(id)}
                 {tab === id && <motion.span layoutId={`champion-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: SIZE_DURATION, ease: EASE }} />}
               </button>
@@ -714,13 +719,14 @@ export function ChampionDetail({
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <FadeSwitch id={`${champ.id}-${tab}`}>
             {error && <InlineError message={error} />}
-            {!detail && !error && (
+            {!detail && !error && tab !== "progress" && (
               <div className="flex h-40 items-center justify-center">
                 <Spinner />
               </div>
             )}
             {detail && tab === "abilities" && <Abilities ctx={ctx} detail={detail} />}
             {detail && tab === "stats" && <BaseStats detail={detail} version={ctx.version} />}
+            {tab === "progress" && <ChampionProgress championId={Number(champ.key)} name={champ.name} />}
             {detail && tab === "skins" && (
               <>
                 <p className="mb-3 text-[11px] text-grey-2">{t("Click a skin to show it in the background.")}</p>

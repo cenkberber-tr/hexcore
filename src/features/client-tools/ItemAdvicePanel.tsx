@@ -158,8 +158,8 @@ export function ItemAdvicePanel({
       ) : (
         <motion.div
           key={`${championId}:${advice.opponentId ?? 0}`}
-          initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ duration: 0.2, ease: EASE }}
           className="flex flex-col gap-2.5"
         >

@@ -19,7 +19,8 @@ export const SECTIONS: Record<SectionId, Section> = {
     label: tk("Play"),
     pages: [
       { id: "lobby", label: tk("Create Lobby") },
-      { id: "champselect", label: tk("Champion Select") },
+      // Not a tab: champion select covers the window while it is open (ChampSelectOverlay).
+      { id: "champselect", label: tk("Champion select") },
     ],
   },
   // The client's "LoL" hub tab.
@@ -37,9 +38,10 @@ export const SECTIONS: Record<SectionId, Section> = {
     label: tk("Tools"),
     pages: [
       // Hexcore's detailed match history and player summary.
-      { id: "player-lookup", label: tk("Player Lookup") },
+      { id: "player-lookup", label: tk("Profile Analysis") },
       { id: "scenario", label: tk("Scenario Builder") },
-      { id: "discord", label: tk("Discord Presence") },
+      // Hexcore's own look, automation, Discord, premium… (features/panel).
+      { id: "panel", label: tk("Hexcore Panel") },
       { id: "champions", label: tk("Champion Info") },
       { id: "item-info", label: tk("Item Info") },
       { id: "advanced", label: tk("Advanced") },
@@ -52,6 +54,8 @@ export const SECTIONS: Record<SectionId, Section> = {
       { id: "profile-challenges", label: tk("Challenges") },
       { id: "profile-matches", label: tk("Match History") },
       { id: "profile-ranked", label: tk("Ranked") },
+      // Shown only while the client has it (SubNav).
+      { id: "profile-highlights", label: tk("Highlights") },
       { id: "profile-studio", label: tk("Customize") },
     ],
   },
@@ -68,6 +72,7 @@ export const SECTIONS: Record<SectionId, Section> = {
     label: tk("Loot"),
     pages: [
       { id: "loot", label: tk("Crafting") },
+      { id: "sanctum", label: tk("The Sanctum") },
       { id: "mythic-shop", label: tk("Mythic Shop") },
     ],
   },

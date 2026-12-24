@@ -9,6 +9,7 @@ import { RoundChampionIcon } from "@/components/league";
 import { openItemInCatalog, Slot, useLookup } from "@/components/Loadout";
 import { DURATION, useTransition } from "@/components/motion";
 import { useChampions } from "@/hooks/useGameData";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl } from "@/lib/assets";
 import type { ClientAugment } from "@/lib/augments";
 import { formatNumber } from "@/lib/format";
@@ -51,7 +52,7 @@ function Objective({ row, count, label, dragons }: { row: number; count: number;
   return (
     <HoverTip
       tip={
-        <div className="px-[14px] py-[10px] text-center text-[#f0e6d2]">
+        <div className="px-[14px] py-[10px] text-center text-gold-1">
           {label}
           {kinds.length > 0 && (
             <div className="mt-[8px] flex justify-center gap-[12px]">
@@ -68,7 +69,7 @@ function Objective({ row, count, label, dragons }: { row: number; count: number;
       className="mb-[12px] flex w-[20px] flex-col items-center"
     >
       <span className="block h-[20px] w-[20px]" style={{ background: `url(${MH}/right_icons_grub.png) 0 ${-20 * row}px / 20px 140px no-repeat` }} />
-      <span className="text-[12px] leading-[16px] tabular-nums text-[#f0e6d2]">{count}</span>
+      <span className="text-[12px] leading-[16px] tabular-nums text-gold-1">{count}</span>
     </HoverTip>
   );
 }
@@ -77,7 +78,7 @@ function Ban({ id }: { id: number }) {
   const champs = useChampions();
   const name = champs?.get(id)?.name ?? t("No ban");
   return (
-    <span title={name} className="relative block h-[31px] w-[31px] overflow-hidden border-2 border-[#5c5b57] bg-[#010a13]">
+    <span title={name} className="relative block h-[31px] w-[31px] overflow-hidden border-2 border-[#5c5b57] bg-hex-black">
       {id > 0 && <img src={championIconUrl(id)} alt={name} draggable={false} className="h-full w-full" />}
       <span aria-hidden className="absolute left-[12px] top-[-7px] h-[41px] w-[2px] rotate-45 bg-[#5c5b57]" />
     </span>
@@ -127,19 +128,19 @@ function Side({ raw, team, mapId, gameMode, color, timeline, ids }: { raw: RawTe
 /** A player of the scoreboard, back to the timeline's participant. */
 export const playerKey = (p: Pick<PostPlayer, "puuid" | "championId">) => `${p.puuid}:${p.championId}`;
 
-function Row({ player, index, minions, withAugments, augments, banned, onMenu }: { player: PostPlayer; index: number; minions: boolean; withAugments: boolean; augments: Map<number, ClientAugment> | null; banned: boolean; onMenu: (at: ActionsAt) => void }) {
+function Row({ player, index, minions, withAugments, augments, banned, mapId, onMenu }: { player: PostPlayer; mapId: number; index: number; minions: boolean; withAugments: boolean; augments: Map<number, ClientAugment> | null; banned: boolean; onMenu: (at: ActionsAt) => void }) {
   const champs = useChampions();
   const perks = useLookup("perks.json");
   const spells = useLookup("summoner-spells.json");
   const items = useLookup("items.json");
   const enter = useTransition(DURATION.size, { delay: Math.min(index, 12) * 0.025 });
   const s = player.stats;
-  const color = player.local ? "text-[#fabe0a]" : "text-[#f0e6d2]";
+  const color = player.local ? "text-[#fabe0a]" : "text-gold-1";
   const name = player.name || champs?.get(player.championId)?.name || "";
   // The client leaves the trinket out where augments need its room.
   const bag = withAugments ? player.items.slice(0, 6) : player.items;
   const cell = (id: number, key: number | string, size = 23): ReactNode => (
-    <span key={key} className="-ml-px block border border-[#463714] bg-[#010a13]/50 transition-[filter] duration-100 first:ml-0 hover:brightness-125" style={{ width: size + 1, height: size + 1 }}>
+    <span key={key} className="-ml-px block border border-gold-5 bg-hex-black/50 transition-[filter] duration-100 first:ml-0 hover:brightness-125" style={{ width: size + 1, height: size + 1 }}>
       {id ? (
         <Slot
           entry={items?.get(id)}
@@ -160,9 +161,9 @@ function Row({ player, index, minions, withAugments, augments, banned, onMenu }:
       transition={enter}
       onContextMenu={(e) => {
         e.preventDefault();
-        if (player.puuid && !player.bot) onMenu({ player, x: e.clientX, y: e.clientY });
+        if (player.puuid && !player.bot) onMenu({ player, x: e.clientX, y: e.clientY, build: { items: player.items, championId: player.championId, mapId } });
       }}
-      className="relative h-[35px] w-[730px] transition-colors duration-100 hover:bg-[linear-gradient(90deg,transparent,rgba(205,250,250,.06)_10%,rgba(205,250,250,.06)_90%,transparent)]"
+      className="relative h-[35px] w-[730px] transition-colors duration-100 hover:bg-[linear-gradient(90deg,transparent,rgb(var(--teal-1)/.06)_10%,rgb(var(--teal-1)/.06)_90%,transparent)]"
     >
       <span className="absolute left-0 top-[6px] h-[24px] w-[24px] [&_img]:border-0">{s.perk0 ? <Slot entry={perks?.get(s.perk0)} size={24} /> : null}</span>
       <span className="absolute left-[26px] top-[5px] flex flex-col gap-px">
@@ -171,7 +172,7 @@ function Row({ player, index, minions, withAugments, augments, banned, onMenu }:
         ))}
       </span>
       <span className={`absolute left-[45px] top-[9px] w-[24px] text-center ${STAT} ${color}`}>{player.level || ""}</span>
-      <span title={champs?.get(player.championId)?.name} className="absolute left-[74px] top-[2px] h-[32px] w-[32px] rounded-full p-[2px]" style={{ background: player.local ? "#fabe0a" : "linear-gradient(0deg,#695625,#a9852d 23%,#b88d35 93%,#c8aa6e)" }}>
+      <span title={champs?.get(player.championId)?.name} className="absolute left-[74px] top-[2px] h-[32px] w-[32px] rounded-full p-[2px]" style={{ background: player.local ? "#fabe0a" : "linear-gradient(0deg,rgb(var(--gold-dim)),#a9852d 23%,#b88d35 93%,rgb(var(--gold-2)))" }}>
         <RoundChampionIcon id={player.championId} size={28} ring={0} />
       </span>
       <span className={`absolute left-[114px] w-[130px] truncate text-[12px] leading-[16px] tracking-[0.025em] ${player.local ? "text-[#fabe0a]" : "text-[#a09b8c]"}`} style={{ top: banned ? 4 : 10 }} title={player.tag ? `${name}#${player.tag}` : name}>
@@ -205,8 +206,23 @@ function Row({ player, index, minions, withAugments, augments, banned, onMenu }:
   );
 }
 
-export function DetailsBoard({ game, raw, mapId, timeline, ids, transgressors }: { game: PostGame; raw: RawTeam[]; mapId: number; timeline?: Timeline; ids: ReadonlyMap<string, number>; transgressors: ReadonlySet<string> }) {
+/** `startedAt`: when the game was made (ms); its players can be reported for a while after. */
+export function DetailsBoard({ game, raw, mapId, startedAt, timeline, ids, transgressors }: { game: PostGame; raw: RawTeam[]; mapId: number; startedAt?: number; timeline?: Timeline; ids: ReadonlyMap<string, number>; transgressors: ReadonlySet<string> }) {
   const [menu, setMenu] = useState<ActionsAt | null>(null);
+  const { data: me } = useLcuQuery<{ puuid: string }>("/lol-summoner/v1/current-summoner", { retry: false, keep: true });
+  // `local` marks whose match list this is; the menu needs to know which one is you.
+  const openMenu = (at: ActionsAt) =>
+    setMenu({
+      ...at,
+      player: me ? { ...at.player, local: at.player.puuid === me.puuid } : at.player,
+      report: {
+        gameId: game.gameId,
+        from: "history",
+        championId: at.build?.championId ?? 0,
+        played: !!me && game.teams.some((x) => x.players.some((p) => p.puuid === me.puuid)),
+        startedAt,
+      },
+    });
   const withAugments = game.teams.some((x) => x.players.some((p) => p.augments.length > 0));
   const { data: list } = useGameData<ClientAugment[]>(withAugments ? "cherry-augments.json" : null);
   const augments = useMemo(() => (list ? new Map(list.map((a) => [a.id, a])) : null), [list]);
@@ -266,7 +282,7 @@ export function DetailsBoard({ game, raw, mapId, timeline, ids, transgressors }:
               </span>
             </header>
             {team.players.map((p) => (
-              <Row key={playerKey(p)} player={p} index={index++} minions={minions} withAugments={withAugments} augments={augments} banned={transgressors.has(playerKey(p))} onMenu={setMenu} />
+              <Row key={playerKey(p)} player={p} mapId={mapId} index={index++} minions={minions} withAugments={withAugments} augments={augments} banned={transgressors.has(playerKey(p))} onMenu={openMenu} />
             ))}
             {side && <Side raw={side} team={team} mapId={mapId} gameMode={game.gameMode} color={color} timeline={timeline} ids={ids} />}
           </section>

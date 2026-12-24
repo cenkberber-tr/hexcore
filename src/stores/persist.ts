@@ -15,6 +15,10 @@ export const persist = ((config: Parameters<typeof zustandPersist>[0], options: 
   };
 }) as unknown as typeof zustandPersist;
 
+/** From the app (lib/clientBridge shareStore): something it changed by itself, for the UI inside the client. */
+export const STORAGE_EVENT = "hexcore-storage";
+if (typeof window !== "undefined" && "addEventListener" in window) window.addEventListener(STORAGE_EVENT, (e) => rehydrateStore((e as CustomEvent<string>).detail));
+
 /** Reads the store saved under this localStorage key again, if there is one. */
 export function rehydrateStore(key: string) {
   void stores.get(key)?.persist?.rehydrate();

@@ -1,7 +1,8 @@
 // A player's season matches, kept on this computer (the webview's IndexedDB).
 // A finished match never changes, so looking a player up again shows what was
-// saved at once and only fetches the games played since. Up to MAX_PLAYERS
-// players are kept; the ones looked at longest ago are dropped first.
+// saved at once and only fetches the games played since. The players of the
+// profiles kept (profileStore) are kept with them; of the others (your own
+// accounts, read in champion select) the last MAX_OTHERS.
 import type { ServiceSource } from "./seasonMatchLoader";
 import type { MatchDetail } from "./types";
 
@@ -9,8 +10,10 @@ const DB = "hexcore-matches";
 const STORE = "season";
 /** Bump when the saved shape changes, so old entries are ignored. */
 const VERSION = 1;
-const MAX_PLAYERS = 40;
+const MAX_OTHERS = 5;
 const INDEX_KEY = "st:matchStore:index";
+/** localStorage key of the kept profiles' index (profileStore writes it). */
+export const PROFILE_INDEX = "st:profileStore:index";
 
 export interface StoredSeason {
   v: number;
@@ -97,6 +100,17 @@ export async function clearSeasons(): Promise<void> {
   }
 }
 
+/** The kept profiles: when each was last looked at, and its player's ids (one per source). */
+export function readProfileIndex(): Record<string, { at: number; puuids: string[] }> {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_INDEX);
+    const v = raw ? (JSON.parse(raw) as unknown) : null;
+    return v && typeof v === "object" ? (v as Record<string, { at: number; puuids: string[] }>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Which players are saved and when they were last looked at (kept small, in localStorage). */
 function readIndex(): Record<string, number> {
   try {
@@ -120,12 +134,22 @@ function touch(puuid: string, at: number) {
 
 function prune(d: IDBDatabase) {
   const idx = readIndex();
-  const keys = Object.keys(idx);
-  if (keys.length <= MAX_PLAYERS) return;
-  const drop = keys.sort((a, b) => idx[a]! - idx[b]!).slice(0, keys.length - MAX_PLAYERS);
+  const profiles = new Set(Object.values(readProfileIndex()).flatMap((x) => x.puuids));
+  drop(d, Object.keys(idx).filter((k) => !profiles.has(k)).sort((a, b) => idx[b]! - idx[a]!).slice(MAX_OTHERS));
+}
+
+/** Delete these players' saved seasons. */
+export async function deleteSeasons(puuids: string[]): Promise<void> {
+  const d = await db();
+  if (d) drop(d, puuids);
+}
+
+function drop(d: IDBDatabase, puuids: string[]) {
+  if (!puuids.length) return;
+  const idx = readIndex();
   try {
     const store = d.transaction(STORE, "readwrite").objectStore(STORE);
-    for (const k of drop) {
+    for (const k of puuids) {
       store.delete(k);
       delete idx[k];
     }

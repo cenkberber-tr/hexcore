@@ -80,7 +80,7 @@ export function InGameOverlay() {
           className="absolute inset-y-0 left-0 z-[29]"
           style={{ right: SOCIAL_W }}
         >
-          <Suspense fallback={<div className="h-full w-full bg-[#010a13]" />}>
+          <Suspense fallback={<div className="h-full w-full bg-hex-black" />}>
             <Screen
               mode={activeMode}
               session={session}

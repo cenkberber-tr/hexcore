@@ -10,6 +10,7 @@ export const PAGE_IDS = [
   "profile-challenges",
   "profile-ranked",
   "profile-matches",
+  "profile-highlights",
   "lobby",
   "champselect",
   "runes",
@@ -21,11 +22,12 @@ export const PAGE_IDS = [
   "player-lookup",
   "champions",
   "loot",
+  "sanctum",
   "mythic-shop",
   "collection",
   "store",
   "yourshop",
-  "discord",
+  "panel",
   "advanced",
 ] as const;
 
@@ -43,15 +45,15 @@ interface NavStore {
   page: PageId;
   view: Record<string, unknown>;
   history: Entry[];
-  /** A match to open when the merged Match History & Player Lookup page is shown. */
+  /** A match to open when the merged Match History & Profile Analysis page is shown. */
   focusGameId: number | null;
-  /** A Riot ID ("Name#TAG") for Player Lookup to search as soon as it's shown. */
+  /** A Riot ID ("Name#TAG") for Profile Analysis to search as soon as it's shown. */
   lookupRiotId: string | null;
   /** Optional real PUUID hint accompanying `lookupRiotId` so renamed accounts still resolve. */
   lookupPuuid: string | null;
-  /** Optional list of Riot IDs (up to 5) for Player Lookup multi-player Team Overview. */
+  /** Optional list of Riot IDs (up to 5) for Profile Analysis multi-player Team Overview. */
   lookupMultiRiotIds: string[] | null;
-  /** Optional platform ID hint (e.g. "TR1", "EUW1") for Player Lookup cross-server routing. */
+  /** Optional platform ID hint (e.g. "TR1", "EUW1") for Profile Analysis cross-server routing. */
   lookupPlatformId: string | null;
   go: (
     p: PageId,

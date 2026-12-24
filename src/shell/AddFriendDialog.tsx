@@ -2,17 +2,19 @@
 // the requests waiting on either side (received ones to accept or decline, sent ones to cancel), then
 // the players of your last games to add with one press (right-click: profile, block).
 // On top of the client's, the box completes names as you type: players you have met, the
-// client's own name lookup and OP.GG's (RiotIdInput), friends left out.
+// client's own name lookup and OP.GG's (RiotIdInput), friends left out. A second tab lists the
+// players you blocked (BlockedPlayers).
 //
-// Motion: the dialog is the shared Modal; requests slide in and out of their list.
+// Motion: the dialog is the shared Modal; the tabs crossfade in one height, and requests slide in and
+// out of their list.
 
-import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, UserPlus, X } from "lucide-react";
 import { RoundChampionIcon, SummonerIcon } from "@/components/league";
 import { Modal } from "@/components/Modal";
-import { EASE, useReduceMotion } from "@/components/motion";
-import { Spinner } from "@/components/ui";
+import { EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
+import { Spinner, Tabs } from "@/components/ui";
 import { RiotIdInput } from "@/features/lookup/RiotIdInput";
 import { PlayerActions, type ActionsAt } from "@/features/postgame/PlayerActions";
 import { useChampions } from "@/hooks/useGameData";
@@ -22,6 +24,7 @@ import { errorMessage, timeAgo } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
 import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, FriendRequest } from "@/lib/types";
+import { BLOCKED, BlockedPlayers, type BlockedPlayer } from "@/shell/BlockedPlayers";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
@@ -48,6 +51,13 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
   const recent = useRecentPlayers("friend_finder", open, known);
   const [menu, setMenu] = useState<ActionsAt | null>(null);
   const { refetchBlocked } = recent;
+  const [tab, setTab] = useState<"add" | "blocked">("add");
+  // Opened again, the window starts at adding a friend.
+  useEffect(() => {
+    if (open) setTab("add");
+  }, [open]);
+  const blockedQ = useLcuQuery<BlockedPlayer[]>(open ? BLOCKED : null, { retry: false, keep: true, refetchOn: [BLOCKED] });
+  const blocked = Array.isArray(blockedQ.data) ? blockedQ.data : [];
   const closeMenu = useCallback(() => setMenu(null), []);
 
   async function send(e?: FormEvent, id = riotId) {
@@ -131,14 +141,14 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
       className="flex h-[48px] items-center gap-[10px] border-b border-hex-line px-[14px] last:border-0"
     >
       <SummonerIcon id={r.icon > 0 ? r.icon : undefined} size={30} />
-      <div className="min-w-0 flex-1 truncate text-[13px] text-[#f0e6d2]">
+      <div className="min-w-0 flex-1 truncate text-[13px] text-gold-1">
         {r.gameName || r.name || t("Unknown player")}
         {r.tagLine && <span className="text-[#a09b8c]">#{r.tagLine}</span>}
       </div>
       {r.direction === "in" && (
         <button
           type="button"
-          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-[#0ac8b9]/60 text-[#0ac8b9] transition-colors duration-150 hover:bg-[#0ac8b9]/15 disabled:opacity-50"
+          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-teal-2/60 text-teal-2 transition-colors duration-150 hover:bg-teal-2/15 disabled:opacity-50"
           disabled={working !== null}
           onClick={() => void accept(r)}
           title={t("Accept")}
@@ -173,13 +183,13 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
         transition={reduce ? { duration: 0 } : { duration: 0.22, ease: EASE }}
         onContextMenu={(e) => {
           e.preventDefault();
-          setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.tagLine, local: false }, x: e.clientX, y: e.clientY });
+          setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.tagLine, local: false }, x: e.clientX, y: e.clientY, report: { gameId: p.gameId, from: "history", championId: p.championId, played: true, startedAt: Date.parse(p.gameCreationDate) || undefined } });
         }}
         className="flex h-[48px] items-center gap-[10px] border-b border-hex-line px-[14px] transition-colors duration-150 last:border-0 hover:bg-[#1e2328]/60"
       >
         <RoundChampionIcon id={p.championId} size={30} ring={1} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] leading-[17px] text-[#f0e6d2]">
+          <div className="truncate text-[13px] leading-[17px] text-gold-1">
             {p.gameName}
             <span className="text-[#a09b8c]">#{p.tagLine}</span>
           </div>
@@ -187,7 +197,7 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
         </div>
         <button
           type="button"
-          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-[#785a28] text-[#c8aa6e] transition-colors duration-150 hover:border-[#c8aa6e] hover:text-[#f0e6d2] disabled:opacity-50"
+          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-gold-4 text-gold-2 transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50"
           disabled={working !== null}
           onClick={() => void add(p)}
           title={t("Add friend")}
@@ -210,9 +220,30 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
 
   return (
     <Modal open={open} onClose={onClose} label={t("Add friend")} className="w-[460px] max-w-[calc(100vw-32px)]">
-      <div className="px-6 pb-5 pt-6">
-        <h3 className="lol-title text-center text-[18px]">{t("Add friend")}</h3>
-        <div className="lol-divider mx-auto my-4 w-40" />
+      <div className="flex justify-center px-6 pb-4 pt-4">
+        <Tabs
+          tabs={[
+            { id: "add", label: t("Add friend") },
+            { id: "blocked", label: blocked.length > 0 ? `${t("Blocked")} (${blocked.length})` : t("Blocked") },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      </div>
+      {/* One height for both tabs, however long the lists are: nothing jumps. */}
+      <FadeSwitch id={tab} className="h-[404px]">
+      {tab === "blocked" ? (
+        <BlockedPlayers
+          players={blocked}
+          loading={blockedQ.loading && !blockedQ.data}
+          onMenu={(p, e) => setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.gameTag, local: false }, x: e.clientX, y: e.clientY })}
+          onChanged={async () => {
+            await Promise.all([blockedQ.refetch(), refetchBlocked()]);
+          }}
+        />
+      ) : (
+      <div className="flex h-full flex-col">
+      <div className="px-6 pb-5">
         <p className="mb-3 text-center text-[12px] text-[#a09b8c]">{t("Type a Riot ID with its tag. Names complete as you type.")}</p>
         <form onSubmit={(e) => void send(e)} className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -227,8 +258,7 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
           </button>
         </form>
       </div>
-      {/* One height, however long the lists are: adding someone moves them up without the dialog jumping. */}
-      <div className="h-[320px] overflow-y-auto overflow-x-hidden border-t border-gold-5 [scrollbar-gutter:stable]">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-gold-5 [scrollbar-gutter:stable]">
         {incoming.length > 0 && group(t("Received"), incoming, row)}
         {outgoing.length > 0 && group(t("Sent"), outgoing, row)}
         {recent.honored.length > 0 && group(t("Recently honored"), recent.honored, recentRow)}
@@ -239,7 +269,10 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
           </div>
         )}
       </div>
-      <PlayerActions at={menu} onClose={closeMenu} onLeave={onClose} onBlocked={() => void refetchBlocked()} />
+      </div>
+      )}
+      </FadeSwitch>
+      <PlayerActions at={menu} onClose={closeMenu} onLeave={onClose} onBlocked={() => void Promise.all([blockedQ.refetch(), refetchBlocked()])} />
       <div className="flex justify-center border-t border-gold-5 bg-hex-bg px-6 py-4">
         <button type="button" className="lol-btn-ghost" onClick={onClose}>
           {t("Close")}

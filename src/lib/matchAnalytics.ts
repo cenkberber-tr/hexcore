@@ -399,20 +399,23 @@ function parseSgpEntry(entry: SgpGameEntry, focusPuuid: string): { game: MatchGa
 
 export type MatchSource = "sgp" | "external" | "lcu";
 
+const sgpInFlight = new Map<string, Promise<{ games?: SgpGameEntry[] } | null>>();
+/** One raw page of a history. The season, the names scan and the match list start together: the same page is asked for once. */
+function sgpHistory(puuid: string, startIndex: number, count: number): Promise<{ games?: SgpGameEntry[] } | null> {
+  const key = `${puuid}:${startIndex}:${count}`;
+  const running = sgpInFlight.get(key);
+  if (running) return running;
+  const page = invoke<{ games?: SgpGameEntry[] } | null>("sgp_match_history", { puuid, startIndex, count }).finally(() => sgpInFlight.delete(key));
+  sgpInFlight.set(key, page);
+  return page;
+}
+
 /**
  * Fetch one page of matches via Riot's regional SGP Match History service
  * (1..100 games per page) and populate `detailCache` with full 10-player data.
  */
-export async function fetchSgpPage(
-  puuid: string,
-  startIndex: number,
-  count: number,
-): Promise<{ games: MatchGame[]; rawCount: number }> {
-  const payload = await invoke<{ games?: SgpGameEntry[] }>("sgp_match_history", {
-    puuid,
-    startIndex,
-    count: Math.max(1, Math.min(100, count)),
-  });
+export async function fetchSgpPage(puuid: string, startIndex: number, count: number): Promise<{ games: MatchGame[]; rawCount: number }> {
+  const payload = await sgpHistory(puuid, startIndex, Math.max(1, Math.min(100, count)));
   const batch = payload?.games ?? [];
   const games: MatchGame[] = [];
   for (const raw of batch) {
@@ -571,12 +574,18 @@ export interface PastNameCoverage {
   oldestTs?: number;
   /** True when the source's oldest available match was reached (not cut by a limit). */
   reachedEnd: boolean;
+  /** Creation time of the newest match read. */
+  newestTs?: number;
+  /** Read to its end or to the scan's limit, with no page missing: a later scan only needs newer matches. */
+  complete?: boolean;
 }
 
 export interface PastNameScanResult {
   scannedGames: number;
   names: PastNameRecord[];
   coverage: PastNameCoverage[];
+  /** Every name seen, the one in use now too: what a later scan goes on from. */
+  seen?: PastNameRecord[];
 }
 
 /** Union two source lists, keeping a stable client → OP.GG → U.GG order. */
@@ -647,6 +656,8 @@ export function normalizePastNameRecords(
 }
 
 const SGP_PAGE = 100;
+/** The same small page the season asks for first, so the two share one answer. */
+const SGP_FIRST_PAGE = 20;
 const SGP_PAGES_IN_FLIGHT = 3;
 
 /**
@@ -664,15 +675,18 @@ export async function scanSgpPastNames(params: {
   maxGames?: number;
   onProgress?: (info: PastNameScanResult) => void;
   signal?: AbortSignal;
+  /** An earlier scan of this player: only the matches played since are read. */
+  known?: PastNameScanResult;
 }): Promise<PastNameScanResult> {
-  const { puuid, currentGameName, currentTagLine, maxGames = 20000, onProgress, signal } = params;
+  const { puuid, currentGameName, currentTagLine, maxGames = 20000, onProgress, signal, known } = params;
   const empty: PastNameScanResult = { scannedGames: 0, names: [], coverage: [] };
   if (!puuid || puuid.startsWith("ext:")) return empty;
 
   const cached = sgpPastNamesCache.get(puuid);
   if (cached && Date.now() - cached.fetchedAt < PAST_NAMES_TTL_MS) return cached.result;
 
-  const acc = new Map<string, PastNameRecord>();
+  const before = known?.seen ? known.coverage.find((c) => c.source === "client" && c.complete && c.newestTs) : undefined;
+  const acc = new Map<string, PastNameRecord>(before ? known!.seen!.map((r) => [r.name.toLowerCase(), { ...r }]) : []);
   const add = (name: string, ts: number) => {
     const clean = name.trim();
     if (!clean) return;
@@ -693,35 +707,43 @@ export async function scanSgpPastNames(params: {
     }
   };
 
-  let scanned = 0;
-  let oldestTs = 0;
+  let scanned = before?.scannedGames ?? 0;
+  let oldestTs = before?.oldestTs ?? 0;
+  let newestTs = before?.newestTs ?? 0;
   let reachedEnd = false;
+  let complete = false;
   const buildResult = (): PastNameScanResult => ({
     scannedGames: scanned,
     names: normalizePastNameRecords(acc, currentGameName, currentTagLine),
-    coverage: [{ source: "client", scannedGames: scanned, ...(oldestTs ? { oldestTs } : {}), reachedEnd }],
+    coverage: [
+      {
+        source: "client",
+        scannedGames: scanned,
+        ...(oldestTs ? { oldestTs } : {}),
+        ...(newestTs ? { newestTs } : {}),
+        reachedEnd,
+        complete,
+      },
+    ],
+    seen: [...acc.values()],
   });
 
-  const fetchPage = async (startIndex: number): Promise<SgpGameEntry[] | null> => {
-    try {
-      const payload = await invoke<{ games?: SgpGameEntry[] }>("sgp_match_history", {
-        puuid,
-        startIndex,
-        count: SGP_PAGE,
-      });
-      return payload?.games ?? [];
-    } catch {
-      return null;
-    }
-  };
+  const fetchPage = (startIndex: number, count: number): Promise<SgpGameEntry[] | null> =>
+    sgpHistory(puuid, startIndex, count).then(
+      (p) => p?.games ?? [],
+      () => null,
+    );
 
   let start = 0;
   let failed = false;
   while (!reachedEnd && !failed && start < maxGames) {
     if (signal?.aborted) return empty;
+    // A few new matches at most since the last scan: one small page first.
+    const small = !!before && start === 0;
+    const size = small ? SGP_FIRST_PAGE : SGP_PAGE;
     const starts: number[] = [];
-    for (let i = 0; i < SGP_PAGES_IN_FLIGHT && start + i * SGP_PAGE < maxGames; i++) starts.push(start + i * SGP_PAGE);
-    const pages = await Promise.all(starts.map(fetchPage));
+    for (let i = 0; i < (small ? 1 : SGP_PAGES_IN_FLIGHT) && start + i * size < maxGames; i++) starts.push(start + i * size);
+    const pages = await Promise.all(starts.map((at) => fetchPage(at, size)));
     if (signal?.aborted) return empty;
     for (const games of pages) {
       if (games === null) {
@@ -731,8 +753,14 @@ export async function scanSgpPastNames(params: {
       for (const entry of games) {
         const j = entry.json;
         if (!j) continue;
-        scanned += 1;
         const ts = j.gameCreation ?? 0;
+        if (before && ts > 0 && ts <= before.newestTs!) {
+          // From here on it is all known.
+          reachedEnd = true;
+          break;
+        }
+        scanned += 1;
+        if (ts > newestTs) newestTs = ts;
         if (ts > 0 && (!oldestTs || ts < oldestTs)) oldestTs = ts;
         const me = j.participants?.find((p) => p.puuid === puuid);
         if (!me) continue;
@@ -742,15 +770,19 @@ export async function scanSgpPastNames(params: {
         const sName = me.summonerName?.trim() || "";
         if (sName && sName.toLowerCase() !== rName.toLowerCase() && isLegacyNameTime(ts)) add(sName, ts);
       }
-      if (games.length < SGP_PAGE) {
+      if (reachedEnd) break;
+      if (games.length < size) {
         reachedEnd = true;
         break;
       }
     }
-    start += starts.length * SGP_PAGE;
+    start += starts.length * size;
     onProgress?.(buildResult());
   }
 
+  complete = !failed;
+  // What the earlier scan reached still holds.
+  if (before && !failed) reachedEnd = before.reachedEnd;
   const result = buildResult();
   if (!failed) sgpPastNamesCache.set(puuid, { result, fetchedAt: Date.now() });
   return result;

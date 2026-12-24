@@ -23,13 +23,6 @@ pub fn lcu_reconnect(manager: Manager<'_>) {
     manager.reconnect();
 }
 
-/// Turn automatic client detection on or off. An existing connection is kept
-/// until the client closes; detection then stays paused while disabled.
-#[tauri::command]
-pub fn lcu_set_auto_detect(manager: Manager<'_>, enabled: bool) {
-    manager.set_auto_detect(enabled);
-}
-
 #[tauri::command]
 pub fn lcu_subscribe(manager: Manager<'_>, prefixes: Vec<String>) {
     manager.subscribe(prefixes);

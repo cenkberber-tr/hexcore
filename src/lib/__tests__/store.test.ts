@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStackableLoot, lineQuantity, parseMythicShop, toFeaturedItems, toLootItems, toStoreItems, type CatalogItem, type LootCatalogItem, type ShoppeStore } from "../store";
+import { isStackableLoot, lineQuantity, parseMythicShop, toBundleItems, toEmporiumItems, toExtraItems, toFeaturedItems, toLootItems, toStoreItems, type CatalogItem, type LootCatalogItem, type ShoppeStore } from "../store";
 
 const ME = "8ce03930-7079-5e3f-a49b-d4721b00dbb3";
 const unit = (itemId: string, price: number, owned = 0) => ({
@@ -117,5 +117,65 @@ describe("Store loot", () => {
     const base = toLootItems([row({ bundled: { items: [{ inventoryType: "HEXTECH_CRAFTING", quantity: 1 }] } })], "tr_TR")[0]!;
     expect(lineQuantity({ item: base, currency: "RP", price: 195, quantity: 3 })).toBe(3);
     expect(lineQuantity({ item: { ...base, stackable: false }, currency: "RP", price: 195, quantity: 3 })).toBe(1);
+  });
+});
+
+// Shapes and prices as the client had them on 2026-12-22.
+describe("Store bundles, boosts and the Emporium's chromas", () => {
+  const bundle = (over: Partial<LootCatalogItem>): LootCatalogItem => ({ itemId: 9, inventoryType: "BUNDLES", subInventoryType: null, active: true, localizations: { tr_TR: { name: "b" } }, ...over });
+  const part = (inventoryType: string, itemId: number, cost: number, discount = 0, quantity = 1) => ({ inventoryType, itemId, quantity, discountPrices: [{ cost, currency: "RP", discount }] });
+  const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+  const volibear = bundle({
+    subInventoryType: "CHROMA_BUNDLE",
+    bundled: {
+      flexible: true,
+      items: [part("CHAMPION", 106, 292, 0.5), part("CHAMPION_SKIN", 106038, 1350), part("CHAMPION_SKIN", 106039, 290), ...[40, 41, 42, 43, 44, 45, 46].map((n) => part("CHAMPION_SKIN", 106000 + n, 165, 0.43))],
+      minimumPrices: [{ cost: 0, currency: "RP" }],
+    },
+  });
+
+  it("prices a flexible bundle by its unowned parts, as the client does", () => {
+    const [i] = toBundleItems([volibear], "tr_TR", new Set(["CHAMPION:106"]), new Map());
+    expect(i).toMatchObject({ prices: { RP: 2795 }, regular: { RP: 3670 }, owned: false, bundleTabs: ["skin"], bundleFor: { championId: 106, skinId: 106038 } });
+  });
+
+  it("never goes under the minimum price, and counts a bundle with nothing left as owned", () => {
+    const b = bundle({ bundled: { flexible: true, items: [part("CHAMPION", 99, 260), part("SUMMONER_ICON", 1430, 12, 0.95), part("WARD_SKIN", 69, 640)], minimumPrices: [{ cost: 700, currency: "RP" }] } });
+    const [i] = toBundleItems([b], "tr_TR", new Set(["CHAMPION:99"]), new Map());
+    expect(i).toMatchObject({ prices: { RP: 700 }, regular: { RP: 890 }, bundleTabs: ["champion", "accessory"] });
+    expect(toBundleItems([b], "tr_TR", new Set(["CHAMPION:99", "SUMMONER_ICON:1430", "WARD_SKIN:69"]), new Map())[0]!.owned).toBe(true);
+  });
+
+  it("leaves out TFT bundles and those of the loot tab", () => {
+    const tft = bundle({ subInventoryType: "SKIN_BUNDLE", bundled: { flexible: true, items: [part("TFT_MAP_SKIN", 9, 966)] } });
+    expect(toBundleItems([tft, { ...volibear, subInventoryType: "HEXTECH_BUNDLE" }], "tr_TR", new Set(), new Map())).toEqual([]);
+  });
+
+  it("lists boosts with their sale, Clash tickets and the rune page, but no TFT currency", () => {
+    const items = toExtraItems(
+      [
+        bundle({ itemId: 3, inventoryType: "BOOST", duration: 7, tags: ["XP"], prices: [{ cost: 1020, currency: "RP" }], sale: { endDate: soon, prices: [{ cost: 510, currency: "RP" }] } }),
+        bundle({ itemId: 1, inventoryType: "CURRENCY", subInventoryType: "lol_clash_tickets", prices: [{ cost: 975, currency: "IP" }, { cost: 195, currency: "RP" }] }),
+        bundle({ itemId: 3, inventoryType: "CURRENCY", subInventoryType: "tft_star_fragments", prices: [{ cost: 625, currency: "RP" }] }),
+        bundle({ itemId: 1, inventoryType: "SPELL_BOOK_PAGE", prices: [{ cost: 590, currency: "RP" }] }),
+      ],
+      "tr_TR",
+    );
+    expect(items.map((i) => i.category)).toEqual(["BOOST", "CLASH", "RUNE_PAGE"]);
+    expect(items[0]).toMatchObject({ prices: { RP: 510 }, regular: { RP: 1020 }, boost: { unit: "day", amount: 7 } });
+    expect(items[1]!.prices).toEqual({ RP: 195, IP: 975 });
+  });
+
+  it("sells chromas for Blue Essence only while the Emporium is open", () => {
+    const chroma = (endDate: string) => bundle({ itemId: 32009, inventoryType: "CHAMPION_SKIN", subInventoryType: "RECOLOR", prices: [{ cost: 290, currency: "RP" }], sale: { endDate, prices: [{ cost: 2000, currency: "IP" }] } });
+    expect(toEmporiumItems([chroma(soon)], "tr_TR")[0]).toMatchObject({ prices: { IP: 2000, RP: 290 }, emporium: "chroma" });
+    expect(toEmporiumItems([chroma("2020-01-01T00:00:00Z")], "tr_TR")).toEqual([]);
+  });
+
+  it("doesn't call an added Blue Essence price a sale", () => {
+    const row: CatalogItem = { itemId: 32009, inventoryType: "CHAMPION_SKIN", subInventoryType: "RECOLOR", name: "x", owned: false, active: true, prices: [{ cost: 290, currency: "RP" }] };
+    const [i] = toStoreItems("RECOLOR", [row], [{ item: { inventoryType: "CHAMPION_SKIN", itemId: 32009 }, sale: { endDate: soon, prices: [{ cost: 2000, currency: "IP", discount: 0 }] } }]);
+    expect(i).toMatchObject({ prices: { RP: 290, IP: 2000 } });
+    expect(i!.regular).toBeUndefined();
   });
 });

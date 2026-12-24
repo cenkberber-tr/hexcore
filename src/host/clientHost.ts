@@ -14,7 +14,9 @@ export const CLIENT_HOST = typeof window !== "undefined" && new URLSearchParams(
  * starts see-through. It stays in the address, so a reload (F5) plays it again.
  */
 export const CLIENT_INTRO = CLIENT_HOST && new URLSearchParams(window.location.search).get("intro") === "1";
+// In Hexcore's own window the same opening plays over the dark.
 if (CLIENT_INTRO) document.documentElement.dataset.intro = "";
+else if (typeof window !== "undefined" && !CLIENT_HOST) document.documentElement.dataset.intro = "window";
 
 /** Tells the plugin around the frame how far Hexcore's coming or leaving is. */
 export function toPlugin(state: "up" | "in" | "left") {
@@ -32,6 +34,8 @@ interface HostMessage {
   error?: unknown;
   cb?: number;
   payload?: unknown;
+  /** "storage": a saved store the app changed by itself. */
+  key?: string;
 }
 
 type ClientAction = "minimize" | "hide";
@@ -41,6 +45,9 @@ let sendAction: (action: ClientAction) => void = () => undefined;
 export function toClient(action: ClientAction) {
   sendAction(action);
 }
+
+/** Writes here only: what the app sent must not go back to it. */
+const rawSet = Storage.prototype.setItem;
 
 function install() {
   const me = Math.random().toString(36).slice(2);
@@ -63,6 +70,11 @@ function install() {
       try {
         m = JSON.parse(e.data as string) as HostMessage;
       } catch {
+        return;
+      }
+      if (m.type === "storage" && m.key && typeof m.value === "string") {
+        rawSet.call(localStorage, m.key, m.value);
+        window.dispatchEvent(new CustomEvent("hexcore-storage", { detail: m.key }));
         return;
       }
       if (m.to !== me) return;
@@ -167,6 +179,33 @@ if (CLIENT_HOST && !("__TAURI_INTERNALS__" in window)) install();
  */
 export const clientReady: Promise<void> = CLIENT_HOST ? syncStorage() : Promise.resolve();
 
+/**
+ * Asks again every `everyMs` until one of the questions is answered: the app may still be starting,
+ * and one asked before it listens is lost. Fails after `limitMs`.
+ */
+export function untilAnswered<T>(ask: () => Promise<T>, everyMs: number, limitMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearInterval(again);
+      clearTimeout(limit);
+    };
+    const once = () =>
+      void ask().then(
+        (answer) => {
+          stop();
+          resolve(answer);
+        },
+        () => undefined,
+      );
+    const again = setInterval(once, everyMs);
+    const limit = setTimeout(() => {
+      stop();
+      reject(new Error("no answer"));
+    }, limitMs);
+    once();
+  });
+}
+
 async function syncStorage() {
   const call = (cmd: string, args: object = {}) =>
     (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: object) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke(cmd, args);
@@ -175,15 +214,17 @@ async function syncStorage() {
   const removeItem = proto.removeItem;
   const clear = proto.clear;
   try {
-    const all = (await Promise.race([call("hexcore|storage_snapshot"), new Promise((_, no) => setTimeout(no, 5000))])) as Record<string, string>;
+    const all = await untilAnswered(() => call("hexcore|storage_snapshot") as Promise<Record<string, string>>, 400, 8000);
     clear.call(localStorage);
     for (const [k, v] of Object.entries(all)) setItem.call(localStorage, k, v);
   } catch {
     /* Hexcore didn't answer: start from what this frame kept */
   }
   proto.setItem = function (this: Storage, key: string, value: string) {
+    // Only what changed goes back: a value written again as it was could undo a change made in the app.
+    const same = this === localStorage && this.getItem(key) === String(value);
     setItem.call(this, key, value);
-    if (this === localStorage) void call("hexcore|storage_set", { key, value: String(value) }).catch(() => undefined);
+    if (this === localStorage && !same) void call("hexcore|storage_set", { key, value: String(value) }).catch(() => undefined);
   };
   proto.removeItem = function (this: Storage, key: string) {
     removeItem.call(this, key);

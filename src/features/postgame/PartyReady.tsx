@@ -63,10 +63,10 @@ function Member({ who, state }: { who: Who; state: State }) {
   return (
     <div className={`flex items-center ${state === "left" ? "opacity-40" : ""}`}>
       <span className="relative h-[30px] w-[30px] shrink-0">
-        <GameImage src={who.icon ? profileIconUrl(who.icon) : null} alt="" className="absolute inset-[1px] h-[28px] w-[28px] rounded-full bg-[#010a13]" />
+        <GameImage src={who.icon ? profileIconUrl(who.icon) : null} alt="" className="absolute inset-[1px] h-[28px] w-[28px] rounded-full bg-hex-black" />
         <span aria-hidden className="absolute inset-0 bg-contain" style={{ backgroundImage: `url(${PG}/party-status-ring-${state === "ready" ? "ready" : "default"}.svg)` }} />
       </span>
-      <span className={`min-w-0 flex-1 truncate pl-[10px] pr-[16px] text-[14px] leading-[18px] tracking-[0.025em] ${state === "ready" ? "text-[#f0e6d2]" : state === "waiting" ? "text-[#a09b8c]" : "text-[#5b5a56]"}`}>
+      <span className={`min-w-0 flex-1 truncate pl-[10px] pr-[16px] text-[14px] leading-[18px] tracking-[0.025em] ${state === "ready" ? "text-gold-1" : state === "waiting" ? "text-[#a09b8c]" : "text-[#5b5a56]"}`}>
         {who.name}
       </span>
       {state === "waiting" ? <Waiting /> : <img src={`${PG}/${state === "ready" ? "party-status-icon-ready" : "party-status-player-left"}.svg`} alt="" className="h-[16px] w-[16px]" />}
@@ -93,7 +93,7 @@ export function PartyReady({ status, game }: { status: EogStatus | undefined; ga
   const mask = `url(${PG}/party-status-icon.svg) center / contain no-repeat`;
   return (
     <HoverTip
-      className="group flex h-[24px] cursor-default items-center gap-[8px] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-[#a09b8c] transition-colors duration-150 hover:text-[#f0e6d2]"
+      className="group flex h-[24px] cursor-default items-center gap-[8px] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
       tip={
         <div className="w-[270px] px-[10px] pb-[10px]">
           <div className="uppercase border-b border-[#1e2328] py-[10px] font-display text-[12px] font-bold tracking-[0.1em] text-[#a09b8c]">{t("Ready to play")}</div>

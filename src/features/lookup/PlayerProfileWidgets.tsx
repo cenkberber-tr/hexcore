@@ -2676,7 +2676,7 @@ function RankHistoryChart({
                             cy={p.y}
                             r={baseDotR + 2.4}
                             fill="none"
-                            stroke="#c8aa6e"
+                            stroke="rgb(var(--gold-2))"
                             strokeOpacity={0.75}
                             strokeWidth={1.2}
                           />

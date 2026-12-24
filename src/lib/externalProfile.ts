@@ -2961,17 +2961,23 @@ interface UggMatchesResponse {
 }
 
 const UGG_PAGE_TTL_MS = 5 * 60_000;
+const UGG_RETRY_MS = 1500;
 const uggPageCache = new Map<string, { at: number; task: Promise<UggMatchesResponse> }>();
 
 /**
  * One page of U.GG match summaries, cached for 5 minutes (and de-duplicated while in flight)
- * so the season loader, past-name scan and LP timeline share the same requests.
+ * so the season loader, past-name scan and LP timeline share the same requests. A page that fails
+ * is asked for once more: one hiccup among dozens would leave the whole read incomplete.
  */
 function fetchUggMatchesPage(regionId: string, gameName: string, tagLine: string, page: number): Promise<UggMatchesResponse> {
   const key = `${regionId}:${gameName.trim().toLowerCase()}#${tagLine.trim().toLowerCase()}:${page}`;
   const hit = uggPageCache.get(key);
   if (hit && Date.now() - hit.at < UGG_PAGE_TTL_MS) return hit.task;
-  const task = invoke<UggMatchesResponse>("ugg_matches", { regionId, gameName, tagLine, page });
+  const ask = () => invoke<UggMatchesResponse>("ugg_matches", { regionId, gameName, tagLine, page });
+  const task = ask().catch(async () => {
+    await new Promise((r) => setTimeout(r, UGG_RETRY_MS));
+    return ask();
+  });
   uggPageCache.set(key, { at: Date.now(), task });
   task.catch(() => uggPageCache.delete(key));
   return task;
@@ -3028,31 +3034,47 @@ export function uggSummariesToLpTimeline(summaries: UggMatchSummary[]): LpTimeli
   return out.sort((a, b) => a.timestamp - b.timestamp);
 }
 
-/** All U.GG pages of a player's match summaries, converted into a ranked LP timeline. */
+/** A ranked LP timeline; `complete` when no page of it is missing. */
+export interface LpTimeline {
+  timeline: LpTimelineEntry[];
+  complete: boolean;
+}
+
+/**
+ * All U.GG pages of a player's match summaries, converted into a ranked LP timeline. With a complete
+ * `known` one only the pages newer than it are read; the matches on them replace its own, since U.GG
+ * can add a match's LP later.
+ */
 export async function fetchLpTimeline(
   gameName: string,
   tagLine: string,
   platformId: string,
-  opts: { maxPages?: number; signal?: AbortSignal } = {},
-): Promise<LpTimelineEntry[]> {
+  opts: { maxPages?: number; signal?: AbortSignal; known?: LpTimeline } = {},
+): Promise<LpTimeline> {
   const name = gameName.trim();
   const tag = tagLine.trim();
-  if (!name || !tag || !platformId) return [];
+  if (!name || !tag || !platformId) return { timeline: [], complete: false };
+  const known = opts.known?.complete ? opts.known : undefined;
+  const knownNewest = known?.timeline[known.timeline.length - 1]?.timestamp ?? 0;
+  let oldest = Number.POSITIVE_INFINITY;
   const regionId = platformToUggRegion(platformId);
   const all: UggMatchSummary[] = [];
   for (let page = 1; page <= (opts.maxPages ?? 40); page++) {
-    if (opts.signal?.aborted) break;
     let res: UggMatchesResponse;
     try {
+      if (opts.signal?.aborted) throw new Error("aborted");
       res = await fetchUggMatchesPage(regionId, name, tag, page);
     } catch {
-      break;
+      // Half of the new part would leave a gap before the known one: that one stays as it was.
+      return known ?? { timeline: uggSummariesToLpTimeline(all), complete: false };
     }
     const list = res?.matchSummaries ?? [];
     all.push(...list);
-    if (!list.length || res.finishedMatchSummaries === true) break;
+    for (const m of list) if (m.matchCreationTime > 0) oldest = Math.min(oldest, m.matchCreationTime);
+    if (!list.length || res.finishedMatchSummaries === true || oldest <= knownNewest) break;
   }
-  return uggSummariesToLpTimeline(all);
+  const fresh = uggSummariesToLpTimeline(all);
+  return { timeline: known ? [...known.timeline.filter((e) => e.timestamp < oldest), ...fresh] : fresh, complete: true };
 }
 
 const LCU_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -3858,6 +3880,8 @@ export async function scanExternalPastNames(params: {
   maxUggPages?: number;
   onProgress?: (info: PastNameScanResult) => void;
   signal?: AbortSignal;
+  /** An earlier scan of this player: each source is only read back to its newest match there. */
+  known?: PastNameScanResult;
 }): Promise<PastNameScanResult> {
   const {
     puuid,
@@ -3868,6 +3892,7 @@ export async function scanExternalPastNames(params: {
     maxUggPages = 50,
     onProgress,
     signal,
+    known,
   } = params;
   const opggRegion = platformToOpggRegion(platformId);
   const uggRegion = platformToUggRegion(platformId);
@@ -3886,7 +3911,10 @@ export async function scanExternalPastNames(params: {
     return cached.result;
   }
 
-  const acc = new Map<string, PastNameRecord>();
+  // Only an unbroken scan: going on from a broken one would leave its gap, or count matches twice.
+  const usable = known?.seen && known.coverage.every((c) => c.complete && c.newestTs) ? known : undefined;
+  const acc = new Map<string, PastNameRecord>((usable?.seen ?? []).map((r) => [r.name.toLowerCase(), { ...r }]));
+  const before = (source: PastNameSource) => usable?.coverage.find((c) => c.source === source);
   const addSeen = (rawName: string, ts: number, source: PastNameSource) => {
     const clean = rawName.trim();
     if (!clean) return;
@@ -3912,15 +3940,22 @@ export async function scanExternalPastNames(params: {
     }
   };
 
-  const opggCov: PastNameCoverage = { source: "opgg", scannedGames: 0, reachedEnd: false };
-  const uggCov: PastNameCoverage = { source: "ugg", scannedGames: 0, reachedEnd: false };
+  const opggBefore = before("opgg");
+  const uggBefore = before("ugg");
+  const opggCov: PastNameCoverage = { source: "opgg", scannedGames: 0, reachedEnd: false, ...opggBefore, complete: false };
+  const uggCov: PastNameCoverage = { source: "ugg", scannedGames: 0, reachedEnd: false, ...uggBefore, complete: false };
+  /** The newest match the earlier scan read: reading stops there. */
+  const opggUntil = opggBefore?.newestTs ?? 0;
+  const uggUntil = uggBefore?.newestTs ?? 0;
   const noteOldest = (cov: PastNameCoverage, ts: number) => {
     if (ts > 0 && (!cov.oldestTs || ts < cov.oldestTs)) cov.oldestTs = ts;
+    if (ts > (cov.newestTs ?? 0)) cov.newestTs = ts;
   };
   const buildResult = (): PastNameScanResult => ({
     scannedGames: Math.max(opggCov.scannedGames, uggCov.scannedGames),
     names: normalizePastNameRecords(acc, currentGameName, currentTagLine),
     coverage: [opggCov, uggCov].filter((c) => c.scannedGames > 0).map((c) => ({ ...c })),
+    seen: [...acc.values()],
   });
   const emitProgress = () => {
     onProgress?.(buildResult());
@@ -3932,7 +3967,7 @@ export async function scanExternalPastNames(params: {
     let endedAt: string | undefined;
 
     for (let page = 0; page < maxPages; page++) {
-      if (signal?.aborted) break;
+      if (signal?.aborted) return;
       let raw: unknown;
       try {
         raw = await invoke<unknown>("opgg_v3_games", {
@@ -3942,7 +3977,7 @@ export async function scanExternalPastNames(params: {
           ...(endedAt ? { endedAt } : {}),
         });
       } catch {
-        break;
+        return;
       }
       if (!Array.isArray(raw) || raw.length === 0) {
         opggCov.reachedEnd = true;
@@ -3951,15 +3986,20 @@ export async function scanExternalPastNames(params: {
 
       let nextCursor: string | undefined;
       let addedInPage = 0;
+      let reachedKnown = false;
       for (const gh of raw as OpggV3GameJson[]) {
         if (!gh?.id || !gh.created_at) continue;
         nextCursor = gh.created_at;
         const gid = String(gh.id);
         if (seenOpggIds.has(gid)) continue;
         seenOpggIds.add(gid);
+        const ts = Date.parse(gh.created_at);
+        if (ts <= opggUntil) {
+          reachedKnown = true;
+          continue;
+        }
         addedInPage += 1;
 
-        const ts = Date.parse(gh.created_at);
         opggCov.scannedGames += 1;
         const me = (gh.participants ?? []).find((p) => p.summoner?.puuid === opggPuuid);
         if (!me?.summoner) continue;
@@ -3975,6 +4015,7 @@ export async function scanExternalPastNames(params: {
       }
 
       emitProgress();
+      if (reachedKnown) break;
 
       if (addedInPage === 0 || !nextCursor || nextCursor === endedAt) {
         opggCov.reachedEnd = true;
@@ -3982,6 +4023,7 @@ export async function scanExternalPastNames(params: {
       }
       endedAt = nextCursor;
     }
+    opggCov.complete = true;
   };
 
   const scanUgg = async () => {
@@ -3989,12 +4031,12 @@ export async function scanExternalPastNames(params: {
     const seenUggIds = new Set<number>();
 
     for (let page = 1; page <= maxUggPages; page++) {
-      if (signal?.aborted) break;
+      if (signal?.aborted) return;
       let res: UggMatchesResponse;
       try {
         res = await fetchUggMatchesPage(uggRegion, cleanName, cleanTag, page);
       } catch {
-        break;
+        return;
       }
       const arr = res?.matchSummaries ?? [];
       if (!arr.length) {
@@ -4003,13 +4045,18 @@ export async function scanExternalPastNames(params: {
       }
 
       let addedInPage = 0;
+      let reachedKnown = false;
       for (const m of arr) {
         if (!m?.matchId) continue;
         if (seenUggIds.has(m.matchId)) continue;
         seenUggIds.add(m.matchId);
+        const matchTs = Number.isFinite(m.matchCreationTime) && m.matchCreationTime > 0 ? m.matchCreationTime : 0;
+        if (matchTs > 0 && matchTs <= uggUntil) {
+          reachedKnown = true;
+          continue;
+        }
         addedInPage += 1;
         uggCov.scannedGames += 1;
-        const matchTs = Number.isFinite(m.matchCreationTime) && m.matchCreationTime > 0 ? m.matchCreationTime : 0;
         noteOldest(uggCov, matchTs);
 
         if (!m.championId) continue;
@@ -4023,12 +4070,14 @@ export async function scanExternalPastNames(params: {
       }
 
       emitProgress();
+      if (reachedKnown) break;
 
       if (res?.finishedMatchSummaries === true || addedInPage === 0) {
         uggCov.reachedEnd = true;
         break;
       }
     }
+    uggCov.complete = true;
   };
 
   await Promise.allSettled([scanOpgg(), scanUgg()]);

@@ -37,12 +37,12 @@ function Grid({ c, onClose }: { c: CollectionChallenge; onClose: () => void }) {
   return (
     <div className="flex h-[540px] w-[740px] flex-col items-center">
       <header className="flex h-[54px] w-[704px] shrink-0 items-center">
-        <h2 className="client-caps truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">{text(c).name}</h2>
+        <h2 className="client-caps truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{text(c).name}</h2>
         {list.length > 0 && <span className="ml-[12px] mt-[3px] shrink-0 text-[12px] tracking-[0.025em] text-[#a09b8c]">{t("{n} of {total} done", { n: done, total: list.length })}</span>}
         <span className="ml-auto mr-[18px] shrink-0">
           <Checkbox checked={missing} onChange={setMissing} label={t("Only missing")} />
         </span>
-        <button type="button" onClick={onClose} aria-label={t("Close")} className="text-[#a09b8c] transition-colors hover:text-[#f0e6d2] active:text-[#5b5a56]">
+        <button type="button" onClick={onClose} aria-label={t("Close")} className="text-[#a09b8c] transition-colors hover:text-gold-1 active:text-[#5b5a56]">
           <X size={20} />
         </button>
       </header>

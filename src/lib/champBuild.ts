@@ -82,18 +82,19 @@ function runeChoice(n: Node): RuneChoice | null {
 }
 
 /**
- * The blended best option: only those picked in at least `minPick` of games (all of them if none
- * is), ranked by win rate pulled toward the options' average by `prior` games.
+ * The options blended, best first: only those picked in at least `minPick` of games (all of them if
+ * none is), ranked by win rate pulled toward the options' average by `prior` games.
  */
-export function pickBest<T>(list: BuildOption<T>[], minPick = 0.05, prior = 150): BuildOption<T> | null {
-  if (list.length === 0) return null;
+export function bestFirst<T>(list: BuildOption<T>[], minPick = 0.05, prior = 150): BuildOption<T>[] {
   const common = list.filter((o) => o.pickRate >= minPick && o.play > 0);
   const pool = common.length ? common : list;
   const play = pool.reduce((s, o) => s + o.play, 0);
   const avg = play > 0 ? pool.reduce((s, o) => s + o.win, 0) / play : 0.5;
   const score = (o: BuildOption<T>) => (o.win + avg * prior) / (o.play + prior);
-  return [...pool].sort((a, b) => score(b) - score(a) || b.pickRate - a.pickRate)[0]!;
+  return [...pool].sort((a, b) => score(b) - score(a) || b.pickRate - a.pickRate);
 }
+
+export const pickBest = <T,>(list: BuildOption<T>[], minPick?: number, prior?: number): BuildOption<T> | null => bestFirst(list, minPick, prior)[0] ?? null;
 
 const mcpLang = () => (currentLang() === "tr" ? "tr_TR" : "en_US");
 

@@ -8,6 +8,10 @@ import { skinSplashUrl } from "@/lib/assets";
 import { notify } from "@/stores/notifications";
 import { usePresets, type Preset } from "@/stores/presets";
 import type { ProfileSnapshot } from "@/stores/profileHistory";
+import { PremiumOnly } from "@/components/Premium";
+import { errorMessage } from "@/lib/format";
+import { readLayout, type ProfileLayout } from "@/lib/profileLayout";
+import { useFeature } from "@/stores/premium";
 import { t } from "@/i18n";
 
 function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -51,12 +55,16 @@ export function CustomProfileTab({
   draft,
   includeStatus,
   onIncludeStatus,
+  includeLayout,
+  onIncludeLayout,
   loadedId,
   onLoad,
 }: {
   draft: ProfileSnapshot;
   includeStatus: boolean;
   onIncludeStatus: (v: boolean) => void;
+  includeLayout: boolean;
+  onIncludeLayout: (v: boolean) => void;
   loadedId: string | null;
   onLoad: (p: Preset) => void;
 }) {
@@ -66,7 +74,16 @@ export function CustomProfileTab({
   const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<Preset | null>(null);
 
-  function store(asNew: boolean) {
+  const wholeOpen = useFeature("profileLayouts");
+  const whole = wholeOpen && includeLayout;
+
+  async function store(asNew: boolean) {
+    let layout: ProfileLayout | undefined;
+    try {
+      if (whole) layout = await readLayout();
+    } catch (e) {
+      return notify.error(t("Could not read your border, banner, title and tokens"), errorMessage(e));
+    }
     const finalName = name.trim() || loaded?.name || t("Untitled preset");
     save({
       id: asNew ? undefined : loaded?.id,
@@ -74,6 +91,7 @@ export function CustomProfileTab({
       iconId: draft.iconId,
       backgroundSkinId: draft.backgroundSkinId,
       statusMessage: includeStatus ? draft.statusMessage : undefined,
+      layout,
     });
     notify.success(asNew ? t("Preset saved") : t("Preset updated"), finalName);
   }
@@ -99,11 +117,11 @@ export function CustomProfileTab({
             onChange={(e) => setName(e.target.value)}
           />
           {loaded && (
-            <button className="lol-btn-ghost" onClick={() => store(false)} title={t("Overwrite “{name}” with the card", { name: loaded.name })}>
+            <button className="lol-btn-ghost" onClick={() => void store(false)} title={t("Overwrite “{name}” with the card", { name: loaded.name })}>
               <Save size={13} /> {t("Update")}
             </button>
           )}
-          <button className="lol-btn" onClick={() => store(true)}>
+          <button className="lol-btn" onClick={() => void store(true)}>
             <Save size={13} /> {t("Save as new")}
           </button>
         </div>
@@ -111,6 +129,12 @@ export function CustomProfileTab({
           <input type="checkbox" checked={includeStatus} onChange={(e) => onIncludeStatus(e.target.checked)} />
           <span>{t("Include current status message")}</span>
         </label>
+        <PremiumOnly id="profileLayouts" className="-my-1.5 py-1.5">
+          <label className="flex cursor-pointer items-center gap-2 text-[12px] text-grey-muted">
+            <input type="checkbox" checked={whole} onChange={(e) => onIncludeLayout(e.target.checked)} />
+            <span>{t("Include border, banner, title and tokens")}</span>
+          </label>
+        </PremiumOnly>
       </Panel>
 
       <div className="flex items-center justify-between gap-2">
@@ -152,7 +176,7 @@ export function CustomProfileTab({
               </div>
               <div className="px-3 py-2">
                 <div className="truncate text-[13px] text-gold-1">{p.name}</div>
-                <div className="truncate text-[11px] text-grey-faint">{p.statusMessage !== undefined ? `“${p.statusMessage}”` : t("Icon + background")}</div>
+                <div className="truncate text-[11px] text-grey-faint">{p.layout ? t("Whole profile") : p.statusMessage !== undefined ? `“${p.statusMessage}”` : t("Icon + background")}</div>
               </div>
             </div>
           ))}

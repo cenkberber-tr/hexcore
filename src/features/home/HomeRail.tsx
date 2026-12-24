@@ -102,7 +102,7 @@ export function HomeRail() {
       aria-expanded={!hidden}
       title={hidden ? t("Show menu") : t("Hide menu")}
       onClick={toggle}
-      className="group absolute right-0 top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-[#463714] bg-[#010a13]/70 text-[#cdbe91] transition-colors duration-150 hover:border-[#c8aa6e] hover:bg-[#1e2328] hover:text-[#f0e6d2]"
+      className="group absolute right-0 top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-gold-5 bg-hex-black/70 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:bg-[#1e2328] hover:text-gold-1"
     >
       <ChevronLeft size={13} strokeWidth={2.2} className={`transition-transform duration-300 ${hidden ? "rotate-180" : ""}`} />
     </button>
@@ -114,7 +114,7 @@ export function HomeRail() {
 function RailItem({ active, onClick, icon, label, picture, unseen, ending, className = "" }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; picture?: string; unseen?: boolean; ending?: boolean; className?: string }) {
   const fade = useTransition(DURATION.size);
   const reduceMotion = useReduceMotion();
-  const tone = active ? "text-[#f0e6d2]" : "text-[#cdbe91] group-hover:text-[#c89b3c]";
+  const tone = active ? "text-gold-1" : "text-gold-soft group-hover:text-gold-3";
   return (
     <button type="button" onClick={onClick} className={`group relative flex w-full items-center pl-[35px] text-left ${className}`}>
       <AnimatePresence initial={false}>

@@ -2,18 +2,23 @@
 // count, Create New, delete mode) over the rune page cards, and a page opens in the client's
 // editor over the whole page column, its path's picture behind it. Sizes come from the client's
 // own stylesheet (rcp-fe-lol-collections: .inventory-*, .perks-body, construct) at 1280 x 720.
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { ConfirmDialog, GameImage, InlineError, Spinner } from "@/components/ui";
 import { PageCover } from "@/components/PageCover";
 import { DURATION, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { createPortal } from "react-dom";
+import { moveTo } from "@/lib/order";
+import { lcu } from "@/lib/lcu";
+import { playSound } from "@/lib/sounds";
 import { lcuAssetUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { defaultPerks, deletePage, savePage, setCurrentPage, styleRows, type Perk, type PerkStyle, type RuneInventory as Inventory, type RunePage } from "@/lib/runes";
+import { clearAutoModified, defaultPerks, deletePage, reorderPage, savePage, setCurrentPage, styleRows, type Perk, type PerkStyle, type RuneInventory as Inventory, type RunePage } from "@/lib/runes";
 import { notify } from "@/stores/notifications";
 import { usePageActive } from "@/components/PageActive";
 import { t } from "@/i18n";
@@ -34,6 +39,8 @@ const ORDER = [8000, 8100, 8200, 8400, 8300];
 const SHARD = { light: "#cebe83", dark: "#dbb062" };
 const NONE = { key: "", light: "#dfe5e5", dark: "#adb2b2" };
 const styleOf = (id: number) => STYLE[id] ?? NONE;
+export const pathColor = (id: number) => styleOf(id).dark;
+export const orderStyles = (list: PerkStyle[]) => [...list].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
 
 /** A path's glyph drawn in a colour (the client's icons are masks). */
 function PathGlyph({ id, size, color, small, className = "" }: { id: number | "all"; size: number; color?: string; small?: boolean; className?: string }) {
@@ -60,10 +67,7 @@ export function RuneInventory() {
   const stylesQ = useGameData<{ styles: PerkStyle[] }>("perkstyles.json");
   const perksQ = useGameData<Perk[]>("perks.json");
   const perks = useMemo(() => new Map((perksQ.data ?? []).map((p) => [p.id, p])), [perksQ.data]);
-  const styles = useMemo(() => {
-    const list = stylesQ.data?.styles ?? [];
-    return [...list].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
-  }, [stylesQ.data]);
+  const styles = useMemo(() => orderStyles(stylesQ.data?.styles ?? []), [stylesQ.data]);
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<number | "all">("all");
@@ -74,11 +78,57 @@ export function RuneInventory() {
   const [open, setOpen] = useState<number | "new" | null>(null);
   const enter = useTransition(DURATION.fade);
 
-  const pages = useMemo(() => [...(pagesQ.data ?? [])].filter((p) => p.isEditable).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [pagesQ.data]);
+  // A new order shows at once, until the client's own list comes back.
+  const [moved, setMoved] = useState<number[] | null>(null);
+  const pages = useMemo(() => {
+    const list = [...(pagesQ.data ?? [])].filter((p) => p.isEditable).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    return moved ? list.sort((a, b) => moved.indexOf(a.id) - moved.indexOf(b.id)) : list;
+  }, [pagesQ.data, moved]);
+  // The client's notice about pages it had to change is read here (the dot on the sub-tab).
+  useEffect(() => {
+    void lcu.post("/lol-perks/v1/show-auto-modified-pages-notification").catch(() => undefined);
+  }, []);
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     return pages.filter((p) => (filter === "all" || p.primaryStyleId === filter) && (!q || p.name.toLocaleLowerCase().includes(q)));
   }, [pages, filter, query]);
+
+  // A card is dragged to another's place; the others make room as it goes.
+  const cards = useRef<HTMLDivElement>(null);
+  const reorder = async (from: number, to: number) => {
+    const page = shown[from];
+    const goal = shown[to];
+    if (!page || !goal || from === to) return;
+    playSound("drop");
+    const ids = pages.map((p) => p.id);
+    setMoved(moveTo(ids, ids.indexOf(page.id), ids.indexOf(goal.id)));
+    try {
+      await reorderPage(page.id, goal.id, to > from);
+      await pagesQ.refetch();
+    } catch (e) {
+      notify.error(t("Could not move the rune page"), errorMessage(e));
+    } finally {
+      setMoved(null);
+    }
+  };
+  const drag = usePointerDrag<number, number>({
+    size: [170, 277],
+    // By the grid's places, not by what lies there: the cards are moving.
+    targetAt: (x, y) => {
+      const box = cards.current?.getBoundingClientRect();
+      if (!box || x < box.left - 20 || x > box.right || y < box.top - 40 || y > box.bottom + 40) return null;
+      const cols = Math.max(1, Math.floor((box.width + 32) / 202));
+      const col = Math.min(cols - 1, Math.max(0, Math.floor((x - box.left + 16) / 202)));
+      const row = Math.max(0, Math.floor((y - box.top + 14) / 305));
+      return Math.min(shown.length - 1, row * cols + col);
+    },
+    onStart: () => playSound("drag"),
+    onDrop: (id, to) => {
+      if (to !== null) void reorder(shown.findIndex((p) => p.id === id), to);
+    },
+  });
+  const heldAt = drag.held === null ? -1 : shown.findIndex((p) => p.id === drag.held);
+  const inOrder = heldAt >= 0 && drag.over !== null ? moveTo(shown, heldAt, drag.over) : shown;
 
   // Leave delete mode once there is nothing left to delete.
   useEffect(() => {
@@ -118,9 +168,9 @@ export function RuneInventory() {
       <div className="box-content flex h-[40px] shrink-0 items-center justify-between border-b border-white/25 pb-[31px] pr-[28px]">
         <div className="flex items-center">
           <div className="relative">
-            <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-[#cdbe91]" />
+            <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-gold-soft" />
             <input
-              className="lol-input h-[29px] w-[196px] border-[#695625] bg-transparent pl-[30px] text-[12px] tracking-[0.025em]"
+              className="lol-input h-[29px] w-[196px] border-[rgb(var(--gold-dim))] bg-transparent pl-[30px] text-[12px] tracking-[0.025em]"
               placeholder={t("Search")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -141,15 +191,16 @@ export function RuneInventory() {
                   className={`relative flex h-[26px] w-[42px] items-center justify-center transition-opacity duration-150 ${active ? "opacity-100" : "opacity-70 hover:opacity-100"}`}
                 >
                   <PathGlyph id={id} size={24} />
-                  {active && <motion.span layoutId={`rune-filter-rail-${rail}`} transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-[#c89b3c]" />}
+                  {active && <motion.span layoutId={`rune-filter-rail-${rail}`} transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-gold-3" />}
                 </button>
               );
             })}
           </div>
         </div>
         <div className="flex items-center">
-          <span className="mr-[20px] font-display text-[16px] font-bold tracking-[1px] text-[#cdbe91]">
-            {twoDigits(pages.length)}
+          <span className="mr-[20px] font-display text-[16px] font-bold tracking-[1px] text-gold-soft">
+            {/* A temporary page (recommended runes) takes no slot. */}
+            {twoDigits(pages.filter((p) => !p.isTemporary).length)}
             <span className="px-[6px] text-[14px] opacity-20">/</span>
             {twoDigits(total)}
           </span>
@@ -172,13 +223,13 @@ export function RuneInventory() {
             disabled={!pages.some((p) => p.isDeletable)}
             onClick={() => setDeleteMode(!deleteMode)}
             className={`relative ml-[8px] h-[26px] w-[48px] rounded-full border transition-colors duration-200 disabled:opacity-40 ${
-              deleteMode ? "border-[#c8aa6e] bg-[#7a1f24]" : "border-[#785a28] bg-[#1e2328]"
+              deleteMode ? "border-gold-2 bg-[#7a1f24]" : "border-gold-4 bg-[#1e2328]"
             }`}
           >
             <motion.span
               animate={{ x: deleteMode ? 22 : 0 }}
               transition={enter}
-              className="absolute left-[-1px] top-[-1px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-[#c8aa6e] bg-[#1e2328] text-[#f0e6d2]"
+              className="absolute left-[-1px] top-[-1px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328] text-gold-1"
             >
               <Trash2 size={13} />
             </motion.span>
@@ -188,11 +239,22 @@ export function RuneInventory() {
 
       {/* .inventory-cards: 170 x 277 cards, 28 apart (the client's inline blocks add 4), 40 below the line. */}
       <div className="-ml-[14px] min-h-0 flex-1 overflow-y-auto pb-[20px] pl-[14px] pt-[40px] [overflow-x:clip] [scrollbar-gutter:stable]">
-        <div className="flex flex-wrap gap-x-[32px] gap-y-[28px]">
+        <div ref={cards} className="flex flex-wrap gap-x-[32px] gap-y-[28px]">
           <AnimatePresence initial={false}>
-            {shown.map((p) => (
+            {inOrder.map((p) => (
               <motion.div key={p.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={enter} className="relative">
-                <PageCard page={p} perks={perks} styles={styles} onOpen={() => setOpen(p.id)} />
+                <div className={`touch-none transition-opacity duration-150 ${drag.held === p.id ? "opacity-25" : ""}`} onPointerDown={(e) => !deleteMode && drag.grab(e, p.id)}>
+                  <PageCard
+                    page={p}
+                    perks={perks}
+                    styles={styles}
+                    onOpen={() => {
+                      if (drag.wasDrag.current) return;
+                      if (p.autoModifiedSelections?.length) void clearAutoModified(p.id).catch(() => undefined);
+                      setOpen(p.id);
+                    }}
+                  />
+                </div>
                 <AnimatePresence>
                   {deleteMode && p.isDeletable && (
                     <motion.button
@@ -204,7 +266,7 @@ export function RuneInventory() {
                       onClick={() => setDeleting(p)}
                       aria-label={t("Delete page")}
                       title={t("Delete page")}
-                      className="absolute right-[-13px] top-[-13px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-[#c8aa6e] bg-[#1e2328] text-[#f0e6d2] transition-colors hover:bg-[#7a1f24]"
+                      className="absolute right-[-13px] top-[-13px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328] text-gold-1 transition-colors hover:bg-[#7a1f24]"
                     >
                       <Trash2 size={12} />
                     </motion.button>
@@ -241,6 +303,14 @@ export function RuneInventory() {
         )}
       </AnimatePresence>
 
+      {heldAt >= 0 &&
+        createPortal(
+          <div ref={drag.ghost} className="pointer-events-none fixed left-0 top-0 z-[160] shadow-[0_10px_30px_rgba(0,0,0,0.7)] outline outline-1 outline-gold-2">
+            <PageCard page={shown[heldAt]!} perks={perks} styles={styles} onOpen={() => undefined} />
+          </div>,
+          document.body,
+        )}
+
       <ConfirmDialog
         open={deleting !== null}
         title={t("Delete rune page?")}
@@ -272,7 +342,7 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
     <button type="button" onClick={onOpen} className="group relative block h-[277px] w-[170px] overflow-hidden bg-black text-left">
       <span
         aria-hidden
-        className="absolute inset-0 scale-[1.02] bg-cover bg-center transition-[opacity,transform,clip-path] duration-200 [clip-path:polygon(1%_1%,99%_1%,99%_99%,1%_99%)] group-hover:scale-100 group-hover:opacity-20 group-hover:[clip-path:polygon(0_0,100%_0,100%_100%,0_100%)]"
+        className={`absolute inset-0 scale-[1.02] bg-cover bg-center transition-[opacity,transform,clip-path] duration-200 [clip-path:polygon(1%_1%,99%_1%,99%_99%,1%_99%)] group-hover:scale-100 group-hover:opacity-20 group-hover:[clip-path:polygon(0_0,100%_0,100%_100%,0_100%)] ${page.isValid === false ? "opacity-80 grayscale" : ""}`}
         style={{ backgroundImage: card ? `url(${card})` : undefined }}
       />
       <span
@@ -282,8 +352,8 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
       />
       {/* .inventory-card-details */}
       <span
-        className="absolute inset-0 border p-[14px] text-[10px] uppercase leading-[13px] tracking-[0.3pt] text-[#f0e6d2] opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-        style={{ borderImage: "linear-gradient(180deg,#fff,#c8aa6e) 1" }}
+        className="absolute inset-0 border p-[14px] text-[10px] uppercase leading-[13px] tracking-[0.3pt] text-gold-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+        style={{ borderImage: "linear-gradient(180deg,#fff,rgb(var(--gold-2))) 1" }}
       >
         <span className="block font-display text-[12px] font-bold normal-case leading-[18px]" style={{ color: p.dark }}>
           {primary?.name}
@@ -308,8 +378,19 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
           ))}
         </span>
       </span>
+      {page.isValid === false && (
+        <span title={t("This page isn't complete.")} className="absolute left-[45px] top-[90px] flex h-[80px] w-[80px] items-center justify-center rounded-full border-2 border-[#ff2345] bg-black/40 shadow-[inset_0_0_38px_rgba(255,35,69,0.5),0_0_38px_rgba(255,35,69,0.5)] transition-opacity duration-200 group-hover:opacity-0">
+          <b className="font-display text-[34px] leading-none text-[#ff2345]">!</b>
+        </span>
+      )}
       <span className="absolute inset-x-0 bottom-0 flex flex-col justify-end">
-        <span className="mb-[12px] line-clamp-2 px-[14px] font-display text-[12px] font-bold leading-[13px] tracking-[0.075em] text-[#f0e6d2]">{page.name}</span>
+        {!!page.autoModifiedSelections?.length && (
+          <span className="mb-[8px] flex items-center px-[14px] font-display text-[12px] font-bold uppercase leading-[13px] tracking-[0.075em] text-gold-3">
+            <span className="mr-[7px] h-[6px] w-[6px] rounded-full bg-gold-1 shadow-[0_0_6px_2px_rgb(var(--gold-3))]" />
+            {t("Updated")}
+          </span>
+        )}
+        <span className="mb-[12px] line-clamp-2 px-[14px] font-display text-[12px] font-bold leading-[13px] tracking-[0.075em] text-gold-1">{page.name}</span>
         <span className="relative ml-[14px] flex h-[48px] items-center border-t border-white/25">
           <span aria-hidden className="absolute right-0 top-[-1px] h-px w-0 bg-[hsla(40,45%,61%,0.4)] transition-[width] duration-200 group-hover:w-full" />
           {keystone && <GameImage src={lcuAssetUrl(keystone.iconPath)} alt={keystone.name} className="-my-[9.75px] -ml-[9.75px] mr-[0.25px] h-[45.5px] w-[45.5px]" />}
@@ -342,7 +423,20 @@ const KEY_X = [136, 187, 235, 284];
 const ROW_X = [145, 211, 276];
 const SUB_X = [469, 536, 601];
 
-function RuneEditor({
+/** Runs what it is given, after asking when there are changes to lose; null while there is no editor. */
+export type LeaveGuard = MutableRefObject<((go: () => void) => void) | null>;
+
+/** The editor inside champion select's rune window, which has its own tabs, close button and bottom row. */
+interface InWindow {
+  guard: LeaveGuard;
+  /** A new page starts from this one's runes. */
+  seed?: RunePage;
+  newName: string;
+  /** Saves a new page when there is no free slot for it. */
+  create?: (draft: Draft) => Promise<void>;
+}
+
+export function RuneEditor({
   pages,
   pageId,
   styles,
@@ -354,7 +448,9 @@ function RuneEditor({
   onDelete,
   onSaved,
   refetch,
+  inWindow,
 }: {
+  inWindow?: InWindow;
   pages: RunePage[];
   pageId: number | "new";
   styles: PerkStyle[];
@@ -370,10 +466,12 @@ function RuneEditor({
   const page = typeof pageId === "number" ? pages.find((p) => p.id === pageId) : undefined;
   const byId = useMemo(() => new Map(styles.map((s) => [s.id, s])), [styles]);
   const fresh = (): Draft => {
-    if (page) return { id: page.id, name: page.name, primaryStyleId: page.primaryStyleId, subStyleId: page.subStyleId, selectedPerkIds: [...page.selectedPerkIds] };
+    if (page) return { id: page.id, isTemporary: page.isTemporary, name: page.name, primaryStyleId: page.primaryStyleId, subStyleId: page.subStyleId, selectedPerkIds: [...page.selectedPerkIds] };
+    const seed = inWindow?.seed;
+    if (seed?.selectedPerkIds?.length === 9) return { name: inWindow!.newName, primaryStyleId: seed.primaryStyleId, subStyleId: seed.subStyleId, selectedPerkIds: [...seed.selectedPerkIds] };
     const a = styles[0]!;
     const b = styles[1]!;
-    return { name: t("New rune page"), primaryStyleId: a.id, subStyleId: b.id, selectedPerkIds: defaultPerks(a, b) };
+    return { name: inWindow?.newName ?? t("New rune page"), primaryStyleId: a.id, subStyleId: b.id, selectedPerkIds: defaultPerks(a, b) };
   };
   const [draft, setDraft] = useState<Draft>(fresh);
   // Load the page when switching pages (not on every refetch).
@@ -383,7 +481,7 @@ function RuneEditor({
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
   // An action waiting on "discard changes?": close, or switch to another page.
-  const [pending, setPending] = useState<{ kind: "close" } | { kind: "switch"; id: number | "new" } | null>(null);
+  const [pending, setPending] = useState<{ kind: "close" } | { kind: "switch"; id: number | "new" } | { kind: "go"; go: () => void } | null>(null);
   const [details, setDetails] = useRuneDetailsPref();
   const [shift, setShift] = useState(false);
   const detailed = details || shift;
@@ -391,28 +489,38 @@ function RuneEditor({
   const active = usePageActive();
 
   const dirty =
-    pageId === "new" ||
+    // In champion select a new page is only begun by changing something.
+    (pageId === "new" && (!inWindow || JSON.stringify(draft) !== JSON.stringify(fresh()))) ||
     (!!page &&
       (draft.name !== page.name ||
         draft.primaryStyleId !== page.primaryStyleId ||
         draft.subStyleId !== page.subStyleId ||
         draft.selectedPerkIds.join(",") !== page.selectedPerkIds.join(",")));
 
-  const leave = (next: { kind: "close" } | { kind: "switch"; id: number | "new" }) => {
+  const leave = (next: { kind: "close" } | { kind: "switch"; id: number | "new" } | { kind: "go"; go: () => void }) => {
     if (dirty && !(next.kind === "switch" && next.id === pageId)) return setPending(next);
     if (next.kind === "close") onClose();
+    else if (next.kind === "go") next.go();
     else onSwitch(next.id);
   };
 
   // Shift shows the long descriptions while held, Escape closes (as in the client).
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
+  const guard = inWindow?.guard;
+  useEffect(() => {
+    if (!guard) return;
+    guard.current = (go) => leaveRef.current({ kind: "go", go });
+    return () => {
+      guard.current = null;
+    };
+  }, [guard]);
   const blocked = pending !== null || renaming || menu;
   useEffect(() => {
     if (!active) return;
     const down = (e: KeyboardEvent) => {
       if (e.key === "Shift") setShift(true);
-      if (e.key === "Escape" && !blocked && !document.querySelector("[role=dialog]")) leaveRef.current({ kind: "close" });
+      if (e.key === "Escape" && !guard && !blocked && !document.querySelector("[role=dialog]")) leaveRef.current({ kind: "close" });
     };
     const up = (e: KeyboardEvent) => e.key === "Shift" && setShift(false);
     const blur = () => setShift(false);
@@ -424,13 +532,13 @@ function RuneEditor({
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [active, blocked]);
+  }, [active, blocked, guard]);
 
   async function save() {
     setSaving(true);
     try {
       const name = draft.name.trim() || t("New rune page");
-      const res = await savePage({ ...draft, name });
+      const res = pageId === "new" && inWindow?.create ? await inWindow.create(draft) : await savePage({ ...draft, name });
       notify.success(t("Rune page saved"), name);
       await onSaved(pageId === "new" && res && typeof res === "object" && "id" in res ? (res as RunePage).id : pageId);
     } catch (e) {
@@ -505,21 +613,21 @@ function RuneEditor({
     <span aria-hidden className="absolute w-[4px] rounded-full transition-[background] duration-300" style={{ left: x - 2, top, height: bottom - top, background: `linear-gradient(180deg, ${color.light}, ${color.dark})`, opacity: 0.55 }} />
   );
   const node = (x: number, y: number, color: { light: string }) => (
-    <span aria-hidden className="absolute h-[14px] w-[14px] rounded-full border-2 bg-[#010a13] transition-colors duration-300" style={{ left: x - 7, top: y - 7, borderColor: color.light }}>
+    <span aria-hidden className="absolute h-[14px] w-[14px] rounded-full border-2 bg-hex-black transition-colors duration-300" style={{ left: x - 7, top: y - 7, borderColor: color.light }}>
       <span className="absolute inset-[2px] rounded-full" style={{ background: color.light }} />
     </span>
   );
   const divider = (x1: number, x2: number, y: number) => (
-    <span aria-hidden className="absolute h-px bg-[#614a25]" style={{ left: x1, top: y, width: x2 - x1 }}>
-      <span className="absolute left-0 top-[-2px] h-[5px] w-[5px] -translate-x-1/2 rotate-45 border border-[#614a25] bg-[#010a13]" />
-      <span className="absolute right-0 top-[-2px] h-[5px] w-[5px] translate-x-1/2 rotate-45 border border-[#614a25] bg-[#010a13]" />
+    <span aria-hidden className="absolute h-px bg-[rgb(var(--gold-tip))]" style={{ left: x1, top: y, width: x2 - x1 }}>
+      <span className="absolute left-0 top-[-2px] h-[5px] w-[5px] -translate-x-1/2 rotate-45 border border-[rgb(var(--gold-tip))] bg-hex-black" />
+      <span className="absolute right-0 top-[-2px] h-[5px] w-[5px] translate-x-1/2 rotate-45 border border-[rgb(var(--gold-tip))] bg-hex-black" />
     </span>
   );
   const ring = (id: number, x: number) => {
     const c = styleOf(id);
     return (
       <span aria-hidden className="absolute flex h-[60px] w-[60px] items-center justify-center rounded-full" style={{ left: x - 30, top: RING_Y - 30, background: `linear-gradient(180deg, ${c.light}, ${c.dark})`, padding: 2 }}>
-        <span className="flex h-full w-full items-center justify-center rounded-full bg-[#010a13]/90">
+        <span className="flex h-full w-full items-center justify-center rounded-full bg-hex-black/90">
           <PathGlyph id={id} size={30} />
         </span>
       </span>
@@ -548,17 +656,16 @@ function RuneEditor({
   const subIds = ORDER.filter((id) => id !== draft.primaryStyleId && byId.has(id));
   const keystone = sel[0];
 
-  return (
-    <PageCover>
+  const editor = (
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={enter}
-        className="pointer-events-auto absolute inset-0 select-none"
+        className={`pointer-events-auto select-none ${inWindow ? "relative h-full" : "absolute inset-0"}`}
       >
         {/* The path's picture (.lol-perks-construct-minspec-component: 1280 x 720 from the window's top). */}
-        <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#010a13]">
+        <div aria-hidden className="absolute inset-0 overflow-hidden bg-hex-black">
           <AnimatePresence initial={false}>
             <motion.div key={`${draft.primaryStyleId}-${draft.subStyleId}-${keystone}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={enter} className="absolute inset-0">
               {pc.key && (
@@ -581,17 +688,17 @@ function RuneEditor({
               )}
             </motion.div>
           </AnimatePresence>
-          <div className="absolute inset-y-0 left-0 w-[700px] bg-[linear-gradient(90deg,rgba(1,10,19,0.55),rgba(1,10,19,0.25)_70%,transparent)]" />
+          <div className="absolute inset-y-0 left-0 w-[700px] bg-[linear-gradient(90deg,rgb(var(--hex-black)/0.55),rgb(var(--hex-black)/0.25)_70%,transparent)]" />
         </div>
 
         {/* Header (.perks-body-content: 32 from the top, 35 in). */}
-        <div className="absolute left-[35px] top-[38px] flex h-[30px] items-center">
+        <div className={`absolute top-[38px] flex h-[30px] items-center ${inWindow ? "left-[150px]" : "left-[35px]"}`}>
           <button
             type="button"
             onClick={() => setRenaming(true)}
             title={t("Rename")}
             aria-label={t("Rename")}
-            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-[#c8aa6e] bg-[#1e2328]/80 text-[#f0e6d2] transition-colors hover:border-[#f0e6d2]"
+            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors hover:border-gold-1"
           >
             <Pencil size={13} />
           </button>
@@ -610,12 +717,12 @@ function RuneEditor({
                     setRenaming(false);
                   }
                 }}
-                className="lol-input h-[30px] w-full border-[#785a28] bg-[#010a13]/80 font-display text-[16px] font-bold tracking-[0.05em]"
+                className="lol-input h-[30px] w-full border-gold-4 bg-hex-black/80 font-display text-[16px] font-bold tracking-[0.05em]"
               />
             ) : (
               <button type="button" onClick={() => setMenu(!menu)} className="flex h-[30px] max-w-full items-center gap-[8px] text-left" aria-haspopup="listbox" aria-expanded={menu}>
-                <span className="truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">{draft.name || t("New rune page")}</span>
-                <span className="flex shrink-0 flex-col text-[#cdbe91]">
+                <span className="truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{draft.name || t("New rune page")}</span>
+                <span className="flex shrink-0 flex-col text-gold-soft">
                   <ChevronUp size={10} strokeWidth={3} className="-mb-[2px]" />
                   <ChevronDown size={10} strokeWidth={3} />
                 </span>
@@ -634,7 +741,7 @@ function RuneEditor({
             onClick={() => leave({ kind: "switch", id: "new" })}
             title={canAdd ? t("New rune page") : t("All your rune page slots are in use.")}
             aria-label={t("New rune page")}
-            className="ml-[12px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-[#c8aa6e] bg-[#1e2328]/80 text-[#f0e6d2] transition-colors hover:border-[#f0e6d2] disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
+            className="ml-[12px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors hover:border-gold-1 disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
           >
             <Plus size={13} />
           </button>
@@ -644,7 +751,7 @@ function RuneEditor({
             onClick={() => page && onDelete(page)}
             title={t("Delete page")}
             aria-label={t("Delete page")}
-            className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-[#c8aa6e] bg-[#1e2328]/80 text-[#f0e6d2] transition-colors hover:border-[#f0e6d2] disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
+            className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors hover:border-gold-1 disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
           >
             <Trash2 size={13} />
           </button>
@@ -661,7 +768,7 @@ function RuneEditor({
               }
               title={t("Make active")}
               aria-label={t("Make active")}
-              className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-[#0ac8b9]/70 bg-[#1e2328]/80 text-[#0acbe6] transition-colors hover:border-[#0acbe6]"
+              className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-teal-2/70 bg-[#1e2328]/80 text-[#0acbe6] transition-colors hover:border-[#0acbe6]"
             >
               <Check size={14} />
             </button>
@@ -669,15 +776,17 @@ function RuneEditor({
         </div>
 
         {/* Close, on the top bar's edge like the client's. */}
+        {!inWindow && (
         <button
           type="button"
           onClick={() => leave({ kind: "close" })}
           title={t("Close")}
           aria-label={t("Close")}
-          className="absolute right-[17px] top-[-21px] flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-[#785a28] bg-[#1e2328] text-[#cdbe91] shadow-[0_0_8px_rgba(0,0,0,0.8)] transition-colors hover:border-[#c8aa6e] hover:text-[#f0e6d2]"
+          className="absolute right-[17px] top-[-21px] flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft shadow-[0_0_8px_rgba(0,0,0,0.8)] transition-colors hover:border-gold-2 hover:text-gold-1"
         >
           <X size={16} strokeWidth={2.5} />
         </button>
+        )}
 
         {/* Primary path */}
         {line(P_X, RING_Y + 32, ROW_Y[2]!, pc)}
@@ -695,7 +804,8 @@ function RuneEditor({
         {p.rows.map((row, ri) => row.map((id, i) => rune(id, ROW_X[i] ?? ROW_X[0]! + i * 65, ROW_Y[ri]!, 38, sel[ri + 1] === id, () => set(ri + 1, id), pc.dark, "rune")))}
 
         {/* Secondary path, then the shards */}
-        {line(S_X, RING_Y + 32, SHARD_Y[2]!, sc)}
+        {line(S_X, RING_Y + 32, 354, sc)}
+        {line(S_X, SHARD_Y[0]!, SHARD_Y[2]!, SHARD)}
         {ring(draft.subStyleId, S_X)}
         {picker(subIds, [462, 510, 559, 608], draft.subStyleId, pickSecondary)}
         {divider(434, 635, 268)}
@@ -712,7 +822,7 @@ function RuneEditor({
         {s.rows.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SUB_Y[ri]!, 36, sel[4] === id || sel[5] === id, () => pickSub(id), sc.dark, "rune")))}
         {p.shards.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SHARD_Y[ri]!, 28, sel[ri + 6] === id, () => set(ri + 6, id), SHARD.dark, "shard")))}
 
-        <label className="absolute left-[35px] top-[598px] flex cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-[#a09b8c]">
+        <label className={`absolute flex ${inWindow ? "right-[33px] top-[588px] h-[32px]" : "left-[35px] top-[598px]"} cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-[#a09b8c]`}>
           <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
           {t("Show detailed descriptions while comparing (or hold SHIFT)")}
         </label>
@@ -727,14 +837,15 @@ function RuneEditor({
             const next = pending;
             setPending(null);
             if (next?.kind === "close") onClose();
+            else if (next?.kind === "go") next.go();
             else if (next) onSwitch(next.id);
           }}
         >
           {t("Your changes to this rune page are not saved.")}
         </ConfirmDialog>
       </motion.div>
-    </PageCover>
   );
+  return inWindow ? editor : <PageCover>{editor}</PageCover>;
 }
 
 /** The page list under the page name (the client's page dropdown). */
@@ -755,11 +866,11 @@ function PageMenu({ pages, current, onPick, onClose }: { pages: RunePage[]; curr
     <motion.div
       ref={ref}
       role="listbox"
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
       transition={enter}
-      className="absolute left-0 top-[34px] z-[150] w-[300px] border border-[#785a28] bg-[#010a13] py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+      className="absolute left-0 top-[34px] z-[150] w-[300px] border border-gold-4 bg-hex-black py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
     >
       {pages.map((p) => (
         <button
@@ -768,7 +879,7 @@ function PageMenu({ pages, current, onPick, onClose }: { pages: RunePage[]; curr
           role="option"
           aria-selected={p.id === current}
           onClick={() => onPick(p.id)}
-          className={`flex h-[30px] w-full items-center gap-[8px] px-[12px] text-left text-[12px] transition-colors hover:bg-[#1e2328] ${p.id === current ? "text-[#f0e6d2]" : "text-[#a09b8c]"}`}
+          className={`flex h-[30px] w-full items-center gap-[8px] px-[12px] text-left text-[12px] transition-colors hover:bg-[#1e2328] ${p.id === current ? "text-gold-1" : "text-[#a09b8c]"}`}
         >
           <PathGlyph id={p.primaryStyleId} size={14} small />
           <span className="truncate">{p.name}</span>

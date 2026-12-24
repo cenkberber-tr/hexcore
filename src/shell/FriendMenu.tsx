@@ -1,28 +1,32 @@
 // The client's right-click menu on a friend, in its order: Invite to Game,
 // Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report. Hexcore adds
-// "Notify me when available" after View Profile.
+// "Notify me when available" and "Row color" after View Profile.
 // What doesn't apply now (inviting someone offline, watching someone not in a game) isn't
 // listed, as in the client; sizes and icons are the client's (.context-menu in its UI kit).
-// Gift and Report need the client's own store and report screens: dimmed.
+// Gift needs the client's own store screen: dimmed. Report sends the chat with them to Riot, once they have written to you
+// (features/report/DirectReport.tsx); like the client, it is only listed where Riot has it on.
 //
 // Motion: the menu fades in left of and a little under the cursor, as the client's does, and
 // keeps inside the window.
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff } from "lucide-react";
+import { Bell, BellOff, Palette } from "lucide-react";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
+import { wholePixel } from "@/lib/wholePixel";
+import { openProfile } from "@/lib/openProfile";
 import type { Friend } from "@/lib/types";
 import { openChatWith } from "@/stores/chat";
-import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { useFriendAlerts } from "@/stores/friendAlerts";
 import { toggleFriendAlert } from "./friends";
+import { ChatReportDialog, chatReportHint, sendChatReport, useChatReport } from "@/features/report/DirectReport";
+import { FriendColorPicker } from "./FriendColorPicker";
 import { t } from "@/i18n";
 
 const friendPath = (f: Friend) => `/lol-chat/v1/friends/${encodeURIComponent(f.id)}`;
@@ -37,16 +41,19 @@ function MaskIcon({ name }: { name: string }) {
   return <span aria-hidden className="h-[16px] w-[16px] bg-current" style={{ mask, WebkitMask: mask }} />;
 }
 
-function Item({ icon, label, danger, disabled, onClick }: { icon: ReactNode; label: string; danger?: boolean; disabled?: boolean; onClick: () => void }) {
+function Item({ icon, label, danger, disabled, hint, onClick }: { icon: ReactNode; label: string; danger?: boolean; disabled?: boolean; /** Why it is dimmed, shown on resting on it. */ hint?: string; onClick: () => void }) {
   return (
     <button
       type="button"
       role="menuitem"
       data-sound="social"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 enabled:hover:bg-[#1e2328] disabled:cursor-default disabled:text-[#a09b8c] disabled:opacity-55 ${
-        danger ? "text-[#ff2345] enabled:hover:text-[#ff4461]" : "text-[#cdbe91] enabled:hover:text-[#f0e6d2]"
+      // A disabled button gets no pointer events, so no hint either: one with a hint is only marked.
+      disabled={disabled && !hint}
+      aria-disabled={disabled}
+      title={disabled ? hint : undefined}
+      onClick={disabled ? undefined : onClick}
+      className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 cursor-pointer hover:bg-[#1e2328] aria-disabled:cursor-default aria-disabled:bg-transparent aria-disabled:!text-[#a09b8c] aria-disabled:opacity-55 ${
+        danger ? "text-[#ff2345] hover:text-[#ff4461]" : "text-gold-soft hover:text-gold-1"
       }`}
     >
       <span className="flex w-[16px] shrink-0 justify-center">{icon}</span>
@@ -68,6 +75,11 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
   const [note, setNote] = useState("");
   const [removeFor, setRemoveFor] = useState<Friend | null>(null);
   const [block, setBlock] = useState(false);
+  const [reportFor, setReportFor] = useState<Friend | null>(null);
+  const [alsoReport, setAlsoReport] = useState(false);
+  const chat = useChatReport((at?.friend ?? removeFor)?.id ?? null);
+  const [colorAt, setColorAt] = useState<MenuAt | null>(null);
+  const closeColor = useCallback(() => setColorAt(null), []);
   const [busy, setBusy] = useState(false);
   const { data: lobby } = useLcuQuery<unknown>("/lol-lobby/v2/lobby", { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
   const pop = useTransition(DURATION.micro);
@@ -79,8 +91,8 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
     if (!at || !el) return;
     const EDGE = 6;
     setPos({
-      left: Math.max(EDGE, Math.min(at.x - el.offsetWidth - 4, window.innerWidth - el.offsetWidth - EDGE)),
-      top: Math.max(EDGE, Math.min(at.y + 10, window.innerHeight - el.offsetHeight - EDGE)),
+      left: wholePixel(Math.max(EDGE, Math.min(at.x - el.offsetWidth - 4, window.innerWidth - el.offsetWidth - EDGE))),
+      top: wholePixel(Math.max(EDGE, Math.min(at.y + 10, window.innerHeight - el.offsetHeight - EDGE))),
     });
   }, [at]);
 
@@ -137,7 +149,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
               exit={{ opacity: 0, transition: { duration: DURATION.micro * 0.7 } }}
               transition={pop}
               onContextMenu={(e) => e.preventDefault()}
-              className="fixed z-[150] w-max min-w-[127px] origin-top-left border border-[#785a28] bg-[#010a13] shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
+              className="fixed z-[150] w-max min-w-[127px] origin-top-left border border-gold-4 bg-hex-black shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
             >
               {canInvite && (
                 <Item
@@ -164,9 +176,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                 label={t("View Profile")}
                 onClick={run(() => {
                   // The player's profile Overview, as the client opens it.
-                  const nav = useNav.getState();
-                  if (nav.page !== "profile") nav.go("profile");
-                  useNav.getState().setView("player", { puuid: f.puuid, riotId: riotId(f) });
+                  void openProfile({ puuid: f.puuid, riotId: riotId(f) });
                 })}
               />
               <Item
@@ -174,6 +184,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                 label={watched ? t("Stop alerts for this friend") : t("Notify me when available")}
                 onClick={run(() => toggleFriendAlert(f))}
               />
+              <Item icon={<Palette size={15} />} label={t("Row color")} onClick={run(() => setColorAt(at))} />
               <Item icon={<MaskIcon name="gift" />} label={t("Gift")} disabled onClick={onClose} />
               <Item
                 icon={<MaskIcon name="add-note" />}
@@ -189,15 +200,20 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                 danger
                 onClick={run(() => {
                   setBlock(false);
+                  setAlsoReport(false);
                   setRemoveFor(f);
                 })}
               />
-              <Item icon={<MaskIcon name="report" />} label={t("Report")} danger disabled onClick={onClose} />
+              {chat.offered && (
+                <Item icon={<MaskIcon name="report" />} label={t("Report")} danger disabled={chat.state !== "ready"} hint={chatReportHint(chat.state)} onClick={run(() => setReportFor(f))} />
+              )}
             </motion.div>
           )}
         </AnimatePresence>,
         document.body,
       )}
+      <ChatReportDialog player={reportFor} onClose={() => setReportFor(null)} />
+      <FriendColorPicker at={colorAt} onClose={closeColor} />
       <ConfirmDialog
         open={noteFor !== null}
         title={noteFor ? t("Note for {name}", { name: riotId(noteFor) }) : ""}
@@ -228,6 +244,8 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
             async () => {
               await lcu.del(friendPath(r));
               if (block) await lcu.post("/lol-chat/v1/blocked-players", { puuid: r.puuid, summonerId: r.summonerId, gameName: r.gameName, gameTag: r.gameTag });
+              // As in the client: a report that fails doesn't undo the rest, but it is said.
+              if (alsoReport && chat.state === "ready") await sendChatReport(r.puuid).catch((e) => notify.error(t("Failed to submit report."), errorMessage(e)));
             },
             block ? t("Removed and blocked") : t("Friend removed"),
             t("Could not remove friend"),
@@ -236,7 +254,14 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
         }}
       >
         <p className="mb-3 text-[13px] text-grey-1">{t("They are taken off your friend list. You can add them again later.")}</p>
+        <div className="mx-auto w-fit text-left">
         <Checkbox checked={block} onChange={setBlock} label={t("Also block: they can't message you or invite you")} />
+        {chat.offered && chat.state === "ready" && (
+          <div className="mt-[10px]">
+            <Checkbox checked={alsoReport} onChange={setAlsoReport} label={t("Also report player")} />
+          </div>
+        )}
+        </div>
       </ConfirmDialog>
     </>
   );

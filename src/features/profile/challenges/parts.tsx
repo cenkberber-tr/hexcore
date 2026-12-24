@@ -73,15 +73,15 @@ export function Bar({ share, current, next, className = "" }: { share: number; c
   const grow = useTransition(DURATION.morph, { ease: EASE, delay: 0.1 });
   return (
     <div className={`border border-[#3c3c41] ${className}`}>
-      <div className="relative flex h-[21px] items-center justify-center overflow-hidden border border-[#010a13] bg-[#1e282d]">
+      <div className="relative flex h-[21px] items-center justify-center overflow-hidden border border-hex-black bg-[#1e282d]">
         <motion.span
           aria-hidden
           initial={{ scaleX: 0 }}
           animate={{ scaleX: share }}
           transition={grow}
-          className="absolute inset-y-0 left-0 w-full origin-left bg-[linear-gradient(90deg,#005a82,#0a96aa_58.33%,#b2d9db)]"
+          className="absolute inset-y-0 left-0 w-full origin-left bg-[linear-gradient(90deg,rgb(var(--teal-4)),#0a96aa_58.33%,#b2d9db)]"
         />
-        <span className="relative mt-[2px] font-body text-[12px] font-[550] leading-[16px] tracking-[0.05em] text-[#f0e6d2]">
+        <span className="relative mt-[2px] font-body text-[12px] font-[550] leading-[16px] tracking-[0.05em] text-gold-1">
           {current} / {next}
         </span>
       </div>

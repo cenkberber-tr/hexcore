@@ -209,7 +209,7 @@ export default function ScenarioPage() {
         subtitle={t("Champion, level, runes and items: see what they add up to, with current game data.")}
         actions={<ScenarioTabs store={store} setStore={setStore} />}
       />
-      <div className="mb-5 flex items-start gap-2.5 border border-[#c8aa6e]/40 bg-[#c8aa6e]/5 px-3 py-2 text-[12px] text-grey-1">
+      <div className="mb-5 flex items-start gap-2.5 border border-gold-2/40 bg-gold-2/5 px-3 py-2 text-[12px] text-grey-1">
         <FlaskConical size={14} className="mt-0.5 shrink-0 text-[#f0b232]" />
         <span>{t("The Scenario builder is in beta. Some abilities, items and runes are not counted yet or are counted roughly, so results can differ from the game. More features and fixes are on the way.")}</span>
       </div>
@@ -508,7 +508,7 @@ function ChampionCard({ champ, level, onLevel, onPick }: { champ: DDChampion | u
               <div className="text-[10px] uppercase tracking-[0.08em] text-grey-faint">{t("Level")}</div>
               <div className="font-display text-[30px] font-bold leading-none tabular-nums text-gold-2">{level}</div>
             </div>
-            <input type="range" min={1} max={18} value={level} onChange={(e) => onLevel(Number(e.target.value))} className="h-1 flex-1 accent-[#c89b3c]" />
+            <input type="range" min={1} max={18} value={level} onChange={(e) => onLevel(Number(e.target.value))} className="h-1 flex-1 accent-gold-3" />
           </div>
         )}
       </div>

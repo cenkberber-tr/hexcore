@@ -26,9 +26,13 @@ import { notify } from "@/stores/notifications";
 import type { Friend, FriendGroup, Lobby } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
+import { openPanel, usePanel } from "@/stores/panel";
 import { playSound } from "@/lib/sounds";
 import { openChatWith, useChat } from "@/stores/chat";
 import { useConversations, useUnreadCount } from "./ChatWindow";
+import { wholePixel } from "@/lib/wholePixel";
+import { rowTint } from "@/lib/rowColor";
+import { useFriendColor } from "@/stores/friendColors";
 import { FriendMenu, type MenuAt } from "./FriendMenu";
 import { partyOf, useActivity } from "./PlayerHoverCard";
 import { usePlayerHover } from "./PlayerHover";
@@ -37,6 +41,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { SOCIAL_W } from "./metrics";
 import { PartyStatusCard } from "./PartyStatusCard";
+import { QueueTimerCard } from "./QueueTimerCard";
 import { ReceivedInvites } from "./ReceivedInvites";
 import { PartyLockContext, partyLock, usePartyLock } from "./partyLock";
 import { useGameflow } from "@/hooks/useGameflow";
@@ -152,6 +157,7 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
   const presence = presenceOf(f);
   const offline = presence === "offline";
   const move = useTransition(0.3);
+  const color = useFriendColor(f.puuid);
   const party = partyOf(f.lol);
   const activity = useActivity(f);
   // The client's join button on an open lobby (online or away friends only), shown on hover.
@@ -218,10 +224,12 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       data-friend-row
       onMouseEnter={hover.onMouseEnter}
       onMouseLeave={hover.onMouseLeave}
-      className={`group relative flex h-[48px] w-full items-center gap-[7px] pl-[7px] pr-[8px] text-left transition-colors duration-300 ${
+      className={`group relative isolate flex h-[48px] w-full items-center gap-[7px] pl-[7px] pr-[8px] text-left transition-colors duration-300 ${
         unread ? "bg-[#2c3a44] hover:bg-[#33434e]" : hover.active ? "bg-[#1e2328]" : "hover:bg-[#1e2328]/70"
       }`}
     >
+      {/* The colour chosen for this friend (FriendColorPicker), over the row's own background and under the rest. */}
+      <span aria-hidden className="absolute inset-0 -z-10 transition-colors duration-300" style={{ backgroundColor: color ? rowTint(color, offline) : "transparent" }} />
       {/* An open lobby the friend can be joined in: the client's green edge. */}
       <span className={`absolute inset-y-[5%] left-0 w-[4px] bg-[#1e825a] transition-opacity duration-300 ${party?.open ? "opacity-100" : "opacity-0"}`} />
       <div className="relative shrink-0">
@@ -240,13 +248,13 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
         <span className={`presence-${presence} absolute bottom-[5px] -right-[1px] transition-colors duration-300`}>
           {party ? (
             // In a lobby: the client's party mark in place of the dot.
-            <span className="flex h-[15px] w-[15px] items-center justify-center rounded-full bg-hex-black text-current shadow-[0_0_0_1px_#010a13]">
+            <span className="flex h-[15px] w-[15px] items-center justify-center rounded-full bg-hex-black text-current shadow-[0_0_0_1px_rgb(var(--hex-black))]">
               {party.open ? <img src={`${SOCIAL_ART}/status_open_party.png`} alt="" className="h-[15px] w-[15px]" /> : <span className="block h-[10px] w-[12px] bg-current" style={{ mask: PARTY_MARK, WebkitMask: PARTY_MARK }} />}
             </span>
           ) : presence === "mobile" ? (
             <img src={MOBILE_MARK} alt="" className="block h-[12px] w-[12px]" />
           ) : (
-            <span className="block rounded-full shadow-[0_0_0_2px_#010a13]">
+            <span className="block rounded-full shadow-[0_0_0_2px_rgb(var(--hex-black))]">
               <span className="presence-dot !block" />
             </span>
           )}
@@ -254,7 +262,12 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       </div>
       <div className="min-w-0 flex-1">
         {/* The client's colours: online names light, the status in the presence colour (away lines grey), offline ones in #5b5a56. */}
-        <div className={`truncate text-[14px] leading-[18px] tracking-[0.025em] transition-colors duration-300 ${offline ? "text-[#5b5a56]" : "text-[#a09b8c] group-hover:text-[#f0e6d2]"}`}>{f.gameName}</div>
+        <div className={`truncate text-[14px] leading-[18px] tracking-[0.025em] transition-colors duration-300 ${
+            offline ? (color ? "text-[#8a877e]" : "text-[#5b5a56]") : color ? "text-gold-1" : "text-[#a09b8c] group-hover:text-gold-1"
+          }`}
+        >
+          {f.gameName}
+        </div>
         <div
           className={`truncate text-[12px] leading-[15px] tracking-[0.025em] transition-colors duration-300 ${
             party?.open && presence !== "away" ? "text-[#00a741]" : `presence-${presence} ${presence === "mobile" || offline ? "group-hover:text-[#a09b8c]" : ""}`
@@ -388,7 +401,7 @@ export function BarButton({
       className={`relative flex h-[32px] w-[38px] items-center justify-center transition-[color,border-color,opacity] duration-150 disabled:opacity-50 ${
         sprite
           ? "bg-[length:38px_auto] bg-no-repeat [background-position:0_var(--y)] enabled:hover:[background-position:0_var(--y-hover)] enabled:active:[background-position:0_var(--y-down)]"
-          : `border bg-[#1e2328] enabled:hover:border-[#c8aa6e] enabled:hover:text-[#f0e6d2] ${active ? "border-[#c8aa6e] text-[#f0e6d2]" : "border-[#785a28] text-[#cdbe91]"}`
+          : `border bg-[#1e2328] enabled:hover:border-gold-2 enabled:hover:text-gold-1 ${active ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft"}`
       }`}
     >
       {children}
@@ -414,6 +427,7 @@ function BottomBar() {
   }, []);
   const go = useNav((s) => s.go);
   const page = useNav((s) => s.page);
+  const panelSection = usePanel((s) => s.section);
   const connected = useConnection((s) => s.status.state === "connected");
   const unread = useUnreadCount();
   const chatOpen = useChat((s) => s.open);
@@ -429,7 +443,7 @@ function BottomBar() {
       <BarButton label={t("Chat")} sound="none" active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
       <BarButton label={t("Missions")} active={page === "missions"} disabled={!connected} onClick={() => go("missions")} count={newMissions} sprite="mission_tracker_button" />
       <VoiceButton />
-      <BarButton label={t("Discord Presence")} active={page === "discord"} onClick={() => go("discord")} count={0}>
+      <BarButton label={t("Discord Presence")} active={page === "panel" && panelSection === "social"} onClick={() => openPanel("social")} count={0}>
         <DiscordMark />
       </BarButton>
       {/* In what is left, the game patch over Hexcore's version (each opens its notes). */}
@@ -522,18 +536,18 @@ function FolderMenu({ at, onRename, onDelete, onClose }: { at: { x: number; y: n
   }, [at, onClose]);
   const last = useRef(at);
   if (at) last.current = at;
-  const item = "block w-full px-[14px] py-[7px] text-left text-[13px] text-[#cdbe91] transition-colors hover:bg-[#1e2328] hover:text-gold-1";
+  const item = "block w-full px-[14px] py-[7px] text-left text-[13px] text-gold-soft transition-colors hover:bg-[#1e2328] hover:text-gold-1";
   return createPortal(
     <AnimatePresence>
       {at && (
         <motion.div
           ref={box}
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.97 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={pop}
-          style={{ left: Math.min(last.current!.x, window.innerWidth - 190), top: Math.min(last.current!.y, window.innerHeight - 90) }}
-          className="fixed z-[150] w-[180px] origin-top-left border border-gold-5 bg-[#010a13] py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+          style={{ left: wholePixel(Math.min(last.current!.x, window.innerWidth - 190)), top: wholePixel(Math.min(last.current!.y, window.innerHeight - 90)) }}
+          className="fixed z-[150] w-[180px] origin-top-left border border-gold-5 bg-hex-black py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
         >
           <button type="button" className={item} onClick={() => (onClose(), onRename())}>
             {t("Rename")}
@@ -552,15 +566,15 @@ function FolderMenu({ at, onRename, onDelete, onClose }: { at: { x: number; y: n
 // render, so every mark was remounted (and its state lost) on each change.
 function MenuDiamond({ on, pop }: { on: boolean; pop: Transition }) {
   return (
-    <span className="mt-[3px] flex h-[11px] w-[11px] shrink-0 rotate-45 items-center justify-center border border-[#c8aa6e]">
-      <motion.span className="h-[5px] w-[5px] bg-[#f0e6d2]" initial={false} animate={{ scale: on ? 1 : 0 }} transition={pop} />
+    <span className="mt-[3px] flex h-[11px] w-[11px] shrink-0 rotate-45 items-center justify-center border border-gold-2">
+      <motion.span className="h-[5px] w-[5px] bg-gold-1" initial={false} animate={{ scale: on ? 1 : 0 }} transition={pop} />
     </span>
   );
 }
 function MenuBox({ on, pop }: { on: boolean; pop: Transition }) {
   return (
-    <span className="mt-[3px] flex h-[12px] w-[12px] shrink-0 items-center justify-center border border-[#c8aa6e] bg-[#010a13]">
-      <motion.span className="h-[6px] w-[6px] bg-[#c8aa6e]" initial={false} animate={{ scale: on ? 1 : 0 }} transition={pop} />
+    <span className="mt-[3px] flex h-[12px] w-[12px] shrink-0 items-center justify-center border border-gold-2 bg-hex-black">
+      <motion.span className="h-[6px] w-[6px] bg-gold-2" initial={false} animate={{ scale: on ? 1 : 0 }} transition={pop} />
     </span>
   );
 }
@@ -621,32 +635,32 @@ function SortMenu({ open, anchor, onClose, onRemoveAll }: { open: boolean; ancho
       {open && r && (
         <motion.div
           ref={box}
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={pop}
           style={{ right: Math.max(4, window.innerWidth - r.right - 34), top: r.bottom + 4 }}
-          className="fixed z-[150] w-[206px] border border-[#785a28] bg-[#010a13] py-[6px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+          className="fixed z-[150] w-[206px] border border-gold-4 bg-hex-black py-[6px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
         >
           {(["alphabetical", "availability"] as const).map((v) => (
-            <button key={v} type="button" className={`${row} ${sortBy === v ? "font-bold text-[#f0e6d2]" : "text-[#cdbe91]"}`} onClick={() => void save({ sortBy: v })}>
+            <button key={v} type="button" className={`${row} ${sortBy === v ? "font-bold text-gold-1" : "text-gold-soft"}`} onClick={() => void save({ sortBy: v })}>
               <MenuDiamond pop={pop} on={sortBy === v} />
               {v === "alphabetical" ? t("Sort alphabetically") : t("Sort by status")}
             </button>
           ))}
           <span className="mx-[14px] my-[5px] block h-px bg-[#3c3c41]" />
-          <button type="button" className={`${row} text-[#cdbe91]`} onClick={() => void save({ chatGBG: !s.chatGBG })}>
+          <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGBG: !s.chatGBG })}>
             <MenuBox pop={pop} on={!!s.chatGBG} />
             <span>
               {t("Group games and servers")}
               <span className="block text-[12px] text-[#a09b8c]">{t("Turns folders off")}</span>
             </span>
           </button>
-          <button type="button" className={`${row} text-[#cdbe91]`} onClick={() => void save({ chatGroupMobile: !s.chatGroupMobile })}>
+          <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGroupMobile: !s.chatGroupMobile })}>
             <MenuBox pop={pop} on={!!s.chatGroupMobile} />
             {t("Group Riot Mobile")}
           </button>
-          <button type="button" className={`${row} text-[#cdbe91]`} onClick={() => void save({ chatGroupOffline: !s.chatGroupOffline })}>
+          <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGroupOffline: !s.chatGroupOffline })}>
             <MenuBox pop={pop} on={!!s.chatGroupOffline} />
             {t("Group offline friends")}
           </button>
@@ -711,7 +725,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       return n;
     });
   // Without the client the header buttons have nothing to work on: dimmed and off.
-  const btn = "flex h-[26px] w-[30px] items-center justify-center text-[#c8aa6e] transition-[color,opacity] duration-150 enabled:hover:text-[#f0e6d2] enabled:active:text-[#463714] disabled:opacity-50";
+  const btn = "flex h-[26px] w-[30px] items-center justify-center text-gold-2 transition-[color,opacity] duration-150 enabled:hover:text-gold-1 enabled:active:text-gold-5 disabled:opacity-50";
   const swap = useTransition(DURATION.fade);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -723,6 +737,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
     <PartyLockContext.Provider value={lock}>
     <aside data-sound="social" className="social-panel flex shrink-0 flex-col border-l border-[#141c22]" style={{ width: SOCIAL_W }}>
       {!draft && <PartyStatusCard />}
+      {!draft && <QueueTimerCard />}
       <ReceivedInvites />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">
         <AnimatePresence mode="wait" initial={false}>

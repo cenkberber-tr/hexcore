@@ -56,4 +56,9 @@ describe("collection groups", () => {
     expect(rows.map((r) => r.top)).toEqual([0, 48, 148]);
     expect(height).toBe(248);
   });
+
+  it("heads each universe with its story, its sets under it, and leaves out those with none", () => {
+    const g = groupItems([item(1, { set: "S", universe: { name: "Star Guardian", description: "Stars" } }), item(2, { set: "X" })], "set", "universe", labels);
+    expect(g.map((x) => [x.title, x.note])).toEqual([["Star Guardian", "Stars"], ["S", undefined]]);
+  });
 });

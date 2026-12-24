@@ -62,6 +62,8 @@ export async function applyProfile(current: ProfileSnapshot, target: Partial<Pro
     }
     if (target.backgroundSkinId !== undefined && target.backgroundSkinId !== current.backgroundSkinId) {
       await lcu.post("/lol-summoner/v1/current-summoner/summoner-profile", { key: "backgroundSkinId", value: target.backgroundSkinId });
+      // A background chosen by hand stays.
+      useProfileKeep.getState().set({ mostPlayedBackground: false });
       applied.push("background");
     }
     const chat: Record<string, string> = {};

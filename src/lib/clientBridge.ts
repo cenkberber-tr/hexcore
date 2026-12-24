@@ -5,6 +5,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { isTauri } from "@/lib/lcu";
+import { accountErrorCode } from "@/lib/accounts";
+import { explainAccountError } from "@/lib/accountErrors";
+import { useAccountLogin } from "@/stores/accountLogin";
+import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { rehydrateStore } from "@/stores/persist";
 import { t } from "@/i18n";
@@ -23,6 +27,12 @@ export const useClientBridge = create<{ connected: number; phase: string | null;
 /** Sends a message to every plugin connected from the client; resolves to how many there are. */
 export function sendToClient(message: BridgeMessage): Promise<number> {
   return isTauri() ? invoke<number>("bridge_send", { message }) : Promise.resolve(0);
+}
+
+/** After the engine changed a saved store by itself: the UI inside the client takes it over. */
+export function shareStore(key: string) {
+  const value = localStorage.getItem(key);
+  if (value !== null) void sendToClient({ type: "storage", key, value }).catch(() => undefined);
 }
 
 /** Starts listening; returns the clean-up. */
@@ -137,9 +147,27 @@ function serveClientUi(m: BridgeMessage): boolean {
     reply(from, { type: "result", id, ok: true, value: null });
     return true;
   }
-  invoke(cmd, args).then(
+  const call = invoke(cmd, args);
+  if (cmd === "accounts_login" && typeof args.id === "string" && args.launchLeague !== false) followSignIn(args.id, call);
+  call.then(
     (value) => reply(from, { type: "result", id, ok: true, value }),
     (error: unknown) => reply(from, { type: "result", id, ok: false, error }),
   );
   return true;
+}
+
+/**
+ * An account switch started inside the client: the client closes for it, and the frame that asked
+ * goes with it. This window takes over: its sign-in screen says that the account is being signed in
+ * to (not the empty form), its Riot ID is attached once the client is up, and a failure is told here.
+ */
+function followSignIn(id: string, call: Promise<unknown>) {
+  const { set } = useAccountLogin.getState();
+  set({ busyId: id, pending: { id, epoch: useConnection.getState().epoch } });
+  call
+    .catch((e: unknown) => {
+      if (accountErrorCode(e)) set({ pending: null });
+      notify.error(t("Could not sign in"), explainAccountError(e));
+    })
+    .finally(() => set({ busyId: null }));
 }

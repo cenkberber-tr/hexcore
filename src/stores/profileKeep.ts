@@ -9,7 +9,9 @@ import { persist } from "@/stores/persist";
 interface ProfileKeepStore {
   keepChatIcon: boolean;
   chatIconId: number | null;
-  set: (p: Partial<Pick<ProfileKeepStore, "keepChatIcon" | "chatIconId">>) => void;
+  /** The background follows the champion played most in the last 20 games (lib/autoBackground). */
+  mostPlayedBackground: boolean;
+  set: (p: Partial<Pick<ProfileKeepStore, "keepChatIcon" | "chatIconId" | "mostPlayedBackground">>) => void;
 }
 
 export const useProfileKeep = create<ProfileKeepStore>()(
@@ -17,6 +19,7 @@ export const useProfileKeep = create<ProfileKeepStore>()(
     (set) => ({
       keepChatIcon: false,
       chatIconId: null,
+      mostPlayedBackground: false,
       set: (p) => set(p),
     }),
     { name: "hexcore.profile-keep", version: 1 },

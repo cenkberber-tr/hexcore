@@ -17,9 +17,12 @@ import { startHonorSample } from "@/features/honor/sample";
 import { startInGameSample } from "@/features/ingame/sample";
 import { useCelebrationSample } from "@/features/celebrations/useCelebrations";
 import { useNoticeSample } from "@/features/notices/AccountNotices";
+import { useRankedNoticeSample } from "@/features/notices/RankedNotices";
 import { useStatusSample } from "@/features/status/ServiceStatus";
 import { startPostGameSample } from "@/features/postgame/sample";
 import { useReadyCheckSample } from "@/features/readycheck/ReadyCheckOverlay";
+import { useLootSample } from "@/features/loot/api";
+import { startSanctumSample, stopSanctumSample, useSanctumSample } from "@/features/loot/sanctum/data";
 import { useVoiceStore } from "@/features/voice/useVoice";
 import type { InGameMode } from "@/lib/inGame";
 import { useDeveloperTools } from "@/stores/developer";
@@ -28,6 +31,8 @@ import { notify } from "@/stores/notifications";
 import { t, tk } from "@/i18n";
 
 const useDebug = create<{ open: boolean; set(open: boolean): void }>((set) => ({ open: false, set: (open) => set({ open }) }));
+
+export const openDebug = () => useDebug.getState().set(true);
 
 const IN_GAME: { mode: InGameMode; label: string }[] = [
   { mode: "loading", label: tk("Loading screen") },
@@ -45,7 +50,7 @@ export function DebugButton() {
   return (
     <button
       type="button"
-      onClick={() => useDebug.getState().set(true)}
+      onClick={openDebug}
       title={t("Debug")}
       aria-label={t("Debug")}
       className="absolute left-[6px] top-[5px] z-10 flex h-[18px] w-[18px] items-center justify-center text-[#5b5a56] transition-colors duration-150 hover:text-gold-1"
@@ -67,6 +72,8 @@ export function DebugDialog() {
       .then(action)
       .catch((e) => notify.error(t("Couldn't load the sample"), errorMessage(e)));
   };
+  const lootOn = useLootSample((s) => s.api !== null);
+  const sanctumOn = useSanctumSample((s) => s.on);
   const ownWindow = isTauri() && !CLIENT_HOST;
 
   return (
@@ -90,9 +97,29 @@ export function DebugDialog() {
           <Action onClick={run(() => startHonorSample())}>{t("Honor voting")}</Action>
           <Action onClick={run(() => openHonorPanelSample())}>{t("Behavior Standing")}</Action>
           <Action onClick={run(() => useNoticeSample.getState().start())}>{t("Penalty notices")}</Action>
+          <Action onClick={run(() => useRankedNoticeSample.getState().start())}>{t("Ranked news")}</Action>
           <Action onClick={run(() => useVoiceStore.getState().startSample())}>{t("Voice chat")}</Action>
           <Action onClick={run(() => useStatusSample.getState().toggle())}>{t("Service status")}</Action>
           <Action onClick={run(() => useCelebrationSample.getState().start())}>{t("Level-up celebrations")}</Action>
+          <Action
+            onClick={run(async () => {
+              const loot = await import("@/features/loot/samples");
+              if (lootOn) return loot.stopLootSample();
+              await loot.startLootSample();
+              useNav.getState().go("loot");
+            })}
+          >
+            {lootOn ? t("Loot (turn off)") : t("Loot")}
+          </Action>
+          <Action
+            onClick={run(() => {
+              if (sanctumOn) return stopSanctumSample();
+              startSanctumSample();
+              useNav.getState().go("sanctum");
+            })}
+          >
+            {sanctumOn ? t("The Sanctum (turn off)") : t("The Sanctum")}
+          </Action>
         </Group>
 
         <Group title={t("In-game screen")}>
@@ -121,7 +148,7 @@ export function DebugDialog() {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-4">
-      <h3 className="mb-2 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#785a28]">{title}</h3>
+      <h3 className="mb-2 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-gold-4">{title}</h3>
       <div className="grid grid-cols-2 gap-2">{children}</div>
     </section>
   );

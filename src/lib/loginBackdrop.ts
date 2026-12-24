@@ -1,6 +1,6 @@
 // What plays behind the sign-in screen: the client's old login screens (lib/oldLogins.ts), skins'
 // animated splashes, and Riot's own videos (lib/loginVideos.ts): champion trailers, Worlds, season
-// cinematics and music. A file without a sound plays only with the sound off: with it on, the
+// cinematics and music; and the player's own photos and videos (lib/ownMedia.ts). A file without a sound plays only with the sound off: with it on, the
 // same skin's or trailer's video on YouTube, which has one, takes its place. One that has none
 // anywhere is left out. The player chooses which kinds, or one video that stays (the gear bottom
 // right).
@@ -17,11 +17,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
+import { ownMediaUrl, ownStillUrl, useOwnMedia, type OwnMedia } from "@/lib/ownMedia";
 import { isSilent, useSiteVideos, youtubeId } from "@/lib/loginVideos";
 import { OLD_LOGINS, oldLoginName, SKIN_VIDEOS } from "@/lib/oldLogins";
 import { fold } from "@/lib/riotIdSuggest";
 import { useChampions } from "@/hooks/useGameData";
-import { BACKDROP_KINDS, useSettings, type BackdropKind } from "@/stores/settings";
+import { useSettings, type BackdropKind } from "@/stores/settings";
 
 interface SkinMeta {
   id: number;
@@ -78,6 +79,18 @@ export function searchBackdrops<T extends { name: string; words?: string }>(all:
   });
 }
 
+/** One of the player's own files. A moving picture (GIF, WebP) stands still where nothing should move. */
+export function ownBackdrop(m: OwnMedia, moving: boolean): Backdrop {
+  const still = ownStillUrl(m);
+  return { key: `own:${m.id}`, kind: "own", name: m.name, image: m.video || !moving ? still : ownMediaUrl(m), thumb: still, video: m.video ? ownMediaUrl(m) : null, link: null };
+}
+
+/** What comes by itself: the kinds that are on, or everything when those have nothing. */
+export function backdropPool<T extends { kind: BackdropKind }>(all: T[], off: readonly BackdropKind[]): T[] {
+  const on = all.filter((b) => !off.includes(b.kind));
+  return on.length ? on : all;
+}
+
 /**
  * One of `pool`, each as likely as any other, but none of the last shown (`recent`, the newest
  * last): they come again only once three quarters of the others had their turn.
@@ -123,13 +136,17 @@ export function useLoginBackdrop(): LoginBackdrop {
   const names = useMemo(() => (champions ? [...champions.values()].filter((c) => c.id > 0).map((c) => c.name) : null), [champions]);
   const site = useSiteVideos(names);
   const off = useSettings((s) => s.loginKindsOff);
-  const kinds = useMemo(() => BACKDROP_KINDS.filter((k) => !off.includes(k)), [off]);
   const titles = useMemo(() => new Map([...(champions?.values() ?? [])].flatMap((c) => (c.description ? [[c.name, c.description] as const] : []))), [champions]);
   const rotate = useSettings((s) => s.loginRotate);
+  const moving = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
+  const own = useOwnMedia((s) => s.items);
+  const ownLoaded = useOwnMedia((s) => s.loaded);
+  useEffect(() => void useOwnMedia.getState().load(), []);
 
   const skins = useMemo(() => Object.values(data ?? {}).filter((s) => s.splashVideoPath && SKIN_VIDEOS[s.id]).sort((a, b) => (b.id % 1000) - (a.id % 1000) || b.id - a.id), [data]);
   const all = useMemo<Backdrop[]>(
     () => [
+      ...own.map((m) => ownBackdrop(m, moving)).reverse(),
       ...OLD_LOGINS.map((o) => {
         const name = oldLoginName(o.name, titles);
         return {
@@ -162,10 +179,10 @@ export function useLoginBackdrop(): LoginBackdrop {
         link: `https://www.youtube.com/watch?v=${SKIN_VIDEOS[s.id]}`,
       })),
     ],
-    [site.videos, skins, data, titles],
+    [own, moving, site.videos, skins, data, titles],
   );
   // What comes by itself.
-  const pool = useMemo(() => all.filter((b) => kinds.includes(b.kind)), [all, kinds]);
+  const pool = useMemo(() => backdropPool(all, off), [all, off]);
 
   const [key, setKey] = useState<string | null>(null);
   const [turn, setTurn] = useState({ endsAt: 0, total: ROTATE_MS });
@@ -185,7 +202,9 @@ export function useLoginBackdrop(): LoginBackdrop {
     const timer = window.setTimeout(() => setWaited(true), LIST_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const ready = waited || (site.settled && (!!data || !!error));
+  // The player's own are there at once: with one of those to show, nothing else is waited for.
+  const ownFirst = rotate ? pool.length > 0 && pool.every((b) => b.kind === "own") : all.some((b) => b.kind === "own" && b.key === useSettings.getState().loginChoice);
+  const ready = ownLoaded && (ownFirst || waited || (site.settled && (!!data || !!error)));
   useEffect(() => {
     if (key !== null || !ready) return;
     const { loginRotate, loginChoice } = useSettings.getState();
@@ -218,11 +237,17 @@ export function useLoginBackdrop(): LoginBackdrop {
   // Its kind was just switched off: on to one that is still wanted.
   const kindOnShow = useMemo(() => all.find((b) => b.key === key)?.kind, [all, key]);
   useEffect(() => {
-    const unwanted = kindOnShow && !kinds.includes(kindOnShow);
+    const unwanted = kindOnShow && off.includes(kindOnShow);
     if (unwanted && useSettings.getState().loginRotate) latest.current();
     // Only when the kinds change: one chosen by hand from another kind may stay its time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kinds]);
+  }, [off]);
+
+  // One of the player's own was removed while it was on show.
+  const gone = !!key?.startsWith("own:") && ownLoaded && !all.some((b) => b.key === key);
+  useEffect(() => {
+    if (gone) latest.current();
+  }, [gone]);
 
   const [begun, setBegun] = useState<string | null>(null);
   const [hinted, hint] = useState<Backdrop | "next" | null>(null);

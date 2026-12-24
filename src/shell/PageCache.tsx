@@ -4,17 +4,17 @@
 // it) is over the chosen limit, the page left longest ago is let go, one every few seconds.
 // Lobby and Champion Select are live screens that move you between pages: never kept.
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isTauri } from "@tauri-apps/api/core";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageActiveContext } from "@/components/PageActive";
 import { GateContext, useGate } from "@/components/ready";
 import { Spinner } from "@/components/ui";
+import { appMemoryMb } from "@/lib/appMemory";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
-import { usePlayScreen } from "@/stores/playScreen";
 
 /** Pages drawn edge to edge at the area's height (their own background art; nothing to scroll). */
-export const FULL_BLEED = new Set<PageId>(["home-event", "profile", "profile-challenges", "profile-ranked", "profile-matches", "loot"]);
+export const FULL_BLEED = new Set<PageId>(["lobby", "champselect", "home-event", "profile", "profile-challenges", "profile-ranked", "profile-matches", "loot", "sanctum"]);
 
 const NEVER_KEPT = new Set<PageId>(["lobby", "champselect"]);
 /** How often memory is checked, and how soon again while it's over the limit. */
@@ -49,7 +49,7 @@ export function PageCache({ render }: { render: (id: PageId) => ReactNode }) {
     let timer = 0;
     let stopped = false;
     const check = async () => {
-      const mb = await invoke<number>("app_memory_mb").catch(() => 0);
+      const mb = await appMemoryMb().catch(() => 0);
       if (stopped) return;
       const over = mb > limitMb;
       if (over) setKept((k) => {
@@ -77,7 +77,6 @@ export function PageCache({ render }: { render: (id: PageId) => ReactNode }) {
 
 function PageView({ id, visible, render }: { id: PageId; visible: boolean; render: (id: PageId) => ReactNode }) {
   const reduceMotion = useSettings((s) => s.reduceMotion);
-  const gameSelect = usePlayScreen((s) => s.shown);
   const box = useRef<HTMLElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const scrollTop = useRef(0);
@@ -99,7 +98,7 @@ function PageView({ id, visible, render }: { id: PageId; visible: boolean; rende
         ref={box}
         aria-hidden={!visible}
         onScroll={(e) => visible && (scrollTop.current = e.currentTarget.scrollTop)}
-        className={`absolute inset-0 overflow-y-auto ${FULL_BLEED.has(id) || (id === "lobby" && gameSelect) ? "" : "[scrollbar-gutter:stable]"} ${visible ? "" : "hidden"}`}
+        className={`absolute inset-0 overflow-y-auto ${FULL_BLEED.has(id) ? "" : "[scrollbar-gutter:stable]"} ${visible ? "" : "hidden"}`}
       >
         {/* A CSS fade-in, not an exit-then-enter animation: when the window was hidden
             (the client opening during "Refresh all"), a paused exit animation kept every
@@ -110,12 +109,12 @@ function PageView({ id, visible, render }: { id: PageId; visible: boolean; rende
             that isn't part of its layout (overflow-y: clip, not hidden: sticky still works
             and nothing becomes a scroll box), and the page's rise runs on an inner box. */}
         <div className={`${full ? "h-full" : "px-6 py-5"} [overflow-y:clip]`}>
-          {/* Pages with their own full picture (and Create Lobby's game select) only fade in: a
+          {/* Pages with their own full picture only fade in: a
               rise there also slid their tab rails, which framer measured mid-rise. */}
           <div ref={inner} className={full ? "h-full" : ""}>
             <ErrorBoundary>
               <Suspense fallback={<LateSpinner />}>
-                <Entrance className={`${full ? "h-full" : ""} ${reduceMotion ? "" : FULL_BLEED.has(id) || (id === "lobby" && gameSelect) ? "animate-page-fade" : "animate-page-in"}`}>{render(id)}</Entrance>
+                <Entrance className={`${full ? "h-full" : ""} ${reduceMotion ? "" : FULL_BLEED.has(id) ? "animate-page-fade" : "animate-page-in"}`}>{render(id)}</Entrance>
               </Suspense>
             </ErrorBoundary>
           </div>

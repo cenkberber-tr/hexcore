@@ -95,7 +95,7 @@ function Vignette({ c, onClose }: { c: Shown; onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: time(0.3) }}
       exit={{ opacity: 0, pointerEvents: "none", transition: time(0.3, 0.45) }}
-      className="fixed inset-0 z-[120] select-none overflow-hidden bg-[#010a13] outline-none"
+      className="fixed inset-0 z-[120] select-none overflow-hidden bg-hex-black outline-none"
     >
       {/* Drawn for 1280 x 720, the size the window is scaled to. */}
       {open && (
@@ -117,7 +117,7 @@ function Vignette({ c, onClose }: { c: Shown; onClose: () => void }) {
             {c.kind === "honor" && <HonorScene c={c} still={reduce} />}
           </div>
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center justify-end px-[40px] pb-[24px] text-center" style={{ height }}>
-            <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{title}</h2>
+            <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{title}</h2>
             {subtitle && <p className="mt-[10px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{subtitle}</p>}
           </div>
           <div className="absolute inset-x-0 bottom-[25px] flex justify-center">
@@ -134,7 +134,7 @@ function Vignette({ c, onClose }: { c: Shown; onClose: () => void }) {
 
 const STAGE = "absolute left-[calc(50%-640px)] top-[calc(50%-360px)] h-[720px] w-[1280px]";
 
-const Line = ({ className }: { className: string }) => <span aria-hidden className={`absolute inset-x-0 h-[2px] bg-gradient-to-r from-[#32281e] via-[#785a28] to-[#32281e] ${className}`} />;
+const Line = ({ className }: { className: string }) => <span aria-hidden className={`absolute inset-x-0 h-[2px] bg-gradient-to-r from-gold-6 via-gold-4 to-gold-6 ${className}`} />;
 
 /** The sparks while the banners part; they fade after 1.5 s. */
 function IntroMagic() {

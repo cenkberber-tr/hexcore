@@ -1,5 +1,5 @@
 // When champion select starts in the client, switch to the app's Champion Select page from
-// whatever page is open, so the draft is followed without looking for it (Settings › Champion select
+// whatever page is open, so the draft is followed without looking for it (Hexcore Panel › Champion select
 // › Open Champion Select when it starts). Only on the change into champion select: leaving the
 // page during the draft is respected.
 import { useEffect, useRef } from "react";

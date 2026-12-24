@@ -10,7 +10,7 @@ import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } fr
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isMultiClick, noShiftTextSelect, useRangeSelect } from "@/hooks/useRangeSelect";
-import { championIconUrl, lcuAssetUrl, profileIconUrl, skinSplashUrl } from "@/lib/assets";
+import { BOOST_ICON, championIconUrl, lcuAssetUrl, profileIconUrl, RUNE_PAGE_ICON, skinSplashUrl } from "@/lib/assets";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { useGameData, useSkinNames } from "@/lib/gameData";
 import { useSessionState } from "@/stores/sessionState";
@@ -19,6 +19,9 @@ import {
   CATALOG_TYPE,
   lineQuantity,
   toStoreItems,
+  pickCatalog,
+  pickLoot,
+  pickSales,
   type CatalogItem,
   type Currency,
   type Sale,
@@ -31,6 +34,9 @@ import {
   type EmporiumGroup,
   toLootItems,
   type LootCatalogItem,
+  toBundleItems,
+  toExtraItems,
+  type BundleTab,
   type StoreCategory,
   type StoreItem,
 } from "@/lib/store";
@@ -47,22 +53,28 @@ import { english } from "@/components/EnglishWords";
 
 
 /** The categories on a tab's left (the client's diamond list); empty for tabs without one. */
-type CategoryId = StoreCategory | "E_ALL" | "E_ADDON" | "E_LOOT" | "E_SKIN" | "E_CHROMA" | "E_HELPER";
+type CategoryId = StoreCategory | "B_CHAMPION" | "B_SKIN" | "B_ACCESSORY" | "E_ALL" | "E_ADDON" | "E_LOOT" | "E_SKIN" | "E_CHROMA" | "E_HELPER";
 const TAB_CATEGORIES: Record<StoreTab, { id: CategoryId; label: string }[]> = {
   FEATURED: [],
   CHAMPIONS: [
     { id: "CHAMPION", label: tk("Champions") },
     { id: "STATSTONE", label: tk("Eternals") },
+    { id: "B_CHAMPION", label: tk("Bundles") },
   ],
   SKINS: [
     { id: "CHAMPION_SKIN", label: tk("Skins") },
     { id: "RECOLOR", label: tk("Chromas") },
+    { id: "B_SKIN", label: tk("Bundles") },
   ],
   LOOT: [{ id: "LOOT", label: tk("Loot") }],
   ACCESSORIES: [
     { id: "EMOTE", label: tk("Emotes") },
+    { id: "CLASH", label: tk("Clash tickets") },
     { id: "WARD_SKIN", label: tk("Ward skins") },
     { id: "SUMMONER_ICON", label: tk("Summoner icons") },
+    { id: "BOOST", label: tk("Boosts") },
+    { id: "RUNE_PAGE", label: tk("Rune pages") },
+    { id: "B_ACCESSORY", label: tk("Bundles") },
   ],
   // The client's lists, plus Hexcore's Blue Essence Helper (what to spend it on, what is coming).
   EMPORIUM: [
@@ -75,10 +87,11 @@ const TAB_CATEGORIES: Record<StoreTab, { id: CategoryId; label: string }[]> = {
   ],
 };
 const EMPORIUM_GROUP: Partial<Record<CategoryId, EmporiumGroup>> = { E_ADDON: "addon", E_LOOT: "loot", E_SKIN: "skin", E_CHROMA: "chroma" };
+const BUNDLE_TAB: Partial<Record<CategoryId, BundleTab>> = { B_CHAMPION: "champion", B_SKIN: "skin", B_ACCESSORY: "accessory" };
 const CATALOG_CATEGORIES: StoreCategory[] = ["CHAMPION", "STATSTONE", "CHAMPION_SKIN", "RECOLOR", "EMOTE", "WARD_SKIN", "SUMMONER_ICON"];
 
-/** The tick boxes under the sort, per tab, as in the client. */
-type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "sale" | "be";
+/** The tick boxes under the sort, per list, as in the client. */
+type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "limited" | "legendary" | "ultimate" | "sale" | "be";
 const FILTER_LABEL: Record<Filter, string> = {
   assassin: tk("Assassin"),
   fighter: tk("Fighter"),
@@ -88,21 +101,33 @@ const FILTER_LABEL: Record<Filter, string> = {
   tank: tk("Tank"),
   ownedChampion: tk("Owned champion"),
   ownedSkin: tk("Owned skin"),
+  limited: tk("Limited time"),
+  legendary: tk("Legendary"),
+  ultimate: tk("Ultimate"),
   sale: tk("On sale"),
   be: tk("Buyable with Blue Essence"),
 };
 const ROLES: Filter[] = ["assassin", "fighter", "mage", "marksman", "support", "tank"];
-const TAB_FILTERS: Record<StoreTab, Filter[]> = {
-  FEATURED: [],
-  CHAMPIONS: [...ROLES, "sale", "be"],
-  SKINS: ["ownedChampion", "sale", "be"],
+const FILTERS: Partial<Record<CategoryId, Filter[]>> = {
+  CHAMPION: [...ROLES, "sale", "be"],
+  STATSTONE: [...ROLES, "sale"],
+  B_CHAMPION: ["limited", "sale"],
+  CHAMPION_SKIN: ["ownedChampion", "limited", "legendary", "ultimate", "sale", "be"],
+  RECOLOR: ["ownedChampion", "ownedSkin", "sale", "be"],
+  B_SKIN: ["limited", "sale"],
   LOOT: ["be"],
-  ACCESSORIES: ["sale", "be"],
-  EMPORIUM: ["ownedChampion", "ownedSkin"],
+  EMOTE: ["sale", "be"],
+  WARD_SKIN: ["sale", "be"],
+  SUMMONER_ICON: ["sale", "be"],
+  B_ACCESSORY: ["limited", "sale"],
+  E_ALL: ["ownedChampion", "ownedSkin"],
+  E_SKIN: ["ownedChampion", "ownedSkin"],
+  E_CHROMA: ["ownedChampion", "ownedSkin"],
 };
+const NO_FILTERS: Filter[] = [];
 
 /** The client's sort list: each order both ways. */
-type Sort = "new" | "old" | "rpHigh" | "rpLow" | "beHigh" | "beLow" | "az" | "za";
+type Sort = "new" | "old" | "rpHigh" | "rpLow" | "beHigh" | "beLow" | "az" | "za" | "longest" | "shortest";
 const SORTS: { value: Sort; label: string }[] = [
   { value: "new", label: tk("Release date ↓") },
   { value: "old", label: tk("Release date ↑") },
@@ -112,6 +137,11 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "beLow", label: tk("Price (Blue Essence) ↑") },
   { value: "az", label: tk("Alphabetical ↓") },
   { value: "za", label: tk("Alphabetical ↑") },
+];
+/** XP boosts are sorted by how long they last, as in the client. */
+const BOOST_SORTS: { value: Sort; label: string }[] = [
+  { value: "longest", label: tk("Duration ↓") },
+  { value: "shortest", label: tk("Duration ↑") },
 ];
 const PAGE = 48;
 /** The client opens the Emporium on its most expensive items. */
@@ -182,12 +212,12 @@ function StoreTile({
   const cover = art.cover;
   const preview = onPreview;
   const off = item.regular ? discount(item) : 0;
-  const left = item.regular || item.category === "EMPORIUM" ? timeLeft(item.saleEnds) : null;
+  const left = timeLeft(item.saleEnds);
   return (
     <motion.button
       type="button"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.24, delay: Math.min(index % PAGE, 16) * 0.018, ease: [0.22, 1, 0.36, 1] }}
       // Opens the purchase window, as in the client; owned items only show their art.
       aria-disabled={item.owned}
@@ -198,25 +228,25 @@ function StoreTile({
         if (isMultiClick(e)) return onMulti(e);
         onOpen();
       }}
-      className={`group relative block aspect-square w-full overflow-hidden border bg-[#010a13] text-left transition-[border-color,box-shadow] duration-200 ${
-        inCart ? "border-gold-1 shadow-[inset_0_0_0_1px_#f0e6d2]" : "border-[#3c3c41] hover:border-gold-4"
+      className={`group relative block aspect-square w-full overflow-hidden border bg-hex-black text-left transition-[border-color,box-shadow] duration-200 ${
+        inCart ? "border-gold-1 shadow-[inset_0_0_0_1px_rgb(var(--gold-1))]" : "border-[#3c3c41] hover:border-gold-4"
       } ${item.owned ? "cursor-default" : ""}`}
     >
-      {!cover && <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(10,200,185,0.14),transparent_62%)]" />}
+      {!cover && <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgb(var(--teal-2)/0.14),transparent_62%)]" />}
       <GameImage
         src={img}
         alt={name}
-        className={`absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04] ${cover ? "object-cover" : "object-contain p-[14%] pb-[26%]"} ${
+        className={`absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04] ${cover ? "object-cover" : art.large ? "object-contain p-[5%] pb-[15%]" : "object-contain p-[14%] pb-[26%]"} ${
           item.owned ? "opacity-45 saturate-[0.5]" : ""
         }`}
       />
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#010a13] via-[#010a13]/75 to-transparent" />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-hex-black via-hex-black/75 to-transparent" />
       {off > 0 && (
         <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">-{off}%</span>
       )}
       <span className="absolute right-[7px] top-[7px] flex items-center gap-[5px]">
         {left && !inCart && (
-          <span className="flex items-center gap-[4px] rounded-full bg-[#010a13]/85 px-[7px] py-[1px] text-[11px] font-bold text-[#f0e6d2]">
+          <span className="flex items-center gap-[4px] rounded-full bg-hex-black/85 px-[7px] py-[1px] text-[11px] font-bold text-gold-1">
             <Clock size={11} /> {left}
           </span>
         )}
@@ -224,7 +254,7 @@ function StoreTile({
           <motion.span
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-gold-1 px-[5px] text-[11px] font-bold text-[#010a13]"
+            className="flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-gold-1 px-[5px] text-[11px] font-bold text-hex-black"
           >
             {count > 1 ? `×${count}` : <Check size={12} strokeWidth={3} />}
           </motion.span>
@@ -246,7 +276,7 @@ function StoreTile({
             e.stopPropagation();
             onMulti(e, true);
           }}
-          className={`absolute ${left || inCart ? "top-[32px]" : "top-[7px]"} ${preview ? "right-[36px]" : "right-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-[#010a13]/85 text-gold-1 opacity-0 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100`}
+          className={`absolute ${left || inCart ? "top-[32px]" : "top-[7px]"} ${preview ? "right-[36px]" : "right-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-hex-black/85 text-gold-1 opacity-0 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100`}
         >
           <ShoppingCart size={12} />
         </span>
@@ -267,17 +297,17 @@ function StoreTile({
             e.stopPropagation();
             preview();
           }}
-          className={`absolute right-[7px] ${left || inCart ? "top-[32px]" : "top-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-[#010a13]/85 text-gold-1 opacity-0 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100`}
+          className={`absolute right-[7px] ${left || inCart ? "top-[32px]" : "top-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-hex-black/85 text-gold-1 opacity-0 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100`}
         >
           <Eye size={12} />
         </span>
       )}
       <span className="absolute inset-x-[8px] bottom-[8px] flex flex-col items-center gap-[2px] text-center">
-        <span className="line-clamp-2 text-[13px] leading-[16px] text-[#f0e6d2] [text-shadow:0_1px_2px_#000]">{name}</span>
+        <span className="line-clamp-2 text-[13px] leading-[16px] text-gold-1 [text-shadow:0_1px_2px_#000]">{name}</span>
         {item.owned ? (
           <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-teal-soft">{t("Owned")}</span>
         ) : (
-          <span className="flex flex-wrap items-center justify-center gap-x-[10px] text-[13px] font-bold text-[#f0e6d2]">
+          <span className="flex flex-wrap items-center justify-center gap-x-[10px] text-[13px] font-bold text-gold-1">
             <TilePrice item={item} currency="RP" />
             <TilePrice item={item} currency="IP" />
             <TilePrice item={item} currency="ME" />
@@ -296,18 +326,22 @@ interface SkinData {
   chromas?: { id: number; name: string; chromaPath?: string; contentId?: string }[];
 }
 
+// The lists take the client seconds to put together (16 MB): the last ones show meanwhile.
+const CATALOG = { disk: true, pick: pickCatalog };
+const LOOT_LIST = { disk: true, pick: pickLoot };
+
 function Store() {
   const walletQ = useLcuQuery<Record<string, number>>('/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence","lol_mythic_essence"]');
-  const salesQ = useLcuQuery<Sale[]>("/lol-store/v1/catalog/sales");
-  const lootQ = useLcuQuery<LootCatalogItem[]>(LOOT_CATALOG_PATH);
-  const emporiumQ = useLcuQuery<EmporiumCatalogItem[]>(EMPORIUM_CATALOG_PATH);
-  const featuredQ = useLcuQuery<FeaturedPage>("/lol-store/v1/featured");
-  const champQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION");
-  const skinQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION_SKIN");
-  const iconQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/SUMMONER_ICON");
-  const wardQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/WARD_SKIN");
-  const emoteQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/EMOTE");
-  const stoneQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/STATSTONE");
+  const salesQ = useLcuQuery<Sale[]>("/lol-store/v1/catalog/sales", { disk: true, pick: pickSales });
+  const lootQ = useLcuQuery<LootCatalogItem[]>(LOOT_CATALOG_PATH, LOOT_LIST);
+  const emporiumQ = useLcuQuery<EmporiumCatalogItem[]>(EMPORIUM_CATALOG_PATH, LOOT_LIST);
+  const featuredQ = useLcuQuery<FeaturedPage>("/lol-store/v1/featured", { disk: true });
+  const champQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION", CATALOG);
+  const skinQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/CHAMPION_SKIN", CATALOG);
+  const iconQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/SUMMONER_ICON", CATALOG);
+  const wardQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/WARD_SKIN", CATALOG);
+  const emoteQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/EMOTE", CATALOG);
+  const stoneQ = useLcuQuery<CatalogItem[]>("/lol-catalog/v1/items/STATSTONE", CATALOG);
   const { data: skinData } = useGameData<Record<string, SkinData>>("skins.json");
   const champions = useChampions();
   const skinNames = useSkinNames();
@@ -318,7 +352,7 @@ function Store() {
   const [bannerId, setBannerId] = useNavState<number | null>("storeBanner", null);
   // Another page can open the Store with a search in it (Loot Manager → "Unlock champion").
   const [query, setQuery] = useState(() => (useNav.getState().view.storeSearch as string | undefined) ?? "");
-  const [sortBy, setSortBy] = useSessionState<Partial<Record<StoreTab, Sort>>>("store.sort", {});
+  const [sortBy, setSortBy] = useSessionState<Partial<Record<StoreTab | "BOOST", Sort>>>("store.sort", {});
   const [showOwned, setShowOwned] = useSessionState("store.showOwned", false);
   const [categoryBy, setCategoryBy] = useSessionState<Partial<Record<StoreTab, CategoryId>>>("store.category", {});
   const [filtersBy, setFiltersBy] = useSessionState<Partial<Record<StoreTab, Filter[]>>>("store.filters", {});
@@ -338,9 +372,13 @@ function Store() {
 
   const categories = TAB_CATEGORIES[tab];
   const category = categoryBy[tab] ?? categories[0]?.id;
-  const filters = filtersBy[tab] ?? [];
-  const sort = sortBy[tab] ?? DEFAULT_SORT[tab] ?? "new";
-  const setSort = (v: Sort) => setSortBy((m) => ({ ...m, [tab]: v }));
+  const picked = filtersBy[tab] ?? NO_FILTERS;
+  const offered = (category && FILTERS[category]) || NO_FILTERS;
+  // Only the boxes this list has count; the others stay ticked for the tab's other lists.
+  const filters = useMemo(() => picked.filter((f) => offered.includes(f)), [picked, offered]);
+  const sortKey = category === "BOOST" ? "BOOST" : tab;
+  const sort = sortBy[sortKey] ?? (category === "BOOST" ? "longest" : DEFAULT_SORT[tab]) ?? "new";
+  const setSort = (v: Sort) => setSortBy((m) => ({ ...m, [sortKey]: v }));
 
   const rowsBy: Record<string, CatalogItem[] | undefined> = {
     CHAMPION: champQ.data,
@@ -351,7 +389,7 @@ function Store() {
     STATSTONE: stoneQ.data,
   };
 
-  // Chromas can only be bought for a skin you own, like in the client.
+  // Each chroma's skin.
   const chromaParent = useMemo(() => {
     const m = new Map<number, number>();
     for (const s of Object.values(skinData ?? {})) for (const c of s.chromas ?? []) m.set(c.id, s.id);
@@ -372,23 +410,31 @@ function Store() {
     const sales = salesQ.data ?? [];
     const m = new Map<StoreCategory, StoreItem[]>();
     for (const c of CATALOG_CATEGORIES) {
-      let items = toStoreItems(c, rowsBy[CATALOG_TYPE[c]] ?? [], sales);
-      if (c === "RECOLOR") items = items.filter((i) => ownedSkins.has(chromaParent.get(i.itemId) ?? -1));
-      m.set(c, items);
+      m.set(c, toStoreItems(c, rowsBy[CATALOG_TYPE[c]] ?? [], sales));
     }
     const locale = localeTag() === "tr-TR" ? "tr_TR" : "en_US";
     m.set("LOOT", toLootItems(lootQ.data ?? [], locale));
+    const extras = toExtraItems(lootQ.data ?? [], locale);
+    for (const c of ["BOOST", "CLASH", "RUNE_PAGE"] as const) m.set(c, extras.filter((i) => i.category === c));
     // The Emporium's items, owned or not as the catalog lists of the same kind say.
     const ownedBy = new Set(
-      [skinQ.data, iconQ.data, wardQ.data, emoteQ.data].flatMap((rows) => (rows ?? []).filter((r) => r.owned).map((r) => `${r.inventoryType}:${r.itemId}`)),
+      [champQ.data, skinQ.data, iconQ.data, wardQ.data, emoteQ.data].flatMap((rows) => (rows ?? []).filter((r) => r.owned).map((r) => `${r.inventoryType}:${r.itemId}`)),
     );
+    // Bundles cost what their unowned parts cost, so they need every part's own price.
+    const listedRp = new Map<string, number>();
+    for (const rows of [champQ.data, skinQ.data, iconQ.data, wardQ.data, emoteQ.data, lootQ.data])
+      for (const r of rows ?? []) {
+        const rp = r.prices?.find((p) => p.currency === "RP")?.cost;
+        if (rp) listedRp.set(`${r.inventoryType}:${r.itemId}`, rp);
+      }
+    m.set("BUNDLE", toBundleItems(lootQ.data ?? [], locale, ownedBy, listedRp));
     m.set(
       "EMPORIUM",
       toEmporiumItems(emporiumQ.data ?? [], locale).map((i) => (ownedBy.has(`${i.inventoryType}:${i.itemId}`) ? { ...i, owned: true } : i)),
     );
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [salesQ.data, lootQ.data, emporiumQ.data, champQ.data, skinQ.data, iconQ.data, wardQ.data, emoteQ.data, stoneQ.data, ownedSkins, chromaParent]);
+  }, [salesQ.data, lootQ.data, emporiumQ.data, champQ.data, skinQ.data, iconQ.data, wardQ.data, emoteQ.data, stoneQ.data]);
 
   // An item another page asked to open (e.g. a skin on the LoL home page): its purchase window, once it is loaded.
   const wanted = useNav((s) => s.view.storeItem) as string | undefined;
@@ -399,6 +445,14 @@ function Store() {
     setBuying(item);
     useNav.getState().setView("storeItem", null, false);
   }, [wanted, all]);
+  // Prices can change while a purchase is open or the cart has items (the last lists show until the client's come).
+  useEffect(() => {
+    if (useStoreCart.getState().lines.size) useStoreCart.getState().sync(new Map([...all.values()].flat().map((i) => [i.key, i])));
+    if (!buying || buying.mythic) return;
+    const now = all.get(buying.category)?.find((i) => i.key === buying.key);
+    if (now && (now.owned !== buying.owned || now.prices.RP !== buying.prices.RP || now.prices.IP !== buying.prices.IP)) setBuying(now);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all]);
 
   // Pictures from the client's own catalog lists, by item (emotes, wards, chromas have none in the store catalog).
   const catalogImage = useMemo(() => {
@@ -417,7 +471,12 @@ function Store() {
       ? (champions?.get(i.itemId)?.name ?? i.name)
       : i.category === "CHAMPION_SKIN" || i.category === "RECOLOR" || i.emporium === "skin" || i.emporium === "chroma"
         ? (skinNames?.get(i.itemId) ?? i.name)
-        : i.name;
+        : i.boost
+          ? // The catalog calls half of them just "XP Boost".
+            i.boost.unit === "day"
+            ? t("{n}-day XP Boost", { n: i.boost.amount })
+            : t("{n}-win XP Boost", { n: i.boost.amount })
+          : i.name;
 
   // "Volibear - Başlangıç Serisi" → Volibear's id, for Eternals' pictures and roles.
   const championByName = useMemo(() => {
@@ -435,7 +494,7 @@ function Store() {
         ? Math.floor(i.itemId / 1000)
         : i.category === "RECOLOR" || i.emporium === "chroma"
           ? Math.floor((chromaParent.get(i.itemId) ?? 0) / 1000) || undefined
-          : eternalChampion(i);
+          : (i.bundleFor?.championId ?? eternalChampion(i));
 
   /** The picture a tile and the purchase windows show. */
   const artOf = (i: StoreItem): TileArt => {
@@ -451,9 +510,10 @@ function Store() {
       (own ? lcuAssetUrl(own) : null) ??
       lcuAssetUrl(i.image) ??
       (i.inventoryType === "SUMMONER_ICON" ? profileIconUrl(i.itemId) : null) ??
+      (i.category === "BOOST" ? BOOST_ICON : i.category === "RUNE_PAGE" ? RUNE_PAGE_ICON : null) ??
       (eternalChampion(i) ? championIconUrl(eternalChampion(i)!) : null);
     // Bundle pictures are full artwork, like splash art.
-    return { src, cover: i.subInventoryType === "finisher" || i.category === "BUNDLE" };
+    return { src, cover: i.subInventoryType === "finisher" || i.category === "BUNDLE" || i.category === "RUNE_PAGE", large: i.subInventoryType === "RECOLOR" };
   };
   /** Champions, skins and chromas (on their skin) open in Champion Info; closing it comes back here. */
   const previewOf = (i: StoreItem): (() => void) | null => {
@@ -471,18 +531,26 @@ function Store() {
         ? CATALOG_CATEGORIES.flatMap((c) => (all.get(c) ?? []).filter((i) => i.regular))
         : tab === "EMPORIUM"
           ? (all.get("EMPORIUM") ?? []).filter((i) => !EMPORIUM_GROUP[category!] || i.emporium === EMPORIUM_GROUP[category!])
-          : category
-            ? (all.get(category as StoreCategory) ?? [])
-            : [];
+          : category && BUNDLE_TAB[category]
+            ? (all.get("BUNDLE") ?? []).filter((i) => i.bundleTabs?.includes(BUNDLE_TAB[category]!))
+            : category === "RECOLOR" // The client lists each skin's chroma bundle with its chromas.
+              ? [...(all.get("RECOLOR") ?? []), ...(all.get("BUNDLE") ?? []).filter((i) => i.subInventoryType === "CHROMA_BUNDLE")]
+              : category === "RUNE_PAGE"
+                ? [...(all.get("RUNE_PAGE") ?? []), ...(all.get("BUNDLE") ?? []).filter((i) => i.subInventoryType === "RUNE_PAGE_BUNDLE")]
+                : category
+                  ? (all.get(category as StoreCategory) ?? [])
+                  : [];
     /** The skin a chroma belongs to (or the skin itself), for "Owned skin". */
     const skinOf = (i: StoreItem) =>
-      i.category === "RECOLOR" || i.emporium === "chroma" ? chromaParent.get(i.itemId) : i.category === "CHAMPION_SKIN" || i.emporium === "skin" ? i.itemId : undefined;
+      i.category === "RECOLOR" || i.emporium === "chroma" ? chromaParent.get(i.itemId) : i.category === "CHAMPION_SKIN" || i.emporium === "skin" ? i.itemId : i.bundleFor?.skinId;
     // Items without the sorted currency go last, whichever way.
     const price = (i: StoreItem, c: Currency, high: boolean) => i.prices[c] ?? (high ? -1 : Number.MAX_SAFE_INTEGER);
     return base
       .filter((i) => showOwned || !i.owned)
       .filter((i) => !q || nameOf(i).toLocaleLowerCase(localeTag()).includes(q))
       .filter((i) => !filters.includes("sale") || !!i.regular)
+      .filter((i) => !filters.includes("limited") || i.tags?.includes("limited availability") || (!!i.saleEnds && !i.regular) || (i.category === "BUNDLE" && !!i.saleEnds))
+      .filter((i) => !(filters.includes("legendary") || filters.includes("ultimate")) || (["legendary", "ultimate"] as const).some((x) => filters.includes(x) && i.tags?.includes(x)))
       .filter((i) => !filters.includes("be") || !!i.prices.IP)
       .filter((i) => !filters.includes("ownedChampion") || ownedChampions.has(championOf(i) ?? -1))
       .filter((i) => !filters.includes("ownedSkin") || ownedSkins.has(skinOf(i) ?? -1))
@@ -504,6 +572,12 @@ function Store() {
             return price(b, "IP", true) - price(a, "IP", true);
           case "beLow":
             return price(a, "IP", false) - price(b, "IP", false);
+          case "longest":
+          case "shortest": {
+            // Days first, then wins, each under its own heading.
+            const unit = Number(a.boost?.unit === "win") - Number(b.boost?.unit === "win");
+            return unit || ((a.boost?.amount ?? 0) - (b.boost?.amount ?? 0)) * (sort === "longest" ? -1 : 1);
+          }
           case "az":
             return nameOf(a).localeCompare(nameOf(b), localeTag());
           case "za":
@@ -543,7 +617,7 @@ function Store() {
   const { total, units } = cartTotals(lines);
 
   const refetchAll = () =>
-    Promise.all([walletQ.refetch(), champQ.refetch(), skinQ.refetch(), iconQ.refetch(), wardQ.refetch(), emoteQ.refetch(), stoneQ.refetch(), emporiumQ.refetch(), featuredQ.refetch()]);
+    Promise.all([walletQ.refetch(), lootQ.refetch(), champQ.refetch(), skinQ.refetch(), iconQ.refetch(), wardQ.refetch(), emoteQ.refetch(), stoneQ.refetch(), emporiumQ.refetch(), featuredQ.refetch()]);
 
   async function buy() {
     cart.setConfirm(false);
@@ -572,18 +646,31 @@ function Store() {
   const loading = !walletQ.data || !champQ.data || !skinQ.data || !iconQ.data || !wardQ.data || !emoteQ.data || !stoneQ.data;
   const sideless = tab === "FEATURED";
 
+  const tileOf = (i: StoreItem, n: number) => (
+    <StoreTile key={i.key} item={i} name={nameOf(i)} index={n} art={artOf(i)} onOpen={() => setBuying(i)} onPreview={previewOf(i)} onMulti={multiClick(i)} />
+  );
   const grid = loading ? (
     <div className="flex h-60 items-center justify-center">
       <Spinner size={26} />
     </div>
   ) : list.length === 0 ? (
     <div className="flex h-40 items-center justify-center text-[13px] text-grey-faint">{t("Nothing to show.")}</div>
+  ) : category === "BOOST" ? (
+    <div className="flex flex-col gap-[18px]">
+      {([["day", tk("Days")], ["win", tk("By wins")]] as const).map(([unit, label]) => {
+        const items = list.filter((i) => i.boost?.unit === unit);
+        return items.length ? (
+          <section key={unit}>
+            <h2 className="mb-[10px] border-b border-gold-5 pb-[5px] font-display text-[15px] font-bold uppercase tracking-[0.06em] text-gold-1">{english(t(label))}</h2>
+            <div className="grid grid-cols-4 gap-[10px]">{items.map(tileOf)}</div>
+          </section>
+        ) : null;
+      })}
+    </div>
   ) : (
     <>
       <div className={`grid gap-[10px] ${sideless ? "grid-cols-5" : "grid-cols-4"}`}>
-        {list.slice(0, shown).map((i, n) => (
-          <StoreTile key={i.key} item={i} name={nameOf(i)} index={n} art={artOf(i)} onOpen={() => setBuying(i)} onPreview={previewOf(i)} onMulti={multiClick(i)} />
-        ))}
+        {list.slice(0, shown).map(tileOf)}
       </div>
       {list.length > shown && (
         <div className="flex justify-center pt-[16px]">
@@ -606,7 +693,7 @@ function Store() {
             bannerId={bannerId}
             onBanner={setBannerId}
             onSale={list}
-            tile={(i, n) => <StoreTile key={i.key} item={i} name={nameOf(i)} index={n} art={artOf(i)} onOpen={() => setBuying(i)} onPreview={previewOf(i)} onMulti={multiClick(i)} />}
+            tile={tileOf}
             more={grid}
           />
         ) : (
@@ -639,7 +726,7 @@ function Store() {
                   <div className="my-[12px] border-t border-hex-line" />
                 </>
               )}
-              <label className="flex h-[30px] items-center gap-[6px] border border-[#3c3c41] bg-[#010a13] px-[8px] focus-within:border-gold-4">
+              <label className="flex h-[30px] items-center gap-[6px] border border-[#3c3c41] bg-hex-black px-[8px] focus-within:border-gold-4">
                 <Search size={12} className="shrink-0 text-grey-1" />
                 <input
                   className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-grey-2"
@@ -656,16 +743,16 @@ function Store() {
                 {t("Show owned")}
               </label>
               <div className="my-[12px] border-t border-hex-line" />
-              <Select size="sm" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((o) => ({ value: o.value, label: t(o.label) }))} aria-label={t("Sort")} />
-              {TAB_FILTERS[tab].length > 0 && (
+              <Select size="sm" value={sort} onChange={(v) => setSort(v as Sort)} options={(category === "BOOST" ? BOOST_SORTS : SORTS).map((o) => ({ value: o.value, label: t(o.label) }))} aria-label={t("Sort")} />
+              {offered.length > 0 && (
                 <div className="mt-[8px] flex flex-col">
-                  {TAB_FILTERS[tab].map((f) => (
+                  {offered.map((f) => (
                     <label key={f} className="flex h-[30px] items-center gap-[8px] border-b border-hex-line/60 text-[12px] text-[#a09b8c] last:border-b-0 hover:text-gold-1">
                       <input
                         type="checkbox"
                         checked={filters.includes(f)}
                         onChange={(e) => {
-                          setFiltersBy((m) => ({ ...m, [tab]: e.target.checked ? [...filters, f] : filters.filter((x) => x !== f) }));
+                          setFiltersBy((m) => ({ ...m, [tab]: e.target.checked ? [...picked, f] : picked.filter((x) => x !== f) }));
                           setShown(PAGE);
                         }}
                       />
@@ -675,7 +762,6 @@ function Store() {
                 </div>
               )}
               <p className="mt-[12px] text-[11px] leading-[15px] text-grey-2">{t("Ctrl + click adds an item to the cart, Shift + click everything between two items.")}</p>
-              {category === "RECOLOR" && <p className="mt-[12px] text-[11px] text-grey-2">{t("Chromas are listed for skins you own, as in the client.")}</p>}
               {category === "LOOT" && <p className="mt-[12px] text-[11px] text-grey-2">{t("Loot is bought one item at a time, the same way the client buys it; each item is checked with the client right before buying.")}</p>}
             </aside>
             <FadeSwitch id={`${category}`} className="min-w-0">
@@ -773,7 +859,7 @@ function Featured({
     const list = pick(banner.items);
     return (
       <div className="flex flex-col gap-[14px]">
-        <button type="button" onClick={() => onBanner(null)} className="flex w-fit items-center gap-[6px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-[#cdbe91] transition-colors hover:text-gold-1">
+        <button type="button" onClick={() => onBanner(null)} className="flex w-fit items-center gap-[6px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-soft transition-colors hover:text-gold-1">
           <ChevronLeft size={14} /> {t("Featured")}
         </button>
         <img src={banner.imgUrl.startsWith("//") ? `https:${banner.imgUrl}` : banner.imgUrl} alt="" className="h-[180px] w-full border border-[#3c3c41] object-cover" draggable={false} />
@@ -828,7 +914,7 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
   const b = banners[index % Math.max(1, banners.length)];
   return (
     <div
-      className="group relative h-full w-full overflow-hidden border border-[#3c3c41] bg-[#010a13]"
+      className="group relative h-full w-full overflow-hidden border border-[#3c3c41] bg-hex-black"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
@@ -862,7 +948,7 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
               onClick={() => setIndex(n)}
               aria-label={String(n + 1)}
               className={`flex h-[22px] w-[22px] items-center justify-center border text-[11px] font-bold transition-colors duration-200 ${
-                n === index ? "border-gold-1 bg-[#010a13]/80 text-gold-1" : "border-[#3c3c41] bg-[#010a13]/70 text-grey-1 hover:border-gold-4"
+                n === index ? "border-gold-1 bg-hex-black/80 text-gold-1" : "border-[#3c3c41] bg-hex-black/70 text-grey-1 hover:border-gold-4"
               }`}
             >
               {n + 1}

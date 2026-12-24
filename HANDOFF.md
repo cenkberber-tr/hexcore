@@ -1,9 +1,185 @@
-# HANDOFF — where Hexcore stands (2026-12-20)
+# HANDOFF — where Hexcore stands (2026-12-23)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
 is the current state and what comes next; everything below it is the record of earlier work.
 
 ## Start here
+
+### 0.2.0 (in work, started 2026-12-21)
+- **Runes without a free slot** (`writeRunes` in `lib/runes.ts`): like the client's recommender, a `POST /lol-perks/v1/pages`
+  with `isTemporary: true`, then `PUT currentpage`. A kept "Hexcore" page is written over instead. Read from the client's own
+  script (16.24) and tested with a made-up client; **not yet seen with the real client**.
+- `myChampion()` (`champSelectLogic.ts`) follows trades and bench swaps for automatic runes and item sets.
+- Loot asks before a single disenchant; skins sorted by tier have headings; Settings were rebuilt after the client's (see Settings below).
+- **Champion select's hover, focus and click details** (`features/champselect/`), after the client's script and the maintainer's
+  screenshots: `RuneWindow.tsx` (recommendations and the Collection's `RuneEditor`, `inWindow`), `SpellPicker.tsx`, `ChampionCard.tsx`,
+  `gridChampions.ts` (favorites, free rotation), `gridKeys.ts`, `ChromaPicker.tsx`, `Cosmetics.tsx` (ward skin, emotes), `reports.ts`,
+  `Disconnected.tsx`, `SmiteNote.tsx`, `banConflict()`; `components/ContextMenu.tsx` is shared. Tried in the sample draft only.
+  **To try with the real client:** favorites saving (support lane included), chroma and ward skin changes, emotes, recommended spells,
+  the Smite note, the lost connection note. Never send a real report as a test.
+- **Nothing settles after its animation** (CLAUDE.md, 15): `Pop`, `Modal`, `FadeSwitch`, `Reveal` and the hand-made menus fade in where they
+  stand; `useWholePixels` keeps floating boxes on the pixel grid. `scripts/check-settle.mjs` films the menus of the sample draft and
+  Settings in a hidden Chrome (`SCALES=1` for one window size, menu names as arguments). `MorphDialog` and `Drawer` still move and weren't measured.
+- **Automation** (now a section of the Hexcore Panel) replaces the old Champion Select tab. Play has no sub-tabs: every lobby view fills the page, and
+  page `champselect` is empty under `ChampSelectOverlay`, which goes to `lobby` when the draft ends. `AutomationPage` in
+  `client-tools/AutomationPanel.tsx`. The old draft preparation, live list, loadout and rune edit dialog are deleted.
+- **Rose** (skin changer) was read and left out: it writes unowned skins into the game's archives and forges their checksums,
+  which defeats the game's integrity check. Don't port, bundle or start it.
+- **Lobby** (18 items after the client's script): texts and rules in `lib/lobbyRules.ts` (tested), pieces in `client-tools/lobbyParts.tsx` (member menu
+  and card, notes row, mode rewards, eligibility), `client-tools/JoinCustom.tsx`, `shell/LobbyNotices.tsx`. Seen with the real client's data: game select,
+  open custom games, team switch, bots, priority lanes, Swiftplay picker. Seen with samples only: penalties, party warnings, locked modes, notices, leaving a party.
+  **To try with real players:** joining a custom game (password, spectator, tournament code), inviting by Riot ID, the member menu's actions.
+- **LCU events must be asked for** (`subscribe`): Rust passes on only the listed prefixes. `useLcuQuery` now asks for its own `refetchOn`; a hand-made
+  `addListener` still has to call `subscribe` itself. Reading some paths sends an event
+  on them (`/lol-yourshop/v1/status`): `useLcuQuery` passes over that echo (`lib/echoGuard.ts`), a hand-made listener must check for it.
+- **Copies of champions** (ids 60000+) are filtered with `isRealChampionId`; the Swiftplay picker and `draftMeta.ts` had missed it.
+- **Opening**: the stone's gold setting no longer stays behind as an empty ring (`coreScene.ts`); `scripts/opening-sounds.mjs` remade the five sounds,
+  softer and with a quiet lightning. Not listened to yet by anyone but the meters.
+- Next: nothing agreed yet; ask the maintainer.
+
+#### Trolls (2026-12-23)
+
+- Pranks on friends, only for the admin: `lib/trolls.ts` (scripts over `Hands`, limits, tested on a made-up client), `stores/trolls.ts` (runs one at
+  a time in the UI it was started in; practice sends nothing), `features/panel/TrollsTab.tsx`, `champselect/DraftTrolls.tsx`, `shell/TrollCard.tsx` (Stop, Escape).
+- The limits are the agreement with the maintainer: one friend, 20 messages or 10 invites, two minutes' rest, over when the friend writes "dur"/"yeter",
+  bench dance only with a team of friends. No mass messages to the friends list. Never premium or for other users.
+- Seen in practice and in the sample drafts. **Not tried on real people** (never do it as a test): sending, invites, the bench with the real server.
+
+#### Hexcore Panel, premium and admin (2026-12-23)
+
+- **Panel** (`features/panel/`, page `panel`, replaces pages `automation` and `discord`): Premium, Look, Automation, Champion select,
+  Social, Accounts, Backup and, on the maintainer's computer, Admin. Settings › Hexcore keeps General and Client and data; its search
+  also finds the panel's settings (`PLACES` in `settingsIndex.ts`). Settings' About pages are gone, at the maintainer's wish.
+- **Premium**: table and rules in `lib/features.ts`, state in `stores/premium.ts`, codes in `src-tauri/src/premium.rs`. Admin is on
+  where the private key is. Admin's tiers and "seen as" are local; a release goes by the table. Closed since 0.1.1: 4K splash,
+  automatic item set, automatic chat message.
+- **Themes**: `lib/themes.ts` moves the CSS variables to the theme's hue at the same visible brightness. Client artwork keeps its gold.
+- **Automation profiles / lane lists**: pure rules in `lib/automationRules.ts`; the engine reads settings through `openAutomation` and
+  `forLane`. `usePersonalEngine` (app only) switches profiles by mode, then account, then the one chosen by hand.
+- **App to client**: what the engine changes in a saved store by itself must be followed by `shareStore(key)` (`lib/clientBridge.ts`), or the
+  UI inside the client keeps the old one and writes it back.
+- **Own opening**: `shell/splash/OpeningVideo.tsx`; one that can't start within 2.5 s gives way to Hexcore's opening.
+- Seen with the real client: codes, locked look, themes, profile switch by lobby, comparison, week, whole-profile layout and back.
+  **Not seen:** lane lists in a real draft, an account's theme on a real switch, saving/restoring a backup through the file dialog, the own
+  opening inside the client's window.
+
+#### Fixes from the maintainer's tests (2026-12-23)
+
+- **Blurred text** in dialogs and menus was real and only inside the client: `useWholePixels` moved them by a fraction with `translate` on a
+  `will-change: transform` layer, which the client's older browser resamples. It now uses `left/top` or margins, and the boxes have `will-change: opacity`.
+  Measured on the client by filming Settings opening at 1600×900.
+- **Backgrounds**: `ClientBackground` (`components/layout/`) wraps the client's own page backgrounds; the setting `clientBackgrounds` is off, so Hexcore's
+  stands behind every page. A new page with a client background goes through it. Profile, event, banner and champion pictures aren't backgrounds in this sense.
+- **Profile Analysis**: a search shows the new player's name at once (`opening`), an id the client knows under the same name skips the slow search by name,
+  and your own profile (`own`) loads when the client reports who is signed in, another account included.
+
+#### Loot (2026-12-23)
+
+- All 16 items of the difference list are in `src/features/loot/`: the chest's stage (`OpenScreen`), rewards (`RevealScreen`), contents and odds
+  (`ContentsDialog`), the metered crafter (`MeterCrafter`), `Milestones`, `MassDisenchant`, `LootHelp`, `LootErrorDialog`, `LootClosed`, the tray and
+  the wallet's Mythic Essence. The rules (what blocks a recipe, how many can be made, what to disenchant) are pure and tested: `src/lib/lootRules.ts`.
+- **The Sanctum** is its own page (`sanctum/`, page id `sanctum`; logic and tests in `src/lib/sanctum.ts`). A purchase is polled for 15 s; one that hasn't
+  answered by then says so and is never sent again by itself.
+- Long texts are the client's own (`clientText`, loaded by `useClientTexts`); short labels are ours. The client's Sanctum card frames aren't on
+  CommunityDragon, so the frames are drawn here.
+- Samples in the Debug window ("Loot", "The Sanctum"): nothing reaches the client while one is on.
+- **Never tried for real**, only with samples: opening, crafting, disenchanting, claiming a milestone, a Sanctum roll and buying sparks.
+
+#### Profile (2026-12-22)
+
+Eighteen differences from the client's Profile are in (changelog 0.2.0 has them for players). Where things are:
+`lib/openProfile.ts` opens any player's profile (and minds hidden ones), `features/notices/RankedNotices.tsx`
+with `lib/rankedNotices.ts` tells ranked news, `features/profile/HighlightsPage.tsx` plays clips through
+`highlight_url` (bridge.rs, port 47311: the client's own server refuses to stream them),
+`features/profile/RankedInfoDialog.tsx` is the "What is Ranked?" window. The Debug window has ranked news samples.
+Ranked opens on your own league (`leagueRows`, `cutoffs` in `lib/leaderboards.ts`); the client only sends the
+players of your own division. Not seen with real data yet: the promotion and demotion lines, placements, the
+demotion shield, trophies and Clash banners.
+
+#### Settings (2026-12-23)
+
+The window copies the client's Settings (its script and a side by side look): groups Client, In-Game and About with the client's pages, and Hexcore's
+own three pages (General, Features, Client and data) fixed at the bottom left. In `features/settings/`: `ClientPages.tsx`, `GamePages.tsx`, `AboutPages.tsx`,
+`HexcorePages.tsx`, the client-style controls in `clientParts.tsx`, menu and search in `settingsIndex.ts`; `features/voice/VoiceSettingsTab.tsx` is the Voice page.
+Values are read and written in the client's own stores (`lib/clientSettings.ts`, `hooks/useClientSettings.ts`), so both show the same. Client pages need
+a signed-in client; without one the window opens on Hexcore's pages. Some options only change the client's own screens (low spec mode, background
+effects, ability tooltips, friend request toasts, esports notices). `folder_pick` (Rust) chooses the replay and highlight folders.
+Not tried: the microphone test, saving a push to talk key, blocking and unblocking, Practice Tool from Hotkeys, Restore Defaults on the client's pages.
+
+The opening is one and the same everywhere (`shell/splash/`, `ClientTransition.tsx`); only Reduce motion or no 3D fades instead, and a match found,
+champion select or a game shows no effect. The plugin takes its cover away in the same moment the frame turns solid (`settle` in the bridge).
+In development a browser tab left on `localhost:1420/?host=client` counts as the view inside the client: Hexcore then opens none over it.
+
+#### Collection (2026-12-22)
+
+Fifteen differences from the client's Collection are in (changelog 0.2.0). Where things are, in `features/collection/`: `GroupedGrid.tsx`
+(headings and cards of Champions and Skins), `ChampionsTab.tsx`, `EmotesTab.tsx`, `SkinViewer.tsx`, `InfoCards.tsx` (hover cards), `PurchaseHost.tsx`
+(`openPurchase` from anywhere), `newItems.ts` (new marks and tab dots). Rules in `lib/championGroups.ts` and `lib/collectionGroups.ts`, carousel in
+`lib/skinCarousel.ts`, rune page order in `reorderPage` (`lib/runes.ts`), dragging in `hooks/usePointerDrag.ts`. `stores/collectionPrefs.ts` keeps
+sort and grouping in the client's own account settings (`/lol-settings/v2/account/LCUPreferences/...`), so both show the same.
+The Progression tab is `features/champions/ChampionProgress.tsx`. The viewer doesn't sell chroma bundles.
+Not seen with real data (the test account has none): rentals, owned Eternals and their three featured slots, rune pages marked "Updated",
+the new dots with the account's collection notices on. A purchase was never completed.
+A choice is saved at once since the last change (`changePrefs`): unit-tested only.
+Test account XLR8 still has test values to put back: champions `allChampions`/`championMastery`/`none`, skins `myCollection`/`acquisitionDate`/`false`.
+
+#### Maintainer's list of 2026-12-22 (after the 18 Profile items)
+
+Order agreed: the banner picker and the client's customization first (they belong to Profile).
+1. Done: banner picker (a tab of 2).
+2. Done: the client's customization window, `features/profile/identity/` (rules and saving in `lib/identity.ts`, tested). Opened from the banner on Profile › Overview,
+   saves on closing. Tried on the test account. The client sends no event for its own crest and challenge preference changes: `announceChange`
+   (`stores/connection.ts`) tells open pages, and `setRegalia` first waits for the client to answer with the new crest.
+3. Done (`lib/playerReport.ts`, tested; `features/report/`). The client's report window from the end-of-game menu, match details (5 days, games you played)
+   and recently played; chat reports from the friend menu, the Remove/Block dialog and the chat header. **No real report was ever sent**: the calls and bodies
+   follow the client's own code. Left out: the client's advice window after reporting verbal abuse (`showVerbalAbuseRemedyModal`: turn chat off, block players).
+4. Done for RP and codes (`src-tauri/src/payments.rs`, `lib/payments.ts`): the client's `POST /payments/v1/pmc-start-url` gives Riot's payment page, shown in a window
+   (from the wallet's + and the Store's tab row). Left out: the Store's Account page (purchase history, refunds) and the gift centre. The client reads them from the store
+   server (`/storefront/...`), which refuses programs that aren't a browser (Cloudflare 1010), and the local API has no copy; don't get round that by posing as a browser.
+5. Done (`components/EmojiButton.tsx`, `components/ChatText.tsx`, `lib/emoji.ts`, `lib/chatEmotes.ts`, tested). An emoji button in every chat box (the client has none): emoji with a
+   search in both languages, recently used, and 50 of the game's emotes, sent as a code (`:poro:`) that Hexcore draws and others read. Never rename a released code. No real message
+   was sent with it: the client opens a lobby's chat room only from two players on, and the test account has no friends.
+6. Done (`src-tauri/src/own_media.rs`, `lib/ownMedia.ts`, `shell/BackdropBar.tsx`, tested). Own photos and videos on the sign-in screen: the gear's menu has "Add photo or video" and
+   "Show only my own". Files are copied to `data\media` (1 GB each at most) and served on port 47311 under random ids; the file dialog is opened in Rust, the UI never names a path.
+   The still picture drawn on adding is also the test whether the webview can play it. 7 can use the same store and the same dialog. Tried in the app's window (a photo through the
+   dialog) and in a browser (H.264, HEVC, WebM, GIF, a broken file). Not tried: the built app, whose page rules (CSP `img-src`) got the 47311 address.
+7. Done (`components/layout/PageBackground.tsx`, `features/settings/PageBackgroundPanel.tsx`). Own photo or video behind the pages instead of the smoke: Settings › Hexcore › General, with a
+   darkness slider (65 % at first). Same files as the sign-in screen's. A video stops during a game and under the sign-in screen. Seen inside the real client (its CEF 108 plays H.264).
+   Found on the way and fixed: (a) the frame in the client asked for the saved settings once, before the app listened; the question was lost, the frame waited 5 s, started with its old
+   copy and later wrote that back over the app's (`untilAnswered` in `host/clientHost.ts`, tested; the frame's boot no longer writes settings back). (b) 11 old login screens had black
+   bars at the sides (`zoom` in `lib/oldLogins.ts`; Star Guardian 2017 only in its first scene). The start of every one from 2015 on was looked at; `useBarZoom` now measures the sides
+   of Riot's own videos too. For those before 2015 only three still frames each were measured.
+8. **Done (2026-12-22).** File dialogs open in front of the client while Hexcore is inside it. They did open before, but behind the client and without the focus, as Hexcore's own window is hidden then. `src-tauri/src/file_dialog.rs` is the one place for them: `builder()` for Rust, `file_dialog_front` before a dialog the UI opens (accounts export and import), `json_file_open` / `json_file_save` for item sets (their `<input type="file">` and download link are gone). The dialog is owned by the client's window only after it has opened, so the client is never locked; a second press brings the open dialog forward. Any new file dialog must go through it. Tried in the real client: item set export and import, account import (cancelled), own media (cancelled), a second press, the client minimized. Not tried: account export, Hexcore detached, the installed build.
+   Found on the way: the client can get stuck on its own loading screen (once, signing in while tests and a full Rust build ran: its log stops at "Waiting for Home Hubs to load", and it answers neither a UX restart nor quit). Hexcore came up under that screen; the plugin's `stayAhead` now keeps it above until the screen is gone (tried with a stand-in page, not with a client really stuck). Don't run heavy builds while the client starts.
+9. A faster start and sign-in: measure every stage (Riot Client, sign-in, client, Hexcore's cover), then shorten what is ours.
+   Fixed first (2026-12-22, `MAX_CONNECTIONS` in `src-tauri/src/lcu/client.rs`, tested): the client's server takes about 60 connections in all and leaves further ones hanging;
+   Hexcore alone held 44 to 58 for minutes after a sign-in. Now at most 12, the rest of the requests wait their turn. The sign-in itself did not get faster:
+   about 25 s until the client opens and 32 s until it is signed in, before and after.
+   Then the 25 s were measured stage by stage (`Stages` in `login.rs` logs each one as "sign-in  9.4s  …"). 8 s of them were ours: `ensure_running` waited for Vanguard's `vgc` service,
+   which only the Riot Client's own launch of League starts, so it always ran into its limit. Now only the tray app is checked (`ready_for_launch`), and the region is checked while
+   Riot's window closes. From the start of the sign-in to signed in to League: 25 to 28 s in four sign-ins (32 s before). The path for when the tray app isn't running was not tried.
+   What is left before League's process starts (about 16 s): Riot Client start 3.6, its window and form 1.5, our 1.8 s settling pause and form fill, Riot's sign-in 1.6 to 2, window closing 1,
+   Riot's own launch of League 6.5. The settling pause stays: filling sooner risks a refused sign-in or a captcha. After that League itself needs about 9 s.
+   **Finished (2026-12-22)**: 25 s in four more sign-ins, and what is left is Riot's own. League is asked for while Riot's window closes, once (the answer comes when League has started; the old
+   3 s limit only queued the same request again), the region is read before the sign-in (right after it the Riot Client takes over a second to answer), and local connections give up after
+   250 ms (Windows takes 2 s to refuse a closed port). None of it shortened the total measurably: Riot handles the launch only when its own session is ready, then takes about 6 s every time.
+   Vanguard's `vgc` starts at the very end of those, so starting it earlier would gain nothing. Not tried: switching while the client is open.
+10. Done: removing every friend (`lib/removeFriends.ts`). The client answers at once but drops friends seconds later, so progress follows the list itself. The new version was only tried on a made-up list.
+11. **Done** (2026-12-22): Profile Analysis ("Profil Analizi", was Player Lookup / "Profil Özeti") keeps the last
+    profiles on disk (`src/lib/profileStore.ts`, IndexedDB `hexcore-profiles`; 10, set in Settings › Client and data:
+    `savedProfiles`). A kept one shows at once and is brought up to date in place. Season (`matchStore`), names scan and
+    LP timeline go on from what is kept, on Refresh too: only an unbroken earlier read (`complete`) is built on.
+12. **Done** (2026-12-22): every page measured. `useLcuQuery` can keep big answers on disk (`disk: true`, with a `pick` that trims them;
+    `src/lib/answerStore.ts`, IndexedDB `hexcore-answers`, per account and client language, 3 accounts, a week): the kept one shows until
+    the client's comes. Used by the Store (its lists took 3.3 s, now shown in 0.3 s from the second opening on) and Challenges. An open
+    purchase and the cart follow the new prices (`storeCart.sync`). Seen players are saved in batches, not once per match.
+    Players of other servers have the background and last-10 row on their card; a removed recent search stays removed.
+13. Done (`lib/store.ts`; the client's Account page, Buy RP and gifts belong to 4). Store: every item the client sells is in ours too (checked against `/lol-store/v1/catalog`).
+14. Done (`lib/skinGroups.ts`). Profile background picker: group by tier, set or champion, each under its heading, as the client's collection does.
+15. Done (`shell/FriendColorPicker.tsx`, `stores/friendColors.ts`, `lib/rowColor.ts`). A colour of your choice behind a friend's row in the friend list.
+16. Done (`lib/queueTimer.ts`, `hooks/useQueueTimer.ts`, `features/client-tools/QueueTimers.tsx`, `shell/QueueTimerCard.tsx`). Automation: timers ("start the queue in 10 minutes"; "after X, make this lobby, pick these lanes, start"). Off until turned on.
+17. Done. A switch started inside the client: the app's own window follows the sign-in (`followSignIn` in `lib/clientBridge.ts`), so its sign-in screen
+   says "Signing in to the account…" instead of the form. Seen with a made-up state only; a real switch not tried yet.
 
 ### 0.1.1 (2026-12-21)
 - **New setup window** (`setup/`), see CLAUDE.md. Tried in a real terminal as "Hexcore Test": install, uninstall, and an update with the arguments
@@ -21,7 +197,7 @@ is the current state and what comes next; everything below it is the record of e
 - **Background smoke** is a shader now (`components/layout/smoke.ts`, `BackgroundSmoke.tsx`), 560 px wide
   at most and 30 frames a second: 0.2 ms a frame on an RX 7600 XT. Not tried on integrated graphics.
 - **Opening sounds** (`shell/splash/sound.ts`): five files made by `scripts/opening-sounds.mjs` (all synthesized),
-  each started when the scene has drawn its moment; Settings › Appearance › Opening sounds. When leaving, the
+  each started when the scene has drawn its moment; Settings › Hexcore › General › Opening sounds. When leaving, the
   plugin keeps the unseen frame for 1.3 s so the last sound can ring out.
 - **Waiting for the client**: the plugin's start cover (`showCover`) has turning frames, sparks and a line
   that says what is waited for; the sign-in panel's waiting state matches it.
@@ -45,7 +221,7 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
 - **Review beside the real client** (2026-12-20): Loot, Your Shop, Store, Play, every
   Collection tab and the friend menu compared window by window and brought to the client's art and
   sizes (its CSS on CommunityDragon is the source). Settings regrouped with a search; seven
-  clicks on the version in Settings › About open a box for the developer tools' code word (`stores/developer.ts`); early bench cards
+  clicks on the version in Settings › Client and data open a box for the developer tools' code word (`stores/developer.ts`); early bench cards
   (`features/champselect/benchQueue.ts`); animated skins and colour sort for backgrounds. The skins total is lower
   than the client's on purpose: it counts Classic skins, we don't.
   **Chat focus inside the client:** the client's own chat, hidden under Hexcore, follows
@@ -97,7 +273,7 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
   client's match details window (`features/profile/match-details/`: Overview from the game's timeline,
   Scoreboard, Stats, Graphs, Runes; Stats, Graphs and Runes are the end-of-game screen's). Results,
   timeline and map rules are in `lib/matchOverview.ts` (tested). Ours: a champion on the right filters
-  the list, the record and KDA under the meters, and "Analyse in Player Lookup" in the window.
+  the list, the record and KDA under the meters, and "Analyse in Profile Analysis" in the window.
   Laid out in a browser with one real ARAM game and a made-up Summoner's Rift game and timeline; **to
   check with the real client:** the timeline's answer, bans, the replay button there, Arena, a friend's
   history. The client's back arrow on a friend's match is left out (× and Back close it).

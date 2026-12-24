@@ -252,6 +252,28 @@ pub fn window_match_client(app: tauri::AppHandle) -> AppResult<Option<String>> {
     Ok(Some(mode.name().to_string()))
 }
 
+/// A process's own memory in bytes, without what it shares with others: the figure Task Manager
+/// shows. WebView2's processes share most of their code, so adding up whole working sets counts
+/// it many times over (659 MB where 273 were in use). None on a Windows without this counter.
+fn private_memory(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX2};
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    // SAFETY: plain Win32 calls; the struct is ours, zeroed, and passed with its real size.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let mut c: PROCESS_MEMORY_COUNTERS_EX2 = std::mem::zeroed();
+        let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+        c.cb = size;
+        let ok = K32GetProcessMemoryInfo(process, std::ptr::from_mut(&mut c).cast(), size) != 0;
+        CloseHandle(process);
+        (ok && c.PrivateWorkingSetSize > 0).then_some(c.PrivateWorkingSetSize as u64)
+    }
+}
+
 /// Settings › Caching mode: the memory Hexcore uses, in MB. The app's own process and the
 /// WebView2 processes under it (browser, renderer and GPU processes hold the pages), as Task
 /// Manager adds them up for the app. Only WebView2: the client opened by Quick Sign-in is a
@@ -282,7 +304,7 @@ pub fn app_memory_mb() -> u64 {
             break;
         }
     }
-    let bytes: u64 = tree.iter().filter_map(|pid| sys.process(*pid)).map(|p| p.memory()).sum();
+    let bytes: u64 = tree.iter().filter_map(|pid| sys.process(*pid)).map(|p| private_memory(p.pid().as_u32()).unwrap_or_else(|| p.memory())).sum();
     bytes / (1024 * 1024)
 }
 
@@ -428,7 +450,7 @@ fn apply_zoom(w: &tauri::WebviewWindow, mode: WindowMode) {
 
 #[cfg(test)]
 mod tests {
-    use super::{fits, zoom_for, WindowMode};
+    use super::{private_memory, fits, zoom_for, WindowMode};
 
     #[test]
     fn modes_round_trip() {
@@ -438,6 +460,13 @@ mod tests {
         assert_eq!(WindowMode::parse("800x600"), None);
         // The old full screen setting opens at the largest size.
         assert_eq!(WindowMode::parse("full"), Some(WindowMode::Large));
+    }
+
+    #[test]
+    fn own_memory_leaves_out_what_is_shared() {
+        let own = private_memory(std::process::id()).unwrap_or(0);
+        assert!(own > 0 && own < 4 * 1024 * 1024 * 1024);
+        assert_eq!(private_memory(u32::MAX), None);
     }
 
     #[test]

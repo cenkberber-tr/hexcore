@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
+import { XButton } from "@/components/XButton";
 import { ConfirmDialog, GameImage, InlineError, Spinner } from "@/components/ui";
 import { RequiresClient, RoundChampionIcon } from "@/components/league";
 import { DURATION, useReduceMotion } from "@/components/motion";
@@ -142,7 +143,7 @@ export function YourShop() {
   return (
     <div className="relative mx-auto flex min-h-[593px] max-w-[1000px] flex-col items-center pb-[4px] -mt-[3px]">
       {/* The client's header: the title over its gold rule. */}
-      <div className="h-[40px] w-full bg-bottom bg-no-repeat text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]" style={{ backgroundImage: `url(${ART.rule})` }}>
+      <div className="h-[40px] w-full bg-bottom bg-no-repeat text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1" style={{ backgroundImage: `url(${ART.rule})` }}>
         {t("YOUR SHOP")}
       </div>
       {shop.sample && <div className="mt-[6px] text-[11px] text-grey-2">{t("Sample offers (dev app only): the client's Your Shop is closed.")}</div>}
@@ -154,7 +155,7 @@ export function YourShop() {
       ) : offers.length === 0 ? (
         <p className="mt-[120px] max-w-[460px] text-center text-[13px] text-[#a09b8c]">{t("Your Shop has no offers for you right now.")}</p>
       ) : (
-        <div className="mt-[81px] flex justify-center">
+        <div className="mt-[81px] flex w-[calc(100%+48px)] justify-center overflow-x-clip">
           {offers.map((o, n) => (
             <OfferCard key={o.id} offer={o} index={n} name={nameOf(o)} art={artOf(o)} gem={gemOf(skins?.[o.skinId]?.rarity)} legacy={!!skins?.[o.skinId]?.isLegacy} onReveal={() => reveal(o)} onOpen={() => setDetails(o)} />
           ))}
@@ -164,19 +165,19 @@ export function YourShop() {
       {/* The client's footer: when the offers end, that they bring the champion, and what the shop is. */}
       <div className="mt-auto flex w-full flex-col items-center pt-[24px] text-center">
         {ends && (
-          <div className="font-display text-[16px] leading-[24px] tracking-[0.05em] text-[#c8aa6e]">
+          <div className="font-display text-[16px] leading-[24px] tracking-[0.05em] text-gold-2">
             {t("Offers expire {date} at {time}", {
               date: ends.toLocaleDateString(localeTag(), { day: "numeric", month: "long" }),
               time: ends.toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit", timeZoneName: "short" }),
             })}
           </div>
         )}
-        <p className="text-[12px] leading-[16px] tracking-[0.025em] text-[#c89b3c]">{t("Offers include the champion if you don't own it.")}</p>
-        <hr className="my-[8px] w-full border-0 border-t border-[#c89b3c]/70" />
-        <p className="text-[12px] leading-[16px] tracking-[0.025em] text-[#c89b3c]">
+        <p className="text-[12px] leading-[16px] tracking-[0.025em] text-gold-3">{t("Offers include the champion if you don't own it.")}</p>
+        <hr className="my-[8px] w-full border-0 border-t border-gold-3/70" />
+        <p className="text-[12px] leading-[16px] tracking-[0.025em] text-gold-3">
           {t("Reveal mystery discounts on skins and champions. See something you like? Pick it up before time runs out: these discounts are only available here.")}
         </p>
-        {offers && offers.length > 0 && offers.length < 6 && <p className="mt-[10px] text-[12px] leading-[16px] text-[#c89b3c]">{t("* Fewer than 6 offers are shown when most eligible content is already unlocked.")}</p>}
+        {offers && offers.length > 0 && offers.length < 6 && <p className="mt-[10px] text-[12px] leading-[16px] text-gold-3">{t("* Fewer than 6 offers are shown when most eligible content is already unlocked.")}</p>}
       </div>
 
       <OfferDetails
@@ -265,9 +266,9 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
             )}
             {gem && <img src={gem} alt="" draggable={false} className="absolute bottom-0 left-0 h-[16px] w-full object-contain" />}
             {offer.owned ? (
-              <span className="absolute inset-x-0 bottom-0 pb-[22px] text-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-[#785a28]">{t("Owned")}</span>
+              <span className="absolute inset-x-0 bottom-0 pb-[22px] text-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-gold-4">{t("Owned")}</span>
             ) : (
-              <span className="absolute inset-x-0 bottom-0 pb-[18px] text-center font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-[#c89b3c]">{t("-{n}%", { n: off(offer) })}</span>
+              <span className="absolute inset-x-0 bottom-0 pb-[18px] text-center font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-3">{t("-{n}%", { n: off(offer) })}</span>
             )}
           </motion.span>
         )}
@@ -289,7 +290,7 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
           {state === "shown" && !offer.owned && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DURATION.fade }} className="flex flex-col items-center">
               <span className="text-[14px] leading-[20px] tracking-[0.025em] text-[#5b5a56] line-through">{offer.originalPrice} RP</span>
-              <span className="flex items-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">
+              <span className="flex items-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">
                 <img src={ESSENCE_ICON.rp} alt="" className="mr-[5px] h-[16px] w-[16px]" draggable={false} />
                 {offer.discountPrice}
               </span>
@@ -359,21 +360,24 @@ function OfferDetails({
   return (
     <>
       <Modal open={!!offer} onClose={onClose} label={name} dismissible={!busy} className="w-[526px]">
+        <div className="absolute right-[10px] top-[10px] z-10">
+          <XButton label={t("Close")} size={28} disabled={busy} onClick={onClose} />
+        </div>
         {shown && (
           <div className="flex flex-col">
             <div className="relative h-[294px] overflow-hidden">
               <GameImage src={skinSplashUrl(shown.skinId)} alt={name} className="absolute inset-0 h-full w-full object-cover" />
-              <span className="absolute inset-0 bg-[linear-gradient(0deg,#010a13_0,rgba(1,10,19,0)_55%)]" />
+              <span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(var(--hex-black))_0,rgb(var(--hex-black)/0)_55%)]" />
               {/* The client's sale badge in the top-left corner. */}
               <span
-                className="absolute left-[8px] top-0 flex h-[60px] w-[60px] justify-center bg-contain bg-center bg-no-repeat pt-[12px] font-display text-[16px] font-bold tracking-[0.05em] text-[#f0e6d2]"
+                className="absolute left-[8px] top-0 flex h-[60px] w-[60px] justify-center bg-contain bg-center bg-no-repeat pt-[12px] font-display text-[16px] font-bold tracking-[0.05em] text-gold-1"
                 style={{ backgroundImage: `url(${ART.badge})` }}
               >
-                -{off(shown)}%
+                {t("-{n}%", { n: off(shown) })}
               </span>
-              <div className="absolute inset-x-0 bottom-[6px] text-center font-display text-[24px] font-bold uppercase leading-[40px] tracking-[0.05em] text-[#f0e6d2]">{name}</div>
+              <div className="absolute inset-x-0 bottom-[6px] text-center font-display text-[24px] font-bold uppercase leading-[40px] tracking-[0.05em] text-gold-1">{name}</div>
             </div>
-            <div className="mx-[20px] flex h-[35px] items-center justify-center border-y border-[#463714] text-[12px] text-[#785a28]">
+            <div className="mx-[20px] flex h-[35px] items-center justify-center border-y border-gold-5 text-[12px] text-gold-4">
               {t("Take advantage of this personalized offer before time runs out!")}
             </div>
             <div className="flex flex-col items-center gap-[6px] px-[20px] pb-[22px] pt-[18px]">

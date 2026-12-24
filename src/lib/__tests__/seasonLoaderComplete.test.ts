@@ -96,4 +96,32 @@ describe("season loader: complete flag", () => {
     // The second page (older than the saved game) was never asked for.
     expect(sgpPages).toHaveLength(1);
   });
+
+  it("refreshes from the saved games too, and asks for a small page first", async () => {
+    stored = { complete: true, details: [detail(2, 10), detail(1, 20)] };
+    sgpPages.push(page([detail(3, 1), detail(2, 10)]), page([detail(99, 15)]));
+    const { fetchSgpPage } = await import("../matchAnalytics");
+    vi.mocked(fetchSgpPage).mockClear();
+    await loadPlayerSeasonDetails({ puuid: "me" }, { force: true });
+    expect(vi.mocked(fetchSgpPage).mock.calls).toEqual([["me", 0, 20]]);
+    expect(writes).toEqual([{ complete: true, count: 3 }]);
+  });
+
+  it("does not write the season again when nothing is new", async () => {
+    const d = detail(2, 10);
+    stored = { complete: true, details: [d] };
+    sgpPages.push({ games: [game(d)], rawCount: 1 });
+    const snap = await loadPlayerSeasonDetails({ puuid: "me" }, { force: true });
+    expect(snap.details).toHaveLength(1);
+    expect(writes).toEqual([]);
+  });
+
+  it("refreshes the full history from what this session has", async () => {
+    sgpPages.push(page([detail(2, 10), detail(1, 500)]), { games: [], rawCount: 0 });
+    await loadPlayerSeasonDetails({ puuid: "me" }, { sinceMs: 0 });
+    sgpPages.push(page([detail(3, 1), detail(2, 10)]), page([detail(98, 600)]));
+    const snap = await loadPlayerSeasonDetails({ puuid: "me" }, { sinceMs: 0, force: true });
+    expect(snap.details.map((d) => d.gameId)).toEqual([3, 2, 1]);
+    expect(sgpPages).toHaveLength(1);
+  });
 });

@@ -50,15 +50,15 @@ function HonorTooltip() {
       </button>
       <Pop
         show={open}
-        className="pointer-events-none absolute left-1/2 top-[28px] z-[150] w-[260px] -translate-x-1/2 border border-[#785a28] bg-[#010a13]/95 p-3 text-left shadow-[0_10px_28px_rgba(0,0,0,0.85)]"
+        className="pointer-events-none absolute left-1/2 top-[28px] z-[150] w-[260px] -translate-x-1/2 border border-gold-4 bg-hex-black/95 p-3 text-left shadow-[0_10px_28px_rgba(0,0,0,0.85)]"
       >
-        <div className="font-display text-[12px] font-bold uppercase tracking-[0.06em] text-[#f0e6d2]">
+        <div className="font-display text-[12px] font-bold uppercase tracking-[0.06em] text-gold-1">
           {t("HONOR VOTES UPDATE")}
         </div>
         <div className="mt-1.5 space-y-2 font-body text-[12px] leading-[17px] text-[#a09b8c]">
           <p>{t("You earn 1 honor vote each game and can store up to 4 total. Unused votes are available next game.")}</p>
           <div>
-            <p className="text-[#cdbe91]">{t("Earn additional votes from:")}</p>
+            <p className="text-gold-soft">{t("Earn additional votes from:")}</p>
             <ul className="mt-1 list-disc pl-5 text-[#a09b8c]">
               <li>{t("Being Honored Last Game")}</li>
               <li>{t("Being Honor Level 5")}</li>
@@ -107,8 +107,8 @@ function HonorCard({
       data-sound="none"
       disabled={disabled || selected}
       onClick={onSelect}
-      initial={reduceMotion ? false : { opacity: 0, y: 26, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.36, delay: reduceMotion ? 0 : cardEntranceDelay(index, total, !ally), ease: EASE }}
       className={`group relative flex shrink-0 justify-center bg-[#181e1e] text-center [border-style:solid] [border-width:2px] ${
         ally ? "h-[288px] w-[206px]" : "h-[228px] w-[162px]"
@@ -133,7 +133,7 @@ function HonorCard({
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[96px] bg-gradient-to-t from-[#010a13]/95 via-[#010a13]/55 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[96px] bg-gradient-to-t from-hex-black/95 via-hex-black/55 to-transparent"
       />
 
       {/* Hover silver-teal frame */}
@@ -191,7 +191,7 @@ function HonorCard({
         <span
           className={`max-w-full truncate font-display font-bold tracking-[0.03em] transition-colors duration-200 ${
             ally ? "text-[14px] leading-[18px]" : "text-[12px] leading-[16px]"
-          } ${selected ? "text-[#f0e6d2]" : "text-[#a09b8c] group-enabled:group-hover:text-[#f0e6d2]"}`}
+          } ${selected ? "text-gold-1" : "text-[#a09b8c] group-enabled:group-hover:text-gold-1"}`}
         >
           {playerName}
         </span>
@@ -328,7 +328,7 @@ export default function HonorScreen({
   const champOf = (c: HonorCandidate) => c.championName || champs?.get(c.championId)?.name || "";
 
   return (
-    <div className="relative flex h-full w-full select-none flex-col items-center overflow-hidden bg-[#010a13] text-[#c8aa6e]">
+    <div className="relative flex h-full w-full select-none flex-col items-center overflow-hidden bg-hex-black text-gold-2">
       {/* Drag strip & window controls */}
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-20 h-[28px]" />
       <div className="absolute right-[4px] top-[4px] z-30">
@@ -357,7 +357,7 @@ export default function HonorScreen({
 
       {/* Header */}
       <div className="relative z-20 mt-[24px] flex items-center justify-center">
-        <h1 className="font-display text-[24px] font-bold uppercase leading-[36px] tracking-[0.05em] text-[#f0e6d2]">
+        <h1 className="font-display text-[24px] font-bold uppercase leading-[36px] tracking-[0.05em] text-gold-1">
           {t("HONOR PLAYERS")}
         </h1>
         <HonorTooltip />

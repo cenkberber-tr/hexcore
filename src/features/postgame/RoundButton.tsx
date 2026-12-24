@@ -45,8 +45,8 @@ export function RoundButton({
         aria-label={label}
         disabled={disabled}
         onClick={onClick}
-        className={`flex shrink-0 items-center justify-center rounded-full border-2 border-transparent transition-[color,filter] duration-150 ${muted ? "text-[#5b5a56] grayscale" : "text-[#cdbe91]"} enabled:hover:text-[#f0e6d2] enabled:hover:brightness-125 enabled:active:brightness-75 disabled:cursor-default`}
-        style={{ width: size, height: size, background: "linear-gradient(#1e2328,#1e2328) padding-box, linear-gradient(180deg,#c8aa6e,#785a28) border-box" }}
+        className={`flex shrink-0 items-center justify-center rounded-full border-2 border-transparent transition-[color,filter] duration-150 ${muted ? "text-[#5b5a56] grayscale" : "text-gold-soft"} enabled:hover:text-gold-1 enabled:hover:brightness-125 enabled:active:brightness-75 disabled:cursor-default`}
+        style={{ width: size, height: size, background: "linear-gradient(#1e2328,#1e2328) padding-box, linear-gradient(180deg,rgb(var(--gold-2)),rgb(var(--gold-4))) border-box" }}
       >
         {children}
       </button>
@@ -60,7 +60,7 @@ export function RoundButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`group/round relative flex shrink-0 items-center justify-center transition-[color,filter] duration-150 ${muted ? "text-[#5b5a56] grayscale" : "text-[#cdbe91]"} enabled:hover:text-[#f0e6d2] disabled:cursor-default`}
+      className={`group/round relative flex shrink-0 items-center justify-center transition-[color,filter] duration-150 ${muted ? "text-[#5b5a56] grayscale" : "text-gold-soft"} enabled:hover:text-gold-1 disabled:cursor-default`}
       style={{ width: size, height: size }}
     >
       <span aria-hidden className="absolute inset-[3px] rounded-full bg-[#1e2328]" />

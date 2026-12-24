@@ -38,7 +38,7 @@ open.
   customization studio for icons, backgrounds, titles, tokens and status.
 - **Play**: lobby tools, custom games, and a champion select overlay with automatic ban, pick and
   lock, summoner spells, rune pages and lane matchup tips (all off by default).
-- **Player Lookup**: any Riot ID's season, built from the client and OP.GG / U.GG.
+- **Profile Analysis**: any Riot ID's season, built from the client and OP.GG / U.GG.
 - **Collection, Loot and Store**: champions, skins, icons and emotes laid out like the client's;
   crafting with the client's own animations, the Mythic Shop and the store.
 - **Discord presence**: show what you are doing in the client on Discord.
@@ -55,8 +55,8 @@ never touches the game itself. Your data stays on your computer. See
 [docs/SECURITY.md](docs/SECURITY.md) for the full list of what it connects to and why.
 
 To open inside the client, Hexcore uses [Pengu Loader](https://github.com/PenguLoader/PenguLoader), which changes the client in a way
-Riot does not approve. It is on by default; untick it during setup, or detach in Settings › Window
-and connection, to keep Hexcore in its own window.
+Riot does not approve. It is on by default; untick it during setup, or detach in Settings › Client
+and data, to keep Hexcore in its own window.
 
 Some options (showing items you do not own through chat presence, champion select automation) are
 outside Riot's usual rules; Hexcore says so wherever they are offered, and they are off by

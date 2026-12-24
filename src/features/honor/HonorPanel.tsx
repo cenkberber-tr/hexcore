@@ -47,7 +47,7 @@ function Standing() {
   const penalties = restrictionRows(level, sample?.restrictions ?? held?.restrictions ?? [], now);
 
   return (
-    <div className="flex h-full flex-col p-[24px] text-[#f0e6d2]">
+    <div className="flex h-full flex-col p-[24px] text-gold-1">
       <Header level={level} reduced={!!honor?.checkpoint} />
       <Scroll>
         <p className="py-[12px] text-[12px] leading-[16px] tracking-[0.05em] text-[#ccc4b3]">{t("Playing games without incident helps maintain your Honor progress.")}</p>
@@ -79,7 +79,7 @@ function Header({ level, reduced }: { level: number; reduced: boolean }) {
       <span className="h-[100px] w-[100px] shrink-0">{level > 0 && <img src={`${ART}/emblem_level_${shown}.png`} alt="" draggable={false} className="h-full w-full object-contain" />}</span>
       <div className="mb-[5px] flex min-w-0 flex-1 items-end">
         <div className="shrink-0">
-          <div className="mb-[5px] whitespace-nowrap text-[12px] uppercase leading-[16px] tracking-[0.1em] text-[#c8aa6e]">{t("Behavior Standing")}</div>
+          <div className="mb-[5px] whitespace-nowrap text-[12px] uppercase leading-[16px] tracking-[0.1em] text-gold-2">{t("Behavior Standing")}</div>
           <h2 className="client-caps h-[28px] whitespace-nowrap font-display text-[24px] font-bold leading-[28px] tracking-[0.05em]">{level > 0 && t("Honor {level}", { level })}</h2>
         </div>
         <div className="ml-auto mr-[45px] flex shrink-0 flex-col items-end gap-[6px]">
@@ -132,7 +132,7 @@ function LevelTip({ level }: { level: number }) {
 function Tip({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-[4px] whitespace-nowrap p-[16px] text-left text-[12px] leading-[16px] tracking-[0.6px] text-[#a09b8c]">
-      <div className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.98px] text-[#f0e6d2]">{title}</div>
+      <div className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.98px] text-gold-1">{title}</div>
       <div>{children}</div>
     </div>
   );
@@ -144,7 +144,7 @@ function Marked({ text }: { text: string }) {
     <>
       {text.split(/<b>(.*?)<\/b>/).map((part, i) =>
         i % 2 ? (
-          <b key={i} className="text-[#f0e6d2]">
+          <b key={i} className="text-gold-1">
             {part}
           </b>
         ) : (
@@ -239,7 +239,7 @@ function Row({ red = false, icon, title, text, badge }: { red?: boolean; icon: s
 
 function Pill({ icon, emblem, children }: { icon: string; emblem: boolean; children: ReactNode }) {
   return (
-    <span className="flex h-[20px] shrink-0 items-center gap-[4px] rounded-full bg-[#010a13]/50 px-[8px] text-[12px] font-bold leading-[16px] tracking-[0.6px] text-[#ccc4b3] transition-colors duration-200 ease-in hover:bg-[#010a13]">
+    <span className="flex h-[20px] shrink-0 items-center gap-[4px] rounded-full bg-hex-black/50 px-[8px] text-[12px] font-bold leading-[16px] tracking-[0.6px] text-[#ccc4b3] transition-colors duration-200 ease-in hover:bg-hex-black">
       <img src={icon} alt="" draggable={false} className={emblem ? "h-[24px] w-[24px]" : "h-[16px] w-[16px]"} />
       {children}
     </span>
@@ -259,7 +259,7 @@ function Signals({ title, signals }: (typeof SIGNALS)[number]) {
           {signals.map((s) => (
             <li key={s.name}>
               <div className="flex items-center gap-[8px]">
-                <span aria-hidden className="ml-[2px] h-[10px] w-[10px] shrink-0 rotate-45 border border-[#010a13] bg-[#ccc4b3]" />
+                <span aria-hidden className="ml-[2px] h-[10px] w-[10px] shrink-0 rotate-45 border border-hex-black bg-[#ccc4b3]" />
                 <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.6px] text-[#a09b8c]">{t(s.name)}</span>
               </div>
               <p className="ml-[20px] mt-[2px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{t(s.text)}</p>

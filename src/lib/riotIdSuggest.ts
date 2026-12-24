@@ -1,4 +1,4 @@
-// Player Lookup suggestions: merging local knowledge (friends, saved accounts,
+// Profile Analysis suggestions: merging local knowledge (friends, saved accounts,
 // recent searches, previously seen players) with Riot client alias lookups and
 // live OP.GG v3 tag completion. Kept apart from the UI component so it can be tested.
 

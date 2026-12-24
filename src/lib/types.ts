@@ -1,5 +1,6 @@
 // Shapes of LCU responses used by the app. Only the fields we read are typed;
 // every one of these was checked against a live client (patch 16.23).
+import type { Restriction, SearchError } from "./lobbyRules";
 
 export interface CurrentSummoner {
   gameName: string;
@@ -165,6 +166,7 @@ export interface LobbyMember {
   allowedInviteOthers: boolean;
   allowedKickOthers: boolean;
   allowedStartActivity: boolean;
+  isSpectator?: boolean;
   /** Still on the screens after a game, not back in the lobby yet. */
   showGhostedBanner?: boolean;
   /* Custom-game bots (tested on patch 16.23). */
@@ -199,6 +201,8 @@ export interface Lobby {
     showPositionSelector: boolean;
     showQuickPlaySlotSelection?: boolean;
     maxTeamSize?: number;
+    shouldForceScarcePositionSelection?: boolean;
+    maxLobbySpectatorCount?: number;
     customLobbyName?: string;
     customLobbyPassword?: string;
     customSpectatorPolicy?: string;
@@ -212,12 +216,22 @@ export interface Lobby {
   localMember: LobbyMember;
   members: LobbyMember[];
   invitations: LobbyInvitation[];
+  /** Why the queue can't start, and what the party should know before it does. */
+  restrictions?: Restriction[] | null;
+  warnings?: Restriction[] | null;
+  /** Positions few players choose: picking one protects from autofill. */
+  scarcePositions?: string[];
+  /** Swiftplay: champions many players pick, which can't fill both slots. */
+  popularChampions?: number[];
 }
 
 export interface SearchState {
   searchState: string; // Invalid | Searching | Found | ...
   estimatedQueueTime?: number;
   timeInQueue?: number;
+  /** What holds party members back (penalties, levels). */
+  errors?: SearchError[];
+  lowPriorityData?: { penalizedSummonerIds?: number[]; penaltyTime?: number; penaltyTimeRemaining?: number; reason?: string };
 }
 
 export interface GameQueue {
@@ -289,6 +303,7 @@ export interface ChampSelectSession {
     adjustedTimeLeftInPhase?: number;
     internalNowInEpochMs?: number;
     totalTimeInPhase?: number;
+    isInfinite?: boolean;
   };
   gameId?: number;
   isCustomGame?: boolean;
@@ -301,6 +316,8 @@ export interface ChampSelectSession {
   /** The mode offers a few champions to choose from (subset-champion-list), e.g. the newer ARAM. */
   allowSubsetChampionPicks?: boolean;
   queueId?: number;
+  /** The server refuses a ban on a champion a teammate wants to play. */
+  disallowBanningTeammateHoveredChampions?: boolean;
 }
 
 /* Loot (verified on patch 16.23) */
@@ -333,13 +350,36 @@ export interface LootItem {
   parentItemStatus?: string;
   /** e.g. "REDEEMABLE_RENTAL", "ALREADY_OWNED", "CHAMPION_NOT_OWNED". */
   redeemableStatus?: string;
+  /** Came in since the player last looked at it. */
+  isNew?: boolean;
+  localizedDescription?: string;
+  /** How long a shard's rental lasts: seconds, or games. */
+  rentalSeconds?: number;
+  rentalGames?: number;
+  splashPath?: string;
+  /** Wards: the shadow under them. */
+  shadowPath?: string;
 }
 
 export interface LootRecipe {
   recipeName: string;
   type: string; // DISENCHANT | UPGRADE | REROLL | OPEN | FORGE | ...
+  /** `lootIds`: what the player owns that fits; empty when they own none. */
   slots: { lootIds: string[]; quantity: number }[];
   outputs?: { lootName: string; quantity: number }[];
+  /** Names the chest's opening clips ("open_cm"). */
+  crafterName?: string;
+  description?: string;
+  contextMenuText?: string;
+  requirementText?: string;
+  imagePath?: string;
+  introVideoPath?: string;
+  loopVideoPath?: string;
+  outroVideoPath?: string;
+  /** The recipe publishes its drop rates (/lol-loot/v1/loot-odds/{recipeName}). */
+  hasVisibleLootOdds?: boolean;
+  singleOpen?: boolean;
+  lootMilestoneIds?: string[];
 }
 
 export interface ChampionSummary {

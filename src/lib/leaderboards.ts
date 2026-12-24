@@ -15,6 +15,10 @@ export interface LadderEntry {
   leaguePoints: number;
   wins: number;
   losses: number;
+  /** Places gained (or lost, below zero) since the last update. */
+  moved?: number;
+  /** Goes up, or down, at the next ladder update if nothing changes. */
+  next?: "up" | "down";
 }
 
 interface ApexStanding {
@@ -26,6 +30,48 @@ interface ApexStanding {
   wins?: number;
   losses?: number;
   position?: number;
+  positionDelta?: number;
+  pendingPromotion?: boolean;
+  pendingDemotion?: boolean;
+}
+
+const entry = (s: ApexStanding, i: number): LadderEntry => ({
+  position: s.position || i + 1,
+  puuid: s.puuid!,
+  riotId: s.gameName && s.tagLine ? `${s.gameName}#${s.tagLine}` : null,
+  leaguePoints: s.leaguePoints ?? 0,
+  wins: s.wins ?? 0,
+  losses: s.losses ?? 0,
+  moved: s.positionDelta || undefined,
+  next: s.pendingPromotion ? "up" : s.pendingDemotion ? "down" : undefined,
+});
+
+/** What the client says about a player's leagues, one per ranked queue. */
+export interface OwnLeague {
+  queueType: string;
+  tier: string;
+  divisions?: { division: string; tier: string; standings?: ApexStanding[] }[];
+}
+
+/** The players of one division of your league, best first; empty for a division that isn't yours. */
+export function leagueRows(league: OwnLeague | undefined, division: string): LadderEntry[] {
+  const d = league?.divisions?.find((x) => x.division === division);
+  return (d?.standings ?? [])
+    .filter((s) => s.puuid)
+    .map(entry)
+    .sort((a, b) => a.position - b.position);
+}
+
+/**
+ * Where the ladder's cutoff lines go: under the last of the players about to be promoted and above
+ * the first of those about to be demoted. Indexes of rows; null without any.
+ */
+export function cutoffs(rows: LadderEntry[]): { up: number | null; down: number | null } {
+  let up = 0;
+  while (up < rows.length && rows[up]!.next === "up") up++;
+  let down = rows.length;
+  while (down > 0 && rows[down - 1]!.next === "down") down--;
+  return { up: up > 0 ? up - 1 : null, down: down < rows.length ? down : null };
 }
 
 /** A tier's ladder on the client's server, best first. */
@@ -35,14 +81,7 @@ export async function fetchApexLadder(queue: LadderQueue, tier: ApexTier): Promi
   const first = Math.min(...standings.map((s, i) => s.position || i + 1));
   return standings
     .filter((s) => s.puuid)
-    .map((s, i) => ({
-      position: s.position || i + 1,
-      puuid: s.puuid!,
-      riotId: s.gameName && s.tagLine ? `${s.gameName}#${s.tagLine}` : null,
-      leaguePoints: s.leaguePoints ?? 0,
-      wins: s.wins ?? 0,
-      losses: s.losses ?? 0,
-    }))
+    .map(entry)
     // The client's positions lag behind LP changes: order by LP and number from the tier's first place.
     .sort((a, b) => b.leaguePoints - a.leaguePoints || a.position - b.position)
     .map((r, i) => ({ ...r, position: first + i }));
@@ -52,8 +91,9 @@ export async function fetchApexLadder(queue: LadderQueue, tier: ApexTier): Promi
 const nameCache = new Map<string, string>();
 
 /**
- * Riot IDs for ladder rows that came without one: asked of the client 8 at a time, one batch
- * after another. It rejects long lists (400) and throttles many single requests (429).
+ * Riot IDs for ladder rows that came without one, asked of the client 100 at a time (about half a
+ * second each). It has been seen to refuse long lists (400): a refused batch is asked again 8 at a
+ * time, one after another, since it also throttles many requests at once (429).
  */
 export async function resolveLadderNames(rows: LadderEntry[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
@@ -64,16 +104,22 @@ export async function resolveLadderNames(rows: LadderEntry[]): Promise<Map<strin
     if (cached) out.set(r.puuid, cached);
     else todo.push(r.puuid);
   }
-  for (let i = 0; i < todo.length; i += 8) {
-    const batch = todo.slice(i, i + 8);
+  const ask = async (batch: string[]) => {
     const found = await lcu.post<{ puuid?: string; gameName?: string; tagLine?: string }[]>("/lol-summoner/v2/summoners/puuid", batch).catch(() => null);
-    for (const s of Array.isArray(found) ? found : []) {
+    if (!Array.isArray(found)) return false;
+    for (const s of found) {
       if (s?.puuid && s.gameName && s.tagLine) {
         const id = `${s.gameName}#${s.tagLine}`;
         nameCache.set(s.puuid, id);
         out.set(s.puuid, id);
       }
     }
+    return true;
+  };
+  for (let i = 0; i < todo.length; i += 100) {
+    const batch = todo.slice(i, i + 100);
+    if ((await ask(batch)) || batch.length <= 8) continue;
+    for (let j = 0; j < batch.length; j += 8) await ask(batch.slice(j, j + 8));
   }
   return out;
 }

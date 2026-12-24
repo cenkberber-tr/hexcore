@@ -14,7 +14,6 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Form
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, type MotionValue } from "framer-motion";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronUp, LogIn, UsersRound } from "lucide-react";
-import { AUTO_DETECT_OFF, backendMessage } from "@/components/league";
 import { PasswordInput } from "@/components/PasswordInput";
 import { QuickSignInList } from "@/components/QuickSignIn";
 import { Collapse, DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
@@ -101,9 +100,8 @@ function SignInScreen() {
       <header className="absolute right-[4px] top-[4px] z-10">
         <WindowControls />
       </header>
-      {/* The mark, where the opening animation lands it. */}
       <div className="pointer-events-none absolute left-[40px] top-[28px] z-10 flex items-center gap-[10px]">
-        <img data-splash-target src={logoGlow} alt="" aria-hidden draggable={false} width={84} height={84} className="block" />
+        <img src={logoGlow} alt="" aria-hidden draggable={false} width={84} height={84} className="block" />
         <span className="font-display text-[26px] font-bold uppercase tracking-[0.3em] text-gold-1 [text-shadow:0_2px_8px_rgba(0,0,0,0.8)]">Hexcore</span>
       </div>
       <SignInPanel />
@@ -152,7 +150,8 @@ function VideoBackdrop({
   // The new one is in `layers` a moment later, but may be ready before: it counts from the start, and
   // stays in the page until then, or what was prepared is lost.
   const newest = backdrop?.key ?? null;
-  const all = [...layers];
+  // The one asked for as it is now: its picture changes when Reduce motion is switched.
+  const all = layers.map((l) => (l.key === newest && backdrop ? backdrop : l));
   for (const b of [backdrop, prepare]) if (b && !all.some((l) => l.key === b.key)) all.push(b);
   const onReady = (key: string) => {
     if (key === newest && key !== shown) setComing(key);
@@ -197,11 +196,11 @@ function VideoBackdrop({
       {/* Dark on the left, where the panel is, and along the edges: the name and the window buttons must
           read over a bright video too. */}
       {/* Darker on the panel's side. */}
-      {["bg-[linear-gradient(90deg,rgba(1,10,19,0.8)_0%,rgba(1,10,19,0.45)_38%,transparent_65%)]", "bg-[linear-gradient(270deg,rgba(1,10,19,0.8)_0%,rgba(1,10,19,0.45)_38%,transparent_65%)]"].map((shade, i) => (
+      {["bg-[linear-gradient(90deg,rgb(var(--hex-black)/0.8)_0%,rgb(var(--hex-black)/0.45)_38%,transparent_65%)]", "bg-[linear-gradient(270deg,rgb(var(--hex-black)/0.8)_0%,rgb(var(--hex-black)/0.45)_38%,transparent_65%)]"].map((shade, i) => (
         <div key={shade} className={`absolute inset-0 ${shade} transition-opacity duration-300 ${panelRight !== (i === 1) ? "opacity-0" : panelHidden ? "opacity-30" : ""}`} />
       ))}
-      <div className="absolute inset-x-0 bottom-0 h-[130px] bg-gradient-to-t from-[rgba(1,10,19,0.85)] to-transparent" />
-      <div className="absolute inset-x-0 top-0 h-[70px] bg-gradient-to-b from-[rgba(1,10,19,0.6)] to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-[130px] bg-gradient-to-t from-[rgb(var(--hex-black)/0.85)] to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-[70px] bg-gradient-to-b from-[rgb(var(--hex-black)/0.6)] to-transparent" />
     </div>
   );
 }
@@ -386,7 +385,7 @@ function SignInPanel() {
       <motion.section
         ref={section}
         // Hidden, it can't be tabbed into.
-        className={`flex flex-col overflow-hidden border border-gold-5/60 bg-[rgba(1,10,19,0.88)] shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-[3px] transition-[visibility] duration-300 ${hidden ? "invisible" : "visible"}`}
+        className={`flex flex-col overflow-hidden border border-gold-5/60 bg-[rgb(var(--hex-black)/0.88)] shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-[3px] transition-[visibility] duration-300 ${hidden ? "invisible" : "visible"}`}
         style={{ height }}
         initial={false}
         animate={{ width }}
@@ -454,7 +453,7 @@ function SignInPanel() {
           aria-expanded={!hidden}
           title={handle}
           onClick={() => useSettings.getState().set("signInPanelHidden", !hidden)}
-          className={`absolute top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-[#463714] bg-[#010a13]/70 text-[#cdbe91] transition-[color,background-color,border-color,opacity,visibility] duration-150 hover:border-[#c8aa6e] hover:bg-[#1e2328] hover:text-[#f0e6d2] ${side ? "right-full" : "left-full"} ${expanded || side !== right ? "invisible opacity-0" : ""}`}
+          className={`absolute top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-gold-5 bg-hex-black/70 text-gold-soft transition-[color,background-color,border-color,opacity,visibility] duration-150 hover:border-gold-2 hover:bg-[#1e2328] hover:text-gold-1 ${side ? "right-full" : "left-full"} ${expanded || side !== right ? "invisible opacity-0" : ""}`}
         >
           <ChevronLeft size={13} strokeWidth={2.2} className={`transition-transform duration-300 ${hidden !== side ? "rotate-180" : ""}`} />
         </button>
@@ -466,29 +465,26 @@ function SignInPanel() {
 function CompactPanel() {
   const status = useConnection((s) => s.status);
   const connecting = status.state === "connecting";
-  const signingIn = useAccountLogin((s) => !!(s.busyId || s.pending));
-  // Signed in from the form: the client takes a while to come up; wait for it (at most 90 s).
+  // The sign-in itself, also one started from inside the client (lib/clientBridge.ts).
+  const busy = useAccountLogin((s) => !!s.busyId);
+  const pending = useAccountLogin((s) => s.pending);
+  // Signed in: the client takes a while to come up; wait for it (at most 90 s), then the form is back.
   const [started, setStarted] = useState(false);
+  const waiting = !busy && (started || pending !== null);
+  const [late, setLate] = useState(false);
   useEffect(() => {
-    if (!started) return;
-    const timer = window.setTimeout(() => setStarted(false), 90_000);
+    setLate(false);
+    if (!waiting) return;
+    const timer = window.setTimeout(() => (setLate(true), setStarted(false)), 90_000);
     return () => window.clearTimeout(timer);
-  }, [started]);
-  const message = backendMessage(status.message);
-  const working = connecting || signingIn || started;
+  }, [waiting, pending]);
+  const working = connecting || busy || (waiting && !late);
   // The quick sign-in handle is the divider above "Saved accounts" when it's shown.
-  const quick = !working && status.message !== AUTO_DETECT_OFF;
+  const quick = !working;
   return (
     <div className="flex flex-col gap-[12px] px-[20px] pb-[18px] pt-[12px]">
       {working ? (
-        <Working text={connecting ? t("Connecting to the client") : t("Signing in and starting the client…")} />
-      ) : status.message === AUTO_DETECT_OFF ? (
-        <>
-          <p className="text-[12px] leading-[17px] text-grey-muted">{message}</p>
-          <button className="lol-btn self-start" onClick={() => useSettings.getState().set("autoDetect", true)}>
-            {t("Turn on automatic detection")}
-          </button>
-        </>
+        <Working text={connecting ? t("Connecting to the client") : busy ? t("Signing in to the account…") : t("Signing in and starting the client…")} signIn={busy} />
       ) : (
         <>
           <SignInForm onStarted={() => setStarted(true)} />
@@ -508,7 +504,7 @@ function CompactPanel() {
 const SLOW_MS = 12_000;
 
 /** The client is on its way: what is being waited for, over a running light as on the cover in the client. */
-function Working({ text }: { text: string }) {
+function Working({ text, signIn }: { text: string; signIn: boolean }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
@@ -522,7 +518,7 @@ function Working({ text }: { text: string }) {
       </span>
       <span aria-hidden className="working-line" />
       <Collapse open={slow}>
-        <span className="block text-grey-muted">{t("Still loading, this can take a while")}</span>
+        <span className="block text-grey-muted">{signIn ? t("If Riot asks for a code, enter it in the Riot Client.") : t("Still loading, this can take a while")}</span>
       </Collapse>
     </div>
   );
@@ -547,7 +543,7 @@ function QuickSignIn() {
       <div className="flex items-center gap-[8px]">
         <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-5/80" />
         <button
-          className="flex h-[20px] w-[46px] items-center justify-center border border-gold-5 bg-hex-black/80 text-gold-2 transition-[color,border-color,box-shadow] hover:border-gold-3 hover:text-gold-1 hover:shadow-[0_0_10px_rgba(200,170,110,0.35)]"
+          className="flex h-[20px] w-[46px] items-center justify-center border border-gold-5 bg-hex-black/80 text-gold-2 transition-[color,border-color,box-shadow] hover:border-gold-3 hover:text-gold-1 hover:shadow-[0_0_10px_rgb(var(--gold-2)/0.35)]"
           onClick={() => useSettings.getState().set("quickSignInCollapsed", !collapsed)}
           aria-expanded={!collapsed}
           aria-label={label}

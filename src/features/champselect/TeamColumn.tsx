@@ -1,10 +1,13 @@
 // The client's team columns: your team down the left, the enemy down the right, 80px rows
 // separated by the client's linework. A round portrait in its ring, the lane, the champion or
 // the player, and the summoner spells; the player acting now is lit in gold. Each team has one clock.
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
 import { RoundChampionIcon } from "@/components/league";
 import { GameImage } from "@/components/ui";
 import { EASE } from "@/components/motion";
+import { lcuAssetUrl } from "@/lib/assets";
 import { formatPercent } from "@/lib/statNames";
 import type { Lane } from "@/lib/laneMeta";
 import type { ChampSelectPlayer, ChampionSummary } from "@/lib/types";
@@ -13,6 +16,8 @@ import { t, tk } from "@/i18n";
 import { CS_ART } from "./art";
 import { clockRow, type DraftView } from "./model";
 import type { Mutes } from "./mutes";
+import { reportLabel, type Reports } from "./reports";
+import { SpellTip, type SpellInfo } from "./SpellTip";
 
 const LANE: Record<string, string> = { top: tk("Top"), jungle: tk("Jungle"), middle: tk("Mid"), bottom: tk("Bot"), utility: tk("Support") };
 export const laneName = (pos?: string) => (pos && LANE[pos.toLowerCase()] ? t(LANE[pos.toLowerCase()]!) : "");
@@ -30,20 +35,23 @@ export function AllyColumn({
   players,
   local,
   nameOf,
-  spellIcon,
+  spellOf,
   mutes,
+  reports,
   extra,
   ...c
 }: Common & {
   players: ChampSelectPlayer[];
   local: number;
   nameOf: (p: ChampSelectPlayer) => string;
-  spellIcon: (id?: number) => string | undefined;
+  spellOf: (id: number) => SpellInfo | undefined;
   mutes: Mutes;
+  reports: Reports;
   /** Something at the end of a teammate's row (the swap button). */
   extra?: (p: ChampSelectPlayer) => React.ReactNode;
 }) {
   const clock = clockRow(players.map((p) => p.cellId), local, c.view);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
   return (
     <div className="absolute left-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
@@ -54,36 +62,58 @@ export function AllyColumn({
         const intentOnly = !p.championId && !!p.championPickIntent;
         const name = nameOf(p);
         const muted = !mine && mutes.isMuted(p);
+        const shownName = name || p.playerAlias || champ || laneName(p.assignedPosition) || t("Teammate");
         const lookup = p.gameName && p.tagLine ? () => useNav.getState().go("player-lookup", { lookupRiotId: `${p.gameName}#${p.tagLine}`, lookupPuuid: p.puuid }) : undefined;
         return (
           <Row key={p.cellId} index={i} acting={!!acting} side="left">
             <div className="flex w-[24px] flex-col gap-[2px]">
-              {[p.spell1Id, p.spell2Id].map((s, n) => (
-                <span key={n} className="block h-[24px] w-[24px] overflow-hidden border border-[#1e2328] bg-[#010a13]">
-                  {spellIcon(s) && <GameImage src={spellIcon(s)!} alt="" className="h-full w-full" />}
-                </span>
-              ))}
+              {[p.spell1Id, p.spell2Id].map((s, n) => {
+                const spell = s ? spellOf(s) : undefined;
+                return (
+                  <SpellTip key={n} spell={spell} side="right" className="block h-[24px] w-[24px] overflow-hidden border border-[#1e2328] bg-hex-black">
+                    {spell?.iconPath && <GameImage src={lcuAssetUrl(spell.iconPath)} alt="" className="h-full w-full" />}
+                  </SpellTip>
+                );
+              })}
             </div>
             <Portrait id={champId} faded={intentOnly} muted={muted} className="ml-[12px]" />
             <div className="relative ml-[11px] min-w-0 flex-1 leading-none">
               {acting && mine && (
-                <div className="mb-[3px] text-[12px] font-bold leading-[14px] tracking-[0.025em] text-[#f0e6d2]">
+                <div className="mb-[3px] text-[12px] font-bold leading-[14px] tracking-[0.025em] text-gold-1">
                   {acting === "ban" ? t("Banning...") : c.view.turn === "intent" ? t("Declaring intent") : t("Picking...")}
                 </div>
               )}
-              <div className={`text-[11px] uppercase leading-[14px] tracking-[0.1em] ${mine ? "font-bold text-[#c8aa6e]" : "text-[#a09b8c]"}`}>{laneName(p.assignedPosition)}</div>
+              <div className={`text-[11px] uppercase leading-[14px] tracking-[0.1em] ${mine ? "font-bold text-gold-2" : "text-[#a09b8c]"}`}>{laneName(p.assignedPosition)}</div>
               <button
                 type="button"
                 disabled={!lookup}
                 onClick={lookup}
-                title={lookup ? t("Open in Player Lookup") : undefined}
-                className={`mt-[3px] block max-w-full truncate text-left font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] ${mine ? "text-[#f0e6d2]" : intentOnly ? "text-[#a09b8c]" : "text-[#f0e6d2]"} ${lookup ? "hover:text-gold-1" : "cursor-default"}`}
+                title={lookup ? t("Open in Profile Analysis") : undefined}
+                className={`mt-[3px] block max-w-full truncate text-left font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] ${mine ? "text-gold-1" : intentOnly ? "text-[#a09b8c]" : "text-gold-1"} ${lookup ? "hover:text-gold-1" : "cursor-default"}`}
               >
                 {champ ?? (mine ? name : name || "")}
               </button>
               {/* The player under their champion; empty where the client hides teammates' names. */}
-              {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-[#c8aa6e]" : "text-[#a09b8c]"}`}>{name}</div>}
-              {mutes.can(p) && <MuteButton muted={muted} onClick={() => void mutes.toggle(p, name || p.playerAlias || champ || laneName(p.assignedPosition) || t("Teammate"))} />}
+              {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-gold-2" : "text-[#a09b8c]"}`}>{name}</div>}
+              {(mutes.can(p) || reports.can(p)) && (
+                // The client's mute and report buttons: over the row's end while the pointer is on the row, or on focus.
+                <span className="pointer-events-none absolute inset-y-[-6px] right-0 flex items-center gap-[4px] bg-gradient-to-l from-hex-black from-55% to-transparent pl-[28px] pr-[8px] opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/row:opacity-100">
+                  {mutes.can(p) && <MuteButton muted={muted} onClick={() => void mutes.toggle(p, shownName)} />}
+                  {reports.can(p) && (
+                    <ReportButton
+                      sent={reports.sent(p)}
+                      onOpen={(x, y) =>
+                        setMenu({
+                          x,
+                          y,
+                          title: t("Report {name} for:", { name: shownName }),
+                          items: reports.categories.map((k) => ({ key: k, label: reportLabel(k), onPick: () => void reports.send(p, k, shownName) })),
+                        })
+                      }
+                    />
+                  )}
+                </span>
+              )}
             </div>
             {extra?.(p) && <div className="mr-[12px] shrink-0">{extra(p)}</div>}
             {clock !== null && Math.abs(i - clock) < 1 && <ClockSpace />}
@@ -91,6 +121,7 @@ export function AllyColumn({
         );
       })}
       <Clock row={clock} left={c.left} />
+      <ContextMenu at={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }
@@ -109,7 +140,7 @@ export function EnemyColumn({ players, laneGuess, vsYou, ...c }: Common & { play
             {/* Your team's row mirrored: from the right edge, the portrait, the name, then the clock. */}
             <Portrait id={p.championId} enemy />
             <div className="mr-[11px] min-w-0 text-right leading-none">
-              <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-[#f0e6d2]">{champ ?? (acting === "ban" ? t("Banning...") : acting ? t("Picking...") : "")}</div>
+              <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{champ ?? (acting === "ban" ? t("Banning...") : acting ? t("Picking...") : "")}</div>
               <div className="mt-[3px] truncate text-[12px] leading-[14px] tracking-[0.025em] text-[#a09b8c]">
                 {/* The client hides enemy lanes: Hexcore's guess. */}
                 {lane ? <span title={t("The client hides enemy lanes; this is where the champion is usually played")}>{laneName(lane)}</span> : t("Opponent {n}", { n: i + 1 })}
@@ -146,14 +177,14 @@ function Row({ index, acting, side, children }: { index: number; acting: boolean
         initial={false}
         animate={{ opacity: acting ? 1 : 0 }}
         transition={{ duration: 0.3 }}
-        className={`pointer-events-none absolute inset-y-[2px] ${left ? "left-0 right-0 bg-gradient-to-r" : "left-0 right-0 bg-gradient-to-l"} from-[#c8aa6e]/25 via-[#c8aa6e]/8 to-transparent`}
+        className={`pointer-events-none absolute inset-y-[2px] ${left ? "left-0 right-0 bg-gradient-to-r" : "left-0 right-0 bg-gradient-to-l"} from-gold-2/25 via-gold-2/8 to-transparent`}
       />
       <motion.span
         aria-hidden
         initial={false}
         animate={{ scaleY: acting ? 1 : 0 }}
         transition={{ duration: 0.3, ease: EASE }}
-        className={`pointer-events-none absolute inset-y-[2px] w-[6px] bg-[#c8aa6e] ${left ? "left-0" : "right-0"}`}
+        className={`pointer-events-none absolute inset-y-[2px] w-[6px] bg-gold-2 ${left ? "left-0" : "right-0"}`}
       />
       <span
         aria-hidden
@@ -165,17 +196,34 @@ function Row({ index, acting, side, children }: { index: number; acting: boolean
   );
 }
 
-/** The client's mute button: over the row's end while the pointer is on the row, or on focus. */
 function MuteButton({ muted, onClick }: { muted: boolean; onClick: () => void }) {
   const label = muted ? t("Unmute Player") : t("Mute Player");
   const [icon, hover] = muted ? [CS_ART.unmute, CS_ART.unmuteHover] : [CS_ART.mute, CS_ART.muteHover];
+  return <ArtButton label={label} pressed={muted} icon={icon} hover={hover} onClick={onClick} />;
+}
+
+/** The client's report button; once a report is sent it stays, dimmed. */
+function ReportButton({ sent, onOpen }: { sent: boolean; onOpen: (x: number, y: number) => void }) {
   return (
-    <span className="pointer-events-none absolute inset-y-[-6px] right-0 flex items-center bg-gradient-to-l from-[#010a13] from-55% to-transparent pl-[28px] pr-[8px] opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/row:opacity-100">
-      <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={muted} className="group/mute pointer-events-auto relative block h-[26px] w-[26px]">
-        <img src={icon} alt="" className="absolute inset-0 h-full w-full transition-opacity duration-150 group-hover/mute:opacity-0" />
-        <img src={hover} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-150 group-hover/mute:opacity-100" />
-      </button>
-    </span>
+    <ArtButton
+      label={sent ? t("Report Sent") : t("Report Player")}
+      icon={sent ? CS_ART.reportSent : CS_ART.report}
+      hover={sent ? CS_ART.reportSent : CS_ART.reportHover}
+      onClick={(e) => {
+        if (sent) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        onOpen(r.left, r.bottom + 4);
+      }}
+    />
+  );
+}
+
+function ArtButton({ label, pressed, icon, hover, onClick }: { label: string; pressed?: boolean; icon: string; hover: string; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
+  return (
+    <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={pressed} className="group/art pointer-events-auto relative block h-[26px] w-[26px]">
+      <img src={icon} alt="" className="absolute inset-0 h-full w-full transition-opacity duration-150 group-hover/art:opacity-0" />
+      <img src={hover} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-150 group-hover/art:opacity-100" />
+    </button>
   );
 }
 
@@ -199,7 +247,7 @@ function Portrait({ id, faded, enemy, muted, className = "" }: { id: number; fad
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.7 }}
             transition={{ duration: 0.2, ease: EASE }}
-            className="absolute bottom-0 right-0 h-[20px] w-[20px] rounded-full bg-[#010a13]/85"
+            className="absolute bottom-0 right-0 h-[20px] w-[20px] rounded-full bg-hex-black/85"
           />
         )}
       </AnimatePresence>
@@ -222,7 +270,7 @@ function Clock({ row, left, mirrored }: { row: number | null; left: number | nul
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: EASE }}
           style={{ height: ROW_H }}
-          className={`pointer-events-none absolute top-0 flex items-center font-display text-[32px] font-bold leading-none tracking-[0.05em] text-[#f0e6d2] ${mirrored ? "left-[14px] flex-row-reverse" : "right-[14px]"}`}
+          className={`pointer-events-none absolute top-0 flex items-center font-display text-[32px] font-bold leading-none tracking-[0.05em] text-gold-1 ${mirrored ? "left-[14px] flex-row-reverse" : "right-[14px]"}`}
         >
           <span className={`mx-[4px] h-0 w-0 border-y-[6px] border-y-transparent ${mirrored ? "border-l-[7px] border-l-[#e84057]" : "border-r-[7px] border-r-[#0acbe6]"}`} />
           {left}

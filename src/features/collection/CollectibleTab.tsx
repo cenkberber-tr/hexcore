@@ -1,28 +1,38 @@
-// The Collection's Icons, Wards, Chromas and Finishers, laid out like the client's
+// The Collection's Skins, Icons, Wards, Chromas and Finishers, laid out like the client's
 // (rcp-fe-lol-collections): the framed total with a count per rarity, search, "Show unowned" and
 // "Show unavailable", the grouping and its sorts, and headed groups of framed tiles. Icons and
 // finishers are put on from here: pick one, then Save. Only the rows in view are drawn, since
 // "Show unavailable" lists thousands.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { motion } from "framer-motion";
-import { DURATION, useTransition } from "@/components/motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
+import { HoverTip } from "@/components/HoverTip";
+import { useAllSkins } from "@/components/pickers";
 import { Checkbox, GameImage, Select } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { lcuAssetUrl, profileIconUrl } from "@/lib/assets";
-import { filterItems, GROUP_SORTS, groupItems, layoutRows, sortFor, type CollectibleTab, type GroupBy, type GroupItem, type GroupSort, type ItemGroup } from "@/lib/collectionGroups";
+import { lcuAssetUrl, profileIconUrl, skinSplashUrl } from "@/lib/assets";
+import { filterItems, GROUP_SORTS, groupItems, sortFor, type CollectibleTab, type GroupBy, type GroupItem, type GroupSort, type ItemGroup } from "@/lib/collectionGroups";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
 import { applyIcon } from "@/lib/profileActions";
-import { itemKey, type LootCatalogItem } from "@/lib/store";
+import type { Currency, LootCatalogItem } from "@/lib/store";
+import { RARITY_RANK } from "@/lib/skinGroups";
 import type { LootItem } from "@/lib/types";
-import { useNav } from "@/stores/navigation";
+import { useTabPrefs, type TabPrefs } from "@/stores/collectionPrefs";
 import { notify } from "@/stores/notifications";
 import { useSessionState } from "@/stores/sessionState";
 import { localeTag, t, tk } from "@/i18n";
+import { LockButton } from "./ChampionsTab";
+import { GroupedGrid, type Jump } from "./GroupedGrid";
+import type { ChromaInfo } from "@/features/champions/ChromaViewer";
+import { CHROMA_ICON, ItemTip } from "./InfoCards";
+import { SkinViewer, type SkinState } from "./SkinViewer";
 import { CountButton, LEGACY_ICON, Loading, TotalPanel, useOwned } from "./parts";
+import { useNewItems } from "./newItems";
+import { openPurchase, type PurchaseWish } from "./PurchaseHost";
 
 const ART = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images";
 const GEMS = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/rarity-gem-icons";
@@ -57,6 +67,7 @@ const SORT_LABEL: Record<GroupSort, string> = {
   rarest: tk("Most rare"),
   owned: tk("Most owned"),
   complete: tk("Most complete"),
+  universe: tk("Universe"),
   event: tk("Event ▲"),
   team: tk("Team ▲"),
   tier: tk("Rarity ▼"),
@@ -78,6 +89,7 @@ interface TabSpec {
   lock: number;
 }
 const SPEC: Record<CollectibleTab, TabSpec> = {
+  skins: { inventory: "CHAMPION_SKIN", total: tk("total owned skins"), none: tk("No skin matches your search."), cell: [154, 224], cols: 5, head: 54, box: [10, 0, 134, 194], frame: [10, -5, 134, 226], art: 194, lock: 30 },
   icons: { inventory: "SUMMONER_ICON", total: tk("TOTAL OWNED ICONS"), none: tk("No icon matches your search."), cell: [108, 108], cols: 7, head: 48, box: [1, 1, 92, 92], frame: [1, -3, 92, 100], art: 90, lock: 30 },
   wards: { inventory: "WARD_SKIN", total: tk("TOTAL OWNED WARDS"), none: tk("No ward matches your search."), cell: [150, 160], cols: 5, head: 48, box: [12, 12, 125, 121], frame: [12, 6, 123, 137], art: 121, lock: 30 },
   chromas: { inventory: "CHAMPION_SKIN", total: tk("TOTAL OWNED CHROMAS"), none: tk("No chroma matches your search."), cell: [190, 200], cols: 4, head: 48, box: [10, 10, 170, 164], frame: [10, 4, 170, 178], art: 164, lock: 36 },
@@ -88,12 +100,17 @@ interface Collected extends GroupItem {
   image: string | null;
   legacy?: boolean;
   contentId?: string;
-  /** Sold in the Store now: a click opens it there. */
+  /** Sold in the Store now: a click opens its purchase window. */
   sold?: boolean;
+  price?: Partial<Record<Currency, number>>;
+  regular?: Partial<Record<Currency, number>>;
+  description?: string;
+  /** Skins: a short film that plays while the pointer is on the card. */
+  video?: string | null;
+  chromas?: boolean;
+  /** Skins with several forms: how many are unlocked, and whether they count as one skin that grows. */
+  forms?: { owned: number; total: number; tiered: boolean };
 }
-
-/** A jump to a rarity's group; a new object for each press. */
-type Jump = { tier: number } | null;
 
 /** The rarity for our region. */
 const rarityOf = (list: { region: string; rarity: number }[] | undefined) => list?.find((r) => r.region === "riot")?.rarity ?? 0;
@@ -106,11 +123,22 @@ function useCatalog(type: string, lootType: string | null) {
   const loot = useLcuQuery<LootItem[]>(lootType ? "/lol-loot/v1/loot-items" : null);
   const ready = !!store.data || !!store.error;
   return useMemo(() => {
-    const rows = new Map<number, { released: number; sold: boolean }>();
+    const rows = new Map<number, { released: number; sold: boolean; price: Partial<Record<Currency, number>>; regular?: Partial<Record<Currency, number>> }>();
+    const costs = (list: { cost: number; currency: string }[] | null | undefined) => {
+      const out: Partial<Record<Currency, number>> = {};
+      for (const p of list ?? []) if ((p.currency === "RP" || p.currency === "IP") && p.cost > 0) out[p.currency] = p.cost;
+      return out;
+    };
+    const now = Date.now();
     const bundled = new Set<number>();
     for (const r of store.data ?? []) {
       if (!r.active) continue;
-      if (r.inventoryType === type) rows.set(r.itemId, { released: r.releaseDate ? Date.parse(r.releaseDate) || 0 : 0, sold: !!r.prices?.some((p) => p.cost > 0) });
+      if (r.inventoryType === type) {
+        const regular = costs(r.prices);
+        const on = r.sale && (!r.sale.startDate || Date.parse(r.sale.startDate) <= now) && (!r.sale.endDate || Date.parse(r.sale.endDate) > now);
+        const price = on ? { ...regular, ...costs(r.sale!.prices) } : regular;
+        rows.set(r.itemId, { released: r.releaseDate ? Date.parse(r.releaseDate) || 0 : 0, sold: Object.keys(regular).length > 0, price, regular: on ? regular : undefined });
+      }
       else for (const i of r.bundled?.items ?? []) if (i.inventoryType === type) bundled.add(i.itemId);
     }
     const craftable = new Set((loot.data ?? []).filter((l) => l.type === lootType && !l.tags?.includes("norerolloutput")).map((l) => l.storeItemId ?? -1));
@@ -118,7 +146,7 @@ function useCatalog(type: string, lootType: string | null) {
       ready,
       of(id: number) {
         const row = rows.get(id);
-        return { released: row?.released ?? 0, sold: !!row?.sold, listed: !!row, available: !!row?.sold || bundled.has(id) || craftable.has(id) };
+        return { released: row?.released ?? 0, price: row?.price, regular: row?.regular, sold: !!row?.sold, listed: !!row, available: !!row?.sold || bundled.has(id) || craftable.has(id) };
       },
     };
   }, [store.data, loot.data, type, lootType, ready]);
@@ -126,12 +154,11 @@ function useCatalog(type: string, lootType: string | null) {
 
 const yearOf = (ms: number) => (ms ? new Date(ms).getFullYear() : 0);
 
-/** Opens an item's purchase window in the Store. */
-function openInStore(tab: CollectibleTab, id: number) {
-  const nav = useNav.getState();
-  nav.go("store");
-  nav.setView("storeTab", tab === "chromas" ? "SKINS" : "ACCESSORIES", false);
-  nav.setView("storeItem", itemKey(SPEC[tab].inventory, id), false);
+const CATEGORY: Record<Exclude<CollectibleTab, "finishers">, PurchaseWish["category"]> = { skins: "CHAMPION_SKIN", icons: "SUMMONER_ICON", wards: "WARD_SKIN", chromas: "RECOLOR" };
+/** Opens an item's purchase window, here. */
+function buy(tab: CollectibleTab, item: Collected) {
+  if (tab === "finishers") return;
+  openPurchase({ category: CATEGORY[tab], itemId: item.id, name: item.name, art: tab === "skins" ? { src: skinSplashUrl(item.id), cover: true } : { src: item.image, cover: false, large: tab === "chromas" } });
 }
 
 /* ---------------------------------------------------------------- */
@@ -145,6 +172,8 @@ function GroupedTab({
   champions,
   current,
   onSave,
+  extra,
+  onOpen,
 }: {
   tab: CollectibleTab;
   items: Collected[] | null;
@@ -154,13 +183,22 @@ function GroupedTab({
   /** Icons and finishers: the one that is on, and putting another on. */
   current?: number;
   onSave?: (item: Collected) => Promise<void>;
+  /** Beside the Legacy count. */
+  extra?: ReactNode;
+  /** Skins: a click opens the skin itself. */
+  onOpen?: (item: Collected) => void;
 }) {
   const spec = SPEC[tab];
+  const { prefs, set } = useTabPrefs(tab);
+  const isNew = useNewItems(tab === "icons" ? "SUMMONER_ICON" : tab === "skins" ? "SKIN_BORDER" : null);
   const [query, setQuery] = useSessionState(`collection.${tab}.query`, "");
-  const [by, setBy] = useSessionState<GroupBy>(`collection.${tab}.group`, "all");
-  const [wantedSort, setSort] = useSessionState<string>(`collection.${tab}.sort`, GROUP_SORTS[tab].all![0]!);
-  const [unowned, setUnowned] = useSessionState(`collection.${tab}.unowned`, false);
-  const [unavailable, setUnavailable] = useSessionState(`collection.${tab}.unavailable`, false);
+  // Legacy things only (the count under the total).
+  const [legacyOnly, setLegacyOnly] = useSessionState(`collection.${tab}.legacy`, false);
+  const by = (prefs?.by ?? "mine") as GroupBy;
+  const wantedSort = prefs?.sort ?? "acquired";
+  const unowned = !!prefs?.unowned;
+  // The client has no such box for skins: every skin you don't have shows.
+  const unavailable = tab === "skins" || !!prefs?.unavailable;
   const [picked, setPicked] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [jump, setJump] = useState<Jump>(null);
@@ -174,7 +212,7 @@ function GroupedTab({
     () =>
       items &&
       groupItems(
-        filterItems(items, query, showUnowned, showUnavailable, localeTag()),
+        filterItems(legacyOnly ? items.filter((i) => i.legacy) : items, query, showUnowned, showUnavailable, localeTag()),
         by,
         sort,
         {
@@ -186,14 +224,14 @@ function GroupedTab({
         },
         champions,
       ),
-    [items, query, showUnowned, showUnavailable, by, sort, champions],
+    [items, query, legacyOnly, showUnowned, showUnavailable, by, sort, champions],
   );
   const tiers = useMemo(() => {
     const m = new Map<number, number>();
-    for (const i of items ?? []) if (i.rarity) m.set(i.rarity, (m.get(i.rarity) ?? 0) + Number(i.owned));
+    for (const i of items ?? []) if (i.rarity > (tab === "skins" ? 1 : 0)) m.set(i.rarity, (m.get(i.rarity) ?? 0) + Number(i.owned));
     return [...m].sort((a, b) => b[0] - a[0]);
-  }, [items]);
-  if (!items || !groups) return <Loading error={error} />;
+  }, [items, tab]);
+  if (!items || !groups || !prefs) return <Loading error={error} />;
 
   const pickedItem = picked === null ? undefined : items.find((i) => i.id === picked);
   const canSave = !!onSave && !!pickedItem && current !== undefined && picked !== current && !saving;
@@ -223,8 +261,7 @@ function GroupedTab({
                   title={t(TIERS[r]!.label)}
                   onClick={() => {
                     // As in the client: to this rarity's group.
-                    setBy("tier");
-                    setSort("tier");
+                    set({ by: "tier", sort: "tier" });
                     setJump({ tier: r });
                   }}
                 />
@@ -232,21 +269,24 @@ function GroupedTab({
             ))}
           </div>
           {tab !== "finishers" && (
-            <div className="mt-[14px] flex justify-center border-t border-[#3c3c41] pt-[12px]">
-              <CountButton icon={LEGACY_ICON} value={items.filter((i) => i.owned && i.legacy).length} title={t("Legacy")} />
+            <div className="mt-[14px] flex justify-center gap-[26px] border-t border-[#3c3c41] pt-[12px]">
+              <CountButton icon={LEGACY_ICON} value={items.filter((i) => i.owned && i.legacy).length} title={t("Show only: {kind}", { kind: t("Legacy") })} active={legacyOnly} onClick={() => setLegacyOnly(!legacyOnly)} />
+              {extra}
             </div>
           )}
         </TotalPanel>
         <div className="relative">
           <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
-          <input className="lol-input h-[30px] border-[#785a28] pl-[26px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="lol-input h-[30px] border-gold-4 pl-[26px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         {/* The boxes keep their place, so the pickers under them don't move. */}
         <div className={`flex h-[50px] shrink-0 flex-col justify-center gap-[12px] transition-opacity duration-150 ${by === "mine" ? "invisible opacity-0" : ""}`}>
-          <Checkbox checked={unowned} onChange={setUnowned} label={t("Show unowned")} />
-          <div className={`transition-opacity duration-150 ${unowned ? "" : "pointer-events-none opacity-40"}`}>
-            <Checkbox checked={unowned && unavailable} onChange={(v) => unowned && setUnavailable(v)} label={t("Show unavailable")} />
-          </div>
+          <Checkbox checked={unowned} onChange={(v) => set({ unowned: v })} label={t("Show unowned")} />
+          {tab !== "skins" && (
+            <div className={`transition-opacity duration-150 ${unowned ? "" : "pointer-events-none opacity-40"}`}>
+              <Checkbox checked={unowned && unavailable} onChange={(v) => unowned && set({ unavailable: v })} label={t("Show unavailable")} />
+            </div>
+          )}
         </div>
         <Select
           size="sm"
@@ -254,8 +294,9 @@ function GroupedTab({
           aria-label={t("Group by")}
           value={by}
           onChange={(v) => {
-            setBy(v as GroupBy);
-            setSort(GROUP_SORTS[tab][v as GroupBy]![0]!);
+            const next: Partial<TabPrefs> = { by: v, sort: GROUP_SORTS[tab][v as GroupBy]![0]! };
+            // As the client does: "My collection" lets go of the boxes.
+            set(v === "mine" ? { ...next, unowned: false, unavailable: false } : next);
           }}
           options={(Object.keys(GROUP_SORTS[tab]) as GroupBy[]).map((g) => ({ value: g, label: t(GROUP_LABEL[g]) }))}
         />
@@ -264,27 +305,34 @@ function GroupedTab({
           className="w-full"
           aria-label={t("Sort")}
           value={sort}
-          onChange={setSort}
+          onChange={(v) => set({ sort: v })}
           options={(GROUP_SORTS[tab][by] ?? []).map((s) => ({ value: s, label: t(SORT_LABEL[s]) }))}
         />
       </aside>
       <div className="relative min-h-0 min-w-0 flex-1">
         {groups.length === 0 ? (
-          <div className="flex h-full items-center justify-center px-[40px] text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.025em] text-[#f0e6d2]">{t(spec.none)}</div>
+          <div className="flex h-full items-center justify-center px-[40px] text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.025em] text-gold-1">{t(spec.none)}</div>
         ) : (
           <GroupedGrid
             // New groups start at the top and fade in as one.
             key={`${by}/${sort}/${showUnowned}/${showUnavailable}`}
-            tab={tab}
             groups={groups}
-            by={by}
+            cols={spec.cols}
+            rowHeight={spec.cell[1]}
+            headHeight={spec.head}
             counts={showUnowned && (by === "set" || by === "tier" || by === "champion")}
-            totals={showUnavailable}
-            current={current}
-            picked={picked}
-            onPick={onSave ? setPicked : undefined}
-            jump={jump}
+            totals={showUnavailable && tab !== "skins"}
+            foreign={by === "esports" || by === "champion"}
+            jump={by === "tier" ? jump : null}
             jumped={jumped}
+            tile={(i) => {
+              const fresh = i.owned && (isNew(i.id) || (prefs.lastVisit > 0 && i.bought >= prefs.lastVisit));
+              return tab === "skins" ? (
+                <SkinTile item={i} fresh={fresh} onOpen={() => onOpen?.(i)} />
+              ) : (
+                <CollectibleTile tab={tab} item={i} fresh={fresh} on={current === i.id} picked={picked === i.id} onPick={onSave ? setPicked : undefined} />
+              );
+            }}
           />
         )}
         {onSave && (
@@ -297,122 +345,110 @@ function GroupedTab({
   );
 }
 
-/** The scrolling groups; draws only the rows in view. */
-function GroupedGrid({
-  tab,
-  groups,
-  by,
-  counts,
-  totals,
-  current,
-  picked,
-  onPick,
-  jump,
-  jumped,
-}: {
-  tab: CollectibleTab;
-  groups: ItemGroup<Collected>[];
-  by: GroupBy;
-  counts: boolean;
-  totals: boolean;
-  current?: number;
-  picked: number | null;
-  onPick?: (id: number) => void;
-  jump: Jump;
-  /** The last jump made, so a new grid doesn't make it again. */
-  jumped: MutableRefObject<Jump>;
-}) {
-  const spec = SPEC[tab];
-  const box = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ top: 0, height: 800 });
-  const { rows, height } = useMemo(() => layoutRows(groups, spec.cols, spec.cell[1], spec.head), [groups, spec]);
+/** New things already looked at, for this session. */
+const seen = new Set<string>();
+/** The client's glow on something that came since your last visit; it goes once you point at it. */
+function useGlow(key: string, fresh: boolean) {
+  const [gone, setGone] = useState(() => seen.has(key));
+  const see = useCallback(() => {
+    if (!fresh || seen.has(key)) return;
+    seen.add(key);
+    setGone(true);
+  }, [fresh, key]);
+  return { glow: fresh && !gone, see };
+}
+const LINGER = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/video/purchase";
+
+function Glow({ on, skin, style }: { on: boolean; skin?: boolean; style: { left: number; top: number; width: number } }) {
   const fade = useTransition(DURATION.fade);
-  const measure = useCallback(() => {
-    const el = box.current;
-    if (!el) return;
-    // Whole steps, so scrolling doesn't draw again at every pixel.
-    const top = Math.floor(el.scrollTop / 80) * 80;
-    setView((v) => (v.top === top && v.height === el.clientHeight ? v : { top, height: el.clientHeight }));
-  }, []);
-  useLayoutEffect(() => {
-    measure();
-    const seen = new ResizeObserver(measure);
-    if (box.current) seen.observe(box.current);
-    return () => seen.disconnect();
-  }, [measure]);
-  // A rarity button: its group to the top.
-  useEffect(() => {
-    if (!jump || jumped.current === jump || by !== "tier" || !box.current) return;
-    jumped.current = jump;
-    box.current.scrollTop = rows.find((r) => r.kind === "head" && r.group.tier === jump.tier)?.top ?? 0;
-    measure();
-  }, [jump, jumped, by, rows, measure]);
-  const drawn = rows.filter((r) => r.top + r.height > view.top - 240 && r.top < view.top + view.height + 320);
+  const reduce = useReduceMotion();
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="h-full">
-      <div
-        ref={box}
-        data-keep-scroll="collection"
-        onScroll={measure}
-        className="h-full overflow-y-auto overflow-x-hidden"
-        style={{ scrollbarGutter: "stable", maskImage: "linear-gradient(180deg, transparent 0, #000 1%, #000 99%, transparent)" }}
-      >
-        <div className="relative" style={{ height }}>
-          {drawn.map((r) =>
-            r.kind === "head" ? (
-              <div key={`h:${r.group.key}`} className="absolute left-0 w-[753px] max-w-full" style={{ top: r.top, height: r.height }}>
-                <GroupHeading group={r.group} first={r.first} counts={counts} totals={totals} foreign={by === "esports" || by === "champion"} />
-              </div>
-            ) : (
-              <div key={`r:${r.key}`} className="absolute left-0 flex" style={{ top: r.top, height: r.height }}>
-                {r.items.map((i) => (
-                  <CollectibleTile key={i.id} tab={tab} item={i} on={current === i.id} picked={picked === i.id} onPick={onPick} />
-                ))}
-              </div>
-            ),
-          )}
-        </div>
-      </div>
-    </motion.div>
+    <AnimatePresence>
+      {on && (
+        <motion.video
+          key="glow"
+          src={`${LINGER}/${skin ? "skin-linger" : "linger"}.webm`}
+          autoPlay={!reduce}
+          loop
+          muted
+          playsInline
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fade}
+          className="pointer-events-none absolute z-10 max-w-none"
+          // The film's outermost pixels aren't quite clear.
+          style={{ ...style, clipPath: "inset(3px)" }}
+        />
+      )}
+    </AnimatePresence>
   );
 }
 
-function GroupHeading({ group, first, counts, totals, foreign }: { group: ItemGroup<Collected>; first: boolean; counts: boolean; totals: boolean; foreign: boolean }) {
-  // Esports and champion names aren't Turkish words: no "İ" in their capitals.
-  const lang = foreign && (group.event || !/\d{4}$/.test(group.title)) ? "en" : undefined;
-  const ornament = <img src={`${ART}/grid/esport-event-name-decorator.png`} alt="" className="h-[16px]" />;
+const tipOf = (item: Collected, gem?: string | null) => (
+  <ItemTip
+    item={{
+      ...item,
+      gem,
+      limited: !item.owned && !item.available,
+      price: item.sold ? item.price : undefined,
+      forms: item.forms && !item.forms.tiered ? item.forms : undefined,
+    }}
+  />
+);
+
+const SKIN_BORDERS = `${ART}/skins-viewer/borders`;
+/** The client cuts the art to the frame's notched outline. */
+const SKIN_CLIP =
+  "polygon(12px 2px,3px 12px,3px 36px,5px 38px,5px 159px,3px 162px,4px 171px,0 173px,0 184px,11px 193px,117px 193px,130px 184px,130px 173px,126px 171px,126px 162px,125px 159px,125px 38px,128px 36px,128px 12px,118px 2px,70px 2px,65px 8px,60px 2px)";
+const SKIN_BORDER = ["normal", "normal", "epic", "legendary", "mythic", "ultimate", "exalted", "transcendent"];
+
+/** A skin's card: loading art in its tier's frame, a film while pointed at, a lock when it can be bought. */
+function SkinTile({ item, fresh, onOpen }: { item: Collected; fresh: boolean; onOpen: () => void }) {
+  const [over, setOver] = useState(false);
+  const { glow, see } = useGlow(`skins:${item.id}`, fresh);
+  const reduce = useReduceMotion();
+  const tier = item.rarity ? SKIN_BORDER[item.rarity]! : "normal";
+  // Transcendent frames come one per form.
+  const frame = `${SKIN_BORDERS}/borders_${tier}${tier === "transcendent" ? `_${item.forms?.tiered ? Math.max(0, item.forms.owned - 1) : 0}` : ""}.png`;
+  const gem = item.rarity > 1 ? TIERS[item.rarity]!.gem : null;
   return (
-    <>
-      {group.major && !first && <div className="mb-[8px] h-px w-full bg-[#1b292a]" />}
-      {group.event ? (
-        <div className="flex h-[92px] items-center justify-center gap-[12px]">
-          {ornament}
-          <h3 lang={lang} className="font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[#f0e6d2]">
-            {group.title}
-          </h3>
-          {ornament}
-        </div>
-      ) : (
-        <div className="flex items-baseline px-[8px] pt-[8px]">
-          <h3 lang={lang} className={`truncate font-display font-bold uppercase leading-[22px] text-[#f0e6d2] ${group.major ? "text-[18px] tracking-[0.05em]" : "text-[14px] tracking-[0.075em]"}`}>
-            {group.title}
-          </h3>
-          {counts && (
-            <span
-              className={`shrink-0 bg-gradient-to-b from-[#cdbe91] via-[#c8aa6e] to-[#765c29] bg-clip-text pl-[32px] pr-[4px] font-display font-bold italic tracking-[0.075em] text-transparent ${group.major ? "text-[16px]" : "text-[14px]"}`}
-            >
-              {group.owned} / {group.available}
-              {totals && <span className="pl-[8px]">({group.total})</span>}
-            </span>
-          )}
-        </div>
+    <HoverTip side="right" delay={150} tip={tipOf(item, gem)} className="group relative block h-[224px] w-[154px] shrink-0">
+      <button
+        type="button"
+        data-sound="gridClick"
+        aria-label={item.name}
+        onClick={onOpen}
+        onMouseEnter={() => (setOver(true), see())}
+        onMouseLeave={() => setOver(false)}
+        className="absolute left-[10px] top-[5px] block h-[194px] w-[134px]"
+      >
+        <span
+          className={`relative block h-full w-full overflow-hidden transition-opacity duration-150 group-hover:opacity-100 ${item.owned ? "opacity-80" : "border border-[#3c3c41] opacity-60"}`}
+          style={item.owned ? { clipPath: SKIN_CLIP } : undefined}
+        >
+          <GameImage src={item.image} alt="" className="h-full w-full object-cover object-[center_20%]" />
+          {item.video && over && !reduce && <video src={item.video} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />}
+        </span>
+        {item.owned && <img src={frame} alt="" draggable={false} className="pointer-events-none absolute left-0 top-[-5px] w-full max-w-none" />}
+        {item.owned && gem && <img src={gem} alt="" className="pointer-events-none absolute bottom-[-10px] left-1/2 h-[24px] w-[26px] -translate-x-1/2 object-contain" />}
+        <Glow on={glow} skin style={{ left: -20, top: -29, width: 174 }} />
+      </button>
+      {item.forms && !item.forms.tiered && (
+        <span
+          className={`pointer-events-none absolute left-[48px] top-[-4px] z-10 flex w-[58px] items-center justify-center rounded-[3px] border bg-hex-black text-[12px] leading-[18px] ${item.forms.owned ? "border-gold-4 text-gold-2" : "border-[#3c3c41] text-[#5b5a56]"}`}
+        >
+          <img src={`${ART}/item-element/tripple-mask-${item.forms.owned ? "gold" : "grey"}.png`} alt="" className="mr-[5px] h-[14px] w-[20px] object-contain" />
+          {item.forms.owned}/{item.forms.total}
+        </span>
       )}
-    </>
+      {!item.owned && item.sold && <LockButton className="left-[62px] top-[176px]" size={30} label={t("Unlock {name}", { name: item.name })} onClick={() => buy("skins", item)} />}
+    </HoverTip>
   );
 }
 
 /** One thing: its picture, the rarity's frame with its gem, or a lock when it isn't yours. */
-function CollectibleTile({ tab, item, on, picked, onPick }: { tab: CollectibleTab; item: Collected; on: boolean; picked: boolean; onPick?: (id: number) => void }) {
+function CollectibleTile({ tab, item, fresh, on, picked, onPick }: { tab: CollectibleTab; item: Collected; fresh: boolean; on: boolean; picked: boolean; onPick?: (id: number) => void }) {
   const spec = SPEC[tab];
   const finisher = tab === "finishers";
   const tier = TIERS[item.rarity]!;
@@ -426,20 +462,16 @@ function CollectibleTile({ tab, item, on, picked, onPick }: { tab: CollectibleTa
       ? `${ART}/item-element/borders/border-${tier.frame}-${picked ? "selected" : on ? "current" : "gradient"}.svg`
       : null;
   const gem = tab === "icons" ? tier.small : finisher ? 26 : tier.large;
-  const title = [
-    item.name,
-    item.bought ? `${t("Purchase date:")} ${new Date(item.bought).toLocaleDateString(localeTag())}` : "",
-    item.available ? "" : t("No longer available"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const { glow, see } = useGlow(`${tab}:${item.id}`, fresh);
   return (
+    <HoverTip side="right" delay={150} tip={tipOf(item, tier.gem)} className="block shrink-0" style={{ width: spec.cell[0], height: spec.cell[1] }}>
     <button
       type="button"
       data-sound={pickable ? "gridClick" : buyable ? undefined : "none"}
-      title={title}
+      aria-label={item.name}
+      onMouseEnter={see}
       aria-pressed={pickable ? picked : undefined}
-      onClick={() => (pickable ? onPick!(item.id) : buyable ? openInStore(tab, item.id) : undefined)}
+      onClick={() => (pickable ? onPick!(item.id) : buyable ? buy(tab, item) : undefined)}
       className={`group relative block shrink-0 ${pickable || buyable ? "" : "cursor-default"}`}
       style={{ width: spec.cell[0], height: spec.cell[1] }}
     >
@@ -470,14 +502,16 @@ function CollectibleTile({ tab, item, on, picked, onPick }: { tab: CollectibleTa
           style={{ width: gem, height: gem, left: x + w / 2, top: fy + fh - (tab === "icons" ? 5 : 9) }}
         />
       )}
-      {!item.owned && (
+      {buyable && (
         <span
           aria-hidden
           className="pointer-events-none absolute -translate-x-1/2 bg-contain bg-center bg-no-repeat"
           style={{ width: spec.lock, height: spec.lock, left: x + w / 2, top: y + h - spec.lock - (finisher ? 13 : 4), backgroundImage: `url(${ART}/purchase/icon-lock.png)` }}
         />
       )}
+      <Glow on={glow} style={{ left: x - w * 0.15, top: y - h * 0.15, width: w * 1.3 }} />
     </button>
+    </HoverTip>
   );
 }
 
@@ -495,6 +529,140 @@ interface IconInfo {
   esportsEvent?: string;
   rarities?: { region: string; rarity: number }[];
   disabledRegions?: string[];
+}
+
+interface SkinForm {
+  id: number;
+  name: string;
+  description?: string;
+  loadScreenPath?: string;
+  uncenteredSplashPath?: string;
+  collectionSplashVideoPath?: string | null;
+  collectionCardHoverVideoPath?: string | null;
+}
+/** A skin in the client's game data (skins.json). */
+export interface SkinRow {
+  id: number;
+  name: string;
+  rarity: string;
+  isLegacy?: boolean;
+  loadScreenPath?: string;
+  collectionCardHoverVideoPath?: string | null;
+  skinLines?: { id: number }[] | null;
+  chromas?: ChromaInfo[] | null;
+  description?: string;
+  featuresText?: string | null;
+  tilePath?: string;
+  uncenteredSplashPath?: string;
+  collectionSplashVideoPath?: string | null;
+  questSkinInfo?: { name?: string; productType?: string | null; collectionDescription?: string; tilePath?: string; tiers?: SkinForm[] } | null;
+}
+
+/** Champion ids, the best mastered first. */
+function useMasteryOrder(): number[] {
+  const { data: mastery } = useLcuQuery<{ championId: number; championLevel: number; championPoints: number }[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
+  return useMemo(() => [...(mastery ?? [])].sort((a, b) => b.championLevel - a.championLevel || b.championPoints - a.championPoints).map((m) => m.championId), [mastery]);
+}
+
+export function SkinsTab({ onOpenChromas }: { onOpenChromas: () => void }) {
+  // The skin in the viewer.
+  const [viewed, setViewed] = useState<number | null>(null);
+  const champsOwned = useOwned("CHAMPION");
+  const skinsQ = useAllSkins();
+  const owned = useOwned("CHAMPION_SKIN");
+  const store = useCatalog("CHAMPION_SKIN", "SKIN");
+  const champions = useChampions();
+  const { data: catalog, error } = useGameData<Record<string, SkinRow>>("skins.json");
+  const { data: lines } = useGameData<{ id: number; name: string }[]>("skinlines.json");
+  const { data: universes } = useGameData<{ name: string; description: string; skinSets: number[] }[]>("universes.json");
+  const order = useMasteryOrder();
+  const items = useMemo<Collected[] | null>(() => {
+    if (!skinsQ.data || !catalog || !lines || !universes || !champions || !owned.data || !store.ready) return null;
+    const lineName = new Map(lines.map((l) => [l.id, l.name]));
+    const world = new Map(universes.filter((u) => u.name).flatMap((u) => u.skinSets.map((id) => [id, { name: u.name, description: u.description }] as const)));
+    // The skin list leaves out skins of champions you don't own; the inventory has every skin you own.
+    const listed = new Map(skinsQ.data.filter((s) => !s.isBase).map((s) => [s.id, s]));
+    const ids = new Set([...listed.keys(), ...owned.map.keys()]);
+    return [...ids]
+      .filter((id) => id < 1_000_000 && id % 1000 !== 0 && catalog[String(id)])
+      .map((id) => {
+        const info = catalog[String(id)]!;
+        const s = store.of(id);
+        const quest = info.questSkinInfo;
+        const tiers = quest?.tiers ?? [];
+        const tiered = quest?.productType === "kTieredSkin";
+        const mine = owned.map.has(id) || !!listed.get(id)?.ownership.owned;
+        const have = tiers.filter((x) => (x.id === id ? mine : owned.map.has(x.id)));
+        // A skin that grows shows as the furthest form you have.
+        const shown = tiered ? (have[have.length - 1] ?? info) : info;
+        const champion = champions.get(Math.floor(id / 1000));
+        return {
+          id,
+          name: tiered ? shown.name : (quest?.name ?? info.name),
+          image: lcuAssetUrl(shown.loadScreenPath) ?? lcuAssetUrl(info.loadScreenPath),
+          video: lcuAssetUrl(shown.collectionCardHoverVideoPath),
+          owned: mine,
+          bought: owned.map.get(id) ?? 0,
+          released: s.released,
+          year: yearOf(s.released),
+          available: mine || s.available,
+          sold: s.sold,
+          price: s.price,
+          regular: s.regular,
+          rarity: RARITY_RANK[info.rarity] ?? 0,
+          legacy: info.isLegacy,
+          chromas: !!info.chromas?.length,
+          forms: tiers.length ? { owned: have.length, total: tiers.length, tiered } : undefined,
+          set: (info.skinLines?.[0] && lineName.get(info.skinLines[0].id)) || undefined,
+          universe: info.skinLines?.length ? world.get(info.skinLines[info.skinLines.length - 1]!.id) : undefined,
+          champion: champion && { id: champion.id, name: champion.name },
+        };
+      });
+  }, [skinsQ.data, catalog, lines, universes, champions, owned.data, owned.map, store]);
+  const chromaCount = useMemo(() => {
+    const all = new Set(Object.values(catalog ?? {}).flatMap((s) => (s.chromas ?? []).map((c) => c.id)));
+    return [...owned.map.keys()].filter((id) => all.has(id)).length;
+  }, [catalog, owned.map]);
+  const close = useCallback(() => setViewed(null), []);
+  const listed = useMemo(() => new Map((skinsQ.data ?? []).map((x) => [x.id, x])), [skinsQ.data]);
+  const stateOf = useCallback(
+    (id: number): SkinState => {
+      if (id % 1000 === 0) {
+        const has = !!listed.get(id)?.ownership.owned || champsOwned.map.has(id / 1000);
+        return { owned: has, bought: champsOwned.map.get(id / 1000) ?? 0, sold: !has, available: true };
+      }
+      const s = store.of(id);
+      const has = owned.map.has(id) || !!listed.get(id)?.ownership.owned;
+      return { owned: has, bought: owned.map.get(id) ?? 0, sold: s.sold, available: has || s.available };
+    },
+    [store, owned.map, listed, champsOwned.map],
+  );
+  return (
+    <>
+      <GroupedTab
+        tab="skins"
+        items={items}
+        error={skinsQ.error ?? owned.error ?? error}
+        champions={order}
+        onOpen={(i) => setViewed(i.id)}
+        extra={<CountButton icon={CHROMA_ICON} value={chromaCount} title={t("Show the chromas")} onClick={onOpenChromas} />}
+      />
+      <AnimatePresence>
+        {viewed !== null && catalog && lines && (
+          <SkinViewer
+            key="viewer"
+            id={viewed}
+            onSkin={setViewed}
+            onClose={close}
+            catalog={catalog}
+            lines={lines}
+            gem={(r) => ((RARITY_RANK[r] ?? 0) > 1 ? TIERS[RARITY_RANK[r]!]!.gem : null)}
+            stateOf={stateOf}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
 }
 
 export function IconsTab() {
@@ -524,6 +692,8 @@ export function IconsTab() {
           year: i.yearReleased ?? 0,
           available: mine || s.available,
           sold: s.sold,
+          price: s.price,
+          regular: s.regular,
           rarity: rarityOf(i.rarities),
           legacy: i.isLegacy,
           set: set?.displayName,
@@ -569,6 +739,8 @@ export function WardsTab() {
         year: yearOf(s.released),
         available: mine || s.available,
         sold: s.sold,
+        price: s.price,
+        regular: s.regular,
         rarity: rarityOf(w.rarities),
         legacy: w.isLegacy,
         set: setOf.get(w.id) ?? null,
@@ -591,8 +763,7 @@ export function ChromasTab() {
   const champions = useChampions();
   const owned = useOwned("CHAMPION_SKIN");
   const store = useCatalog("CHAMPION_SKIN", "SKIN");
-  const { data: mastery } = useLcuQuery<{ championId: number; championLevel: number; championPoints: number }[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
-  const order = useMemo(() => [...(mastery ?? [])].sort((a, b) => b.championLevel - a.championLevel || b.championPoints - a.championPoints).map((m) => m.championId), [mastery]);
+  const order = useMasteryOrder();
   const items = useMemo<Collected[] | null>(() => {
     if (!skins || !lines || !champions || !owned.data || !store.ready) return null;
     const lineName = new Map(lines.map((l) => [l.id, l.name]));
@@ -612,6 +783,8 @@ export function ChromasTab() {
           year: yearOf(s.released),
           available: mine || s.available,
           sold: s.sold,
+          price: s.price,
+          regular: s.regular,
           rarity: rarityOf(c.rarities),
           set: (line && lineName.get(line.id)) || undefined,
           parent: skin.name,

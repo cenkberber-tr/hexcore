@@ -80,7 +80,7 @@ export function openPatchNotesFor(name: string): void {
   useNav.getState().go("patch-notes");
 }
 
-/** Your own match history in Profile Summary, filtered to one champion. */
+/** Your own match history in Profile Analysis, filtered to one champion. */
 export function openMyMatchesWith(puuid: string, championKey: number): void {
   setSessionValue(`matches.${puuid}.champ`, championKey);
   setSessionValue(`matches.${puuid}.queue`, "all");

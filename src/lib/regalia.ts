@@ -6,6 +6,7 @@
 //    a JSON string with numeric types (crest 0 = none, 1 = level, 2 = ranked;
 //    banner 1 = blank, 2 = last season's rank). It accepts crest 0 (tested).
 // We keep both in sync so the client and other players see the same thing.
+import { announceChange } from "@/stores/connection";
 import { lcu } from "./lcu";
 import type { Regalia, SummonerProfile } from "./types";
 
@@ -35,7 +36,16 @@ export function effectiveCrest(regalia: Regalia | undefined, profile: SummonerPr
   return regalia?.preferredCrestType as CrestType | undefined;
 }
 
-export async function setRegalia(change: { crest?: CrestType; banner?: BannerType }): Promise<void> {
+/** The client keeps answering with the old crest for a moment (0.6 s measured) after taking a new one. */
+async function settled(want: { preferredCrestType: string; preferredBannerType: string }) {
+  for (let i = 0; i < 20; i++) {
+    const now = await lcu.get<Regalia>("/lol-regalia/v2/current-summoner/regalia").catch(() => null);
+    if (now?.preferredCrestType === want.preferredCrestType && now.preferredBannerType === want.preferredBannerType) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+
+export async function setRegalia(change: { crest?: CrestType; banner?: BannerType; /** A level border's theme number, 1 to 21. */ theme?: number }): Promise<void> {
   const [regalia, profile] = await Promise.all([
     lcu.get<Regalia>("/lol-regalia/v2/current-summoner/regalia"),
     lcu.get<SummonerProfile>("/lol-summoner/v1/current-summoner/summoner-profile"),
@@ -44,11 +54,13 @@ export async function setRegalia(change: { crest?: CrestType; banner?: BannerTyp
   const crest: CrestType = change.crest ?? effectiveCrest(regalia, profile) ?? "prestige";
   const banner: BannerType = change.banner ?? (regalia.preferredBannerType as BannerType);
 
+  const theme = change.theme ?? regalia.selectedPrestigeCrest;
+
   if (crest !== "none") {
     await lcu.put("/lol-regalia/v2/current-summoner/regalia", {
       preferredCrestType: crest,
       preferredBannerType: banner,
-      selectedPrestigeCrest: regalia.selectedPrestigeCrest,
+      selectedPrestigeCrest: theme,
     });
   } else if (change.banner) {
     // Keep the client's banner setting in step even while the crest is hidden.
@@ -63,7 +75,10 @@ export async function setRegalia(change: { crest?: CrestType; banner?: BannerTyp
     value: JSON.stringify({
       bannerType: BANNER_NUM[banner],
       crestType: CREST_NUM[crest],
-      selectedPrestigeCrest: current?.selectedPrestigeCrest ?? regalia.selectedPrestigeCrest,
+      selectedPrestigeCrest: change.theme ?? current?.selectedPrestigeCrest ?? theme,
     }),
   });
+  await settled({ preferredCrestType: crest === "none" ? regalia.preferredCrestType : crest, preferredBannerType: crest === "none" && !change.banner ? regalia.preferredBannerType : banner });
+  announceChange("/lol-regalia/v2/current-summoner/regalia");
+  announceChange("/lol-summoner/v1/current-summoner/summoner-profile");
 }

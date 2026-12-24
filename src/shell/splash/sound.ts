@@ -14,12 +14,11 @@ import { CLOSE, LOCK, OPEN, type Scene } from "./timing";
 
 /** Which file starts at which second of a scene. */
 export const CUES: Record<Scene, { at: number; url: string }[]> = {
-  window: [{ at: 0, url: gather }, { at: LOCK, url: lock }],
   enter: [{ at: 0, url: gather }, { at: LOCK, url: lock }, { at: OPEN, url: open }],
   leave: [{ at: 0, url: closeSound }, { at: CLOSE, url: out }],
 };
 
-const OWN_WINDOW_LEVEL = 0.4;
+export const OWN_WINDOW_LEVEL = 0.4;
 /** The client's own defaults, if it doesn't answer. */
 const CLIENT_LEVEL = 0.16;
 /** Later than this (s) a sound no longer belongs to its picture. */

@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { XButton } from "@/components/XButton";
 import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useQueueName } from "@/components/league";
@@ -55,10 +56,10 @@ function Tabs({ tab, onTab }: { tab: TabId; onTab: (id: TabId) => void }) {
           role="tab"
           aria-selected={tab === id}
           onClick={() => onTab(id)}
-          className={`relative px-[8px] pb-[3px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] transition-colors duration-200 ${tab === id ? "text-[#f0e6d2]" : "text-[#cdbe91] hover:text-[#f0e6d2]"}`}
+          className={`relative px-[8px] pb-[3px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] transition-colors duration-200 ${tab === id ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
         >
           {label}
-          {tab === id && <motion.span layoutId="postgame-tab" transition={slide} aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,#c8aa6e_30%,#c8aa6e_70%,transparent)]" />}
+          {tab === id && <motion.span layoutId="postgame-tab" transition={slide} aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-2))_30%,rgb(var(--gold-2))_70%,transparent)]" />}
         </button>
       ))}
     </div>
@@ -213,10 +214,14 @@ export default function PostGameScreen({
   const onProgress = tab === "progression" && !details;
 
   return (
-    <div className="relative h-full w-full overflow-clip bg-[#010a13]">
+    <div className="relative h-full w-full overflow-clip bg-hex-black">
       {/* The map's picture behind the scoreboard, as wide as the window; your champion's on Progression. */}
-      {mapArt && <span aria-hidden className={`absolute left-0 top-0 h-[720px] w-[1280px] bg-cover bg-center transition-opacity duration-500 ${onProgress ? "opacity-0" : "opacity-100"}`} style={{ backgroundImage: `url("${mapArt}")` }} />}
-      <span aria-hidden className={`absolute inset-0 bg-[linear-gradient(180deg,#010a13,#01121d)] transition-opacity duration-500 ${onProgress ? "opacity-100" : "opacity-0"}`} />
+      {mapArt && (
+        <ClientBackground covering>
+          <span aria-hidden className={`absolute left-0 top-0 h-[720px] w-[1280px] bg-cover bg-center transition-opacity duration-500 ${onProgress ? "opacity-0" : "opacity-100"}`} style={{ backgroundImage: `url("${mapArt}")` }} />
+        </ClientBackground>
+      )}
+      <span aria-hidden className={`absolute inset-0 bg-[linear-gradient(180deg,rgb(var(--hex-black)),#01121d)] transition-opacity duration-500 ${onProgress ? "opacity-100" : "opacity-0"}`} />
       <AnimatePresence>
         {onProgress && splash && (
           <motion.div key="splash" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="absolute inset-0 overflow-hidden" style={{ WebkitMask: `url(${PG}/postgame-mask.png) 0 0 / 1056px 720px no-repeat` }}>
@@ -224,13 +229,13 @@ export default function PostGameScreen({
           </motion.div>
         )}
       </AnimatePresence>
-      <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-[linear-gradient(180deg,rgba(1,10,19,.6)_46%,rgba(1,10,19,.25))] transition-opacity duration-300 ${onProgress ? "opacity-100 backdrop-blur-[12px]" : "opacity-0"}`} />
+      <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-[linear-gradient(180deg,rgb(var(--hex-black)/.6)_46%,rgb(var(--hex-black)/.25))] transition-opacity duration-300 ${onProgress ? "opacity-100 backdrop-blur-[12px]" : "opacity-0"}`} />
       {/* With the details open the header is a dark band over a double gold line, as in the client. */}
       <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-black transition-opacity duration-200 ${details ? "opacity-60" : "opacity-0"}`} />
       <header data-tauri-drag-region className="absolute inset-x-[24px] top-0 flex h-[80px] items-center">
         {icon ? <GameImage src={icon} alt="" className="h-[42px] w-[42px] shrink-0 object-contain" /> : <span className="w-[42px]" />}
         <div className="ml-[12px] min-w-0 flex-1">
-          <h2 className="uppercase mt-[-3px] font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{title}</h2>
+          <h2 className="uppercase mt-[-3px] font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{title}</h2>
           <p className="mt-[3px] flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
             {parts.map((x, i) => (
               <span key={i} className="flex items-center gap-[10px]">
@@ -258,7 +263,7 @@ export default function PostGameScreen({
                 transition={{ duration: DURATION.fade, ease: EASE }}
                 className="flex justify-end overflow-hidden"
               >
-                <button type="button" onClick={() => setDetails(true)} className="uppercase h-[32px] min-w-[307px] whitespace-nowrap border-2 border-transparent font-display text-[14px] font-bold tracking-[0.075em] text-[#cdbe91] transition-[color,filter] duration-150 [background:linear-gradient(#1e2328,#1e2328)_padding-box,linear-gradient(180deg,#c8aa6e,#785a28)_border-box] hover:text-[#f0e6d2] hover:brightness-125 active:brightness-75">
+                <button type="button" onClick={() => setDetails(true)} className="uppercase h-[32px] min-w-[307px] whitespace-nowrap border-2 border-transparent font-display text-[14px] font-bold tracking-[0.075em] text-gold-soft transition-[color,filter] duration-150 [background:linear-gradient(#1e2328,#1e2328)_padding-box,linear-gradient(180deg,rgb(var(--gold-2)),rgb(var(--gold-4)))_border-box] hover:text-gold-1 hover:brightness-125 active:brightness-75">
                   {t("View advanced details")}
                 </button>
               </motion.div>
@@ -266,11 +271,11 @@ export default function PostGameScreen({
           </AnimatePresence>
         </div>
       </header>
-      <span aria-hidden className={`absolute inset-x-[24px] top-[80px] h-px transition-colors duration-200 ${details ? "bg-[#785a28]" : "bg-[#3c3c41]"}`} />
-      <span aria-hidden className={`absolute inset-x-[24px] top-[83px] h-px bg-[#463714] transition-opacity duration-200 ${details ? "opacity-100" : "opacity-0"}`} />
+      <span aria-hidden className={`absolute inset-x-[24px] top-[80px] h-px transition-colors duration-200 ${details ? "bg-gold-4" : "bg-[#3c3c41]"}`} />
+      <span aria-hidden className={`absolute inset-x-[24px] top-[83px] h-px bg-gold-5 transition-opacity duration-200 ${details ? "opacity-100" : "opacity-0"}`} />
       <AnimatePresence initial={false}>
         {details && (
-          <motion.div key="close" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fade, ease: EASE }} className="absolute left-[1000px] top-[59px] z-10 flex h-[44px] w-[44px] items-center justify-center rounded-full bg-[#010a13]">
+          <motion.div key="close" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fade, ease: EASE }} className="absolute left-[1000px] top-[59px] z-10 flex h-[44px] w-[44px] items-center justify-center rounded-full bg-hex-black">
             <XButton label={t("Back to the scoreboard")} onClick={() => setDetails(false)} />
           </motion.div>
         )}
@@ -285,7 +290,7 @@ export default function PostGameScreen({
             {progresses ? (
               <Tabs tab={tab} onTab={pick} />
             ) : (
-              <h3 className="absolute left-[37px] top-[14px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] text-[#f0e6d2]">{t("Scoreboard")}</h3>
+              <h3 className="absolute left-[37px] top-[14px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] text-gold-1">{t("Scoreboard")}</h3>
             )}
             <FadeSwitch id={tab} className="absolute inset-0">
               {tab === "progression" ? (

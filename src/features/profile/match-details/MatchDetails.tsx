@@ -1,19 +1,20 @@
 // A match's details, as the client opens them from Profile › Match History: a window over the page
 // column under the top bar, with the result and the match in its header and five tabs (Overview,
 // Scoreboard, Stats, Graphs, Runes). It opens on the Scoreboard. Escape, Back and × close it.
-// Ours besides the client's: the button that opens the game in Player Lookup for the deeper look.
+// Ours besides the client's: the button that opens the game in Profile Analysis for the deeper look.
 //
 // Motion: the window fades in over the page, the tab line slides, and a tab's content fades.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Search } from "lucide-react";
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useQueueName } from "@/components/league";
 import { DURATION, FadeSwitch, useReduceMotion, useTransition } from "@/components/motion";
 import { GameImage, Spinner } from "@/components/ui";
 import { XButton } from "@/components/XButton";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { historyResult, readOverview, type Timeline } from "@/lib/matchOverview";
+import { historyResult, readOverview, terminatedLabel, type Timeline } from "@/lib/matchOverview";
 import { fromHistory, type HistoryGame } from "@/lib/postGame";
 import type { ReplayConfiguration } from "@/lib/replays";
 import { t } from "@/i18n";
@@ -58,12 +59,12 @@ function Tabs({ tabs, tab, onTab }: { tabs: { id: TabId; label: string }[]; tab:
           data-sound="textClick"
           aria-selected={tab === x.id}
           onClick={() => onTab(x.id)}
-          className={`flex h-full items-center whitespace-nowrap px-[12px] font-display text-[12px] font-medium uppercase tracking-[0.1em] transition-colors duration-150 hover:text-[#f0e6d2] ${tab === x.id ? "text-[#f0e6d2]" : "text-[#cdbe91]"}`}
+          className={`flex h-full items-center whitespace-nowrap px-[12px] font-display text-[12px] font-medium uppercase tracking-[0.1em] transition-colors duration-150 hover:text-gold-1 ${tab === x.id ? "text-gold-1" : "text-gold-soft"}`}
         >
           {x.label}
         </button>
       ))}
-      {rail && <motion.span aria-hidden initial={false} animate={rail} transition={slide} className="absolute bottom-[4px] left-0 h-px bg-[linear-gradient(90deg,transparent,#cdbe91,transparent)]" />}
+      {rail && <motion.span aria-hidden initial={false} animate={rail} transition={slide} className="absolute bottom-[4px] left-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-soft)),transparent)]" />}
     </div>
   );
 }
@@ -105,7 +106,7 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
   const result = historyResult(me.stats, row.endOfGameResult);
   const game = read?.game;
   const placed = game?.result === "place" && (result === "victory" || result === "defeat");
-  const title = placed ? t(PLACES[(game.place ?? 1) - 1] ?? PLACES[0]!) : t(RESULT_LOOK[result].label);
+  const title = placed ? t(PLACES[(game.place ?? 1) - 1] ?? PLACES[0]!) : t(result === "terminated" ? terminatedLabel(row.endOfGameResult) : RESULT_LOOK[result].label);
   const icons = maps.icons(row, me.stats.win);
   const queue = row.gameType === "CUSTOM_GAME" ? t("Custom") : queueName(row.queueId, row.gameMode, row.gameType);
   const facts = [maps.name(row), queue, durationText(row.gameDuration), dateText(row.gameCreation)].filter(Boolean);
@@ -120,13 +121,18 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
   return (
     <motion.div role="region" aria-label={t("Match details")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="pointer-events-auto absolute inset-0">
       {/* The client's frame: a 5px gold-edged bar over the top, with the × in a notch at its right end. */}
-      <span aria-hidden className="absolute left-0 right-[54px] top-[-5px] h-[5px] border-b border-r-2 border-t-2 border-[#463714] bg-[#010a13]" />
-      <span aria-hidden className="absolute right-0 top-[-1px] w-[10px] border-t border-[#463714]" />
-      <div className="absolute inset-0 overflow-clip bg-[#010a13] bg-[length:100%_100%] bg-no-repeat" style={{ backgroundImage: `url(${MH}/background.jpg)` }}>
+      <span aria-hidden className="absolute left-0 right-[54px] top-[-5px] h-[5px] border-b border-r-2 border-t-2 border-gold-5 bg-hex-black" />
+      <span aria-hidden className="absolute right-0 top-[-1px] w-[10px] border-t border-gold-5" />
+      <div className="absolute inset-0 isolate overflow-clip bg-hex-black">
+        <div aria-hidden className="absolute inset-0 -z-10">
+          <ClientBackground covering>
+            <div className="h-full w-full bg-[length:100%_100%] bg-no-repeat" style={{ backgroundImage: `url(${MH}/background.jpg)` }} />
+          </ClientBackground>
+        </div>
         <header className="absolute left-[30px] right-[34px] top-0 flex h-[80px] items-center border-b border-[#3c3732]">
           <ResultIcon key={row.gameId} image={icons.image} video={icons.video} />
           <div className="ml-[15px] min-w-0 flex-1">
-            <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{title}</h2>
+            <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{title}</h2>
             <p className="mt-[3px] flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
               {facts.map((x, i) => (
                 <span key={i} className="flex items-center gap-[10px]">
@@ -139,7 +145,7 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
             </p>
           </div>
           <div className="mr-[50px] flex shrink-0 items-center gap-[12px]">
-            <RoundButton plain label={t("Analyse in Player Lookup")} size={32} onClick={onAnalyse}>
+            <RoundButton plain label={t("Analyse in Profile Analysis")} size={32} onClick={onAnalyse}>
               <Search size={14} />
             </RoundButton>
             {replays?.isReplaysEnabled && <ReplayRound plain game={row} config={replays} />}
@@ -153,7 +159,7 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
               {tab === "overview" ? (
                 <OverviewTab data={overview} loading={timeline.loading && !timeline.data} mapId={detail.mapId} />
               ) : tab === "board" ? (
-                <DetailsBoard game={game} raw={detail.teams ?? []} mapId={detail.mapId} timeline={timeline.data} ids={read.ids} transgressors={read.transgressors} />
+                <DetailsBoard game={game} raw={detail.teams ?? []} mapId={detail.mapId} startedAt={row.gameCreation} timeline={timeline.data} ids={read.ids} transgressors={read.transgressors} />
               ) : tab === "stats" ? (
                 <StatsTab game={game} />
               ) : tab === "graphs" ? (
@@ -173,8 +179,8 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
           )}
         </div>
       </div>
-      <div className="absolute right-[10px] top-[-1px] h-[19px] w-[42px] rounded-b-[50%_100%] border-x-2 border-b-2 border-t border-[#463714] bg-[#010a13]">
-        <span aria-hidden className="mx-auto mt-[-1px] block h-[16px] w-[34px] rounded-b-[50%_100%] border-x border-b border-[#463714]" />
+      <div className="absolute right-[10px] top-[-1px] h-[19px] w-[42px] rounded-b-[50%_100%] border-x-2 border-b-2 border-t border-gold-5 bg-hex-black">
+        <span aria-hidden className="mx-auto mt-[-1px] block h-[16px] w-[34px] rounded-b-[50%_100%] border-x border-b border-gold-5" />
         <span className="absolute left-[3px] top-[-17px]">
           <XButton label={t("Close")} onClick={onClose} />
         </span>

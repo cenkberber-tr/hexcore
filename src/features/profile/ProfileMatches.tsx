@@ -53,9 +53,9 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
   const queue = queues?.get(g.queueId);
   const slots = [s.item0, s.item1, s.item2, s.item3, s.item4, s.item5, s.item6];
   const [seen, setSeen] = useState(false);
-  const light = "transition-colors duration-300 group-hover:text-[#f0e6d2]";
+  const light = "transition-colors duration-300 group-hover:text-gold-1";
   const cell = (id: number | undefined, key: number | string) => (
-    <span key={key} className="-ml-px block h-[34px] w-[35px] border border-[#463714] bg-[#010a13]/50 first:ml-0">
+    <span key={key} className="-ml-px block h-[34px] w-[35px] border border-gold-5 bg-hex-black/50 first:ml-0">
       {id ? <span className="block h-full w-full overflow-hidden [&_img]:border-0"><Slot entry={items?.get(id)} size={33} /></span> : null}
     </span>
   );
@@ -96,7 +96,7 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
           </span>
           <span aria-hidden className="absolute inset-0" style={{ background: `url(${MH}/champion_frame.png) 0 100% / 100% no-repeat` }} />
           <span aria-hidden className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: `url(${MH}/champion_frame.png) 0 0 / 100% no-repeat` }} />
-          <span className="absolute bottom-[1px] right-[-4px] flex h-[22px] w-[22px] items-center justify-center rounded-full border border-[#c89b3c] bg-[#010a13] font-display text-[12px] font-bold text-[#a09b8c]">{s.champLevel}</span>
+          <span className="absolute bottom-[1px] right-[-4px] flex h-[22px] w-[22px] items-center justify-center rounded-full border border-gold-3 bg-hex-black font-display text-[12px] font-bold text-[#a09b8c]">{s.champLevel}</span>
         </span>
         <span className="ml-[20px] block w-[157px] shrink-0">
           <span className="block truncate font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em]" style={{ color: look.color }}>
@@ -105,7 +105,7 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
           <span className={`mb-[5px] mt-[2px] block truncate text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c] ${light}`}>{g.gameType === "CUSTOM_GAME" ? t("Custom") : queue?.description || queue?.name || g.gameMode}</span>
           <span className="flex">
             {[p.spell1Id, p.spell2Id].map((id, i) => (
-              <span key={i} className="-ml-px block border border-[#463714] first:ml-0 [&_img]:border-0">
+              <span key={i} className="-ml-px block border border-gold-5 first:ml-0 [&_img]:border-0">
                 <Slot entry={spells?.get(id)} size={20} />
               </span>
             ))}
@@ -172,12 +172,12 @@ function MasteryTip({ name, mastery, games }: { name: string; mastery?: Mastery;
       <span className="relative block h-[46px] w-[46px]">
         <svg viewBox="0 0 46 46" className="h-full w-full -rotate-90" aria-hidden>
           <circle cx="23" cy="23" r="21" fill="none" stroke="#1e2328" strokeWidth="3" />
-          <circle cx="23" cy="23" r="21" fill="none" stroke="#c8aa6e" strokeWidth="3" strokeDasharray={`${round * part} ${round}`} />
+          <circle cx="23" cy="23" r="21" fill="none" stroke="rgb(var(--gold-2))" strokeWidth="3" strokeDasharray={`${round * part} ${round}`} />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center font-display text-[16px] font-bold text-[#f0e6d2]">{mastery?.championLevel ?? 0}</span>
+        <span className="absolute inset-0 flex items-center justify-center font-display text-[16px] font-bold text-gold-1">{mastery?.championLevel ?? 0}</span>
       </span>
       <div className="whitespace-nowrap">
-        <div className="font-display text-[14px] font-bold leading-[18px] tracking-[0.05em] text-[#f0e6d2]">{name}</div>
+        <div className="font-display text-[14px] font-bold leading-[18px] tracking-[0.05em] text-gold-1">{name}</div>
         {mastery && <div className="mt-[3px] tabular-nums">{until > 0 ? t("{current} / {next} pts", { current: formatNumber(since), next: formatNumber(since + until) }) : t("{n} pts", { n: formatNumber(mastery.championPoints) })}</div>}
         <div className="mt-[3px] tabular-nums">{t("{w} W {l} L · {kda} KDA", { w: form.wins, l: form.losses, kda: form.kda.toFixed(1) })}</div>
       </div>
@@ -204,7 +204,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
   return (
     <aside className="absolute right-[34px] top-[56px] w-[240px]">
       <div className="mb-[12px] border-b border-[#1e2328] pb-[21px] pt-[13px]">
-        <h3 className="mb-[13px] whitespace-nowrap text-center font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-[#f0e6d2]">{t("Recently played champions")}</h3>
+        <h3 className="mb-[13px] whitespace-nowrap text-center font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">{t("Recently played champions")}</h3>
         <div className="ml-[3px] flex gap-[16px]">
           {top.map(({ championId: id, share }) => {
             const mastery = masteries?.find((m) => m.championId === id);
@@ -221,7 +221,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                   className={`relative block h-[137px] w-[67px] transition-[filter,opacity] duration-200 hover:brightness-125 ${only !== null && only !== id ? "opacity-45" : ""}`}
                 >
                   <img src={`${SHARED}/mastery-banner-${ribbonOf(level)}`} alt="" draggable={false} className="absolute max-w-none object-contain" style={level ? { top: 38, left: 0, width: 67, height: 80 } : { top: 38, left: 3, width: "90%", height: 72 }} />
-                  <span className={`absolute left-0 top-0 block h-[67px] w-[67px] overflow-hidden border transition-colors duration-200 ${only === id ? "border-[#c8aa6e]" : "border-[#3c3c41]"}`}>
+                  <span className={`absolute left-0 top-0 block h-[67px] w-[67px] overflow-hidden border transition-colors duration-200 ${only === id ? "border-gold-2" : "border-[#3c3c41]"}`}>
                     <GameImage src={championIconUrl(id)} alt={name} className="absolute left-[-4px] top-[-4px] h-[calc(100%+8px)] w-[calc(100%+8px)] max-w-none" />
                   </span>
                   {level > 0 && (
@@ -233,7 +233,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                       style={{ top: level >= 5 && level <= 9 ? 36 : 40, width: level >= 10 ? 62 : 67, left: level >= 10 ? 2 : 0 }}
                     />
                   )}
-                  <span className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,#cdbe91,#c8aa6e_35%,#765c29)] bg-clip-text text-center font-display text-[16px] font-bold italic leading-[20px] tracking-[0.05em] text-transparent">{share}%</span>
+                  <span className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgb(var(--gold-soft)),rgb(var(--gold-2))_35%,rgb(var(--gold-4)))] bg-clip-text text-center font-display text-[16px] font-bold italic leading-[20px] tracking-[0.05em] text-transparent">{share}%</span>
                 </button>
               </HoverTip>
             );
@@ -242,7 +242,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
         <p className="mt-[15px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{t("% of games played")}</p>
       </div>
       <div className="pb-[21px] pt-[15px]">
-        <h3 className="mb-[13px] text-center font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-[#f0e6d2]">{t("Recent activity")}</h3>
+        <h3 className="mb-[13px] text-center font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">{t("Recent activity")}</h3>
         <div className="flex justify-center gap-[26px]">
           {ROLES.map((r, i) => {
             const share = games.length ? Math.round((100 * (roles.get(r.id) ?? 0)) / games.length) : 0;
@@ -251,7 +251,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                 key={r.id}
                 tip={
                   <div className="px-[14px] py-[10px] text-center">
-                    <div className="text-[#f0e6d2]">{t(r.label)}</div>
+                    <div className="text-gold-1">{t(r.label)}</div>
                     {t("{n}% of games", { n: share })}
                   </div>
                 }
@@ -279,7 +279,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
           { value: form.kda.toFixed(2), label: t("KDA") },
         ].map((x) => (
           <span key={x.label} className="min-w-[60px]">
-            <span className="block font-display text-[16px] font-bold tabular-nums leading-[20px] tracking-[0.05em] text-[#f0e6d2]">{x.value}</span>
+            <span className="block font-display text-[16px] font-bold tabular-nums leading-[20px] tracking-[0.05em] text-gold-1">{x.value}</span>
             <span className="block whitespace-nowrap text-[11px] leading-[16px] text-[#a09b8c]">{x.label}</span>
           </span>
         ))}
@@ -291,8 +291,8 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
 function NoGames() {
   return (
     <div className="pl-[35px] pt-[60px] text-[#a09b8c]">
-      <h2 className="font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{t("We didn't find any matches for this player.")}</h2>
-      <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">{t("This might be because...")}</h3>
+      <h2 className="font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{t("We didn't find any matches for this player.")}</h2>
+      <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This might be because...")}</h3>
       <ul className="list-disc space-y-[6px] pl-[18px] text-[14px] leading-[20px]">
         <li>{t("This player hasn't played any ranked matches")}</li>
         <li>{t("This player isn't friends with you (and thus you can't see their matches)")}</li>
@@ -352,9 +352,9 @@ function Matches() {
     // Full bleed: the list scrolls inside, the summary on the right stays.
     <div className="relative -mx-6 -my-5 h-[calc(100vh-118px)] min-h-[560px]">
       <section className="flex h-full w-[772px] flex-col pt-[28px]">
-        <h2 className="mb-[10px] pl-[35px] font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{t("Recent games (last 20)")}</h2>
+        <h2 className="mb-[10px] pl-[35px] font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-gold-1">{t("Recent games (last 20)")}</h2>
         <div className="flex h-[40px] shrink-0 items-start pl-[35px] pr-[22px]">
-          <span className="border-b-[3px] border-[#c89b3c] px-[12px] font-display text-[12px] font-bold leading-[30px] tracking-[0.1em] text-[#f0e6d2]">{t("General")}</span>
+          <span className="border-b-[3px] border-gold-3 px-[12px] font-display text-[12px] font-bold leading-[30px] tracking-[0.1em] text-gold-1">{t("General")}</span>
           <AnimatePresence>
             {only !== null && (
               <motion.button
@@ -365,7 +365,7 @@ function Matches() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: DURATION.fade, ease: EASE }}
                 onClick={() => setPicked(null)}
-                className="ml-auto text-[12px] leading-[30px] tracking-[0.025em] text-[#a09b8c] transition-colors duration-150 hover:text-[#f0e6d2]"
+                className="ml-auto text-[12px] leading-[30px] tracking-[0.025em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
               >
                 {t("Only {champion} games ({n}). Show all", { champion: champs?.get(only)?.name ?? "", n: shown.length })}
               </motion.button>

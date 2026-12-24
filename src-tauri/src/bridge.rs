@@ -5,9 +5,11 @@
 //! from the client's own page (its origin is https://127.0.0.1:<port>) or no origin at all.
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
+use crate::error::{AppError, AppResult};
+use std::path::PathBuf;
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
-    OnceLock,
+    Mutex, OnceLock,
 };
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::net::{TcpListener, TcpStream};
@@ -172,7 +174,7 @@ pub fn bridge_status() -> usize {
 }
 
 /* ------------------------------------------------------------------ */
-/* Settings › Client › Show Hexcore inside the client                  */
+/* Settings › Client and data › Show Hexcore inside the client         */
 /* ------------------------------------------------------------------ */
 
 /// A file in the data folder says the in-client view is off: the engine and the UI inside the
@@ -261,6 +263,94 @@ pub async fn run_ui(app: AppHandle) {
     }
 }
 
+/// Videos the UI asked to play (see `highlight_url`): only these files are served, each under an
+/// address nobody else can guess.
+static VIDEOS: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+
+/// The address a recorded highlight plays from. The client can't stream its own files to Hexcore,
+/// so they are read from the disk; the file's place comes from the client, never from the UI.
+#[tauri::command]
+pub async fn highlight_url(manager: tauri::State<'_, std::sync::Arc<crate::lcu::manager::LcuManager>>, id: u64) -> AppResult<String> {
+    let client = manager.client().ok_or(AppError::NotConnected)?;
+    let list = client.request("GET", "/lol-highlights/v1/highlights", None).await?.body;
+    let path = list
+        .as_array()
+        .and_then(|l| l.iter().find(|h| h["id"].as_u64() == Some(id)))
+        .and_then(|h| h["filepath"].as_str())
+        .map(PathBuf::from)
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("webm")) && p.is_file())
+        .ok_or_else(|| AppError::InvalidRequest("no such highlight".into()))?;
+    let mut videos = VIDEOS.lock().unwrap_or_else(|e| e.into_inner());
+    let token = match videos.iter().find(|(_, p)| *p == path) {
+        Some((t, _)) => t.clone(),
+        None => {
+            let t = uuid::Uuid::new_v4().simple().to_string();
+            videos.push((t.clone(), path));
+            t
+        }
+    };
+    Ok(format!("http://127.0.0.1:{UI_PORT}/highlight/{token}"))
+}
+
+/// The first and last byte a `Range` header asks for (`bytes=5-`, `bytes=5-9`, `bytes=-5`);
+/// `None` when it can't be met.
+fn byte_range(range: &str, len: u64) -> Option<(u64, u64)> {
+    let (from, to) = range.trim().strip_prefix("bytes=")?.split_once('-')?;
+    let last = len.checked_sub(1)?;
+    let (start, end) = match (from.parse::<u64>().ok(), to.parse::<u64>().ok()) {
+        (Some(a), Some(b)) => (a, b.min(last)),
+        (Some(a), None) if to.is_empty() => (a, last),
+        (None, Some(n)) if from.is_empty() && n > 0 => (len.saturating_sub(n), last),
+        _ => return None,
+    };
+    (start <= end).then_some((start, end))
+}
+
+/// The app's own pages, which may also draw what is served here onto a canvas.
+fn own_page(origin: &str) -> bool {
+    origin == "http://tauri.localhost" || (tauri::is_dev() && origin == "http://localhost:1420")
+}
+
+/// Sends a video or picture, whole or the part asked for (seeking needs parts).
+async fn serve_file(stream: &mut TcpStream, path: PathBuf, kind: &str, range: Option<&str>, origin: Option<&str>) -> std::io::Result<()> {
+    use std::io::{Read, Seek, SeekFrom};
+    use tokio::io::AsyncWriteExt;
+    let mut file = std::fs::File::open(path)?;
+    let len = file.metadata()?.len();
+    let (status, start, end) = match range {
+        None => ("200 OK", 0, len.saturating_sub(1)),
+        Some(r) => match byte_range(r, len) {
+            Some((a, b)) => ("206 Partial Content", a, b),
+            None => {
+                let head = format!("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{len}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                return stream.write_all(head.as_bytes()).await;
+            }
+        },
+    };
+    let mut left = if len == 0 { 0 } else { end - start + 1 };
+    let mut head = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {left}\r\nAccept-Ranges: bytes\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n");
+    if let Some(page) = origin.filter(|o| own_page(o)) {
+        head += &format!("Access-Control-Allow-Origin: {page}\r\nVary: Origin\r\n");
+    }
+    if range.is_some() {
+        head += &format!("Content-Range: bytes {start}-{end}/{len}\r\n");
+    }
+    head += "\r\n";
+    stream.write_all(head.as_bytes()).await?;
+    file.seek(SeekFrom::Start(start))?;
+    let mut chunk = vec![0u8; 256 * 1024];
+    while left > 0 {
+        let want = left.min(chunk.len() as u64) as usize;
+        let n = file.read(&mut chunk[..want])?;
+        if n == 0 {
+            break;
+        }
+        stream.write_all(&chunk[..n]).await?;
+        left -= n as u64;
+    }
+    Ok(())
+}
+
 async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut buf = Vec::with_capacity(2048);
@@ -276,12 +366,25 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
     let mut lines = head.split("\r\n");
     let mut first = lines.next().unwrap_or_default().split(' ');
     let (method, target) = (first.next().unwrap_or_default(), first.next().unwrap_or("/"));
-    let host = lines
-        .filter_map(|l| l.split_once(':'))
-        .find(|(k, _)| k.trim().eq_ignore_ascii_case("host"))
-        .map(|(_, v)| v.trim().to_ascii_lowercase())
-        .unwrap_or_default();
+    let headers: Vec<(&str, &str)> = lines.filter_map(|l| l.split_once(':')).collect();
+    let header = |name: &str| headers.iter().find(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim());
+    let host = header("host").unwrap_or_default().to_ascii_lowercase();
     let host_ok = host == format!("127.0.0.1:{UI_PORT}") || host == format!("localhost:{UI_PORT}");
+
+    if let Some(token) = target.strip_prefix("/highlight/").filter(|_| method == "GET" && host_ok) {
+        let path = VIDEOS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(t, _)| t == token).map(|(_, p)| p.clone());
+        if let Some(path) = path {
+            // A player that has seen enough hangs up: not an error.
+            let _ = serve_file(&mut stream, path, "video/webm", header("range"), None).await;
+            let _ = stream.shutdown().await;
+            return;
+        }
+    }
+    if let Some((path, kind)) = target.strip_prefix("/own/").filter(|_| method == "GET" && host_ok).and_then(crate::own_media::served) {
+        let _ = serve_file(&mut stream, path, kind, header("range"), header("origin")).await;
+        let _ = stream.shutdown().await;
+        return;
+    }
 
     let respond = |status: &str, kind: &str, extra: String, body: &[u8]| {
         let mut out = format!(
@@ -324,4 +427,21 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
     };
     let _ = stream.write_all(&out).await;
     let _ = stream.shutdown().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::byte_range;
+
+    #[test]
+    fn ranges() {
+        assert_eq!(byte_range("bytes=0-", 10), Some((0, 9)));
+        assert_eq!(byte_range("bytes=2-4", 10), Some((2, 4)));
+        assert_eq!(byte_range("bytes=2-99", 10), Some((2, 9)));
+        assert_eq!(byte_range("bytes=-3", 10), Some((7, 9)));
+        for bad in ["bytes=10-", "bytes=5-2", "bytes=-", "bytes=a-", "items=0-1", "bytes=-0"] {
+            assert_eq!(byte_range(bad, 10), None, "{bad}");
+        }
+        assert_eq!(byte_range("bytes=0-", 0), None);
+    }
 }

@@ -166,14 +166,17 @@ pub(crate) fn close_riot() -> AppResult<()> {
     if running(&[GAME_PROCESS]) {
         return Err(err("GAME_RUNNING"));
     }
+    if !running(RIOT_PROCESSES) {
+        return Ok(()); // nothing to close, nothing to wait for
+    }
     kill_processes(RIOT_PROCESSES);
     // Wait until they're gone, so the session file isn't rewritten on exit.
-    for _ in 0..40 {
+    for _ in 0..100 {
         if !running(RIOT_PROCESSES) {
             std::thread::sleep(Duration::from_millis(500));
             return Ok(());
         }
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(100));
     }
     Err(err("RIOT_STILL_RUNNING"))
 }
@@ -181,7 +184,7 @@ pub(crate) fn close_riot() -> AppResult<()> {
 pub(crate) fn launch_riot(league: bool) -> AppResult<()> {
     if league {
         // League started before Vanguard fails to sign in; make sure it is up first.
-        crate::vanguard::ensure_running();
+        crate::vanguard::ready_for_launch();
     }
     let exe = riot_client_exe()?;
     let spawn = move || {

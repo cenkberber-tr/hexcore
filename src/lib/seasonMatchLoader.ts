@@ -171,7 +171,7 @@ function mergeSources(current: ServiceSource[], incoming: readonly ServiceSource
 
 const CACHE_TTL_MS = 5 * 60_000;
 const EMIT_GAP_MS = 500;
-const snapshotCache = new Map<string, { at: number; snap: SeasonDetailsSnapshot }>();
+const snapshotCache = new Map<string, { at: number; snap: SeasonDetailsSnapshot; complete: boolean }>();
 
 /** Cache key: the current season, or every match the sources still keep (`sinceMs: 0`). */
 const snapshotKey = (puuid: string, sinceMs: number | undefined) => (sinceMs === 0 ? `${puuid}|all` : puuid);
@@ -227,11 +227,13 @@ export async function loadPlayerSeasonDetails(
   let scannedCount = 0;
 
   // Saved on this computer from an earlier lookup: shown at once, then only newer games are
-  // fetched. A refresh (force) still shows it but reloads the whole season.
+  // fetched, on a refresh (force) too: a finished match never changes. The full history isn't
+  // saved; what this session has of it is built on in the same way.
   const useDisk = opts?.sinceMs === undefined;
-  const stored = useDisk ? await readSeason(identity.puuid, seasonStart).catch(() => null) : null;
+  const held = cacheable && !useDisk ? snapshotCache.get(cacheKey) : undefined;
+  const stored = useDisk ? await readSeason(identity.puuid, seasonStart).catch(() => null) : held ? { ...held.snap, complete: held.complete } : null;
   if (isAborted()) return { details: [], sources: [], loading: false, scannedCount: 0 };
-  const incremental = !!stored?.complete && !opts?.force;
+  const incremental = !!stored?.complete;
   const knownIds = new Set<number>();
   let newestKnown = 0;
   let fromDisk = false;
@@ -279,7 +281,9 @@ export async function loadPlayerSeasonDetails(
   let externalComplete = false;
 
   const clientTask = async () => {
-    const pageSize = 100;
+    // A few new games at most since the last look: a small page first, and big ones only when no
+    // saved game turned up in it.
+    const firstPage = incremental ? 20 : 100;
     let sgpWorked = false;
     // Set when the pages ran out on their own (season start, end of history, a saved game).
     let sgpReachedEnd = false;
@@ -287,7 +291,7 @@ export async function loadPlayerSeasonDetails(
     for (let start = 0; start < maxSgpGames; ) {
       if (isAborted()) return;
       try {
-        const page = await fetchSgpPage(identity.puuid, start, Math.min(pageSize, maxSgpGames - start));
+        const page = await fetchSgpPage(identity.puuid, start, Math.min(start === 0 ? firstPage : 100, maxSgpGames - start));
         if (isAborted()) return;
         if (page.rawCount === 0) {
           if (start > 0) sgpWorked = true;
@@ -472,13 +476,15 @@ export async function loadPlayerSeasonDetails(
   };
 
   if (!isAborted()) {
+    // From this load only: an earlier save's flag isn't carried over, or a refresh that broke
+    // halfway would be saved as complete and leave a gap no later visit fills.
+    const complete = clientComplete || externalComplete;
     if (details.length > 0 || sources.length > 0) {
-      if (cacheable) snapshotCache.set(cacheKey, { at: Date.now(), snap: finalSnap });
+      if (cacheable) snapshotCache.set(cacheKey, { at: Date.now(), snap: finalSnap, complete });
     }
-    if (useDisk && details.length > 0) {
-      // From this load only: an earlier save's flag isn't carried over, or a refresh that broke
-      // halfway would be saved as complete and leave a gap no later visit fills.
-      const complete = clientComplete || externalComplete;
+    // Nothing new since the save (a season is megabytes): it stays as it is.
+    const same = incremental && complete && stored!.details.length === details.length && details.every((d, i) => d === stored!.details[i]);
+    if (useDisk && details.length > 0 && !same) {
       void writeSeason(identity.puuid, { seasonStart, complete, details, sources, opggPuuid: currentIdentity.opggPuuid }).catch(() => undefined);
     }
     opts?.onUpdate?.(finalSnap);

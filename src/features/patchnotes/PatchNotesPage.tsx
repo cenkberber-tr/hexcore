@@ -161,7 +161,7 @@ function Reader({ list }: { list: PatchEntry[] }) {
                 className={onlyMine ? "lol-btn lol-btn-sm" : "lol-btn-ghost lol-btn-sm"}
                 disabled={myNames.size === 0 && !onlyMine}
                 onClick={() => setOnlyMine((v) => !v)}
-                title={myNames.size ? t("Only the champions you played most this season") : t("Open your profile in Profile Summary once to know your champions")}
+                title={myNames.size ? t("Only the champions you played most this season") : t("Open your profile in Profile Analysis once to know your champions")}
               >
                 <UserRound size={12} /> {t("My champions")}
               </button>

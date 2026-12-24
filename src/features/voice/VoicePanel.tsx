@@ -30,7 +30,7 @@ const MESSAGES: Record<NonNullable<VoiceMessage>, string> = {
   alone: tk("Party members show here when they connect to voice chat."),
 };
 const STATES = { connected: tk("Connected"), connecting: tk("Connecting…"), disconnected: tk("Disconnected") };
-const STATE_COLOR = { connected: "text-[#3cb44b]", connecting: "text-[#cdbe91]", disconnected: "text-[#a09b8c]" };
+const STATE_COLOR = { connected: "text-[#3cb44b]", connecting: "text-gold-soft", disconnected: "text-[#a09b8c]" };
 
 /** The microphone button of the bottom bars. A green dot says you are in the channel. */
 export function VoiceButton() {
@@ -54,7 +54,7 @@ export function VoiceButton() {
     >
       <span
         aria-hidden
-        className={`absolute right-[4px] top-[4px] h-[7px] w-[7px] rounded-full bg-[#3cb44b] shadow-[0_0_0_2px_#010a13] transition-opacity duration-200 ${
+        className={`absolute right-[4px] top-[4px] h-[7px] w-[7px] rounded-full bg-[#3cb44b] shadow-[0_0_0_2px_rgb(var(--hex-black))] transition-opacity duration-200 ${
           voice.state === "connected" ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -76,11 +76,11 @@ export function VoicePanel() {
           role="region"
           aria-label={t("Voice chat")}
           data-sound="social"
-          initial={{ opacity: 0, y: 24, right }}
-          animate={{ opacity: 1, y: 0, right }}
-          exit={{ opacity: 0, y: 24, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
+          initial={{ opacity: 0, right }}
+          animate={{ opacity: 1, right }}
+          exit={{ opacity: 0, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
           transition={rise}
-          className="absolute bottom-0 z-30 flex h-[386px] w-[288px] flex-col border border-[#1e2328] bg-[#010a13] shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
+          className="absolute bottom-0 z-30 flex h-[386px] w-[288px] flex-col border border-[#1e2328] bg-hex-black shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
         >
           <Panel />
         </motion.div>
@@ -95,7 +95,7 @@ function Panel() {
   const others = participants.filter((p) => p.puuid !== myPuuid);
   return (
     <>
-      <header className="flex h-[47px] shrink-0 items-center gap-[8px] border-b border-[#463714] px-[8px]">
+      <header className="flex h-[47px] shrink-0 items-center gap-[8px] border-b border-gold-5 px-[8px]">
         <span className="flex-1 font-display text-[14px] font-bold uppercase tracking-[0.05em] text-gold-1">{t("Voice")}</span>
         <ArtButton name="settings" label={t("Voice settings")} onClick={() => openSettings("voice")} />
         <button
@@ -162,7 +162,7 @@ function Me({ voice }: { voice: Voice }) {
   const note = !ptt ? undefined : key ? t("Push to talk: {key}", { key }) : t("Push to talk: no key");
   return (
     <div className="relative shrink-0 pl-[14px] pr-[11px] transition-colors duration-150 hover:bg-white/[0.05]">
-      <span aria-hidden className="absolute inset-y-0 left-0 w-[7px] bg-[#785a28]" />
+      <span aria-hidden className="absolute inset-y-0 left-0 w-[7px] bg-gold-4" />
       <Row icon={me?.profileIconId} name={me?.gameName ?? mine?.displayName ?? ""} note={note} speaking={!!mine?.isSpeaking && !muted} energy={mine?.energy ?? 0}>
         <Level value={settings?.micLevel ?? 0} disabled={off} label={(n) => t("Input volume: {n}%", { n })} onSet={(v) => void voice.setMicLevel(v)} />
         <ArtButton
@@ -190,7 +190,7 @@ function Row({ icon, name, note, speaking, energy, children }: { icon?: number; 
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-[6px] text-[14px] leading-[18px]">
-          <span className="truncate text-[#cdbe91]" title={name}>
+          <span className="truncate text-gold-soft" title={name}>
             {name}
           </span>
           {note && <span className="ml-auto shrink-0 text-[11px] text-grey-2">{note}</span>}

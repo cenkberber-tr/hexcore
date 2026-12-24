@@ -2,7 +2,7 @@
 // right end of the sub-tab row, with the gear next to it. A found player opens
 // in Profile › Overview (same region, through the client); the × returns to
 // your own profile. Typing "Name#TAG" in the name field fills both fields, and
-// names complete as in Player Lookup (RiotIdInput), sharing its recent searches.
+// names complete as in Profile Analysis (RiotIdInput), sharing its recent searches.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -10,14 +10,15 @@ import { Hash, Settings, X } from "lucide-react";
 import { Spinner } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
 import { SuggestionMenu, useRiotIdSuggestions } from "@/features/lookup/RiotIdInput";
+import { BackgroundDialog } from "@/features/profile/BackgroundDialog";
 import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
 import { errorMessage } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
+import { openProfile } from "@/lib/openProfile";
 import { recordSeenPlayers } from "@/lib/seenPlayers";
 import { useRecent } from "@/stores/lookupRecent";
 import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
-import { setSessionValue } from "@/stores/sessionState";
 import { t } from "@/i18n";
 
 /** The rest of the highlighted suggestion, in grey behind the typed text. */
@@ -36,6 +37,7 @@ export function ProfileSearch() {
   const [name, setName] = useState("");
   const [tag, setTag] = useState("");
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   const tagRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const { items: recent, add } = useRecent();
@@ -100,9 +102,7 @@ export function ProfileSearch() {
         add(riotId, { puuid: found.puuid });
         recordSeenPlayers([{ id: riotId, puuid: found.puuid }]);
       }
-      const nav = useNav.getState();
-      if (nav.page !== "profile") nav.go("profile");
-      useNav.getState().setView("player", found.puuid === me?.puuid ? undefined : ({ puuid: found.puuid, riotId } satisfies SearchedPlayer));
+      await openProfile(found.puuid === me?.puuid ? undefined : { puuid: found.puuid, riotId });
     } catch (err) {
       if (err instanceof LcuError && err.status === 404) notify.error(t("Player not found"), `${gameName}#${tagLine}`);
       else notify.error(t("Search failed"), errorMessage(err));
@@ -120,7 +120,7 @@ export function ProfileSearch() {
   return (
     // As in the client: 12px under the top bar, the box reaching a little below the tab row.
     <div className="ml-auto mt-[10px] flex items-center gap-[7px] self-start">
-      <form ref={formRef} onSubmit={submit} onKeyDown={list.onKeyDown} className="flex h-[31px] w-[240px] items-center border border-[#785a28] bg-[#010a13]/90 transition-colors focus-within:border-gold-3">
+      <form ref={formRef} onSubmit={submit} onKeyDown={list.onKeyDown} className="flex h-[31px] w-[240px] items-center border border-gold-4 bg-hex-black/90 transition-colors focus-within:border-gold-3">
         <div className="relative h-full min-w-0 flex-1">
           <input
             value={name}
@@ -189,18 +189,15 @@ export function ProfileSearch() {
       <SuggestionMenu list={list} anchor={formRef} minWidth={480} align="right" />
       <button
         type="button"
-        onClick={() => {
-          // The client's gear opens the background picker.
-          setSessionValue("profile.tab", "backgrounds");
-          useNav.getState().go("profile-studio");
-        }}
-        title={t("Change background")}
-        aria-label={t("Change background")}
+        onClick={() => setPicking(true)}
+        title={t("Set profile background")}
+        aria-label={t("Set profile background")}
         // The client's round gear: a gold ring on a dark face.
-        className="flex h-[32px] w-[32px] items-center justify-center rounded-full border-2 border-[#a08a5c] bg-[#1e2328] text-[#cdbe91] shadow-[inset_0_0_0_1px_#010a13] transition-colors hover:border-gold-2 hover:text-gold-1"
+        className="flex h-[32px] w-[32px] items-center justify-center rounded-full border-2 border-[#a08a5c] bg-[#1e2328] text-gold-soft shadow-[inset_0_0_0_1px_rgb(var(--hex-black))] transition-colors hover:border-gold-2 hover:text-gold-1"
       >
         <Settings size={17} strokeWidth={2.2} />
       </button>
+      <BackgroundDialog open={picking} onClose={() => setPicking(false)} />
     </div>
   );
 }

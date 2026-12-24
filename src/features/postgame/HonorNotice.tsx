@@ -33,7 +33,7 @@ export function HonorNotice({ honors, game }: { honors: ReceivedHonor[]; game: P
               className={`relative flex h-[20px] w-[16px] shrink-0 items-center justify-center ${i % 2 ? "mt-[12px]" : "mb-[4px]"}`}
               tip={(() => {
                 const name = playersOf(game).find((p) => p.puuid === h.senderPuuid)?.name;
-                return name ? <div className="px-[10px] py-[6px] text-[#f0e6d2]">{name}</div> : null;
+                return name ? <div className="px-[10px] py-[6px] text-gold-1">{name}</div> : null;
               })()}
             >
               {still ? (

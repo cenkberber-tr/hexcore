@@ -43,3 +43,25 @@ export function banThreats(details: MatchDetail[], myPuuids: (string | undefined
     .map(([championId, v]) => ({ championId, ...v, winRate: (v.wins / v.games) * 100 }))
     .sort((a, b) => a.winRate - b.winRate || b.games - a.games);
 }
+
+export interface ChampionRecord {
+  games: number;
+  wins: number;
+}
+
+/** Your own games and wins with each champion, remakes left out. */
+export function championRecords(details: MatchDetail[], myPuuids: (string | undefined)[]): Map<number, ChampionRecord> {
+  const mine = new Set(myPuuids.filter((p): p is string => !!p));
+  const out = new Map<number, ChampionRecord>();
+  for (const d of details) {
+    if (d.gameDuration < 300) continue;
+    const id = d.participantIdentities.find((i) => mine.has(i.player.puuid))?.participantId;
+    const me = d.participants.find((p) => p.participantId === id);
+    if (!me || me.championId <= 0) continue;
+    const cur = out.get(me.championId) ?? { games: 0, wins: 0 };
+    cur.games++;
+    if (me.stats.win) cur.wins++;
+    out.set(me.championId, cur);
+  }
+  return out;
+}

@@ -1,4 +1,4 @@
-// Profile Summary › Top players: the client's ladders (Master and up on its own server) and the
+// Profile Analysis › Top players: the client's ladders (Master and up on its own server) and the
 // best players of a champion on one server or the whole world (OP.GG). A row opens that player's
 // profile. Long lists are shown a page at a time.
 import { useEffect, useMemo, useState } from "react";

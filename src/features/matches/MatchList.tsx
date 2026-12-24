@@ -163,7 +163,7 @@ function mergeSources(current: ServiceSource[], incoming: ServiceSource[]): Serv
   return SERVICE_ORDER.filter((s) => set.has(s));
 }
 
-interface MatchHistorySnapshot {
+export interface MatchHistorySnapshot {
   at: number;
   games: MatchGame[];
   source: MatchSource;
@@ -178,6 +178,18 @@ interface MatchHistorySnapshot {
 /** Looked-up players' histories, so leaving the page and coming back doesn't reload them. */
 const HISTORY_CACHE_TTL_MS = 5 * 60_000;
 const historyCache = new Map<string, MatchHistorySnapshot>();
+
+/** The history last shown for a player, its first page only: what a kept profile starts with. */
+export function historySnapshot(puuid: string): MatchHistorySnapshot | undefined {
+  const c = historyCache.get(puuid);
+  return c && { ...c, games: c.games.slice(0, SGP_PAGE_SIZE) };
+}
+
+/** Puts a kept profile's history back, unless this session has a newer one. */
+export function seedHistory(puuid: string, snap: MatchHistorySnapshot): void {
+  const c = historyCache.get(puuid);
+  if (!c || c.at < snap.at) historyCache.set(puuid, snap);
+}
 function freshHistory(puuid: string | null): MatchHistorySnapshot | undefined {
   if (!puuid) return undefined;
   const c = historyCache.get(puuid);
@@ -195,7 +207,8 @@ export function useMatchHistory(
   fallback?: { gameName: string; tagLine: string; platformId: string },
 ) {
   const connected = useIsConnected();
-  const [initialSnap] = useState(() => freshHistory(puuid));
+  // An old one too: it shows while the list is brought up to date.
+  const [initialSnap] = useState(() => (puuid ? historyCache.get(puuid) : undefined));
   const [games, setGames] = useState<MatchGame[]>(() => initialSnap?.games ?? []);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);

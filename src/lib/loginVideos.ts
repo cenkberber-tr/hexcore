@@ -11,7 +11,7 @@ import type { BackdropKind } from "@/stores/settings";
 
 export interface SiteVideo {
   key: string;
-  kind: Exclude<BackdropKind, "skins" | "logins">;
+  kind: Exclude<BackdropKind, "skins" | "logins" | "own">;
   /** A title from the site, or with `named` an i18n key. */
   title: string;
   named?: boolean;

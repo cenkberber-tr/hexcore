@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { namesSkin, pickBackdrop, searchBackdrops, stayFor } from "../loginBackdrop";
+import { backdropPool, namesSkin, ownBackdrop, pickBackdrop, searchBackdrops, stayFor } from "../loginBackdrop";
+import { stillSize } from "../ownMedia";
 import { OLD_LOGINS, oldLoginName } from "../oldLogins";
-import { barShare, zoomFor } from "@/shell/useBarZoom";
+import { barShare, sideShare, zoomFor } from "@/shell/useBarZoom";
 
 describe("pickBackdrop", () => {
   const pool = ["a", "b", "c", "d"].map((key) => ({ key }));
@@ -62,6 +63,13 @@ describe("black bars", () => {
     expect(zoomFor([0, 0.12, 0])).toBe(1);
     expect(zoomFor([0.3, 0.3, 0.12])).toBe(1);
   });
+  it("crops bars on both sides, not a scene that is dark on one", () => {
+    const columns = (left: number, right: number) => Array.from({ length: 320 }, (_, x) => (x < left || x >= 320 - right ? 0 : 90));
+    expect(sideShare(columns(28, 28))).toBeCloseTo(0.0875);
+    expect(sideShare(columns(28, 30))).toBeCloseTo(0.0875);
+    expect(sideShare(columns(100, 28))).toBe(0);
+    expect(sideShare(Array(320).fill(0))).toBe(0);
+  });
 });
 
 describe("searchBackdrops", () => {
@@ -73,5 +81,25 @@ describe("searchBackdrops", () => {
     expect(found("2013 LUCİAN")).toEqual(["L"]);
     expect(found(" ")).toEqual(["2", "L"]);
     expect(found("teemo")).toEqual([]);
+  });
+});
+
+describe("the player's own", () => {
+  const file = { id: "a".repeat(32), name: "Holiday", ext: "mp4", video: true, still: true };
+  it("a video has its still picture, a moving picture stands still when nothing should move", () => {
+    const own = "http://127.0.0.1:47311/own/";
+    expect(ownBackdrop(file, true)).toMatchObject({ key: `own:${file.id}`, kind: "own", image: `${own}${file.id}/still`, video: `${own}${file.id}` });
+    const gif = { ...file, ext: "gif", video: false };
+    expect(ownBackdrop(gif, true)).toMatchObject({ image: `${own}${file.id}`, video: null });
+    expect(ownBackdrop(gif, false).image).toBe(`${own}${file.id}/still`);
+  });
+  it("can be the only kind, and with none left everything plays again", () => {
+    const all = [{ kind: "own" as const }, { kind: "skins" as const }];
+    expect(backdropPool(all, ["skins"])).toEqual([all[0]]);
+    expect(backdropPool([all[1]!], ["skins"])).toEqual([all[1]]);
+  });
+  it("draws the still no larger than it is", () => {
+    expect(stillSize(3840, 2160)).toEqual({ width: 1920, height: 1080 });
+    expect(stillSize(800, 600)).toEqual({ width: 800, height: 600 });
   });
 });

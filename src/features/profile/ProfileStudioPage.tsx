@@ -14,7 +14,9 @@ import { ChatRankPanel, HoverScoresPanel, IdentityTab } from "@/features/customi
 import { useCurrentProfile } from "@/hooks/useCurrentProfile";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { LEVEL_FRAME, lcuAssetUrl, levelFrameUrl, profileIconUrl, rankedWingsUrl, skinSplashUrl, WINGS_GEOMETRY } from "@/lib/assets";
-import { timeAgo } from "@/lib/format";
+import { errorMessage, timeAgo } from "@/lib/format";
+import { applyLayout } from "@/lib/profileLayout";
+import { hasFeature } from "@/stores/premium";
 import { applyProfile, describeFields, PartialApplyError } from "@/lib/profileActions";
 import type { ChallengeSummary, CurrentSummoner, Regalia } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -437,6 +439,7 @@ function Studio() {
   });
   const keep = useProfileKeep();
   const [includeStatus, setIncludeStatus] = useState(false);
+  const [includeLayout, setIncludeLayout] = useState(true);
   const [loadedPresetId, setLoadedPresetId] = useState<string | null>(null);
   const ownedIcons = useOwnedIconIds();
   const record = useProfileHistory((s) => s.record);
@@ -567,6 +570,24 @@ function Studio() {
       backgroundSkinId: p.backgroundSkinId,
       ...(p.statusMessage !== undefined ? { statusMessage: p.statusMessage } : {}),
     });
+    const { layout } = p;
+    if (!layout) return;
+    if (!hasFeature("profileLayouts")) {
+      notify.info(t("Only the icon and background changed"), t("The border, banner, title and tokens of this preset need premium."));
+      return;
+    }
+    // After the icon and background, in the same line of changes.
+    applyChainRef.current = applyChainRef.current.then(async () => {
+      setApplying(true);
+      try {
+        await applyLayout(layout);
+        await Promise.all([refetchSummary(), refetchRegalia(), refetchProfileRecord()]);
+      } catch (e) {
+        notify.error(t("Could not change the border, banner, title or tokens"), errorMessage(e));
+      } finally {
+        if (pendingCountRef.current === 0) setApplying(false);
+      }
+    });
   };
 
   const iconBanner = (
@@ -649,6 +670,8 @@ function Studio() {
               draft={draft}
               includeStatus={includeStatus}
               onIncludeStatus={setIncludeStatus}
+              includeLayout={includeLayout}
+              onIncludeLayout={setIncludeLayout}
               loadedId={loadedPresetId}
               onLoad={loadPreset}
             />

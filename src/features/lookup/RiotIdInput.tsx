@@ -630,7 +630,7 @@ export function SuggestionMenu({ list, anchor, minWidth = 0, align = "left" }: {
                         className={`ml-auto shrink-0 border px-1.5 text-[10px] font-semibold ${mine ? "border-teal-3/60 text-teal-1" : "border-grey-3 text-grey-2"}`}
                         title={
                           s.region === "other"
-                            ? t("On another server: Player Lookup can't open it, but the stats sites can.")
+                            ? t("On another server: Profile Analysis can't open it, but the stats sites can.")
                             : s.region
                               ? t("Server: {region}", { region: s.region })
                               : t("Checking server…")

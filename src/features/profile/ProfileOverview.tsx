@@ -4,32 +4,35 @@
 // crest with the icon, name, three token slots) and the client's row along the
 // bottom: highest rank, Honor, Mastery Score, Trophy, Banner.
 //
-// The icon, tokens and crest open the matching Customize tab, as in the
-// client where the same spots open its pickers. A player found with the search
+// The banner, icon, title and tokens open the identity window (identity/IdentityDialog) on their
+// own tab, as in the client where the banner opens it. A player found with the search
 // in the sub-tab row (ProfileSearch) is shown in the same layout, read-only.
 //
 // Motion: the banner unrolls from the top, the bottom row rises in one by one,
 // the background fades in when it changes.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HoverPopup } from "./HoverPopup";
+import { RankedInfoDialog } from "./RankedInfoDialog";
 import { RankPopup } from "./RankPopup";
+import { SlotTip } from "./SlotTip";
+import { CrestArt, useBannerCatalog } from "./identity/art";
+import { IdentityDialog, type IdentityTab } from "./identity/IdentityDialog";
+import { bannerLevel, tournamentName, trophyTier } from "@/lib/clashArt";
+import { HONOR_LOCK, honorEmblem, honorLines, honorShowsLock, type HonorProfile } from "@/lib/honorTexts";
 import { PageBackdrop } from "@/components/PageBackdrop";
 import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil } from "lucide-react";
 import { notify } from "@/stores/notifications";
-import { Crystal, crystalUrl, RankedCrest, RequiresClient, RoundChampionIcon } from "@/components/league";
+import { RequiresClient, RoundChampionIcon } from "@/components/league";
 import { RiotIdDialog } from "@/components/RiotIdDialog";
 import { GameImage, PageHeader } from "@/components/ui";
 import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import {
   championIconUrl,
-  LEVEL_FRAME,
   lcuAssetUrl,
-  levelFrameUrl,
-  profileIconUrl,
   rankEmblemUrl,
   skinSplashUrl,
 } from "@/lib/assets";
@@ -42,14 +45,9 @@ import type { ChallengeSummary, ChatMe, CurrentSummoner, Regalia, SummonerProfil
 import { openHonorPanel } from "@/stores/honorPanel";
 import { useNav } from "@/stores/navigation";
 import { setSessionValue } from "@/stores/sessionState";
-import { t, tk } from "@/i18n";
+import { localeTag, t, tk } from "@/i18n";
 
 const PROFILES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default";
-const HONOR = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/honor/profile";
-
-/** The client's Honor emblem: levels 2–4 also show the checkpoint reached. */
-const honorEmblemUrl = (level: number, checkpoint: number) =>
-  level >= 2 && level <= 4 ? `${HONOR}/emblem_${level}-${Math.max(0, checkpoint)}.png` : `${HONOR}/emblem_${Math.max(0, Math.min(5, level))}.png`;
 
 const QUEUE_LABEL: Record<string, string> = {
   RANKED_SOLO_5x5: tk("Solo / Duo"),
@@ -72,11 +70,6 @@ type StudioTab = "icons" | "backgrounds" | "challenges" | "identity";
 function customize(tab: StudioTab) {
   setSessionValue("profile.tab", tab);
   useNav.getState().go("profile-studio");
-}
-
-interface Honor {
-  honorLevel: number;
-  checkpoint: number;
 }
 
 interface Mastery {
@@ -145,7 +138,7 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
   return (
     <HoverPopup left="calc(50% - 394px)" pointer={394}>
       <div className="flex h-[279px] w-[392px] flex-col items-center px-[6px] pt-[9px]">
-        <span className="pb-[3px] pt-[12px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+        <span className="pb-[3px] pt-[12px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-gold-1">
           {t("Highest Champion Mastery")}
         </span>
         <div className="flex h-[240px] w-[380px] justify-center">
@@ -157,7 +150,7 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
                 <span className="mb-[20px] mt-[14px] flex h-[120px] items-center">
                   <MasteryIcon m={m} primary={i === 0} />
                 </span>
-                <span className="client-caps max-w-full truncate font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#f0e6d2]">{name(m.championId)}</span>
+                <span className="client-caps max-w-full truncate font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-gold-1">{name(m.championId)}</span>
                 <span className="my-[2px] w-[80%] border-t border-[#a09b8c]" />
                 <span className="mt-[2px] flex items-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
                   <span aria-hidden className="-mt-[2px] mr-[3px] h-[12px] w-[12px] shrink-0 bg-[#a09b8c]" style={{ mask: MASTERY_LEVEL_MASK, WebkitMask: MASTERY_LEVEL_MASK }} />
@@ -171,9 +164,9 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
           })}
         </div>
       </div>
-      <span aria-hidden className="w-[2px] self-stretch bg-[linear-gradient(180deg,rgba(70,55,20,0),20%,#463714,80%,rgba(70,55,20,0))]" />
+      <span aria-hidden className="w-[2px] self-stretch bg-[linear-gradient(180deg,rgb(var(--gold-5)/0),20%,rgb(var(--gold-5)),80%,rgb(var(--gold-5)/0))]" />
       <div className="flex h-[279px] w-[392px] flex-col items-center justify-around px-[6px] pt-[6px]">
-        <span className="pb-[10px] pt-[8px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+        <span className="pb-[10px] pt-[8px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-gold-1">
           {t("Top Eternals")}
         </span>
         <div className="flex items-center">
@@ -191,7 +184,7 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
                     backgroundPosition: primary ? "50%" : "50% 18px",
                   }}
                 />
-                <span className="text-center font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{formatNumber(Number(e.value) || 0)}</span>
+                <span className="text-center font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{formatNumber(Number(e.value) || 0)}</span>
                 <span className="min-h-[50px] px-1 text-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{e.name}</span>
                 <span className="relative h-[30px]">
                   <span className="block h-[6px] w-[88px] bg-[length:contain] bg-no-repeat" style={{ backgroundImage: `url(${PROFILES}/hextech-framing.png)` }} />
@@ -217,7 +210,7 @@ export interface PlayerData {
   summary?: ChallengeSummary;
   crest?: string;
   rank?: RankEntry | null;
-  honor?: Honor;
+  honor?: HonorProfile;
   masteries?: Mastery[];
 }
 
@@ -235,14 +228,14 @@ function usePlayer(puuid: string | null): PlayerData | null {
   );
   const summary = useLcuQuery<ChallengeSummary>(
     mine ? "/lol-challenges/v1/summary-player-data/local-player" : `/lol-challenges/v1/summary-player-data/player/${enc}`,
-    { retry: false },
+    { retry: false, refetchOn: mine ? ["/lol-challenges/v1/summary-player-data/local-player"] : undefined },
   );
   // Followed live: right after sign-in the client reports the default crest for a moment.
   const regalia = useLcuQuery<Regalia>(mine ? "/lol-regalia/v2/current-summoner/regalia" : null, {
     refetchOn: ["/lol-regalia/v2/current-summoner/regalia"],
   });
   const ranked = useLcuQuery<{ highestRankedEntry?: RankEntry | null }>(mine ? null : `/lol-ranked/v1/ranked-stats/${enc}`, { retry: false });
-  const honor = useLcuQuery<Honor>(mine ? "/lol-honor-v2/v1/profile" : null, { retry: false });
+  const honor = useLcuQuery<HonorProfile>(mine ? "/lol-honor-v2/v1/profile" : null, { retry: false });
   const masteries = useLcuQuery<Mastery[]>(
     mine ? "/lol-champion-mastery/v1/local-player/champion-mastery" : `/lol-champion-mastery/v1/${enc}/champion-mastery`,
     { retry: false },
@@ -271,48 +264,17 @@ function openMatches(p: PlayerData) {
 }
 
 /** The icon inside its crest: the client's ranked crest, the level frame, or a plain gold ring. */
-function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, mine }: { iconId: number; level: number; borderLevel: number; crest?: string; tier?: string; division?: string; crystal?: string; mine: boolean }) {
-  const ranked = crest === "ranked" && isRanked(tier);
-  const frame = crest === "prestige" ? levelFrameUrl(borderLevel > 0 ? borderLevel : level) : null;
-  // The banner's crest box is 100px in the client (its element's default size).
-  const box = 100;
-  const size = 78;
-  const frameW = (size * 1.04) / LEVEL_FRAME.hole;
-  const gem = crystalUrl(crystal);
-  const icon = (
-    <img
-      src={profileIconUrl(iconId)}
-      alt=""
-      draggable={false}
-      className={`h-full w-full rounded-full bg-hex-black transition-[filter] duration-200 group-hover:brightness-125 ${ranked || frame ? "" : "ring-2 ring-gold-3"}`}
-    />
-  );
+function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, mine, onOpen }: { iconId: number; level: number; borderLevel: number; crest?: string; tier?: string; division?: string; crystal?: string; mine: boolean; onOpen: () => void }) {
   return (
     <button
       type="button"
       disabled={!mine}
-      onClick={() => customize("icons")}
+      onClick={onOpen}
       title={mine ? t("Change icon") : undefined}
       className="group relative mx-auto flex items-center justify-center"
-      style={{ width: box, height: box }}
+      style={{ width: 100, height: 100 }}
     >
-      {ranked ? (
-        <RankedCrest box={box} tier={tier!} division={division} crystal={crystal} crystalTop={58}>
-          {icon}
-        </RankedCrest>
-      ) : (
-        <div style={{ width: size, height: size }}>{icon}</div>
-      )}
-      {frame && (
-        <img
-          src={frame}
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute max-w-none"
-          style={{ width: frameW, height: frameW, left: box / 2 - frameW / 2, top: box / 2 - frameW * LEVEL_FRAME.centerY }}
-        />
-      )}
-      {!ranked && gem && <Crystal src={gem} box={box} top={54} />}
+      <CrestArt iconId={iconId} level={borderLevel > 0 ? borderLevel : level} crest={crest} tier={tier} division={division} crystal={crystal} />
     </button>
   );
 }
@@ -326,9 +288,11 @@ function StatusIcons({ mine }: { mine: boolean }) {
   const [open, setOpen] = useState(false);
   const { data } = useLcuQuery<{ xpBoostEndDate?: string; xpBoostPerWinCount?: number }>(mine ? "/lol-active-boosts/v1/active-boosts" : null, { retry: false });
   const until = data?.xpBoostEndDate ? Date.parse(data.xpBoostEndDate) : 0;
+  const days = Math.ceil((until - Date.now()) / 86_400_000);
+  const wins = data?.xpBoostPerWinCount ?? 0;
   const lines = [
-    ...(until > Date.now() ? [t("XP boost until {date}", { date: new Date(until).toLocaleDateString() })] : []),
-    ...(data?.xpBoostPerWinCount ? [t("XP boost: {n} wins", { n: data.xpBoostPerWinCount })] : []),
+    ...(days > 0 ? [days === 1 ? t("1 day left.") : t("{n} days left.", { n: days })] : []),
+    ...(wins > 0 ? [wins === 1 ? t("1 win left.") : t("{n} wins left.", { n: wins })] : []),
   ];
   if (!mine) return null;
   return (
@@ -350,9 +314,11 @@ function StatusIcons({ mine }: { mine: boolean }) {
         {open && (
           <HoverPopup key="boosts" left={(BANNER_W - 170) / 2} pointer={85} gap={14}>
             <span className="flex min-h-[76px] w-[168px] flex-col items-center px-[12px] pb-[15px] pt-[14px] text-center">
-              <span className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{t("Boosts")}</span>
+              <span className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{t("Boosts")}</span>
+              {/* The client's box: what is boosted, then what is left of it. */}
+              {lines.length > 0 && <span className="mt-[9px] font-body text-[12px] font-bold leading-4 tracking-[0.025em] text-gold-1">{t("XP Boost")}</span>}
               {(lines.length ? lines : [t("No active boosts")]).map((l) => (
-                <span key={l} className="mt-[11px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
+                <span key={l} className={`${lines.length ? "mt-[3px]" : "mt-[11px]"} font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]`}>
                   {l}
                 </span>
               ))}
@@ -362,13 +328,6 @@ function StatusIcons({ mine }: { mine: boolean }) {
       </AnimatePresence>
     </div>
   );
-}
-
-interface RegaliaEntry {
-  id: string;
-  idSecondary: string;
-  assetPath: string;
-  regaliaType: string;
 }
 
 /** The client's banner column (style-profile-summoner-info): x and size in window pixels. */
@@ -429,20 +388,14 @@ function LevelPlate({ level, percent, xp, total }: { level: number; percent: num
  * summary's `bannerId` picks it, 1 the plain one, 2 the last season's rank, 3 and up an event's.
  */
 function BannerArt({ p }: { p: PlayerData }) {
-  const { data: regalia } = useGameData<RegaliaEntry[]>("regalia.json");
+  const { picture } = useBannerCatalog();
   const enc = encodeURIComponent(p.summoner.puuid);
   const bannerId = (p.summary as { bannerId?: string } | undefined)?.bannerId || String(parseProfileRegalia(p.profile)?.bannerType ?? 1);
   const { data: ranked } = useLcuQuery<{ highestPreviousSeasonEndTier?: string }>(
     bannerId === "2" ? (p.mine ? "/lol-ranked/v1/current-ranked-stats" : `/lol-ranked/v1/ranked-stats/${enc}`) : null,
     { retry: false },
   );
-  const banners = regalia?.filter((r) => r.regaliaType === "kBanner" && r.id === bannerId);
-  const tier = ranked?.highestPreviousSeasonEndTier;
-  const entry =
-    bannerId === "2"
-      ? banners?.find((r) => r.idSecondary === (tier && tier !== "NONE" ? tier : "UNRANKED"))
-      : banners?.[0];
-  const url = lcuAssetUrl(entry?.assetPath);
+  const url = picture(bannerId, ranked?.highestPreviousSeasonEndTier);
   const unroll = useTransition(0.45);
   // The client's banner (lol-regalia-banner-v2): 196 x 592 from the window's top edge, so it
   // reaches up behind the top bar and the Play button. The art is 580 x 1480 with the banner
@@ -481,6 +434,8 @@ function BannerArt({ p }: { p: PlayerData }) {
 function Banner({ p }: { p: PlayerData }) {
   const { summoner: me, iconId, summary, crest, rank, mine } = p;
   const [renaming, setRenaming] = useState(false);
+  const [customizing, setCustomizing] = useState<IdentityTab | null>(null);
+  const closeIdentity = useCallback(() => setCustomizing(null), []);
   const texts = useChallengeTexts();
   const unroll = useTransition(0.45);
   const borderLevel = (summary as (ChallengeSummary & { prestigeCrestBorderLevel?: number }) | undefined)?.prestigeCrestBorderLevel ?? 0;
@@ -508,10 +463,12 @@ function Banner({ p }: { p: PlayerData }) {
       style={{ left: BANNER_X, width: BANNER_W, height: BANNER_H - PAGE_TOP }}
     >
       <BannerArt p={p} />
+      {/* The client opens its customizer from anywhere on the banner; ours on the part pressed. */}
+      {mine && <button type="button" onClick={() => setCustomizing("banners")} title={t("Change banner")} aria-label={t("Change banner")} className="absolute inset-0" />}
       <LevelPlate level={me.summonerLevel} percent={me.percentCompleteForNextLevel} xp={me.xpSinceLastLevel} total={xp} />
       {/* The client's crest box (100px) sits 235px below the window's top. */}
       <div className="absolute inset-x-0" style={{ top: 235 - PAGE_TOP }}>
-        <Crest iconId={iconId} level={me.summonerLevel} borderLevel={borderLevel} crest={crest} tier={rank?.tier} division={rank?.division} crystal={summary?.overallChallengeLevel} mine={mine} />
+        <Crest iconId={iconId} level={me.summonerLevel} borderLevel={borderLevel} crest={crest} tier={rank?.tier} division={rank?.division} crystal={summary?.overallChallengeLevel} mine={mine} onOpen={() => setCustomizing("icons")} />
       </div>
       {/* The client's name block (style-profile-summoner-namings): 357 + 10px below the window's
           top; the name in the display font at 16px on a 28px line, the title below it. */}
@@ -522,7 +479,7 @@ function Banner({ p }: { p: PlayerData }) {
             type="button"
             onClick={copyId}
             title={t("Click to copy")}
-            className="truncate font-display text-[16px] font-bold leading-[28px] tracking-[0.025em] text-[#f0e6d2] transition-colors hover:text-gold-1"
+            className="truncate font-display text-[16px] font-bold leading-[28px] tracking-[0.025em] text-gold-1 transition-colors hover:text-gold-1"
           >
             {me.gameName}
           </button>
@@ -545,12 +502,12 @@ function Banner({ p }: { p: PlayerData }) {
           )}
         </div>
         {title && (
-          <button type="button" disabled={!mine} onClick={() => customize("challenges")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-[#a09b8c] transition-colors hover:text-gold-1">
+          <button type="button" disabled={!mine} onClick={() => setCustomizing("titles")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-[#a09b8c] transition-colors hover:text-gold-1">
             {title}
           </button>
         )}
       </div>
-      <button type="button" disabled={!mine} onClick={() => customize("challenges")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[314px] flex -translate-x-1/2 gap-[4px]">
+      <button type="button" disabled={!mine} onClick={() => setCustomizing("tokens")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[314px] flex -translate-x-1/2 gap-[4px]">
         {[0, 1, 2].map((i) => {
           const tok = tokens[i];
           return (
@@ -560,12 +517,13 @@ function Banner({ p }: { p: PlayerData }) {
           );
         })}
       </button>
+      {mine && <IdentityDialog tab={customizing} onClose={closeIdentity} />}
       {mine && <RiotIdDialog open={renaming} current={{ gameName: me.gameName, tagLine: me.tagLine }} onClose={() => setRenaming(false)} onChanged={() => undefined} />}
     </motion.div>
   );
 }
 
-function Stat({ index, label, detail, help, children, onClick, popup }: { index: number; label: string; detail?: ReactNode; help?: string; children: ReactNode; onClick?: () => void; popup?: ReactNode }) {
+function Stat({ index, label, detail, help, children, onClick, popup }: { index: number; label: string; detail?: ReactNode; help?: { title: string; open: () => void }; children: ReactNode; onClick?: () => void; popup?: ReactNode }) {
   const rise = useTransition(DURATION.size, { delay: 0.15 + index * 0.06 });
   const Tag = onClick ? "button" : "div";
   // A popup over the stat (the rank's), opened after a short hover as in the client.
@@ -595,14 +553,26 @@ function Stat({ index, label, detail, help, children, onClick, popup }: { index:
       />
       <AnimatePresence>{open && popup}</AnimatePresence>
       <Tag type={onClick ? "button" : undefined} onClick={onClick} className="group flex w-full flex-col items-center text-center">
-        <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-[#cdbe91] transition-colors group-hover:text-[#f0e6d2]">{label}</span>
-        <span className="h-[20px] client-caps font-display text-[10px] font-bold leading-[20px] tracking-[0.075em] text-[#f0e6d2]">{detail}</span>
+        <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-gold-soft transition-colors group-hover:text-gold-1">{label}</span>
+        <span className="h-[20px] client-caps font-display text-[10px] font-bold leading-[20px] tracking-[0.075em] text-gold-1">{detail}</span>
         {/* The client's yellow "?" between the label and the art; its text shows on hover. */}
         <span className="mt-[3px] flex h-[24px] items-center justify-center">
           {help && (
             <span
-              title={help}
-              className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#c89b3c] font-display text-[13px] font-bold leading-none text-[#1e2328] transition-colors group-hover:bg-[#f0e6d2]"
+              role="button"
+              tabIndex={0}
+              title={help.title}
+              onClick={(e) => {
+                e.stopPropagation();
+                help.open();
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                e.stopPropagation();
+                help.open();
+              }}
+              className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-gold-3 font-display text-[13px] font-bold leading-none text-[#1e2328] transition-colors hover:bg-gold-1"
             >
               ?
             </span>
@@ -614,12 +584,18 @@ function Stat({ index, label, detail, help, children, onClick, popup }: { index:
   );
 }
 
+interface EquippedFlag {
+  theme?: string;
+  level?: number;
+  earnedDateIso8601?: string;
+}
+
 /** The banner flag the player hangs in the lobby ("equippedBannerFlag": theme and level), as its profile art. */
-function useBannerFlag(raw: string | undefined): { flag: string; frame: string | null; name: string } | null {
+function useBannerFlag(raw: string | undefined): { flag: string; frame: string | null; name: string; level: string; earned: string | null } | null {
   const { data } = useGameData<{ BannerFlags: { level: number; theme: string; inventoryIcon: string }[]; BannerFrames: { level: number; inventoryIcon: string }[] }>(raw ? "summoner-banners.json" : null);
-  let eq: { theme?: string; level?: number } | null = null;
+  let eq: EquippedFlag | null = null;
   try {
-    eq = raw ? (JSON.parse(raw) as { theme?: string; level?: number }) : null;
+    eq = raw ? (JSON.parse(raw) as EquippedFlag) : null;
   } catch {
     eq = null;
   }
@@ -627,7 +603,37 @@ function useBannerFlag(raw: string | undefined): { flag: string; frame: string |
   const f = data?.BannerFlags.find((b) => b.theme === eq!.theme && b.level === eq!.level) ?? data?.BannerFlags.find((b) => b.theme === eq!.theme);
   const flag = lcuAssetUrl(f?.inventoryIcon);
   // Every banner hangs from the first frame on the profile.
-  return flag ? { flag, frame: lcuAssetUrl(data?.BannerFrames.find((b) => b.level === 1)?.inventoryIcon), name: eq.theme } : null;
+  const earned = Date.parse(eq.earnedDateIso8601 ?? "");
+  return flag
+    ? {
+        flag,
+        frame: lcuAssetUrl(data?.BannerFrames.find((b) => b.level === 1)?.inventoryIcon),
+        name: tournamentName(eq.theme),
+        level: bannerLevel(eq.theme, eq.level ?? 0),
+        earned: Number.isNaN(earned) ? null : new Date(earned).toLocaleDateString(localeTag()),
+      }
+    : null;
+}
+
+interface Trophy {
+  theme: string;
+  tier: number;
+  bracket: number;
+}
+
+/** The Clash trophy on the player's profile, as the client draws it: the cup on its tier's pedestal. */
+function useTrophy(p: PlayerData): { cup: string | null; pedestal: string | null; name: string; detail: string[] } | null {
+  const { data } = useLcuQuery<Trophy>(p.mine ? "/lol-trophies/v1/current-summoner/trophies/profile" : `/lol-trophies/v1/players/${encodeURIComponent(p.summoner.puuid)}/trophies/profile`, { retry: false });
+  const won = data?.theme ? data : null;
+  const { data: art } = useGameData<{ Trophies: { theme: string; bracket: number; profileIcon: string }[]; TrophyPedestals: { tier: number; profileIcon: string }[] }>(won ? "summoner-trophies.json" : null);
+  if (!won || !art) return null;
+  const cups = art.Trophies.filter((x) => x.theme.toLowerCase() === won.theme.toLowerCase());
+  return {
+    cup: lcuAssetUrl((cups.find((x) => x.bracket === won.bracket) ?? cups[0] ?? art.Trophies.find((x) => x.theme === "Base"))?.profileIcon),
+    pedestal: lcuAssetUrl(art.TrophyPedestals.find((x) => x.tier === won.tier)?.profileIcon),
+    name: tournamentName(won.theme),
+    detail: [trophyTier(won.tier), t("{n}-team bracket", { n: won.bracket })],
+  };
 }
 
 function BottomRow({ p }: { p: PlayerData }) {
@@ -637,13 +643,16 @@ function BottomRow({ p }: { p: PlayerData }) {
   const top = masteries?.reduce<Mastery | null>((a, m) => (!a || m.championPoints > a.championPoints ? m : a), null);
   const ranked = isRanked(rank?.tier);
   const flag = useBannerFlag(p.profile?.equippedBannerFlag);
+  const trophy = useTrophy(p);
+  const [about, setAbout] = useState(false);
   return (
     <div className="absolute left-[301px] top-[371px] flex">
       <Stat
         index={0}
         label={ranked ? t(QUEUE_LABEL[rank!.queueType] ?? "Ranked") : t("Solo/Duo")}
         detail={ranked ? formatRank(rank!.tier, rank!.division) : t("Unranked")}
-        help={t("The highest rank this season. Ranks are earned in ranked games and reset at the start of a season.")}
+        // The client's "?" too shows once Ranked opens to you.
+        help={mine && p.summoner.summonerLevel >= 30 ? { title: t("What is Ranked?"), open: () => setAbout(true) } : undefined}
         onClick={() => openMatches(p)}
         popup={<RankPopup key="rank" puuid={mine ? null : p.summoner.puuid} />}
       >
@@ -659,24 +668,55 @@ function BottomRow({ p }: { p: PlayerData }) {
         index={1}
         label={t("Honor")}
         detail={honor ? t("Honor level {n}", { n: honor.honorLevel }) : undefined}
-        help={honor ? t("Honor goes up as other players honor you and as you play without penalties. Higher levels earn rewards.") : undefined}
         onClick={honor ? openHonorPanel : undefined}
+        popup={honor || !mine ? <SlotTip key="honor" title={t("Honor")} lines={honor ? honorLines(honor) : [t("Other players' Honor levels are not shown.")]} /> : undefined}
       >
-        <img src={honor ? honorEmblemUrl(honor.honorLevel, honor.checkpoint) : `${PROFILES}/honor_empty.png`} alt="" draggable={false} className={honor ? "relative -left-[2px] -top-[4px] h-[138px] w-[138px] max-w-none" : "relative -top-[10px] h-[144px] w-[144px] max-w-none"} />
+        {honor && honorShowsLock(honor) && <img src={HONOR_LOCK} alt="" draggable={false} className="pointer-events-none absolute left-[54px] top-[2px] z-10 h-[36px] w-[36px]" />}
+        <img src={honor ? honorEmblem(honor) : `${PROFILES}/honor_empty.png`} alt="" draggable={false} className={honor ? "relative -left-[2px] -top-[4px] h-[138px] w-[138px] max-w-none" : "relative -top-[10px] h-[144px] w-[144px] max-w-none"} />
       </Stat>
       <Stat
         index={2}
         label={t("Mastery Score")}
-        detail={<span className="relative top-[3px] font-display text-[24px] font-bold leading-none tracking-[0.05em] text-[#f0e6d2]">{score ?? "—"}</span>}
+        detail={<span className="relative top-[3px] font-display text-[24px] font-bold leading-none tracking-[0.05em] text-gold-1">{score ?? "—"}</span>}
         onClick={mine ? () => useNav.getState().go("champions") : undefined}
         popup={masteries?.length ? <MasteryPopup key="mastery" masteries={masteries} puuid={p.summoner.puuid} /> : undefined}
       >
         {top && <span className="relative -top-[28px]"><MasteryIcon m={top} primary /></span>}
       </Stat>
-      <Stat index={3} label={t("Trophy")}>
-        <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="relative -top-[3px] h-[144px] w-[144px] max-w-none" />
+      <Stat
+        index={3}
+        label={t("Trophy")}
+        detail={trophy?.name}
+        popup={<SlotTip key="trophy" title={trophy?.name ?? t("Trophy")} lines={trophy?.detail ?? [t("Trophies go to players who win one or more brackets in Clash.")]} />}
+      >
+        {trophy ? (
+          // The client's sizes: the cup 126px high, its 70px pedestal 99px down.
+          <span className="relative h-full w-full">
+            {trophy.pedestal && <img src={trophy.pedestal} alt="" draggable={false} className="absolute left-1/2 top-[99px] w-[70px] -translate-x-1/2" />}
+            {trophy.cup && <img src={trophy.cup} alt="" draggable={false} className="absolute left-1/2 top-[5px] h-[126px] max-w-none -translate-x-1/2" />}
+          </span>
+        ) : (
+          <img src={`${PROFILES}/trophy_empty.png`} alt="" draggable={false} className="relative -top-[3px] h-[144px] w-[144px] max-w-none" />
+        )}
       </Stat>
-      <Stat index={4} label={t("Banner")} detail={flag?.name} onClick={mine ? () => customize("identity") : undefined}>
+      <Stat
+        index={4}
+        label={t("Banner")}
+        detail={flag?.name}
+        onClick={mine ? () => customize("identity") : undefined}
+        popup={
+          <SlotTip
+            key="banner"
+            shift={-30}
+            title={flag?.name ?? t("Clash Banner")}
+            lines={
+              flag
+                ? [[flag.level, flag.earned].filter(Boolean).join(" · "), ...(mine ? [t("Click to change your Clash banner.")] : [])].filter(Boolean)
+                : [t("Banners are earned by playing in Clash.")]
+            }
+          />
+        }
+      >
         {flag ? (
           // The client's sizes: the flag 60px wide, 30px down, under a 90px frame 13px down.
           <span className="relative h-full w-full">
@@ -687,6 +727,7 @@ function BottomRow({ p }: { p: PlayerData }) {
           <img src={`${PROFILES}/banner_empty.png`} alt="" draggable={false} className="relative -top-[5px] h-[144px] w-[144px] max-w-none" />
         )}
       </Stat>
+      <RankedInfoDialog open={about} onClose={() => setAbout(false)} />
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function CopyId({ id }: { id: number }) {
           })
           .catch(() => notify.error(t("Couldn't access the clipboard")))
       }
-      className="flex items-center gap-[4px] text-[#a09b8c] transition-colors duration-150 hover:text-[#f0e6d2]"
+      className="flex items-center gap-[4px] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
     >
       {t("Game ID")}
       <span className="relative flex h-[14px] w-[12px] items-center justify-center">

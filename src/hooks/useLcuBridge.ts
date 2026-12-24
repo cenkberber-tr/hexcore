@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getStatus, isTauri, lcu, onEvent, onStatus, setAutoDetect, type ConnectionStatus } from "@/lib/lcu";
+import { getStatus, isTauri, lcu, onEvent, onStatus, type ConnectionStatus } from "@/lib/lcu";
 import { formatPhase } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
@@ -15,12 +15,6 @@ export function useLcuBridge() {
   const setStatus = useConnection((s) => s.setStatus);
   const dispatch = useConnection((s) => s.dispatch);
   const prev = useRef<ConnectionStatus["state"] | null>(null);
-  const autoDetect = useSettings((s) => s.autoDetect);
-
-  // Keep the Rust connection manager in sync with the setting (also on startup).
-  useEffect(() => {
-    if (isTauri()) void setAutoDetect(autoDetect).catch(() => undefined);
-  }, [autoDetect]);
 
   useEffect(() => {
     if (!isTauri()) {

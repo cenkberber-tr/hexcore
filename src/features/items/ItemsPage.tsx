@@ -303,7 +303,7 @@ function ItemHoverCard({ item, rect, version, pack }: { item: Item; rect: DOMRec
       animate={{ opacity: pos ? 1 : 0, y: 0 }}
       transition={{ duration: 0.16, ease: EASE }}
       style={pos ?? { left: -9999, top: 0 }}
-      className="pointer-events-none fixed z-[150] w-[300px] border border-gold-4 bg-[#010a13]/95 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.85)]"
+      className="pointer-events-none fixed z-[150] w-[300px] border border-gold-4 bg-hex-black/95 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.85)]"
     >
       <div className="flex items-start gap-2.5">
         <ItemIcon version={version} item={item} size={40} tip={false} className="border-gold-3" />
@@ -325,7 +325,7 @@ function ItemHoverCard({ item, rect, version, pack }: { item: Item; rect: DOMRec
       {markup ? (
         <div ref={textRef} className="relative mt-2 max-h-[150px] overflow-hidden border-t border-hex-line pt-2">
           <GameText markup={markup} className="text-[11.5px]" />
-          {clipped && <div className="absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#010a13] to-transparent" />}
+          {clipped && <div className="absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-hex-black to-transparent" />}
         </div>
       ) : (
         item.plaintext && <div className="mt-2 border-t border-hex-line pt-2 text-[11.5px] text-grey-faint">{item.plaintext}</div>

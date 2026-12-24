@@ -52,10 +52,6 @@ export async function reconnect(): Promise<void> {
   await invoke("lcu_reconnect");
 }
 
-export async function setAutoDetect(enabled: boolean): Promise<void> {
-  await invoke("lcu_set_auto_detect", { enabled });
-}
-
 export async function subscribe(prefixes: string[]): Promise<void> {
   await invoke("lcu_subscribe", { prefixes });
 }

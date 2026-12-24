@@ -1,4 +1,4 @@
-// Persisted favorites list for Player Lookup, synced with live PUUID/Riot ID updates.
+// Persisted favorites list for Profile Analysis, synced with live PUUID/Riot ID updates.
 import { create } from "zustand";
 import { persist } from "@/stores/persist";
 

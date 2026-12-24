@@ -3,6 +3,7 @@ import { english } from "@/components/EnglishWords";
 import { ExternalLink } from "lucide-react";
 import { Panel, Toggle } from "@/components/ui";
 import { useDiscordStatus } from "@/hooks/useDiscordPresence";
+import { Item } from "@/features/settings/parts";
 import { useSettings } from "@/stores/settings";
 import { DEFAULT_DISCORD_CLIENT_ID, discordClientId } from "@/lib/discord";
 import { useDiscordApp } from "./useDiscordApp";
@@ -18,20 +19,20 @@ function explain(error: string | null): string {
   return error;
 }
 
-/** Discord page: Rich Presence settings. */
+/** Rich Presence settings (Hexcore Panel › Social). */
 export function DiscordPanel() {
   const s = useSettings();
   const status = useDiscordStatus();
   const app = useDiscordApp(discordClientId(s.discordClientId));
   const custom = !!s.discordClientId.trim();
   return (
-    <Panel title={t("Settings")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-      <Toggle
+    <Panel title={t("Discord Presence")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+      <Item id="discord" flush><Toggle
         label={t("Show your client status on Discord")}
         detail={t("Your Discord profile shows lobby, queue and champion select, and in game your skin, KDA, CS and the match clock. Discord's desktop app must be open.")}
         checked={s.discordRpc}
         onChange={(v) => s.set("discordRpc", v)}
-      />
+      /></Item>
       <div className="py-3">
         <span className="block text-[13px] text-gold-1">{t("Discord application ID (optional)")}</span>
         <span className="block text-[12px] text-grey-faint">

@@ -22,7 +22,7 @@ export function Points({ c, dim = false }: { c: CollectionChallenge; dim?: boole
       className="pointer-events-none absolute left-0 top-0 block h-[41px] w-[49px] bg-[length:100%_100%] bg-no-repeat"
       style={{ backgroundImage: `url(${art(`challenge-card-points-container-${artLevel(c)}${off ? "-inactive" : ""}.png`)})` }}
     >
-      <span className={`mt-[5px] block w-[25px] text-center font-display font-bold leading-[18px] ${(c.pointsAwarded ?? 0) >= 100 ? "text-[12px]" : "text-[14px] tracking-[0.075em]"} ${off ? "text-[#a09b8c]" : "text-[#f0e6d2]"}`}>
+      <span className={`mt-[5px] block w-[25px] text-center font-display font-bold leading-[18px] ${(c.pointsAwarded ?? 0) >= 100 ? "text-[12px]" : "text-[14px] tracking-[0.075em]"} ${off ? "text-[#a09b8c]" : "text-gold-1"}`}>
         {c.pointsAwarded ?? 0}
       </span>
     </span>
@@ -43,10 +43,10 @@ function Ladder({ c }: { c: CollectionChallenge }) {
   return (
     <div className="relative flex h-[96px] flex-col items-center bg-cover" style={{ backgroundImage: `url(${art("background-leaderboard.png")})` }}>
       <div className="relative mt-[35px] h-[8px] w-[calc(100%-50px)] border border-black/50 bg-[#3c3c41]">
-        <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,#005a82,#0a96aa_81.77%,#0a96aa)]" style={{ width: `${share * 100}%` }} />
+        <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),#0a96aa_81.77%,#0a96aa)]" style={{ width: `${share * 100}%` }} />
         <span className="absolute -left-[8px] -top-[8px] flex flex-col items-start">
           <LevelIcon level={c.currentLevel} size={24} />
-          <span className="mt-[5px] text-[#f0e6d2]">{compact(c.currentThreshold)}</span>
+          <span className="mt-[5px] text-gold-1">{compact(c.currentThreshold)}</span>
         </span>
         <span className="absolute -right-[8px] -top-[8px] flex flex-col items-end">
           {last ? (
@@ -54,13 +54,13 @@ function Ladder({ c }: { c: CollectionChallenge }) {
           ) : (
             <>
               <LevelIcon level={c.nextLevel ?? "CHALLENGER"} size={24} />
-              <span className="mt-[5px] text-[#f0e6d2]">{compact(c.nextThreshold)}</span>
+              <span className="mt-[5px] text-gold-1">{compact(c.nextThreshold)}</span>
             </>
           )}
         </span>
         <span className="absolute -top-[12px] ml-[-12px] h-[32px] w-[32px]" style={{ left: `${share * 100}%` }}>
-          {!leader && <span className="absolute -top-[18px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[#c89b3c]">{compact(c.currentValue)}</span>}
-          {myIcon !== undefined && <img src={profileIconUrl(myIcon)} alt="" className="absolute left-[2px] top-[2px] h-[28px] w-[28px] rounded-full bg-[#cdbe91]" />}
+          {!leader && <span className="absolute -top-[18px] left-1/2 -translate-x-1/2 whitespace-nowrap text-gold-3">{compact(c.currentValue)}</span>}
+          {myIcon !== undefined && <img src={profileIconUrl(myIcon)} alt="" className="absolute left-[2px] top-[2px] h-[28px] w-[28px] rounded-full bg-gold-soft" />}
           <img src={art("frame-summoner-icon.png")} alt="" className="absolute inset-0 h-full w-full" />
         </span>
       </div>
@@ -138,13 +138,13 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
           <GameImage src={picture ? lcuAssetUrl(picture) : null} alt="" className="h-full w-full object-contain" />
         </span>
         <div className="ml-[10px] min-w-0 flex-1">
-          <div className="client-caps mb-[2px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{tx.name}</div>
+          <div className="client-caps mb-[2px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{tx.name}</div>
           <div className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em]">
             {levelName(c.currentLevel)}
             {c.isApex && (c.position ?? 0) > 0 && ` #${c.position}`}
           </div>
           {!!c.percentile && c.currentLevel !== "NONE" && (
-            <div className={`mt-[2px] flex items-center whitespace-nowrap italic ${c.isApex ? "text-[#c8aa6e]" : "text-[#5b5a56]"}`}>
+            <div className={`mt-[2px] flex items-center whitespace-nowrap italic ${c.isApex ? "text-gold-2" : "text-[#5b5a56]"}`}>
               <img src={art(c.isApex ? "icon_people_gold.svg" : "icon_people.svg")} alt="" className="-ml-[2px] -mt-[2px] mr-[2px] h-[16px] w-[16px]" />
               {t("{n}% of players have earned this", { n: percent(c.percentile) })}
             </div>
@@ -152,7 +152,7 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
         </div>
       </div>
       {days !== null && (
-        <div className="mx-[15px] mb-[5px] mt-[8px] flex items-center text-[#c8aa6e]">
+        <div className="mx-[15px] mb-[5px] mt-[8px] flex items-center text-gold-2">
           <img src={art("icon-clock.svg")} alt="" className="-mt-px mr-[4px] h-[20px] w-[20px]" />
           {t("Retiring in {n} days", { n: days })}
         </div>
@@ -183,7 +183,7 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
         <>
           <Line />
           <div className="mx-[15px] mb-[10px] mt-[8px]">
-            <div className="client-caps mb-[8px] font-display text-[12px] font-bold tracking-[0.075em] text-[#f0e6d2]">{t("Next level rewards")}</div>
+            <div className="client-caps mb-[8px] font-display text-[12px] font-bold tracking-[0.075em] text-gold-1">{t("Next level rewards")}</div>
             {rewards.map((r, i) => (
               <div key={i} className="my-[5px] flex items-center">
                 <img src={art(r.category === "TITLE" ? "icon_reward_title.svg" : "icon_reward_challenge_points.svg")} alt="" className="-mt-[2px] mr-[5px] h-[16px] w-[16px]" style={{ filter: levelFilter("GOLD") }} />
@@ -220,7 +220,7 @@ export function StandingTip({ picture, title, level, percentile, earned, descrip
       <div className="mx-[15px] mb-[5px] flex w-[256px] items-center">
         <span className="relative mt-[2px] h-[45px] w-[45px] shrink-0">{picture}</span>
         <div className="ml-[10px] min-w-0 flex-1">
-          <div className="client-caps mb-[2px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">{title}</div>
+          <div className="client-caps mb-[2px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{title}</div>
           {level !== undefined && <div className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em]">{levelName(level)}</div>}
           {!!percentile && (
             <div className="mt-[2px] flex items-center text-[#7d7c77]">
@@ -243,7 +243,7 @@ export function GroupPointsTip({ c }: { c: CollectionChallenge }) {
   const own = c.pointsAwarded ?? 0;
   const inside = c.childrenIds.reduce((sum, id) => sum + (byId.get(id)?.pointsAwarded ?? 0), 0);
   const row = (name: ReactNode, value: number) => (
-    <div className="client-caps mt-[10px] flex justify-between font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+    <div className="client-caps mt-[10px] flex justify-between font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">
       <span className="mr-[20px] flex">{name}</span>
       <span className="w-[50px] text-right">{value}</span>
     </div>
@@ -267,7 +267,7 @@ export function GroupPointsTip({ c }: { c: CollectionChallenge }) {
 export function HeadingTip({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
   return (
     <div className="w-[284px] px-[17px] py-[15px]">
-      <div className="client-caps flex font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+      <div className="client-caps flex font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">
         <img src={art(`${icon}.svg`)} alt="" className="mr-[4px] h-[16px] w-[16px]" />
         {title}
       </div>

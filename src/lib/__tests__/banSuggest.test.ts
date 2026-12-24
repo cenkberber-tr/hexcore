@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { banThreats } from "../banSuggest";
+import { banThreats, championRecords } from "../banSuggest";
 import type { MatchDetail } from "../types";
 
 const ME = "me-puuid";
@@ -61,5 +61,15 @@ describe("banThreats", () => {
   it("needs a known puuid and enough games", () => {
     expect(banThreats([game(1, false, [10])], [undefined])).toEqual([]);
     expect(banThreats([game(1, false, [10])], [ME], 3)).toEqual([]);
+  });
+});
+
+describe("championRecords", () => {
+  it("counts your own games and wins with each champion, without remakes", () => {
+    const r = championRecords([game(1, true, [10]), game(2, false, [10]), game(3, true, [10], { duration: 200 })], [undefined, ME]);
+    expect([...r]).toEqual([[222, { games: 2, wins: 1 }]]);
+  });
+  it("is empty when it can't tell which player is you", () => {
+    expect(championRecords([game(1, true, [10])], ["someone"]).size).toBe(0);
   });
 });

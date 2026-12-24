@@ -264,7 +264,7 @@ function Slot({ slot, busy, onRemove }: { slot: CrafterSlot | undefined; busy: b
           {slot && (
             <motion.span
               key={slot.id}
-              className="absolute inset-0 border-2 border-[#0a96aa] bg-hex-black p-[2px] transition-colors hover:border-[#cdfafa]"
+              className="absolute inset-0 border-2 border-[#0a96aa] bg-hex-black p-[2px] transition-colors hover:border-teal-1"
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.85 }}
@@ -275,7 +275,7 @@ function Slot({ slot, busy, onRemove }: { slot: CrafterSlot | undefined; busy: b
           )}
         </AnimatePresence>
       </button>
-      <span className="text-[12px] font-bold tabular-nums text-[#f0e6d2]">
+      <span className="text-[12px] font-bold tabular-nums text-gold-1">
         <span className={slot ? "" : "text-[#e84057]"}>{slot ? 1 : 0}</span> / 1
       </span>
     </div>

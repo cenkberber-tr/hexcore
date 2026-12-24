@@ -14,7 +14,7 @@ import { lcu, type LcuEvent } from "@/lib/lcu";
 import { loadGameData } from "@/lib/gameData";
 import { currentLang } from "@/i18n";
 import { errorMessage } from "@/lib/format";
-import { applyBestRunes } from "@/lib/runes";
+import { APP_RUNE_PAGE, applyBestRunes, lastRunes } from "@/lib/runes";
 import { fetchBuild } from "@/lib/champBuild";
 import { getChampions, resolveContext } from "@/lib/ddragon";
 import { adviseItems, writeItemSet } from "@/lib/itemAdvice";
@@ -22,9 +22,11 @@ import { loadItems } from "@/lib/items";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { normalizeLane } from "@/lib/laneMeta";
 import { baseChampionId } from "@/lib/champions";
-import { actionsToHandle, chooseBan, chooseIntent, choosePick, modeHasRunes, myIntent, myLockedPick, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
+import { actionsToHandle, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
+import { forLane, openAutomation } from "@/lib/automationRules";
 import { useAutomation } from "@/stores/automation";
+import { hasFeature } from "@/stores/premium";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -33,6 +35,9 @@ interface ReadyCheck {
   state: string; // "InProgress" | "Invalid" | ...
   playerResponse: string; // "None" | "Accepted" | "Declined"
 }
+
+/** The automation settings as they count now (what isn't open is off). */
+const settings = () => openAutomation(useAutomation.getState(), hasFeature);
 
 const championName = (id: number) => `#${id}`; // replaced by names in notifications via lookup below
 
@@ -91,26 +96,25 @@ export function useAutomationEngine() {
 
     async function applyAutoRunes(session: ChampSelectSession, key: string, championId: number, locked: boolean, position: string | undefined, opponentId: number | undefined) {
       runesPendingFor = null;
-      if (!useAutomation.getState().autoRunes) return;
+      if (!settings().autoRunes) return;
       // Still the champion and opponent this was for?
       const now = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
       if (!now) return;
       const gameKey = now.gameId ?? 0;
-      const nowLocked = myLockedPick(now);
-      const nowMe = now.myTeam.find((p) => p.cellId === now.localPlayerCellId);
-      const nowChamp = nowLocked?.championId || myOpenPick(now)?.championId || nowMe?.championPickIntent || 0;
-      if (nowChamp !== championId) return;
+      if (myChampion(now).id !== championId) return;
+      // Runes picked by hand for this champion stay.
+      if (lastRunes.byHand === championId) return;
       runesDoneFor = key;
       const flow = await lcu.get<GameflowSession>("/lol-gameflow/v1/session").catch(() => null);
       if (!modeHasRunes(flow?.gameData?.queue?.id ?? session.queueId, flow?.gameData?.queue?.gameMode ?? flow?.map?.gameMode, flow?.map?.id)) return;
       // After the first page of this champion select, follow-ups only while the app's page is still
       // the selected one: a page you picked yourself is left alone.
       if (runesWroteIn === gameKey) {
-        const current = await lcu.get<{ name?: string }>("/lol-perks/v1/currentpage").catch(() => null);
-        if (current && current.name !== "Hexcore") return;
+        const current = await lcu.get<{ id?: number; name?: string }>("/lol-perks/v1/currentpage").catch(() => null);
+        if (current && current.id !== lastRunes.pageId && current.name !== APP_RUNE_PAGE) return;
       }
       try {
-        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, pageName: "Hexcore", opponentId });
+        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, opponentId });
         runesWroteIn = gameKey;
         // A toast when it matters (locked in, or set against the opponent), not for every hover.
         if (locked || res.opponentId) {
@@ -123,7 +127,7 @@ export function useAutomationEngine() {
       } catch (err) {
         notify.error(
           t("Auto runes skipped"),
-          errorMessage(err) === "NO_FREE_PAGE" ? t("All rune page slots are used. Free one, or name a page \"Hexcore\" to let the app overwrite it.") : errorMessage(err),
+          errorMessage(err) === "NO_FREE_PAGE" ? t("The client refused a temporary page and all your rune page slots are used. Free one and try again.") : errorMessage(err),
         );
       }
     }
@@ -168,7 +172,7 @@ export function useAutomationEngine() {
      * looked for for up to 15 s. Stops if champion select (that game) ends.
      */
     async function sendChat(gameKey: number) {
-      const s = useAutomation.getState();
+      const s = settings();
       const lines = s.chatLines.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
       const stillHere = async () => {
@@ -201,7 +205,7 @@ export function useAutomationEngine() {
     }
 
     function onReadyCheck(rc: ReadyCheck | null) {
-      const s = useAutomation.getState();
+      const s = settings();
       if (!rc || rc.state !== "InProgress" || rc.playerResponse !== "None") {
         // Ready check over (accepted, declined or gone): forget any pending accept.
         clearTimeout(acceptTimer);
@@ -236,7 +240,8 @@ export function useAutomationEngine() {
         queued = session;
         return;
       }
-      const s = useAutomation.getState();
+      // Your lane's own lists, where it has them.
+      const s = forLane(settings(), session.myTeam.find((p) => p.cellId === session.localPlayerCellId)?.assignedPosition);
       if (!wantsSession(s)) return;
       busy = true;
       try {
@@ -256,31 +261,32 @@ export function useAutomationEngine() {
         // and it follows your changes (another champion, your lane opponent picking). Hovering
         // waits a moment, so browsing champions doesn't write a page for each.
         if (s.autoRunes) {
-          const lockedPick = myLockedPick(session);
           const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
-          const championId = lockedPick?.championId || myOpenPick(session)?.championId || me?.championPickIntent || 0;
+          const { id: championId, locked } = myChampion(session);
           const opponentId = championId ? await laneOpponent(session, me?.assignedPosition) : undefined;
           const key = championId ? `${gameKey}:${championId}:${opponentId ?? 0}` : null;
           if (championId && key !== runesDoneFor && key !== runesPendingFor) {
             clearTimeout(runesTimer);
             runesPendingFor = key;
             runesTimer = setTimeout(
-              () => void applyAutoRunes(session, key!, championId, !!lockedPick, me?.assignedPosition, opponentId),
-              lockedPick ? 0 : 900,
+              () => void applyAutoRunes(session, key!, championId, locked, me?.assignedPosition, opponentId),
+              // Bench cards can be swapped through quickly.
+              locked ? (session.benchEnabled ? 500 : 0) : 900,
             );
           }
         }
 
         // Auto item set: like the runes, after lock-in and again against the lane opponent.
         if (s.autoItemSet) {
-          const lockedPick = myLockedPick(session);
           const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
-          const opponentId = lockedPick ? await laneOpponent(session, me?.assignedPosition) : undefined;
+          const { id: championId, locked } = myChampion(session);
+          const mine = locked && championId > 0;
+          const opponentId = mine ? await laneOpponent(session, me?.assignedPosition) : undefined;
           const enemies = session.theirTeam.map((p) => p.championId).filter((id) => id > 0);
-          const key = lockedPick ? `${gameKey}:${lockedPick.championId}:${opponentId ?? 0}:${enemies.length}` : null;
-          if (lockedPick && key !== itemSetDoneFor) {
+          const key = mine ? `${gameKey}:${championId}:${opponentId ?? 0}:${enemies.length}` : null;
+          if (mine && key !== itemSetDoneFor) {
             itemSetDoneFor = key;
-            void writeAutoItemSet(lockedPick.championId, normalizeLane(me?.assignedPosition), opponentId, enemies, gameKey);
+            void writeAutoItemSet(championId, normalizeLane(me?.assignedPosition), opponentId, enemies, gameKey);
           }
         }
 
@@ -441,7 +447,7 @@ export function useAutomationEngine() {
     const ACTIVE = ["ReadyCheck", "ChampSelect"];
     const poll = setInterval(async () => {
       tick++;
-      const s = useAutomation.getState();
+      const s = settings();
       const wantsSelect = wantsSession(s);
       if (useConnection.getState().status.state !== "connected") {
         phase = null;
@@ -474,6 +480,7 @@ export function useAutomationEngine() {
           runesDoneFor = null;
           runesPendingFor = null;
           runesWroteIn = null;
+          lastRunes.byHand = null;
           clearTimeout(runesTimer);
           itemSetDoneFor = null;
           dodgedFor = null;
@@ -489,6 +496,7 @@ export function useAutomationEngine() {
       if (now.autoRunes && !before.autoRunes) {
         runesDoneFor = null;
         runesWroteIn = null;
+        lastRunes.byHand = null;
       }
       if (now.autoItemSet && !before.autoItemSet) itemSetDoneFor = null;
       clearTimeout(kick);
@@ -504,7 +512,7 @@ export function useAutomationEngine() {
     // Spells changed in the app (or auto spells turned on) during champion select:
     // send them to the client right away instead of only once at the start.
     const offSpells = useAutomation.subscribe((now, before) => {
-      if (!now.autoSpells) return;
+      if (!now.autoSpells || !hasFeature("autoSpells")) return;
       if (now.spell1 === before.spell1 && now.spell2 === before.spell2 && before.autoSpells) return;
       void (async () => {
         const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);

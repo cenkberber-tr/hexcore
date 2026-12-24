@@ -12,7 +12,7 @@
 //    quantity, paymentOptions: <payment option key>, purchaseTimeOut }.
 import { lcu, LcuError } from "./lcu";
 
-export type StoreCategory = "CHAMPION" | "CHAMPION_SKIN" | "RECOLOR" | "SUMMONER_ICON" | "WARD_SKIN" | "EMOTE" | "STATSTONE" | "MYTHIC" | "LOOT" | "EMPORIUM" | "BUNDLE";
+export type StoreCategory = "CHAMPION" | "CHAMPION_SKIN" | "RECOLOR" | "SUMMONER_ICON" | "WARD_SKIN" | "EMOTE" | "STATSTONE" | "MYTHIC" | "LOOT" | "EMPORIUM" | "BUNDLE" | "BOOST" | "CLASH" | "RUNE_PAGE";
 /** IP = Blue Essence, RP = Riot Points, ME = Mythic Essence. */
 export type Currency = "IP" | "RP" | "ME";
 
@@ -27,9 +27,37 @@ export interface CatalogItem {
   active: boolean;
   imagePath?: string;
   tilePath?: string;
+  /** Seconds. */
   releaseDate?: number;
+  /** Seconds; a huge number (or 0) when it stays for good. */
+  inactiveDate?: number;
+  tags?: string[] | null;
   prices?: { cost: number; currency: string }[];
 }
+
+/** The parts of a catalogue row used here: the client's lists are megabytes of the rest. */
+export const pickCatalog = (rows: CatalogItem[]): CatalogItem[] =>
+  rows.map(({ itemId, inventoryType, subInventoryType, name, owned, active, imagePath, tilePath, releaseDate, inactiveDate, tags, prices }) => ({
+    itemId,
+    inventoryType,
+    subInventoryType,
+    name,
+    owned,
+    active,
+    imagePath,
+    tilePath,
+    releaseDate,
+    inactiveDate,
+    tags,
+    prices: prices?.map(({ cost, currency }) => ({ cost, currency })),
+  }));
+
+/** The same for the sales list. */
+export const pickSales = (rows: Sale[]): Sale[] =>
+  rows.map(({ item, sale }) => ({
+    item: { inventoryType: item.inventoryType, itemId: item.itemId },
+    sale: { endDate: sale.endDate, prices: sale.prices.map(({ cost, currency, discount }) => ({ cost, currency, discount })) },
+  }));
 
 export interface Sale {
   item: { inventoryType: string; itemId: number };
@@ -47,6 +75,7 @@ export interface StoreItem {
   image: string | undefined;
   /** For Mythic Shop skins: the skin id, for its splash art. */
   skinId?: number;
+  /** Milliseconds. */
   releaseDate: number;
   /** Current price per currency (sale price if on sale). */
   prices: Partial<Record<Currency, number>>;
@@ -55,6 +84,14 @@ export interface StoreItem {
   saleEnds?: string;
   /** Can be bought more than once (chests, keys, orbs and bundles made only of those). */
   stackable?: boolean;
+  /** The catalog's own marks ("legendary", "ultimate", "limited availability"…). */
+  tags?: string[];
+  /** Bundles: which tabs' Bundles list they are on. */
+  bundleTabs?: BundleTab[];
+  /** Chroma bundles: the champion and skin they are for. */
+  bundleFor?: { championId?: number; skinId?: number };
+  /** XP boosts: how many days or wins. */
+  boost?: { unit: "day" | "win"; amount: number };
   /** Essence Emporium entries: which of its lists the item is in. */
   emporium?: EmporiumGroup;
   /** What must be owned first (a chroma's skin and champion). */
@@ -76,9 +113,17 @@ export const CATALOG_TYPE: Record<StoreCategory, string> = {
   LOOT: "",
   EMPORIUM: "",
   BUNDLE: "",
+  BOOST: "",
+  CLASH: "",
+  RUNE_PAGE: "",
 };
 
 export const itemKey = (inventoryType: string, itemId: number) => `${inventoryType}:${itemId}`;
+
+/** When a limited item leaves; nothing for the far-off dates the catalog gives items that stay. */
+function leavesAt(ms: number | undefined): string | undefined {
+  return ms && ms > Date.now() && ms < Date.now() + 366 * 86_400_000 ? new Date(ms).toISOString() : undefined;
+}
 
 /** Turns catalog rows into store items: only active, priced ones, with sale prices applied. */
 export function toStoreItems(category: StoreCategory, rows: CatalogItem[], sales: Sale[]): StoreItem[] {
@@ -100,13 +145,17 @@ export function toStoreItems(category: StoreCategory, rows: CatalogItem[], sales
       name: r.name,
       owned: r.owned,
       image: r.tilePath || r.imagePath,
-      releaseDate: r.releaseDate ?? 0,
+      releaseDate: (r.releaseDate ?? 0) * 1000,
       prices,
+      saleEnds: leavesAt((r.inactiveDate ?? 0) * 1000),
+      tags: r.tags ?? undefined,
     };
     const sale = saleBy.get(item.key);
     if (sale) {
-      item.regular = { ...prices };
-      for (const p of sale.sale.prices) if (p.currency === "IP" || p.currency === "RP") item.prices[p.currency] = p.cost;
+      const regular = { ...prices };
+      for (const p of sale.sale.prices) if ((p.currency === "IP" || p.currency === "RP") && p.cost > 0) item.prices[p.currency] = p.cost;
+      // A "sale" can also only add a Blue Essence price (chromas while the Emporium is open): nothing is cheaper then.
+      if ((["IP", "RP"] as const).some((c) => (item.prices[c] ?? 0) < (regular[c] ?? 0))) item.regular = regular;
       item.saleEnds = sale.sale.endDate;
     }
     out.push(item);
@@ -205,9 +254,18 @@ export interface LootCatalogItem {
   iconUrl?: string;
   releaseDate?: string;
   inactiveDate?: string | null;
+  tags?: string[] | null;
+  /** Boosts: days or wins, as the tags say. */
+  duration?: number | null;
+  sale?: { startDate?: string; endDate?: string; prices?: { cost: number; currency: string }[] | null } | null;
   prices?: { cost: number; currency: string }[];
   localizations?: Record<string, { name: string; description?: string }>;
-  bundled?: { items?: { inventoryType: string; quantity: number }[] } | null;
+  bundled?: {
+    /** Parts you own are left out of the price. */
+    flexible?: boolean;
+    items?: { inventoryType: string; itemId?: number; quantity: number; discountPrices?: { cost: number; currency: string; discount: number }[] | null }[];
+    minimumPrices?: { cost: number; currency: string }[] | null;
+  } | null;
 }
 
 /**
@@ -225,41 +283,195 @@ export function isStackableLoot(r: Pick<LootCatalogItem, "inventoryType" | "bund
 }
 
 // Mystery gifts (inventory type MYSTERY) are left out: they can only be sent to a friend.
-export const LOOT_CATALOG_PATH = '/lol-store/v1/catalog?inventoryType=["BUNDLES","HEXTECH_CRAFTING"]';
+export const LOOT_CATALOG_PATH = '/lol-store/v1/catalog?inventoryType=["BUNDLES","HEXTECH_CRAFTING","BOOST","CURRENCY","SPELL_BOOK_PAGE"]';
+
+/** The same for the store catalogue's rows: those on sale, with their names in the languages shown here. */
+export const pickLoot = (rows: EmporiumCatalogItem[]): EmporiumCatalogItem[] =>
+  rows.filter((r) => r.active).map((r) => {
+    const names = Object.entries(r.localizations ?? {});
+    const shown = names.filter(([l]) => l === "tr_TR" || l === "en_US");
+    return {
+      itemId: r.itemId,
+      inventoryType: r.inventoryType,
+      subInventoryType: r.subInventoryType,
+      active: r.active,
+      iconUrl: r.iconUrl,
+      releaseDate: r.releaseDate,
+      inactiveDate: r.inactiveDate,
+      tags: r.tags,
+      duration: r.duration,
+      sale: r.sale && { startDate: r.sale.startDate, endDate: r.sale.endDate, prices: r.sale.prices },
+      prices: r.prices,
+      localizations: Object.fromEntries((shown.length ? shown : names.slice(0, 1)).map(([l, x]) => [l, { name: x.name }])),
+      bundled: r.bundled && { flexible: r.bundled.flexible, items: r.bundled.items, minimumPrices: r.bundled.minimumPrices },
+      itemRequirements: r.itemRequirements,
+    };
+  });
+
+type Prices = { cost: number; currency: string }[] | null | undefined;
+const costOf = (prices: Prices, c: Currency) => prices?.find((p) => p.currency === c)?.cost ?? 0;
+const nameIn = (r: LootCatalogItem, locale: string) => r.localizations?.[locale]?.name ?? Object.values(r.localizations ?? {})[0]?.name ?? String(r.itemId);
+/** Older entries use protocol-relative URLs ("//d392…cloudfront.net/…"); a few have a bare file name, which can't be loaded. */
+const pictureOf = (r: LootCatalogItem) => (r.iconUrl?.startsWith("//") ? `https:${r.iconUrl}` : r.iconUrl?.startsWith("https://") ? r.iconUrl : undefined);
+/** The sale on now, if there is one. */
+function openSale(r: LootCatalogItem) {
+  const s = r.sale;
+  const now = Date.now();
+  return s?.endDate && Date.parse(s.endDate) > now && !(s.startDate && Date.parse(s.startDate) > now) ? s : null;
+}
 
 export function toLootItems(rows: LootCatalogItem[], locale: string): StoreItem[] {
   const out: StoreItem[] = [];
   for (const r of rows) {
     if (!r.active) continue;
-    if (r.inventoryType === "BUNDLES" && r.subInventoryType !== "HEXTECH_BUNDLE") continue;
-    const rp = r.prices?.find((p) => p.currency === "RP")?.cost ?? 0;
-    if (rp <= 0) continue;
-    const name = r.localizations?.[locale]?.name ?? Object.values(r.localizations ?? {})[0]?.name ?? String(r.itemId);
+    if (r.inventoryType === "BUNDLES" ? r.subInventoryType !== "HEXTECH_BUNDLE" : r.inventoryType !== "HEXTECH_CRAFTING") continue;
+    const prices: StoreItem["prices"] = {};
+    for (const c of ["RP", "IP"] as const) if (costOf(r.prices, c) > 0) prices[c] = costOf(r.prices, c);
+    if (!prices.RP && !prices.IP) continue;
     out.push({
       key: itemKey(r.inventoryType, r.itemId),
       itemId: r.itemId,
       inventoryType: r.inventoryType,
       subInventoryType: r.subInventoryType ?? "",
       category: "LOOT",
-      name,
+      name: nameIn(r, locale),
       owned: false,
-      // Older entries use protocol-relative URLs ("//d392…cloudfront.net/…"); a few have a bare file name, which can't be loaded.
-      image: r.iconUrl?.startsWith("//") ? `https:${r.iconUrl}` : r.iconUrl?.startsWith("https://") ? r.iconUrl : undefined,
+      image: pictureOf(r),
       releaseDate: r.releaseDate ? Date.parse(r.releaseDate) : 0,
-      prices: { RP: rp },
-      saleEnds: r.inactiveDate ?? undefined,
+      prices,
+      saleEnds: r.inactiveDate ? leavesAt(Date.parse(r.inactiveDate)) : undefined,
       stackable: isStackableLoot(r),
     });
   }
   return out;
 }
 
+export type BundleTab = "champion" | "skin" | "accessory";
+const SKIN_BUNDLES = ["CHROMA_BUNDLE", "BORDER_SET_BUNDLE", "SKIN_VARIANT_BUNDLE", "SKIN_BUNDLE"];
+/** RP prices items are sold at, to put back a part's own price from its rounded discount. */
+const RP_STEPS = [250, 260, 290, 350, 585, 640, 750, 790, 880, 975, 1350, 1820, 3250];
+
+/** A bundle part's own price: the catalog's, else worked out from its price here and its (rounded) discount. */
+function partValue(p: { discountPrices?: { cost: number; currency: string; discount: number }[] | null }, listed: number | undefined): number {
+  if (listed) return listed;
+  const d = p.discountPrices?.find((x) => x.currency === "RP");
+  if (!d || d.discount <= 0 || d.discount >= 1) return d?.cost ?? 0;
+  const about = d.cost / (1 - d.discount);
+  const step = RP_STEPS.reduce((best, s) => (Math.abs(s - about) < Math.abs(best - about) ? s : best));
+  return Math.abs(step - about) <= about * 0.05 ? step : Math.round(about);
+}
+
 /**
- * The Essence Emporium: the store catalog's Blue-Essence-only items that are
- * there for a limited time (tested 2026-12-12: 86 items, all with an
- * inactiveDate and a "sale" ending with it: titles, emotes, a banner, icons,
- * mystery icon/ward, mini icon chests, two skins and Emerald chromas). The
- * client groups them as accessories, loot, skins and chromas.
+ * The store's bundles other than loot, as the client lists them (compared with
+ * its own store on 2026-12-22): chroma, border and skin sets under Skins,
+ * champion packs under Champions, and mixed ones under each tab whose kind they
+ * hold. A flexible bundle costs the sum of its parts you don't own, but no less
+ * than its minimum price: the same as the client's purchase widget answers for
+ * every bundle tried. Bundles with nothing left to buy count as owned; TFT's
+ * are left out.
+ */
+export function toBundleItems(rows: LootCatalogItem[], locale: string, owned: ReadonlySet<string>, listedRp: ReadonlyMap<string, number>): StoreItem[] {
+  const out: StoreItem[] = [];
+  for (const r of rows) {
+    const parts = r.bundled?.items ?? [];
+    if (!r.active || r.inventoryType !== "BUNDLES" || r.subInventoryType === "HEXTECH_BUNDLE" || !parts.length) continue;
+    if (parts.some((p) => p.inventoryType === "COMPANION" || p.inventoryType.startsWith("TFT_"))) continue;
+    const keyOf = (p: (typeof parts)[number]) => itemKey(p.inventoryType, p.itemId ?? 0);
+    const left = r.bundled!.flexible ? parts.filter((p) => !owned.has(keyOf(p))) : parts;
+    const has = (...types: string[]) => parts.some((p) => types.includes(p.inventoryType));
+    const rp = r.bundled!.flexible
+      ? Math.max(left.reduce((sum, p) => sum + costOf(p.discountPrices, "RP") * p.quantity, 0), left.length ? costOf(r.bundled!.minimumPrices, "RP") : 0)
+      : costOf(r.prices, "RP");
+    if (left.length && rp <= 0) continue;
+    const full = left.reduce((sum, p) => sum + partValue(p, listedRp.get(keyOf(p))) * p.quantity, 0);
+    const sub = r.subInventoryType ?? "";
+    const tabs: BundleTab[] = SKIN_BUNDLES.includes(sub)
+      ? ["skin"]
+      : sub === "CHAMPION_BUNDLE"
+        ? ["champion"]
+        : sub
+          ? ["accessory"]
+          : [
+              ...(has("CHAMPION") ? (["champion"] as const) : []),
+              ...(has("CHAMPION_SKIN") ? (["skin"] as const) : []),
+              ...(has("SUMMONER_ICON", "EMOTE", "WARD_SKIN") ? (["accessory"] as const) : []),
+            ];
+    out.push({
+      key: itemKey(r.inventoryType, r.itemId),
+      itemId: r.itemId,
+      inventoryType: r.inventoryType,
+      subInventoryType: sub,
+      category: "BUNDLE",
+      name: nameIn(r, locale),
+      owned: !left.length,
+      image: pictureOf(r),
+      releaseDate: r.releaseDate ? Date.parse(r.releaseDate) : 0,
+      prices: { RP: rp },
+      regular: left.length && full > rp ? { RP: full } : undefined,
+      saleEnds: r.inactiveDate ? leavesAt(Date.parse(r.inactiveDate)) : undefined,
+      bundleTabs: tabs,
+      bundleFor:
+        sub === "CHROMA_BUNDLE"
+          ? {
+              championId: parts.find((p) => p.inventoryType === "CHAMPION")?.itemId,
+              // The skin itself comes before its chromas, so it has the lowest id.
+              skinId: Math.min(...parts.filter((p) => p.inventoryType === "CHAMPION_SKIN").map((p) => p.itemId ?? Infinity)),
+            }
+          : undefined,
+    });
+  }
+  return out;
+}
+
+/** XP boosts, Clash tickets and the extra rune page: the rest of the client's Accessories tab. */
+export function toExtraItems(rows: LootCatalogItem[], locale: string): StoreItem[] {
+  const out: StoreItem[] = [];
+  for (const r of rows) {
+    if (!r.active) continue;
+    const category: StoreCategory | null =
+      r.inventoryType === "BOOST"
+        ? "BOOST"
+        : r.inventoryType === "SPELL_BOOK_PAGE"
+          ? "RUNE_PAGE"
+          : r.inventoryType === "CURRENCY" && r.subInventoryType?.startsWith("lol_clash")
+            ? "CLASH"
+            : null;
+    if (!category) continue;
+    const regular: StoreItem["prices"] = {};
+    for (const c of ["RP", "IP"] as const) if (costOf(r.prices, c) > 0) regular[c] = costOf(r.prices, c);
+    const sale = openSale(r);
+    const prices = { ...regular };
+    for (const c of ["RP", "IP"] as const) if (costOf(sale?.prices, c) > 0) prices[c] = costOf(sale!.prices, c);
+    if (!prices.RP && !prices.IP) continue;
+    const cheaper = (["RP", "IP"] as const).some((c) => (prices[c] ?? 0) < (regular[c] ?? 0));
+    out.push({
+      key: itemKey(r.inventoryType, r.itemId),
+      itemId: r.itemId,
+      inventoryType: r.inventoryType,
+      subInventoryType: r.subInventoryType ?? "",
+      category,
+      name: nameIn(r, locale).trim(),
+      owned: false,
+      image: pictureOf(r),
+      releaseDate: r.releaseDate ? Date.parse(r.releaseDate) : 0,
+      prices,
+      regular: cheaper ? regular : undefined,
+      saleEnds: sale && cheaper ? sale.endDate : undefined,
+      stackable: category !== "RUNE_PAGE",
+      boost: category === "BOOST" ? { unit: r.tags?.includes("XP_WIN") ? "win" : "day", amount: r.duration ?? 0 } : undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * The Essence Emporium: what the store catalog sells for Blue Essence for a
+ * limited time. Two kinds (2026-12-22): its own items (86: titles, emotes, a
+ * banner, icons, mystery icon/ward, mini icon chests, two skins and Emerald
+ * chromas), priced in Blue Essence only and leaving with it; and nearly every
+ * chroma (4862), whose own price is RP and whose Blue Essence price (2000)
+ * stands only in its "sale" while the Emporium is open. The client groups them
+ * as accessories, loot, skins and chromas.
  */
 export type EmporiumGroup = "addon" | "loot" | "skin" | "chroma";
 export const EMPORIUM_CATALOG_PATH =
@@ -272,26 +484,29 @@ export interface EmporiumCatalogItem extends LootCatalogItem {
 export function toEmporiumItems(rows: EmporiumCatalogItem[], locale: string): StoreItem[] {
   const out: StoreItem[] = [];
   for (const r of rows) {
-    if (!r.active || !r.inactiveDate || Date.parse(r.inactiveDate) < Date.now()) continue;
-    const prices = r.prices ?? [];
-    const ip = prices.find((p) => p.currency === "IP")?.cost ?? 0;
-    if (ip <= 0 || prices.some((p) => p.currency === "RP" && p.cost > 0)) continue;
+    if (!r.active) continue;
+    const rp = costOf(r.prices, "RP");
+    const sale = openSale(r);
+    const saleIp = costOf(sale?.prices, "IP");
+    // Its own items: Blue Essence only, gone when the Emporium closes.
+    const own = !!r.inactiveDate && Date.parse(r.inactiveDate) > Date.now() && rp <= 0;
+    const ip = saleIp || (own ? costOf(r.prices, "IP") : 0);
+    if (ip <= 0) continue;
     const group: EmporiumGroup =
       r.inventoryType === "CHAMPION_SKIN" ? (r.subInventoryType === "RECOLOR" ? "chroma" : "skin") : r.inventoryType === "HEXTECH_CRAFTING" ? "loot" : "addon";
-    const name = r.localizations?.[locale]?.name ?? Object.values(r.localizations ?? {})[0]?.name ?? String(r.itemId);
     out.push({
       key: itemKey(r.inventoryType, r.itemId),
       itemId: r.itemId,
       inventoryType: r.inventoryType,
       subInventoryType: r.subInventoryType ?? "",
       category: "EMPORIUM",
-      name,
+      name: nameIn(r, locale),
       owned: false,
-      image: r.iconUrl?.startsWith("//") ? `https:${r.iconUrl}` : r.iconUrl?.startsWith("https://") ? r.iconUrl : undefined,
+      image: pictureOf(r),
       skinId: group === "skin" ? r.itemId : undefined,
       releaseDate: r.releaseDate ? Date.parse(r.releaseDate) : 0,
-      prices: { IP: ip },
-      saleEnds: r.inactiveDate,
+      prices: rp > 0 ? { IP: ip, RP: rp } : { IP: ip },
+      saleEnds: (saleIp ? sale!.endDate : r.inactiveDate) ?? undefined,
       emporium: group,
       requires: r.itemRequirements ?? undefined,
       stackable: r.inventoryType === "HEXTECH_CRAFTING",
@@ -396,7 +611,7 @@ export async function buyItem(line: CartLine): Promise<void> {
   let key = { inventoryType: line.item.inventoryType, itemId: line.item.itemId, subInventoryType: line.item.subInventoryType };
   let price = line.price;
   let originalPrice = line.item.regular?.[line.currency] ?? line.price;
-  if (line.item.category === "LOOT" || line.item.category === "EMPORIUM" || line.item.category === "BUNDLE") {
+  if (["LOOT", "EMPORIUM", "BUNDLE", "BOOST", "CLASH", "RUNE_PAGE"].includes(line.item.category)) {
     // Loot is sold through the same purchase widget as champions and skins
     // (GET purchasable-item lists chests, keys and Hextech bundles with RP
     // options, tested 2026-11-26). Take the item key and prices exactly as the
@@ -462,6 +677,8 @@ async function buyMythic(m: NonNullable<StoreItem["mythic"]>): Promise<void> {
 /** GET /lol-purchase-widget/v1/purchasable-item (only the fields used). */
 export interface PurchasableItem {
   item?: { name?: string; description?: string; owned?: boolean };
+  /** A bundle's parts. */
+  bundledItems?: { inventoryType: string; itemId: number; name?: string; owned?: boolean; bundledItemPrice?: { quantity?: number } | null }[] | null;
   /** What the item needs (a chroma: its champion and skin), with whether each is owned. */
   dependencies?: { inventoryType: string; itemId: number; name?: string; owned?: boolean }[];
   /** E.g. "validation.item.not.enough.currency", "validation.item.owned". */

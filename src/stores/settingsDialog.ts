@@ -2,7 +2,21 @@
 // top-right corner), not as a page of their own.
 import { create } from "zustand";
 
-export type SettingsSection = "general" | "look" | "window" | "data" | "champselect" | "invites" | "voice" | "notifications" | "privacy" | "about";
+/** The client's own sections, in its order, then Hexcore's. */
+export type SettingsSection =
+  | "general"
+  | "notifications"
+  | "chat"
+  | "sound"
+  | "voice"
+  | "blocked"
+  | "hotkeys"
+  | "gameSound"
+  | "interface"
+  | "gameplay"
+  | "replays"
+  | "hexcore"
+  | "data";
 
 interface SettingsDialog {
   open: boolean;

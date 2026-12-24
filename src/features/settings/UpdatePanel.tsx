@@ -30,25 +30,23 @@ export function UpdatePanel() {
 
   return (
     <Panel title={t("Updates")} bodyClassName="flex flex-col gap-3 p-4">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="bg-hex-black/40 px-3 py-2">
-          <div className="lol-eyebrow">{t("Installed")}</div>
-          <div className="mt-0.5 text-[15px] font-semibold text-gold-1">v{version || "—"}</div>
-        </div>
-        <div className={`px-3 py-2 ${ready ? "border border-gold-4 bg-gold-6/30" : "bg-hex-black/40"}`}>
-          <div className="lol-eyebrow">{t("Latest")}</div>
-          <div className={`mt-0.5 text-[15px] font-semibold ${ready ? "text-gold-1" : "text-grey-1"}`}>
-            {ready ? `v${update!.version}` : status === "none" ? `v${version}` : "—"}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-start gap-2.5 bg-hex-black/40 px-3 py-2.5">
-        <span className="mt-0.5 shrink-0">{state.icon}</span>
+      <div className="flex items-center gap-3">
+        <span className="shrink-0">{state.icon}</span>
         <div className="min-w-0 flex-1">
           <div className={`break-words text-[13px] ${state.tone}`}>{state.text}</div>
-          {checkedAt && status !== "checking" && <div className="text-[11px] text-grey-2">{t("Last checked {ago}", { ago: timeAgo(checkedAt) })}</div>}
+          <div className="text-[12px] text-grey-faint">
+            {t("Installed")}: v{version || "—"}
+            {checkedAt && status !== "checking" && ` · ${t("Last checked {ago}", { ago: timeAgo(checkedAt) })}`}
+          </div>
         </div>
+        {ready && (
+          <button className="lol-btn lol-btn-sm shrink-0" disabled={downloading} onClick={() => setConfirm(true)}>
+            <Download size={13} /> {downloading ? (pct !== null ? `${pct}%` : t("Downloading…")) : t("Install version {version}", { version: update!.version })}
+          </button>
+        )}
+        <button className="lol-btn-ghost lol-btn-sm shrink-0" disabled={!isTauri() || status === "checking" || downloading} onClick={() => void checkNow()}>
+          <RefreshCw size={12} className={status === "checking" ? "animate-spin" : ""} /> {t("Check now")}
+        </button>
       </div>
 
       {ready && update?.body && <p className="max-h-40 overflow-y-auto whitespace-pre-line bg-hex-black/30 px-3 py-2 text-[12px] text-grey-1">{update.body}</p>}
@@ -58,19 +56,6 @@ export function UpdatePanel() {
           <div className="h-full bg-gold-3 transition-[width]" style={{ width: `${pct ?? 15}%` }} />
         </div>
       )}
-
-      <div className="flex flex-wrap gap-2">
-        {ready && (
-          <button className="lol-btn lol-btn-sm" disabled={downloading} onClick={() => setConfirm(true)}>
-            <Download size={13} /> {downloading ? (pct !== null ? `${pct}%` : t("Downloading…")) : t("Install version {version}", { version: update!.version })}
-          </button>
-        )}
-        <button className="lol-btn-ghost lol-btn-sm" disabled={!isTauri() || status === "checking" || downloading} onClick={() => void checkNow()}>
-          <RefreshCw size={12} className={status === "checking" ? "animate-spin" : ""} /> {t("Check now")}
-        </button>
-      </div>
-
-      <p className="border-t border-hex-line pt-3 text-[12px] text-grey-1">{t("Updates are checked every time the app starts and then every hour.")}</p>
 
       <ConfirmDialog
         open={confirm}

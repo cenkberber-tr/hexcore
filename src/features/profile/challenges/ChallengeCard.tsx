@@ -95,10 +95,10 @@ export function ChallengeCard({ c }: { c: CollectionChallenge }) {
               </span>
               {!started && <span aria-hidden className={`absolute bg-[length:100%_100%] ${c.isCapstone ? "top-[4px] h-[104px] w-[98px]" : "top-[7px] h-[80px] w-[80px]"}`} style={{ backgroundImage: `url(${art(c.isCapstone ? "challenge-card-token-capstone-mask.png" : "challenge-card-token-mask.png")})` }} />}
             </div>
-            <div className={`mx-[10px] text-center font-body text-[14px] font-medium leading-[17px] tracking-[0.025em] text-[#ccc4b3] transition-colors duration-200 group-hover/card:text-[#f0e6d2] ${c.isCapstone ? "mt-[10px]" : ""} ${next ? "line-clamp-1" : "line-clamp-2"}`}>{tx.name}</div>
+            <div className={`mx-[10px] text-center font-body text-[14px] font-medium leading-[17px] tracking-[0.025em] text-[#ccc4b3] transition-colors duration-200 group-hover/card:text-gold-1 ${c.isCapstone ? "mt-[10px]" : ""} ${next ? "line-clamp-1" : "line-clamp-2"}`}>{tx.name}</div>
             {!c.isCapstone && (
               <div className={`mx-[10px] my-[4px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c] ${next ? "line-clamp-3" : "line-clamp-4"}`}>
-                <Rich text={tx.short} className={collects ? "text-[#c89b3c] underline" : ""} />
+                <Rich text={tx.short} className={collects ? "text-gold-3 underline" : ""} />
               </div>
             )}
             {next && (

@@ -8,8 +8,12 @@ mod error;
 mod lcu;
 mod login;
 mod mythic;
+mod file_dialog;
+mod own_media;
 mod paths;
+mod payments;
 mod pengu;
+mod premium;
 mod riotclient;
 mod startup;
 mod tray;
@@ -98,11 +102,11 @@ pub fn run() {
             tray::app_quit,
             window::client_window_drag,
             bridge::client_ui_url,
+            bridge::highlight_url,
             commands::lcu_status,
             commands::lcu_reconnect,
             commands::lcu_subscribe,
             commands::lcu_request,
-            commands::lcu_set_auto_detect,
             commands::fetch_static_json,
             commands::fetch_news_page,
             commands::apex_cutoffs,
@@ -139,8 +143,22 @@ pub fn run() {
             window::window_set_on_top,
             window::window_bring_to_front,
             window::app_memory_mb,
+            payments::payments_open,
+            premium::premium_status,
+            premium::premium_redeem,
+            premium::premium_remove,
+            premium::premium_create,
+            paths::log_tail,
             window::window_match_client,
             paths::data_dirs,
+            file_dialog::file_dialog_front,
+            file_dialog::folder_pick,
+            file_dialog::json_file_open,
+            file_dialog::json_file_save,
+            own_media::own_media_list,
+            own_media::own_media_add,
+            own_media::own_media_still,
+            own_media::own_media_remove,
             display::ui_report,
             discord::discord_set_activity,
             discord::discord_app_name,

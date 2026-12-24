@@ -10,6 +10,8 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 size;
 uniform float time;
+// A theme's colour for the light; all 0: the smoke's own blue.
+uniform vec3 tint;
 out vec4 colour;
 
 float hash(vec2 p) {
@@ -82,6 +84,7 @@ void main() {
   // The crowded threads must not burn out.
   threads = threads / (1.0 + threads * 0.055);
   c += vec3(0.0006, 0.0112, 0.0178) * threads;
+  if (tint != vec3(0.0)) c = tint * dot(c, vec3(0.3, 0.8, 0.6));
   // Half a step of noise in every colour, or the dark slopes show their bands.
   float grain = fract(time);
   c += (vec3(hash(gl_FragCoord.xy + grain), hash(gl_FragCoord.yx + 3.1 + grain), hash(gl_FragCoord.xy + 7.7 + grain)) - 0.5) / 160.0;
@@ -95,7 +98,7 @@ const WIDEST = 560;
 const FRAME_MS = 1000 / 30;
 
 /** Draws the smoke in `canvas` until the returned function is called; null where the graphics card can't. */
-export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, startAt = Math.random() * 2000): (() => void) | null {
+export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, tint: () => readonly number[] | null = () => null, startAt = Math.random() * 2000): (() => void) | null {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const start = () => {
@@ -118,7 +121,7 @@ export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, startA
     const at = gl.getAttribLocation(program, "at");
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-    return { size: gl.getUniformLocation(program, "size"), time: gl.getUniformLocation(program, "time") };
+    return { size: gl.getUniformLocation(program, "size"), time: gl.getUniformLocation(program, "time"), tint: gl.getUniformLocation(program, "tint") };
   };
   let uniforms = start();
   if (!uniforms) return null;
@@ -144,6 +147,8 @@ export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, startA
     }
     gl.uniform2f(uniforms.size, width, height);
     gl.uniform1f(uniforms.time, time);
+    const [r = 0, g = 0, b = 0] = tint() ?? [];
+    gl.uniform3f(uniforms.tint, r, g, b);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (first) onFirst();
     first = false;

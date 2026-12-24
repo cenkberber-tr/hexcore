@@ -1,4 +1,4 @@
-// A line in Hexcore's log file (Settings › Performance and data › Data folders), for what can only
+// A line in Hexcore's log file (Settings › Client and data › Data folders), for what can only
 // be seen in a real game. Never names, ids of players or anything else personal.
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "@/lib/lcu";

@@ -32,8 +32,8 @@ words! {
     almost: "Almost done…", "Neredeyse bitti…";
     ready: "Hexcore is ready", "Hexcore hazır";
     ready_text: "It opens inside the client. While the client is closed, its own window opens so you can sign in.", "İstemcinin içinde açılır. İstemci kapalıyken giriş yapabilmen için kendi penceresi açılır.";
-    ready_own: "It opens in its own window. You can attach it to the client in Settings › Window and connection.", "Kendi penceresinde açılır. Ayarlar › Pencere ve bağlantı bölümünden istemciye bağlayabilirsin.";
-    not_attached: "Hexcore could not attach to the client, so it opens in its own window. You can attach it later in Settings › Window and connection.", "Hexcore istemciye bağlanamadı, kendi penceresinde açılacak. Daha sonra Ayarlar › Pencere ve bağlantı bölümünden bağlayabilirsin.";
+    ready_own: "It opens in its own window. You can attach it to the client in Settings › Client and data.", "Kendi penceresinde açılır. Ayarlar › İstemci ve veriler bölümünden istemciye bağlayabilirsin.";
+    not_attached: "Hexcore could not attach to the client, so it opens in its own window. You can attach it later in Settings › Client and data.", "Hexcore istemciye bağlanamadı, kendi penceresinde açılacak. Daha sonra Ayarlar › İstemci ve veriler bölümünden bağlayabilirsin.";
     open: "OPEN HEXCORE", "HEXCORE'U AÇ";
     close: "CLOSE", "KAPAT";
     failed: "Setup could not finish", "Kurulum tamamlanamadı";

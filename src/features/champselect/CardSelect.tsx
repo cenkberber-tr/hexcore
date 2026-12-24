@@ -52,7 +52,7 @@ export function CardSelect({ ids, view, champs, calls }: { ids: number[]; view: 
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: EASE }}
-        className="absolute inset-x-0 top-[107px] text-center font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-[#f0e6d2]"
+        className="absolute inset-x-0 top-[107px] text-center font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-gold-1"
       >
         {t("Pick your champion")}
       </motion.div>
@@ -107,13 +107,13 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
     >
       {/* The frame: gold edge, a lighter one on hover; the Blessing card gets a brighter gold. */}
       <div
-        className={`absolute inset-0 overflow-hidden rounded-[4px] border-[3px] bg-[#010a13] transition-[border-color,box-shadow] duration-150 ${
-          lift ? "border-[#f0e6d2] shadow-[0_0_18px_rgba(240,230,210,0.35)]" : lucky ? "border-[#c8aa6e] shadow-[0_0_12px_rgba(200,170,110,0.3)]" : "border-[#a09b8c]"
+        className={`absolute inset-0 overflow-hidden rounded-[4px] border-[3px] bg-hex-black transition-[border-color,box-shadow] duration-150 ${
+          lift ? "border-gold-1 shadow-[0_0_18px_rgb(var(--gold-1)/0.35)]" : lucky ? "border-gold-2 shadow-[0_0_12px_rgb(var(--gold-2)/0.3)]" : "border-[#a09b8c]"
         }`}
         style={{ backgroundImage: `url(${splash})`, backgroundSize: bravery ? "cover" : "auto 100%", backgroundPosition: "center" }}
       >
-        <span aria-hidden className="absolute inset-[2px] rounded-[2px] border border-[#010a13]/80" />
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[150px] bg-gradient-to-t from-[#010a13] via-[#010a13]/70 to-transparent" />
+        <span aria-hidden className="absolute inset-[2px] rounded-[2px] border border-hex-black/80" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[150px] bg-gradient-to-t from-hex-black via-hex-black/70 to-transparent" />
       </div>
       {lucky && (
         <span
@@ -124,7 +124,7 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
       )}
       <div className="absolute inset-x-[12px] bottom-[41px] flex flex-col items-center">
         {role && <img src={`${CARD}/class-icon-${role}.png`} alt="" draggable={false} className="mb-[6px] h-[40px] w-[40px] object-contain" />}
-        <span className="text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{name}</span>
+        <span className="text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1 [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">{name}</span>
       </div>
     </motion.div>
   );

@@ -3,9 +3,9 @@
 import { sceneSound } from "./sound";
 import type { FromWorker, Scene, ToWorker } from "./timing";
 
-/** The longest wait for the scene, in ms; after it, the caller does without. Coming over the client it
-    can take its time: the client is there to look at meanwhile. */
-const PATIENCE_MS: Record<Scene, number> = { window: 2500, enter: 5000, leave: 1500 };
+/** The longest wait for the scene, in ms; after it, the caller does without. Coming may take
+    its time, so a slow start still gets the same opening. */
+const PATIENCE_MS: Record<Scene, number> = { enter: 5000, leave: 1500 };
 
 export interface CorePlayer {
   send: (m: ToWorker) => void;

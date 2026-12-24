@@ -7,7 +7,7 @@ import { GameImage } from "@/components/ui";
 import { rankEmblemUrl } from "@/lib/assets";
 import type { LpChange as Change } from "@/lib/lpChange";
 
-const TONE = { up: "text-[#0acbe6]", down: "text-[#e84057]", even: "text-[#f0e6d2]" } as const;
+const TONE = { up: "text-[#0acbe6]", down: "text-[#e84057]", even: "text-gold-1" } as const;
 
 function Points({ from, to }: { from: number | null; to: number }) {
   const [shown, setShown] = useState(from ?? to);
@@ -30,7 +30,7 @@ export function LpChange({ change }: { change: Change }) {
       <div className="mt-[12px] whitespace-nowrap">
         <div className={`font-display text-[22px] font-bold leading-[28px] tracking-[0.05em] tabular-nums ${TONE[change.tone]}`}>{change.headline}</div>
         <div className="text-[12px] leading-[16px] text-[#a09b8c]">
-          <span className="text-[#f0e6d2]">{change.rank}</span>
+          <span className="text-gold-1">{change.rank}</span>
           {change.points !== null && (
             <>
               {" · "}
@@ -38,7 +38,7 @@ export function LpChange({ change }: { change: Change }) {
             </>
           )}
         </div>
-        {change.note && <div className="text-[11px] leading-[14px] text-[#c8aa6e]">{change.note}</div>}
+        {change.note && <div className="text-[11px] leading-[14px] text-gold-2">{change.note}</div>}
       </div>
     </motion.div>
   );

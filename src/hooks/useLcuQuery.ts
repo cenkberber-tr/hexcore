@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { lcu, LcuError } from "@/lib/lcu";
+import { isTauri, lcu, LcuError, subscribe } from "@/lib/lcu";
+import { echoGuard } from "@/lib/echoGuard";
+import { readAnswer, writeAnswer } from "@/lib/answerStore";
 import { errorMessage } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
 import { useWaiting } from "@/components/ready";
@@ -26,17 +28,19 @@ function sharedGet<T>(path: string, notBefore: number): Promise<T> {
 
 // Last answers of `keep` queries, by path, so a screen you come back to shows at once. They
 // belong to one connection, and the client's own events keep them current while nobody asks.
-const kept = new Map<string, { epoch: number; body: unknown }>();
+type Pick = (body: unknown) => unknown;
+const kept = new Map<string, { epoch: number; body: unknown; pick?: Pick }>();
 let watching = false;
 
-function keepAnswer(path: string, body: unknown) {
-  kept.set(path, { epoch: useConnection.getState().epoch, body });
+function keepAnswer(path: string, body: unknown, pick?: Pick) {
+  kept.set(path, { epoch: useConnection.getState().epoch, body, pick });
   if (watching) return;
   watching = true;
   useConnection.getState().addListener((e) => {
-    if (!kept.has(e.uri)) return;
+    const had = kept.get(e.uri);
+    if (!had) return;
     if (e.eventType === "Delete" || e.data == null) kept.delete(e.uri);
-    else kept.set(e.uri, { epoch: useConnection.getState().epoch, body: e.data });
+    else kept.set(e.uri, { epoch: useConnection.getState().epoch, body: had.pick ? had.pick(e.data) : e.data, pick: had.pick });
   });
 }
 
@@ -63,6 +67,13 @@ interface Options {
   debounce?: number;
   /** Start from the last answer for this path on the next mount (it is still asked again). */
   keep?: boolean;
+  /**
+   * `keep`, and on this computer too (lib/answerStore): for big answers that take the client
+   * seconds. The kept one shows until the client's comes.
+   */
+  disk?: boolean;
+  /** Only the part of the answer that is used, to hold and keep less. A function of the module, not a new one per render. */
+  pick?: (body: never) => unknown;
 }
 
 /**
@@ -70,7 +81,8 @@ interface Options {
  * WebSocket events (debounced), so pages stay live without polling.
  */
 export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuery<T> {
-  const { refetchOn, enabled = true, retry = true, debounce = 250, keep = false } = opts;
+  const { refetchOn, enabled = true, retry = true, debounce = 250, disk = false, keep = disk } = opts;
+  const pick = opts.pick as Pick | undefined;
   const connected = useConnection((s) => s.status.state === "connected");
   const epoch = useConnection((s) => s.epoch);
   const addListener = useConnection((s) => s.addListener);
@@ -82,6 +94,7 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
   // before it may hold old data, so it is not joined.
   const changedAt = useRef(0);
   const healTimer = useRef<number>();
+  const [echo] = useState(() => echoGuard());
   useEffect(() => () => window.clearTimeout(healTimer.current), []);
 
   const active = connected && enabled && path !== null;
@@ -102,10 +115,21 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
     // Queries where 404 is a real answer (no lobby, no game) pass retry: false.
     for (let attempt = 0; ; attempt++) {
       try {
-        const body = await sharedGet<T>(path, attempt === 0 ? changedAt.current : performance.now());
+        echo.started();
+        const raw = await sharedGet<T>(path, attempt === 0 ? changedAt.current : performance.now()).finally(echo.ended);
+        const body = pick ? (pick(raw) as T) : raw;
         if (id === reqId.current) {
           setData(body);
-          if (keep) keepAnswer(path, body);
+          answered.current = path;
+          if (keep) keepAnswer(path, body, pick);
+          if (disk) {
+            const json = JSON.stringify(body);
+            const shown = fromDisk.current;
+            fromDisk.current = null;
+            // Unchanged since last time: what is on screen stays, with nothing to work out again.
+            if (shown?.path === path && shown.json === json) setData((d) => (d === body ? (shown.body as T) : d));
+            writeAnswer(path, useConnection.getState().epoch, json);
+          }
           setError(null);
         }
         break;
@@ -139,7 +163,26 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
       }
     }
     if (id === reqId.current) setLoading(false);
-  }, [active, path, retry, keep]);
+  }, [active, path, retry, keep, disk, pick, echo]);
+  // The path the client has answered: what was kept on disk no longer counts for it.
+  const answered = useRef<string | null>(null);
+  const fromDisk = useRef<{ path: string; json: string; body: unknown } | null>(null);
+  useEffect(() => {
+    if (!disk || !active || !path || keptAnswer(path) !== undefined) return;
+    let alive = true;
+    answered.current = null;
+    void readAnswer(path, epoch)
+      .then((hit) => {
+        if (!alive || !hit || answered.current === path) return;
+        const body = JSON.parse(hit.json) as T;
+        fromDisk.current = { path, json: hit.json, body };
+        setData(body);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [disk, active, path, epoch]);
   const loadRef = useRef(load);
   loadRef.current = load;
   const refetch = useCallback(() => load(true), [load]);
@@ -158,9 +201,11 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
   useEffect(() => {
     if (!active || !key) return;
     const prefixes = key.split("|");
+    // The Rust side passes on only the events that were asked for.
+    if (isTauri()) void subscribe(prefixes).catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = addListener((e) => {
-      if (!prefixes.some((p) => e.uri.startsWith(p))) return;
+      if (!prefixes.some((p) => e.uri.startsWith(p)) || echo.isEcho(e)) return;
       changedAt.current = performance.now();
       clearTimeout(timer);
       timer = setTimeout(() => void load(false), debounce);
@@ -169,7 +214,7 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
       off();
       clearTimeout(timer);
     };
-  }, [active, key, addListener, load, debounce]);
+  }, [active, key, addListener, load, debounce, echo]);
 
   return { data, error, loading, refetch };
 }

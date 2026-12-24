@@ -7,7 +7,6 @@ import { baseChampionId } from "@/lib/champions";
 import type { RankedQueue } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useQueueNames } from "@/lib/gameData";
-import { useSettings } from "@/stores/settings";
 import { GameImage, Spinner } from "./ui";
 import { QuickSignInTiles } from "./QuickSignIn";
 import { AppLogo } from "./layout/AppLogo";
@@ -198,7 +197,7 @@ export function RoundChampionIcon({ id, size, ring = 2, className = "" }: { id: 
       <span className="absolute inset-0 overflow-hidden rounded-full bg-hex-black">
         <GameImage src={id > 0 ? championIconUrl(baseChampionId(id)) : null} alt="" className="h-full w-full scale-[1.12] object-cover" />
       </span>
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full border-[#785a28]" style={{ borderWidth: ring }} />
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full border-gold-4" style={{ borderWidth: ring }} />
     </span>
   );
 }
@@ -255,9 +254,7 @@ const BACKEND_MESSAGES = [
   tk("Client closed"),
   tk("Searching for the client…"),
   tk("Running outside Tauri (browser preview)"),
-  tk("Automatic detection is off"),
 ];
-export const AUTO_DETECT_OFF = "Automatic detection is off";
 export const backendMessage = (m: string | null | undefined) => (m ? (BACKEND_MESSAGES.includes(m) ? t(m) : m) : null);
 
 /** Shown in place of a module when the League client isn't reachable. */
@@ -286,8 +283,8 @@ export function ClientWelcome() {
   const rise = useTransition(DURATION.size);
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={rise}
       className="flex min-h-[calc(100vh-230px)] flex-col items-center justify-center gap-[18px] py-[40px] text-center"
     >
@@ -313,10 +310,6 @@ export function ClientWelcome() {
           <Spinner size={22} />
           {signingIn && !connecting && <span className="text-[12px] text-grey-muted">{t("Signing in and starting the client…")}</span>}
         </div>
-      ) : status.message === AUTO_DETECT_OFF ? (
-        <button className="lol-btn" onClick={() => useSettings.getState().set("autoDetect", true)}>
-          {t("Turn on automatic detection")}
-        </button>
       ) : (
         // Signing in (and so starting the client) happens in the Accounts dialog. No Retry:
         // Hexcore finds the client by itself.

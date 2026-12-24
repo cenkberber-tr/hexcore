@@ -8,10 +8,7 @@ export const CORNER_PX = 122;
 export const CENTRE_Y = 0.43;
 /** When the parts lock together, in seconds. */
 export const LOCK = 1.42;
-/** When the emblem is done and the opening may leave. */
-export const END = 2.75;
-
-/* Inside the client: the emblem bursts open and the client turns into Hexcore. */
+/* The emblem bursts open and what is behind it (the client, or the dark window) turns into Hexcore. */
 
 /** When the emblem bursts open. */
 export const OPEN = 2.05;
@@ -24,11 +21,8 @@ export const CLOSE = 0.95;
 /** …then it goes out. */
 export const VANISH = 0.42;
 
-/**
- * What plays: the opening in Hexcore's own window, the client turning into Hexcore, or the
- * client coming back.
- */
-export type Scene = "window" | "enter" | "leave";
+/** What plays: Hexcore coming (in its own window and over the client alike), or the client coming back. */
+export type Scene = "enter" | "leave";
 
 /** The scene's moment after `s` seconds: its time, and how far the emblem has gone out (0 to 1). */
 export function momentAt(scene: Scene, s: number): { t: number; gone: number } {
@@ -42,10 +36,8 @@ export type ToWorker =
   | { type: "start"; scene: Scene; canvas: OffscreenCanvas; width: number; height: number; ratio: number }
   | { type: "resize"; width: number; height: number; ratio: number }
   | { type: "point"; x: number; y: number }
-  /** Turns flat to the viewer, over `ms`: the drawn mark takes over. */
-  | { type: "settle"; ms: number }
   /** Draws one moment and stops there (for trying it out). */
-  | { type: "seek"; s: number; still?: number };
+  | { type: "seek"; s: number };
 
 /** `at`: when the scene began, on the clock both sides share (timeOrigin + now). */
 export type FromWorker = { type: "ready"; at: number } | { type: "failed"; message: string } | { type: "drawn"; s: number };

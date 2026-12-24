@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { completionOf, fold, rankSuggestions, splitRiotId, type Suggestion } from "@/lib/riotIdSuggest";
-import { findSeenPuuid, recordSeenPlayers, useSeenPlayers } from "@/lib/seenPlayers";
+import { findSeenPuuid, flushSeenPlayers, recordSeenPlayers, useSeenPlayers } from "@/lib/seenPlayers";
 
 const riot = (id: string, region?: string, level?: number): Suggestion => ({ id, source: "riot", region, level });
 
@@ -67,6 +67,7 @@ describe("Riot ID suggestions", () => {
     useSeenPlayers.setState({ players: [] });
     recordSeenPlayers([{ id: "OldNick#TR1", puuid: "real-puuid-abc", region: "TR", profileIconId: 10, level: 100 }]);
     recordSeenPlayers([{ id: "NewNick#999", puuid: "real-puuid-abc", region: "TR", profileIconId: 12, level: 105 }]);
+    flushSeenPlayers();
 
     const stored = useSeenPlayers.getState().players;
     expect(stored).toHaveLength(1);

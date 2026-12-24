@@ -24,6 +24,7 @@ import {
   parseOpggProfile,
   parseOpggTree,
   registerExternalMatchMeta,
+  fetchLpTimeline,
   scanExternalPastNames,
   uggSummariesToLpTimeline,
   type LpTimelineEntry,
@@ -1198,7 +1199,7 @@ LolGetSummonerProfile(Data(Summoner("p-bathu","Bathu","LBGT","BJK1903BATU2009","
     });
 
     expect(res.scannedGames).toBe(102);
-    expect(res.coverage).toEqual([
+    expect(res.coverage).toMatchObject([
       { source: "client", scannedGames: 102, oldestTs: Date.parse("2023-08-10T12:00:00Z"), reachedEnd: true },
     ]);
     expect(res.names.every((n) => n.sources?.join() === "client")).toBe(true);
@@ -1587,7 +1588,7 @@ LolGetSummonerProfile(Data(Summoner("p-mix","DiamondPlayer","TR1","",200,[LpHist
     expect(extWithBoth.names.map((n) => n.name)).not.toContain("MirrorEnemy#ENEMY");
     expect(extWithBoth.names.find((n) => n.name === "OldOpgg#99")?.sources).toEqual(["opgg"]);
     expect(extWithBoth.names.find((n) => n.name === "Sedna#VB12")?.sources).toEqual(["ugg"]);
-    expect(extWithBoth.coverage).toEqual([
+    expect(extWithBoth.coverage).toMatchObject([
       { source: "opgg", scannedGames: 2, oldestTs: Date.parse("2026-10-20T10:00:00Z"), reachedEnd: true },
       { source: "ugg", scannedGames: 2, oldestTs: Date.parse("2026-08-21T12:00:00Z"), reachedEnd: true },
     ]);
@@ -1624,6 +1625,89 @@ LolGetSummonerProfile(Data(Summoner("p-mix","DiamondPlayer","TR1","",200,[LpHist
     });
     expect(uggOnly.scannedGames).toBe(1);
     expect(uggOnly.names.map((n) => n.name)).toEqual(["UggOnlyOld#777"]);
+  });
+
+  it("brings a complete LP timeline up to date from the newest page alone", async () => {
+    const mockInvoke = vi.mocked(invoke);
+    const m = (id: number, lp: number) => ({ matchId: id, queueType: "ranked_solo_5x5", matchCreationTime: id * 1000, matchDuration: 1800, win: true, lpInfo: { lp } });
+    let pages: unknown[] = [];
+    mockInvoke.mockReset();
+    mockInvoke.mockImplementation(async (_cmd, args) => {
+      const page = pages[(args as { page: number }).page - 1];
+      if (!page) throw new Error("down");
+      return page;
+    });
+    pages = [{ matchSummaries: [m(4, 20), m(3, 20)] }, { matchSummaries: [m(2, 20), m(1, 20)], finishedMatchSummaries: true }];
+    const first = await fetchLpTimeline("LpInc", "1", "TR1");
+    expect(first).toMatchObject({ complete: true });
+    expect(first.timeline.map((e) => e.timestamp)).toEqual([1000, 2000, 3000, 4000]);
+
+    mockInvoke.mockClear();
+    pages = [{ matchSummaries: [m(5, 21), m(4, 25)] }];
+    const second = await fetchLpTimeline("LpInc2", "1", "TR1", { known: first });
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    // The fourth match's LP was corrected since.
+    expect(second.timeline.map((e) => e.lpDelta)).toEqual([20, 20, 20, 25, 21]);
+
+    // A page that fails before the known part is reached: no gap, the known one stays.
+    pages = [{ matchSummaries: [m(9, 1), m(8, 1)] }];
+    expect(await fetchLpTimeline("LpInc3", "1", "TR1", { known: first })).toBe(first);
+  });
+
+  it("goes on from an earlier names scan and reads only the matches played since", async () => {
+    const mockInvoke = vi.mocked(invoke);
+    const t0 = Date.parse("2026-12-01T00:00:00Z");
+    const seen = [{ name: "Me#NEW", games: 299, firstSeen: 1, lastSeen: t0 }, { name: "Old#1", games: 1, firstSeen: 1, lastSeen: 1 }];
+    const cov = { scannedGames: 300, oldestTs: 1, newestTs: t0, reachedEnd: true, complete: true };
+    mockInvoke.mockReset();
+    mockInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === "sgp_match_history") {
+        const { count } = args as { count: number };
+        return {
+          games: Array.from({ length: count }, (_, i) => ({
+            json: { gameId: 9000 - i, gameCreation: t0 + (2 - i) * 1000, participants: [{ puuid: "inc-puuid", riotIdGameName: "Me", riotIdTagline: "NEW" }] },
+          })),
+        };
+      }
+      if (cmd === "opgg_v3_profile") return { puuid: "inc-opgg", game_name: "Me", tagline: "NEW" };
+      if (cmd === "opgg_v3_games") {
+        return [1, 0].map((n) => ({
+          id: `inc-${n}`,
+          created_at: new Date(t0 + n * 1000).toISOString(),
+          participants: [{ summoner: { puuid: "inc-opgg", game_name: "Me", tagline: "NEW" } }],
+        }));
+      }
+      if (cmd === "ugg_matches") {
+        return { matchSummaries: [{ matchId: 1, championId: 1, matchCreationTime: t0, teamA: [], teamB: [] }] };
+      }
+      return null;
+    });
+
+    const client = await scanSgpPastNames({
+      puuid: "inc-puuid",
+      currentGameName: "Me",
+      currentTagLine: "NEW",
+      known: { scannedGames: 300, names: [], coverage: [{ source: "client", ...cov }], seen },
+    });
+    expect(client.scannedGames).toBe(302);
+    expect(client.names.map((n) => n.name)).toEqual(["Old#1"]);
+    expect(client.seen?.find((n) => n.name === "Me#NEW")?.games).toBe(301);
+    expect(client.coverage[0]).toMatchObject({ newestTs: t0 + 2000, oldestTs: 1, reachedEnd: true, complete: true });
+    expect(mockInvoke.mock.calls.filter((c) => c[0] === "sgp_match_history")).toHaveLength(1);
+
+    const ext = await scanExternalPastNames({
+      puuid: "",
+      platformId: "TR1",
+      currentGameName: "Me",
+      currentTagLine: "NEW",
+      known: { scannedGames: 300, names: [], coverage: [{ source: "opgg", ...cov }, { source: "ugg", ...cov }], seen },
+    });
+    expect(ext.coverage).toMatchObject([
+      { source: "opgg", scannedGames: 301, complete: true },
+      { source: "ugg", scannedGames: 300, complete: true },
+    ]);
+    expect(mockInvoke.mock.calls.filter((c) => c[0] === "opgg_v3_games")).toHaveLength(1);
+    expect(mockInvoke.mock.calls.filter((c) => c[0] === "ugg_matches")).toHaveLength(1);
   });
 
   it("reads the whole client history and catches names used for only a few matches", async () => {

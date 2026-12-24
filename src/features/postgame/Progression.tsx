@@ -83,7 +83,7 @@ function Arc({ ring }: { ring: Ring }) {
 function Plate({ children }: { children: ReactNode }) {
   return (
     <span
-      className="absolute bottom-[-5px] left-1/2 flex h-[18px] w-[40px] -translate-x-1/2 items-center justify-center bg-[length:100%_100%] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-[#cdbe91]"
+      className="absolute bottom-[-5px] left-1/2 flex h-[18px] w-[40px] -translate-x-1/2 items-center justify-center bg-[length:100%_100%] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-gold-soft"
       style={{ backgroundImage: `url(${PG}/generic-progression-plate.png)` }}
     >
       {children}
@@ -94,7 +94,7 @@ function Plate({ children }: { children: ReactNode }) {
 function TipLines({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="min-w-[120px] max-w-[230px] px-[16px] py-[12px]">
-      <div className="mb-[3px] font-display text-[12px] font-bold tracking-[0.05em] text-[#f0e6d2]">{title}</div>
+      <div className="mb-[3px] font-display text-[12px] font-bold tracking-[0.05em] text-gold-1">{title}</div>
       {children}
     </div>
   );
@@ -112,7 +112,7 @@ function Pass({ ring, reward, small }: { ring: NonNullable<ReturnType<typeof pas
         tip={
           <TipLines title={t("Battle Pass level {n}", { n: ring.level })}>
             {ring.xp}/{ring.next}
-            {reward?.name && <div className="mt-[4px] text-[#f0e6d2]">{t("Next reward: {name}", { name: reward.name })}</div>}
+            {reward?.name && <div className="mt-[4px] text-gold-1">{t("Next reward: {name}", { name: reward.name })}</div>}
             {locked && <div>{t("The next reward needs the Battle Pass upgrade.")}</div>}
           </TipLines>
         }
@@ -121,7 +121,7 @@ function Pass({ ring, reward, small }: { ring: NonNullable<ReturnType<typeof pas
           <Arc ring={ring} />
         </span>
         <span className="absolute" style={{ width: inner, height: inner }}>
-          <span className="absolute inset-0 overflow-hidden rounded-full bg-[#010a13]/60">
+          <span className="absolute inset-0 overflow-hidden rounded-full bg-hex-black/60">
             <GameImage src={lcuAssetUrl(reward?.thumbIconPath)} alt="" className={`h-full w-full object-contain ${locked ? "opacity-40" : ""}`} />
           </span>
           <span aria-hidden className="absolute inset-0 bg-contain" style={{ backgroundImage: `url(${PG}/pass-reward-frame.svg)` }} />
@@ -172,7 +172,7 @@ function Xp({ xp, ring, icon }: { xp: XpBlock; ring: Ring; icon?: number }) {
             {xpSources(xp).map(([label, n]) => (
               <div key={label} className="flex justify-between gap-[24px]">
                 <span>{label}</span>
-                <span className="tabular-nums text-[#f0e6d2]">+{formatNumber(n)}</span>
+                <span className="tabular-nums text-gold-1">+{formatNumber(n)}</span>
               </div>
             ))}
           </TipLines>
@@ -180,7 +180,7 @@ function Xp({ xp, ring, icon }: { xp: XpBlock; ring: Ring; icon?: number }) {
       >
         <Arc ring={ring} />
         <span className="relative h-[80px] w-[80px]">
-          <GameImage src={icon ? profileIconUrl(icon) : null} alt="" className="h-full w-full rounded-full bg-[#010a13]" />
+          <GameImage src={icon ? profileIconUrl(icon) : null} alt="" className="h-full w-full rounded-full bg-hex-black" />
           <span aria-hidden className="absolute inset-0 bg-contain" style={{ backgroundImage: `url(${PG}/pass-reward-frame.svg)` }} />
           <Plate>{xp.currentLevel}</Plate>
         </span>
@@ -264,7 +264,7 @@ function Card({ c, index }: { c: GameChallenge | undefined; index: number }) {
   const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: rise };
   if (!c) {
     return (
-      <motion.div {...enter} className="flex h-[216px] w-[185px] justify-center border border-[#3c3c41] bg-[#010a13]/45">
+      <motion.div {...enter} className="flex h-[216px] w-[185px] justify-center border border-[#3c3c41] bg-hex-black/45">
         <img src={art("challenge-card-empty.png")} alt="" className="mt-[40px] h-[71px] w-[71px]" />
       </motion.div>
     );
@@ -287,7 +287,7 @@ function Card({ c, index }: { c: GameChallenge | undefined; index: number }) {
             <GameImage src={icon ? lcuAssetUrl(icon) : null} alt="" className={`relative h-[80px] w-[80px] object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)] ${c.currentLevel === "NONE" ? "opacity-30" : ""}`} />
           </span>
           <span className={`${GLOW} mb-[4px] text-[18px] leading-[24px] tracking-[0.05em]`}>{challengeGain(c)}</span>
-          <span className="line-clamp-2 w-[165px] text-center text-[14px] font-medium leading-[17px] tracking-[0.025em] text-[#ccc4b3] transition-colors duration-150 group-hover:text-[#f0e6d2]">{c.name}</span>
+          <span className="line-clamp-2 w-[165px] text-center text-[14px] font-medium leading-[17px] tracking-[0.025em] text-[#ccc4b3] transition-colors duration-150 group-hover:text-gold-1">{c.name}</span>
           {showsTotal(c) && <span className="text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{c.currentValue}</span>}
           {up && !c.isApex && <span className="mt-[2px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] text-[#b2d9db]">{t("Upgraded")}</span>}
         </span>
@@ -306,9 +306,9 @@ function Pill({ icon, size, count, onClick, tip, label }: { icon: string; size: 
       onClick={onClick}
       aria-label={`${label}: ${count}`}
       className={`flex h-[25px] items-center gap-[5px] rounded-full border px-[13px] text-[12px] font-bold tabular-nums tracking-[0.025em] transition-opacity duration-150 ${
-        off ? "cursor-default border-[#5b5a56] bg-[#1e2328] text-[#5b5a56] opacity-80" : "border-transparent text-[#f0e6d2] opacity-90 hover:opacity-100"
+        off ? "cursor-default border-[#5b5a56] bg-[#1e2328] text-[#5b5a56] opacity-80" : "border-transparent text-gold-1 opacity-90 hover:opacity-100"
       }`}
-      style={off ? undefined : { background: "linear-gradient(#1e2328,#1e2328) padding-box, linear-gradient(180deg,#f0e6d2,#c89b3c) border-box" }}
+      style={off ? undefined : { background: "linear-gradient(#1e2328,#1e2328) padding-box, linear-gradient(180deg,rgb(var(--gold-1)),rgb(var(--gold-3))) border-box" }}
     >
       <span aria-hidden className={`block ${off ? "bg-[#5b5a56]" : "bg-[#a09b8c]"}`} style={{ width: size, height: size, mask, WebkitMask: mask }} />
       {count}
@@ -321,13 +321,13 @@ function Pill({ icon, size, count, onClick, tip, label }: { icon: string; size: 
 function Counts({ title, rows }: { title: string; rows: [string, number][] }) {
   return (
     <div className="w-[190px] p-[12px]">
-      <div className="uppercase font-display text-[12px] font-bold tracking-[0.05em] text-[#f0e6d2]">{title}</div>
+      <div className="uppercase font-display text-[12px] font-bold tracking-[0.05em] text-gold-1">{title}</div>
       {rows
         .filter(([, n]) => n > 0)
         .map(([label, n]) => (
           <div key={label} className="mt-[4px] flex justify-between">
             <span>{label}</span>
-            <span className="tabular-nums text-[#f0e6d2]">{n}</span>
+            <span className="tabular-nums text-gold-1">{n}</span>
           </div>
         ))}
       <div className="mt-[8px] border-t border-[#3c3c41] pt-[6px] italic text-[#5b5a56]">{t("Click for details")}</div>
@@ -361,7 +361,7 @@ function Group({ title, list }: { title: string; list: GameChallenge[] }) {
 function ListModal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   return (
     <Modal open={open} onClose={onClose} label={title} className="h-[404px] w-[554px]">
-      <div className="flex h-full flex-col bg-[#010a13] px-[16px] pt-[16px]">
+      <div className="flex h-full flex-col bg-hex-black px-[16px] pt-[16px]">
         <div className="flex h-[40px] shrink-0 items-start justify-between border-b border-[#1e2328]">
           <h3 className="uppercase font-display text-[18px] font-bold leading-[24px] tracking-[0.05em] text-[#ccc4b3]">{title}</h3>
           <button type="button" onClick={onClose} aria-label={t("Close")} className="group relative h-[20px] w-[20px]">
@@ -402,7 +402,7 @@ function EternalGroup({ title, list, value }: { title: string; list: EternalNote
           <span key={e.statstoneId ?? i} className="flex w-[126px] flex-col items-center text-center">
             <GameImage src={lcuAssetUrl(e.imageUrl)} alt="" className="h-[64px] w-[64px] object-contain" />
             <span className="mt-[4px] line-clamp-2 px-[4px] text-[12px] leading-[16px] text-[#a09b8c]">{e.statstoneName ?? e.name}</span>
-            {value && <span className="text-[12px] font-bold text-[#f0e6d2]">{value(e)}</span>}
+            {value && <span className="text-[12px] font-bold text-gold-1">{value(e)}</span>}
           </span>
         ))}
       </div>
@@ -458,7 +458,7 @@ export function Progression({ game, lp, mastery, xp, sample }: { game: PostGame;
       </div>
 
       <div className="absolute right-[50px] top-[272px] flex items-center gap-[9px]">
-        <span className="uppercase font-display text-[12px] font-bold tracking-[0.05em] text-[#f0e6d2]">{t("Progressed:")}</span>
+        <span className="uppercase font-display text-[12px] font-bold tracking-[0.05em] text-gold-1">{t("Progressed:")}</span>
         <Pill
           icon="scoreboard-challenge-crystal-icon"
           size={16}
@@ -496,8 +496,8 @@ export function Progression({ game, lp, mastery, xp, sample }: { game: PostGame;
 
       <div className="absolute inset-x-[52px] top-[309px] flex justify-between">
         {!known ? null : game.result.startsWith("remake") && !cards.length ? (
-          <div className="flex h-[216px] w-full flex-col items-center justify-center border border-[#3c3c41] bg-[#010a13]/45 text-center">
-            <span className="uppercase font-display text-[18px] font-bold tracking-[0.05em] text-[#f0e6d2]">{t("Remake")}</span>
+          <div className="flex h-[216px] w-full flex-col items-center justify-center border border-[#3c3c41] bg-hex-black/45 text-center">
+            <span className="uppercase font-display text-[18px] font-bold tracking-[0.05em] text-gold-1">{t("Remake")}</span>
             <span className="mt-[6px] text-[12px] text-[#a09b8c]">{t("The game was remade, so Challenges and Eternals made no progress.")}</span>
           </div>
         ) : (

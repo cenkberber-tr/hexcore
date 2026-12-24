@@ -1,5 +1,5 @@
 // Hexcore inside the client (src-tauri/src/pengu.rs): its state, attaching and detaching, shared
-// by Settings › Window and connection and the first-start question.
+// by Settings › Client and data and the first-start question.
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";

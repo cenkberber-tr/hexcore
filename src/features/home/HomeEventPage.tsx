@@ -84,7 +84,7 @@ function TimeLeft({ iso }: { iso: string | undefined }) {
   // Written as the client writes it on these pages: "1g. 22sa.", no space before the unit.
   const text = left.days > 0 ? (left.hours > 0 && left.days < 7 ? `${t("{n}d.", { n: left.days })} ${t("{n}h.", { n: left.hours })}` : t("{n}d.", { n: left.days })) : t("{n}h.", { n: Math.max(1, left.hours) });
   return (
-    <span className="inline-flex items-center gap-[5px] px-[2px] text-[12px] font-bold text-[#f0e6d2] [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
+    <span className="inline-flex items-center gap-[5px] px-[2px] text-[12px] font-bold text-gold-1 [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
       <Clock size={13} /> {text}
     </span>
   );
@@ -165,7 +165,7 @@ export default function HomeEventPage() {
             aria-label={preview ? t("Back to the page") : t("Show only the splash art")}
             title={preview ? t("Back to the page") : t("Show only the splash art")}
             onClick={() => setPreview((v) => !v)}
-            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors duration-150 hover:border-[#c8aa6e] hover:text-[#f0e6d2]"
+            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1"
           >
             {preview ? <EyeOff size={15} /> : <Eye size={15} />}
           </button>
@@ -173,11 +173,11 @@ export default function HomeEventPage() {
       </div>
       <AnimatePresence mode="wait" initial={false}>
         {!preview && (
-          <motion.div key={item.navigationItemID} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className={`flex min-h-0 flex-1 flex-col pt-[30px] ${isSkinPage ? "" : "px-[32px] pb-[32px]"}`}>
+          <motion.div key={item.navigationItemID} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className={`flex min-h-0 flex-1 flex-col pt-[30px] ${isSkinPage ? "" : "px-[32px] pb-[32px]"}`}>
             {(page.supertitle || title || page.titleImage) && (
               <div className="max-w-[320px]">
                 {(page.supertitle || item.endsAt || help) && (
-                  <div className="mb-[6px] flex min-h-[24px] items-center text-[14px] font-bold text-[#cdbe91] [text-shadow:0_0_16px_#000]">
+                  <div className="mb-[6px] flex min-h-[24px] items-center text-[14px] font-bold text-gold-soft [text-shadow:0_0_16px_#000]">
                     {page.supertitle && <span className="tracking-[0.04em]">{page.supertitle}</span>}
                     {help && (
                       <button type="button" aria-label={page.help!.title} title={page.help!.title} onClick={help} className="group relative ml-[8px] h-[20px] w-[20px] shrink-0">
@@ -193,10 +193,10 @@ export default function HomeEventPage() {
                 {page.titleImage ? (
                   <GameImage src={page.titleImage} alt={title} className="my-[4px] block h-[63px] max-w-full object-contain object-left [filter:drop-shadow(0_0_16px_rgba(0,0,0,0.8))]" />
                 ) : (
-                  title && <h2 className="font-display text-[30px] font-bold leading-[34px] tracking-[0.05em] text-[#f0e6d2] [text-shadow:0_0_16px_#000]">{title}</h2>
+                  title && <h2 className="font-display text-[30px] font-bold leading-[34px] tracking-[0.05em] text-gold-1 [text-shadow:0_0_16px_#000]">{title}</h2>
                 )}
                 {page.subtitle && <h3 className="mt-[6px] whitespace-pre-line font-display text-[17px] font-bold leading-[24px] tracking-[0.05em] text-[#ccc4b3] [text-shadow:0_0_16px_#000]">{page.subtitle}</h3>}
-                {page.description && <p className="mt-[6px] text-[14px] leading-[24px] tracking-[0.025em] text-[#f0e6d2] [text-shadow:0_0_16px_#000]">{page.description}</p>}
+                {page.description && <p className="mt-[6px] text-[14px] leading-[24px] tracking-[0.025em] text-gold-1 [text-shadow:0_0_16px_#000]">{page.description}</p>}
               </div>
             )}
             <div className="flex-1" />
@@ -280,10 +280,10 @@ function CardGroups({ groups }: { groups: HomeCardGroup[] }) {
       {groups.length > 1 && (
         <div className="mb-[14px] flex gap-[24px]">
           {groups.map((g, i) => (
-            <button key={g.label} type="button" onClick={() => setIndex(i)} className={`relative pb-[3px] font-display text-[13px] font-bold tracking-[0.05em] transition-colors duration-150 [text-shadow:0_0_8px_#000] ${g === group ? "text-[#f0e6d2]" : "text-[#cdbe91] hover:text-[#f0e6d2]"}`}>
+            <button key={g.label} type="button" onClick={() => setIndex(i)} className={`relative pb-[3px] font-display text-[13px] font-bold tracking-[0.05em] transition-colors duration-150 [text-shadow:0_0_8px_#000] ${g === group ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}>
               {g.label}
               {/* Fades, no layoutId: a sliding one keeps the closing page from ever being removed. */}
-              <span className={`absolute inset-x-0 bottom-0 h-px bg-[#cdbe91] transition-opacity duration-200 ${g === group ? "opacity-100" : "opacity-0"}`} />
+              <span className={`absolute inset-x-0 bottom-0 h-px bg-gold-soft transition-opacity duration-200 ${g === group ? "opacity-100" : "opacity-0"}`} />
             </button>
           ))}
         </div>
@@ -304,17 +304,17 @@ function MediaCard({ card, detail }: { card: HomeLink; detail: string | null }) 
   const body = (
     <>
       <GameImage src={card.media!.url!} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <span className={`absolute inset-0 bg-[#010a13] opacity-20 transition-opacity duration-200 ${run ? "group-hover:opacity-0" : ""}`} />
-      <span className="absolute inset-x-0 bottom-0 flex min-h-[48%] flex-col justify-end bg-[linear-gradient(180deg,rgba(1,10,19,0),rgba(1,10,19,0.72)_50%,rgba(1,10,19,0.9))] px-[16px] pb-[12px] pt-[16px] text-left">
-        <span className="text-[14px] leading-[20px] text-[#f0e6d2]">{card.title}</span>
-        {detail && <span className="text-[12px] leading-[16px] text-[#c8aa6e]">{detail}</span>}
+      <span className={`absolute inset-0 bg-hex-black opacity-20 transition-opacity duration-200 ${run ? "group-hover:opacity-0" : ""}`} />
+      <span className="absolute inset-x-0 bottom-0 flex min-h-[48%] flex-col justify-end bg-[linear-gradient(180deg,rgb(var(--hex-black)/0),rgb(var(--hex-black)/0.72)_50%,rgb(var(--hex-black)/0.9))] px-[16px] pb-[12px] pt-[16px] text-left">
+        <span className="text-[14px] leading-[20px] text-gold-1">{card.title}</span>
+        {detail && <span className="text-[12px] leading-[16px] text-gold-2">{detail}</span>}
       </span>
     </>
   );
-  const box = "relative block h-[144px] w-[176px] overflow-hidden border border-[#785a28] bg-[#010a13]/80";
+  const box = "relative block h-[144px] w-[176px] overflow-hidden border border-gold-4 bg-hex-black/80";
   if (!run) return <div className={box}>{body}</div>;
   return (
-    <button type="button" onClick={run} className={`group ${box} transition-[border-color,box-shadow] duration-150 hover:border-[#c8aa6e] hover:shadow-[0_0_24px_0_rgba(200,155,60,0.6)]`}>
+    <button type="button" onClick={run} className={`group ${box} transition-[border-color,box-shadow] duration-150 hover:border-gold-2 hover:shadow-[0_0_24px_0_rgb(var(--gold-3)/0.6)]`}>
       {body}
     </button>
   );
@@ -354,7 +354,7 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
     const d = place - index;
     return d === 0 ? 0 : Math.sign(d) * (step + (Math.abs(d) - 1) * (TILE.w + TILE_GAP));
   };
-  const arrow = "flex h-[40px] w-[28px] items-center justify-center text-[#c8aa6e] transition-colors duration-150 hover:text-[#f0e6d2]";
+  const arrow = "flex h-[40px] w-[28px] items-center justify-center text-gold-2 transition-colors duration-150 hover:text-gold-1";
   return (
     <div className="flex flex-col items-center" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <AnimatePresence mode="wait" initial={false}>
@@ -367,8 +367,8 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
               </>
             )}
           </div>
-          <div className="mt-[6px] font-display text-[17px] font-bold leading-[24px] tracking-[0.025em] text-[#f0e6d2]">{info?.[String(skin.id)]?.name ?? skin.fallbackName}</div>
-          <div className="mt-[2px] flex h-[20px] items-center gap-[4px] text-[14px] tracking-[0.05em] text-[#f0e6d2]">
+          <div className="mt-[6px] font-display text-[17px] font-bold leading-[24px] tracking-[0.025em] text-gold-1">{info?.[String(skin.id)]?.name ?? skin.fallbackName}</div>
+          <div className="mt-[2px] flex h-[20px] items-center gap-[4px] text-[14px] tracking-[0.05em] text-gold-1">
             {owned.has(skin.id)
               ? t("Owned")
               : rp !== undefined && (
@@ -381,7 +381,7 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
       </AnimatePresence>
       {/* The line the button sits on. */}
       <div className="relative mt-[8px] flex h-[32px] w-full items-center justify-center gap-[10px]">
-        <span className="absolute inset-x-[20px] top-[19px] h-px bg-gradient-to-r from-transparent via-[#785a28] to-transparent" />
+        <span className="absolute inset-x-[20px] top-[19px] h-px bg-gradient-to-r from-transparent via-gold-4 to-transparent" />
         {buttons.map((b) => (
           <button key={b.title} type="button" className="home-cta relative" onClick={b.run}>
             {b.title}
@@ -391,7 +391,7 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
       <div className="mt-[8px] flex gap-[4px]">
         {skins.map((s, i) => (
           <button key={s.id} type="button" aria-label={info?.[String(s.id)]?.name ?? s.fallbackName} onClick={() => onIndex(index + i - n)} className="group flex h-[10px] w-[10px] items-center justify-center">
-            <span className={`h-[6px] w-[6px] rounded-full border transition-colors duration-150 ${i === n ? "border-[#c89b3c] bg-[#c89b3c]" : "border-[#785a28] group-hover:border-[#c8aa6e]"}`} />
+            <span className={`h-[6px] w-[6px] rounded-full border transition-colors duration-150 ${i === n ? "border-gold-3 bg-gold-3" : "border-gold-4 group-hover:border-gold-2"}`} />
           </button>
         ))}
       </div>
@@ -420,7 +420,7 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
                   exit={{ opacity: 0 }}
                   transition={slide}
                 >
-                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-[#1e2328] group-hover:border-[#3c3c41]" : on ? "border-[#b08d45]" : "border-[#8a6b32] group-hover:border-[#c89b3c]"}`}>
+                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-[#1e2328] group-hover:border-[#3c3c41]" : on ? "border-[#b08d45]" : "border-[#8a6b32] group-hover:border-gold-3"}`}>
                     <GameImage src={s.picture ?? skinFullSplashUrl(s.id)} alt="" className="h-full w-full object-cover" />
                     {owned.has(s.id) && !on && <span className="absolute inset-0 bg-black/50" />}
                   </span>

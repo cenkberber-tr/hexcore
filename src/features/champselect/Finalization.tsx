@@ -13,17 +13,9 @@ import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
+import { CS_ART } from "./art";
+import { ChromaPicker, type CarouselSkin } from "./ChromaPicker";
 import type { ChampSelectCalls } from "./model";
-
-interface CarouselSkin {
-  id: number;
-  name: string;
-  unlocked: boolean;
-  disabled?: boolean;
-  isBase?: boolean;
-  tilePath?: string;
-  championId?: number;
-}
 
 /** The skins to choose from: the client's carousel, or in the sample draft every skin of the champion. */
 export function useCarousel(championId: number, sample: boolean): CarouselSkin[] {
@@ -37,12 +29,12 @@ export function useCarousel(championId: number, sample: boolean): CarouselSkin[]
     return () => ids.forEach((id) => window.clearTimeout(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [championId, sample]);
-  const { data: skins } = useGameData<Record<string, { id: number; name: string; tilePath?: string; isBase?: boolean }>>(sample ? "skins.json" : null);
+  const { data: skins } = useGameData<Record<string, { id: number; name: string; tilePath?: string; isBase?: boolean; chromaPath?: string | null; chromas?: { id: number; name: string; chromaPath?: string; colors?: string[] }[] }>>(sample ? "skins.json" : null);
   return useMemo(() => {
     if (sample) {
       return Object.values(skins ?? {})
         .filter((s) => Math.floor(s.id / 1000) === championId)
-        .map((s, i) => ({ id: s.id, name: s.name, tilePath: s.tilePath, isBase: s.isBase, unlocked: i % 3 !== 2, championId }));
+        .map((s, i) => ({ id: s.id, name: s.name, tilePath: s.tilePath, isBase: s.isBase, unlocked: i % 3 !== 2, championId, chromaPreviewPath: s.chromaPath, childSkins: s.chromas?.map((c, k) => ({ id: c.id, name: c.name, colors: c.colors, chromaPreviewPath: c.chromaPath, unlocked: i % 3 !== 2 && k % 3 !== 2 })) }));
     }
     return (data ?? []).filter((s) => !s.disabled && (!s.championId || s.championId === championId));
   }, [sample, skins, data, championId]);
@@ -51,7 +43,11 @@ export function useCarousel(championId: number, sample: boolean): CarouselSkin[]
 export function Finalization({ championId, championName, selectedSkinId, calls, sample }: { championId: number; championName: string; selectedSkinId: number; calls: ChampSelectCalls; sample: boolean }) {
   const skins = useCarousel(championId, sample);
   const n = skins.length;
-  const chosenAt = Math.max(0, skins.findIndex((s) => s.id === selectedSkinId || (selectedSkinId === 0 && s.isBase) || (selectedSkinId === championId * 1000 && s.isBase)));
+  // Behind the chroma preview: the ground of the map being played (Summoner's Rift, the Abyss…).
+  const { data: flow } = useLcuQuery<{ map?: { assets?: Record<string, string> } }>(sample ? null : "/lol-gameflow/v1/session");
+  const groundPath = flow?.map?.assets?.["champ-select-flyout-background"];
+  const ground = lcuAssetUrl(groundPath && `/${groundPath.replace(/^\//, "")}`) ?? CS_ART.chromaGround;
+  const chosenAt = Math.max(0, skins.findIndex((s) => s.id === selectedSkinId || s.childSkins?.some((c) => c.id === selectedSkinId) || (selectedSkinId === 0 && s.isBase) || (selectedSkinId === championId * 1000 && s.isBase)));
   // As in the client, the carousel browses every skin, owned or not: the one in the middle is
   // shown big; picking happens only for owned ones. It follows the chosen skin when that changes.
   const [viewAt, setViewAt] = useState(chosenAt);
@@ -72,9 +68,10 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
     setViewAt(next);
     const s = skins[next];
     if (s?.unlocked && s.id !== skins[chosenAt]?.id) {
-      void calls.selection({ selectedSkinId: s.id }).catch((e) => notify.error(t("Could not change the skin"), errorMessage(e)));
+      pickSkin(s.id);
     }
   };
+  const pickSkin = (id: number) => void calls.selection({ selectedSkinId: id }).catch((e) => notify.error(t("Could not change the skin"), errorMessage(e)));
   const step = (d: 1 | -1) => {
     setDir(d);
     show(at + d);
@@ -107,7 +104,7 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className="pointer-events-none absolute inset-x-0 top-[460px] text-center font-display text-[18px] font-bold italic tracking-[0.025em] text-[#f0e6d2] [text-shadow:0_0_6px_rgba(1,10,19,.9)]"
+          className="pointer-events-none absolute inset-x-0 top-[460px] text-center font-display text-[18px] font-bold italic tracking-[0.025em] text-gold-1 [text-shadow:0_0_6px_rgb(var(--hex-black)/.9)]"
         >
           {viewed && !viewed.isBase ? viewed.name : championName}
         </motion.div>
@@ -115,13 +112,13 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
       {n > 1 && (
         <div className="absolute inset-x-0 top-[492px] flex justify-center gap-[7px]">
           {skins.map((s, i) => (
-            <span key={s.id} className={`block h-[6px] w-[6px] rounded-full border transition-colors duration-200 ${i === at ? "border-[#c8aa6e] bg-[#c8aa6e]" : "border-[#785a28] bg-transparent"}`} />
+            <span key={s.id} className={`block h-[6px] w-[6px] rounded-full border transition-colors duration-200 ${i === at ? "border-gold-2 bg-gold-2" : "border-gold-4 bg-transparent"}`} />
           ))}
         </div>
       )}
       {n > 0 && (
         <div className="absolute inset-x-0 top-[512px] flex items-center justify-center gap-[14px]">
-          <button type="button" onClick={() => step(-1)} disabled={n < 2} aria-label={t("Previous")} className="text-[#c8aa6e] transition-colors hover:text-[#f0e6d2] disabled:opacity-30">
+          <button type="button" onClick={() => step(-1)} disabled={n < 2} aria-label={t("Previous")} className="text-gold-2 transition-colors hover:text-gold-1 disabled:opacity-30">
             <ChevronLeft size={26} strokeWidth={1.5} />
           </button>
           <div className="relative flex h-[64px] items-center gap-[14px] overflow-hidden">
@@ -147,7 +144,7 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
                     }}
                     transition={{ duration: 0.22, ease: EASE }}
                     className={`relative shrink-0 border ${center ? "h-[64px] w-[116px]" : "h-[50px] w-[72px]"} ${
-                      center && s.unlocked ? "border-[#c8aa6e]" : chosen ? "border-[#c8aa6e]" : "border-[#3c3c41]"
+                      center && s.unlocked ? "border-gold-2" : chosen ? "border-gold-2" : "border-[#3c3c41]"
                     }`}
                   >
                     <span className="absolute inset-0 overflow-hidden">
@@ -160,18 +157,24 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
                     {/* Not owned: a lock on the tile's lower edge; in the middle, a big one over it. */}
                     {!s.unlocked &&
                       (center ? (
-                        <span className="absolute left-1/2 top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 rotate-45 items-center justify-center border border-[#c8aa6e] bg-[#010a13]/60">
-                          <Lock size={14} className="-rotate-45 text-[#c8aa6e]" />
+                        <span className="absolute left-1/2 top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 rotate-45 items-center justify-center border border-gold-2 bg-hex-black/60">
+                          <Lock size={14} className="-rotate-45 text-gold-2" />
                         </span>
                       ) : (
-                        <Lock size={12} className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 text-[#c8aa6e] [filter:drop-shadow(0_0_2px_#010a13)]" />
+                        <Lock size={12} className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 text-gold-2 [filter:drop-shadow(0_0_2px_rgb(var(--hex-black)))]" />
                       ))}
                   </motion.button>
                 );
               })}
             </AnimatePresence>
           </div>
-          <button type="button" onClick={() => step(1)} disabled={n < 2} aria-label={t("Next")} className="text-[#c8aa6e] transition-colors hover:text-[#f0e6d2] disabled:opacity-30">
+          {/* On the lower edge of the skin in the middle, as in the client. */}
+          {viewed && (
+            <div className="absolute left-1/2 top-[51px] z-10 -translate-x-1/2">
+              <ChromaPicker key={viewed.id} skin={viewed} ground={ground} selected={selectedSkinId} onPick={pickSkin} />
+            </div>
+          )}
+          <button type="button" onClick={() => step(1)} disabled={n < 2} aria-label={t("Next")} className="text-gold-2 transition-colors hover:text-gold-1 disabled:opacity-30">
             <ChevronRight size={26} strokeWidth={1.5} />
           </button>
         </div>

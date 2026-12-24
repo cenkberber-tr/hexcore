@@ -1,14 +1,15 @@
 // The Store's sub-tab row, like the client's: Featured · Champions · Skins ·
-// Loot · Accessories · Essence Emporium, and at the right end, where the client
-// has "Buy RP", Hexcore's cart (pick items on any tab, buy them together).
+// Loot · Accessories · Essence Emporium, and at the right end Buy RP and Redeem Codes (Riot's
+// own payment page, lib/payments.ts) and Hexcore's cart (pick items on any tab, buy them together).
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Ticket, Trash2, X } from "lucide-react";
 import { DURATION, useTransition } from "@/components/motion";
 import { Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { formatNumber } from "@/lib/format";
 import { ESSENCE_ICON } from "@/lib/assets";
+import { openPayments, usePayments, type PaymentPage } from "@/lib/payments";
 import { lineQuantity, MAX_QUANTITY, type Currency } from "@/lib/store";
 import { STORE_TABS, storeTabOf } from "@/features/collection/storeTabs";
 import { useNav } from "@/stores/navigation";
@@ -46,8 +47,29 @@ export function StoreSubNav() {
           </button>
         );
       })}
-      <CartButton />
+      <div className="ml-auto flex items-center gap-[8px]">
+        <PaymentButton page="rp" label={t("Buy RP")} />
+        <PaymentButton page="codes" label={t("Redeem Codes")} />
+        <CartButton />
+      </div>
     </nav>
+  );
+}
+
+function PaymentButton({ page, label }: { page: PaymentPage; label: string }) {
+  const opening = usePayments((s) => s.opening);
+  return (
+    <button
+      type="button"
+      data-sound="button"
+      disabled={opening !== null}
+      onClick={() => void openPayments(page)}
+      title={t("Opens Riot's own payment page")}
+      className="flex h-[28px] items-center gap-[7px] whitespace-nowrap border border-gold-5 px-[12px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-60"
+    >
+      {opening === page ? <Spinner size={13} /> : page === "rp" ? <img src={ESSENCE_ICON.rp} alt="" className="h-[13px] w-[13px]" draggable={false} /> : <Ticket size={13} />}
+      {label}
+    </button>
   );
 }
 
@@ -70,7 +92,7 @@ function CartButton() {
     };
   }, [open]);
   return (
-    <div ref={ref} className="relative ml-auto flex items-center">
+    <div ref={ref} className="relative flex items-center">
       <button
         type="button"
         data-sound="button"
@@ -100,9 +122,9 @@ function CartButton() {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={pop}
             className="lol-panel-gold absolute right-0 top-[calc(100%+4px)] z-[150] w-[320px] origin-top-right"
           >

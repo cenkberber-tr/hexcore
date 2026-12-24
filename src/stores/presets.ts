@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "@/stores/persist";
+import { isLayout, type ProfileLayout } from "@/lib/profileLayout";
 
 export interface Preset {
   id: string;
@@ -8,6 +9,8 @@ export interface Preset {
   backgroundSkinId: number;
   /** Only applied when set. */
   statusMessage?: string;
+  /** Border, banner, title and tokens, when they were kept too. */
+  layout?: ProfileLayout;
   createdAt: number;
 }
 
@@ -27,7 +30,8 @@ export function isPreset(v: unknown): v is Preset {
     typeof p.name === "string" &&
     Number.isInteger(p.iconId) &&
     Number.isInteger(p.backgroundSkinId) &&
-    (p.statusMessage === undefined || typeof p.statusMessage === "string")
+    (p.statusMessage === undefined || typeof p.statusMessage === "string") &&
+    (p.layout === undefined || isLayout(p.layout))
   );
 }
 
@@ -49,6 +53,7 @@ export const usePresets = create<PresetStore>()(
           iconId: p.iconId,
           backgroundSkinId: p.backgroundSkinId,
           statusMessage: p.statusMessage,
+          layout: p.layout,
           id: newId(),
           createdAt: Date.now(),
         }));

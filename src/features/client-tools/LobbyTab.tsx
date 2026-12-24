@@ -6,10 +6,10 @@ import { motion } from "framer-motion";
 import { ChampionIcon, queueName, RoundChampionIcon } from "@/components/league";
 import { ConfirmDialog, InlineError, Spinner, useEscape } from "@/components/ui";
 import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
-import { useFullPlayScreen } from "@/stores/playScreen";
 import { CustomLobbyTeams } from "./CustomGame";
 import { PartyLobby, PlayScreen, type LobbyHeading } from "./PlayScreen";
 import { lcuAssetUrl } from "@/lib/assets";
+import { suggestedOrder, suggestedReason, type SuggestedPlayer } from "@/lib/lobbyRules";
 import { DodgeDialog } from "./DodgeDialog";
 import { AlertBell, isPlaying, statusText } from "@/shell/friends";
 import { useQueueNames } from "@/lib/gameData";
@@ -182,7 +182,42 @@ function LobbyInvitePanel({
 }) {
   // Its own name for each mount: a new mount never slides in from where an old one was.
   const rail = useId();
-  const { champions, candidates, invited, pending, invite } = useLobbyInvites(lobby);
+  const { friends, champions, candidates, invited, pending, invite } = useLobbyInvites(lobby);
+  // The client's own suggestions; friends among them are in the list of online friends already.
+  const { data: suggested } = useLcuQuery<SuggestedPlayer[]>("/lol-suggested-players/v1/suggested-players", { retry: false, keep: true, refetchOn: ["/lol-suggested-players/v1/suggested-players"] });
+  const inLobby = new Set(lobby.members.map((m) => m.summonerId));
+  const friendIds = new Set((friends ?? []).map((f) => f.summonerId));
+  const others = suggestedOrder(Array.isArray(suggested) ? suggested : []).filter((p) => p.summonerId > 0 && p.reason !== "OnlineFriend" && !inLobby.has(p.summonerId) && !friendIds.has(p.summonerId));
+  const honored = others.filter((p) => p.reason === "HonorInteractions").slice(0, 2);
+  const played = others.filter((p) => !honored.includes(p));
+  const suggestedNames = useSummoners(others.map((p) => p.summonerId));
+  const suggestedRow = (p: SuggestedPlayer) => {
+    const who = suggestedNames.get(p.summonerId);
+    if (!who) return null;
+    return (
+      <div key={p.summonerId} className="flex items-center gap-3 border-b border-hex-line px-4 py-2 last:border-0">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] text-gold-1">
+            {who.gameName}
+            <span className="text-grey-faint">#{who.tagLine}</span>
+          </div>
+          <div className="truncate text-[11px] text-grey-faint">{suggestedReason(p)}</div>
+        </div>
+        {invited.has(p.summonerId) ? (
+          <span className="text-[11px] uppercase tracking-wider text-teal-soft">{t("Invited")}</span>
+        ) : (
+          <button
+            type="button"
+            className="lol-btn-ghost lol-btn-sm"
+            disabled={!lobby.localMember.allowedInviteOthers || pending !== null}
+            onClick={() => void invite({ summonerId: p.summonerId, gameName: who.gameName, gameTag: who.tagLine })}
+          >
+            {pending === p.summonerId ? <Spinner size={12} /> : t("Invite")}
+          </button>
+        )}
+      </div>
+    );
+  };
   const pendingInvites = lobby.invitations.filter((i) => i.state === "Pending");
   // The client often sends invitations without the name: it is looked up by summoner id.
   const inviteeNames = useSummoners(pendingInvites.map((i) => i.toSummonerId ?? 0));
@@ -190,11 +225,11 @@ function LobbyInvitePanel({
   const [open, setOpen] = useState(true);
   const slide = useTransition(0.28);
   const tabs = [
-    { id: "friends" as const, label: t("Suggested ({n})", { n: candidates.length }) },
+    { id: "friends" as const, label: t("Suggested ({n})", { n: candidates.length + others.length }) },
     { id: "invited" as const, label: t("Invited ({n})", { n: pendingInvites.length }) },
   ];
   return (
-    <div className="border border-hex-line/70 bg-[#010a13]/90">
+    <div className="border border-hex-line/70 bg-hex-black/90">
       <div className="flex h-[40px] items-stretch gap-[18px] border-b border-gold-5/50 pl-[18px] pr-[8px]">
         {tabs.map((x) => (
           <button
@@ -204,7 +239,7 @@ function LobbyInvitePanel({
               setTab(x.id);
               setOpen(true);
             }}
-            className={`relative text-[13px] font-bold transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"}`}
+            className={`relative text-[13px] font-bold transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
           >
             {x.label}
             {tab === x.id && <motion.span layoutId={`lobby-invite-tab-${rail}`} transition={slide} className="absolute inset-x-[-6px] bottom-[-1px] h-[3px] bg-gold-3" />}
@@ -226,12 +261,17 @@ function LobbyInvitePanel({
       <Collapse open={open}>
         <div className="h-[98px] overflow-y-auto [scrollbar-gutter:stable]">
           {tab === "friends" ? (
-            candidates.length === 0 ? (
+            candidates.length + others.length === 0 ? (
               <p className="px-[20px] py-[14px] text-[14px] text-grey-1">{t("No friends are online right now.")}</p>
             ) : (
-              candidates.map((f) => (
-                <InviteFriendRow key={f.id} f={f} lobby={lobby} champions={champions} isInvited={invited.has(f.summonerId)} pending={pending} onInvite={(x) => void invite(x)} />
-              ))
+              // The client's order: whom you honored, your friends, then those you played with.
+              <>
+                {honored.map(suggestedRow)}
+                {candidates.map((f) => (
+                  <InviteFriendRow key={f.id} f={f} lobby={lobby} champions={champions} isInvited={invited.has(f.summonerId)} pending={pending} onInvite={(x) => void invite(x)} />
+                ))}
+                {played.map(suggestedRow)}
+              </>
             )
           ) : pendingInvites.length === 0 ? (
             <p className="px-[20px] py-[14px] text-[14px] text-grey-1">{t("No pending invitations.")}</p>
@@ -285,6 +325,24 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
   const matches = (name: string, tag: string) => `${name}#${tag}`.toLocaleLowerCase("tr").includes(q);
   const filtered = candidates.filter((f) => matches(f.gameName, f.gameTag));
   const recentShown = recentList.filter((p) => matches(p.gameName, p.tagLine));
+  // Anyone else by their full Riot ID ("Name#TAG").
+  const [, byName, byTag] = /^\s*(.{3,16}?)\s*#\s*([^\s#]{3,5})\s*$/u.exec(query) ?? [];
+  const byId = !!byName && !!byTag && filtered.length + recentShown.length === 0;
+  const [looking, setLooking] = useState(false);
+  async function inviteByName() {
+    if (!byName || !byTag || looking) return;
+    setLooking(true);
+    try {
+      const { puuid } = await lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(byName)}&tagLine=${encodeURIComponent(byTag)}`);
+      const s = await lcu.get<{ summonerId: number; gameName: string; tagLine: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(puuid)}`);
+      if (lobby.members.some((m) => m.summonerId === s.summonerId)) notify.info(t("Already in the lobby"), `${s.gameName}#${s.tagLine}`);
+      else await invite({ summonerId: s.summonerId, gameName: s.gameName || byName, gameTag: s.tagLine || byTag });
+    } catch {
+      notify.error(t("Player not found"), t("Check the name and the tag: {id}", { id: `${byName}#${byTag}` }));
+    } finally {
+      setLooking(false);
+    }
+  }
   const pendingCount = lobby.invitations.filter((i) => i.state === "Pending").length;
 
   return createPortal(
@@ -302,30 +360,42 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
                 </button>
               </div>
 
-              {candidates.length + recentList.length > 0 && (
-                <div className="flex items-center gap-2 border-b border-hex-line bg-hex-black/60 px-4 py-2.5">
-                  <Search size={14} className="shrink-0 text-gold-3" />
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("Search players…")}
-                    className="w-full bg-transparent text-[12.5px] text-gold-1 placeholder:text-grey-faint focus:outline-none"
-                  />
-                  {query && (
-                    <button type="button" onClick={() => setQuery("")} aria-label={t("Clear")} className="text-grey-2 hover:text-gold-1">
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center gap-2 border-b border-hex-line bg-hex-black/60 px-4 py-2.5">
+                <Search size={14} className="shrink-0 text-gold-3" />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && byId && void inviteByName()}
+                  placeholder={t("Search, or type a Riot ID (Name#TAG)")}
+                  className="w-full bg-transparent text-[12.5px] text-gold-1 placeholder:text-grey-faint focus:outline-none"
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery("")} aria-label={t("Clear")} className="text-grey-2 hover:text-gold-1">
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
 
               <div className="min-h-[140px] flex-1 overflow-y-auto">
                 {candidates.length === 0 && !q ? (
                   <div className="p-6 text-center text-[12px] text-grey-faint">{t("No friends are online right now.")}</div>
+                ) : byId ? (
+                  <div className="flex items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] text-gold-1">
+                        {byName}
+                        <span className="text-grey-faint">#{byTag}</span>
+                      </div>
+                      <div className="text-[11px] text-grey-faint">{t("Invite by Riot ID")}</div>
+                    </div>
+                    <button type="button" className="lol-btn-ghost lol-btn-sm" disabled={!lobby.localMember.allowedInviteOthers || looking || pending !== null} onClick={() => void inviteByName()}>
+                      {looking ? <Spinner size={12} /> : t("Invite")}
+                    </button>
+                  </div>
                 ) : filtered.length + recentShown.length === 0 ? (
-                  <div className="p-6 text-center text-[12px] text-grey-faint">{t("No players match.")}</div>
+                  <div className="p-6 text-center text-[12px] text-grey-faint">{t("No players match. Anyone can be invited by their full Riot ID (Name#TAG).")}</div>
                 ) : (
                   filtered.map((f) => (
                     <InviteFriendRow
@@ -452,35 +522,26 @@ function customSubtitle(map: LobbyMap | undefined, lobby: Lobby, queue: { pickMo
   const parts = [map?.name, `${size}v${size}`, pickKey && PICK_NAME[pickKey] ? t(PICK_NAME[pickKey]!) : undefined].filter(Boolean) as string[];
   return parts.map((p, i) => (
     <span key={i} className="flex items-center gap-[8px]">
-      {i > 0 && <span aria-hidden className="h-[5px] w-[5px] rotate-45 bg-[#785a28]" />}
+      {i > 0 && <span aria-hidden className="h-[5px] w-[5px] rotate-45 bg-gold-4" />}
       {p}
     </span>
   ));
 }
 
 /** "SV · <queue> · DRAFT" and the mode's description, as the lobby's header shows them. */
-function lobbyHeading(map: LobbyMap | undefined, queue: { pickMode?: string; detailedDescription?: string } | undefined): LobbyHeading {
+function lobbyHeading(map: LobbyMap | undefined, queue: { pickMode?: string; detailedDescription?: string; queueRewards?: LobbyHeading["rewards"] } | undefined): LobbyHeading {
   const short = map?.mapStringId && MAP_SHORT[map.mapStringId];
   const pick = queue?.pickMode && PICK_SHORT[queue.pickMode];
   return {
     map: short ? t(short) : undefined,
     pick: pick ? t(pick) : undefined,
     info: queue?.detailedDescription || map?.gameModeDescription || undefined,
+    rewards: queue?.queueRewards,
   };
 }
 
-/**
- * While the client says whether there is a lobby: an empty full page. Most often it is the game
- * select, which is a full page; the padded lobby page with its header and sub-tabs showed for
- * that moment before.
- */
-function LobbyPending() {
-  useFullPlayScreen();
-  return null;
-}
-
 export function LobbyTab() {
-  const { data: lobby, error, notInLobby, loading, refetch: refetchLobby } = useLobby();
+  const { data: lobby, error, notInLobby, refetch: refetchLobby } = useLobby();
   const { data: search } = useLcuQuery<SearchState>("/lol-lobby/v2/lobby/matchmaking/search-state", {
     refetchOn: ["/lol-lobby/v2/lobby"],
     enabled: !!lobby,
@@ -495,16 +556,16 @@ export function LobbyTab() {
   const names = useSummoners(lobby?.members.map((m) => m.summonerId) ?? []);
   const queueNames = useQueueNames();
   const { data: maps } = useLcuQuery<LobbyMap[]>("/lol-maps/v2/maps", { keep: true });
-  const { data: queueInfo } = useLcuQuery<{ pickMode?: string; detailedDescription?: string }>(lobby ? `/lol-game-queues/v1/queues/${lobby.gameConfig.queueId}` : null, { keep: true });
+  const { data: queueInfo } = useLcuQuery<{ pickMode?: string; detailedDescription?: string; queueRewards?: LobbyHeading["rewards"] }>(lobby ? `/lol-game-queues/v1/queues/${lobby.gameConfig.queueId}` : null, { keep: true });
   const { data: queues } = useLcuQuery<GameQueue[]>("/lol-game-queues/v1/queues", {
     enabled: !!lobby?.gameConfig.isCustom,
   });
-  // Leaving needs no confirmation (as in the client); in champion select it is a dodge, which asks.
+  // Leaving a party asks first; alone it needs no question, and in champion select it is a dodge, which asks itself.
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmResetInvites, setConfirmResetInvites] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [resettingLobby, setResettingLobby] = useState(false);
-  // Back in a party lobby: the game select, to move the party to another mode.
+  // Back in a lobby: the game select, to move the party to another mode.
   const [choosing, setChoosing] = useState(false);
   const lobbyKey = lobby ? `${lobby.gameConfig.queueId}:${lobby.gameConfig.isCustom}` : "";
   useEffect(() => setChoosing(false), [lobbyKey]);
@@ -522,15 +583,21 @@ export function LobbyTab() {
     if (phase === "ChampSelect" && before && before !== "ChampSelect") useNav.getState().go("champselect");
   }, [phase]);
 
-  if (error) return <InlineError message={error} />;
+  if (error)
+    return (
+      <div className="px-6 py-5">
+        <InlineError message={error} />
+      </div>
+    );
   if (notInLobby)
     return (
       <FadeSwitch id="play" className="h-full">
         <PlayScreen />
       </FadeSwitch>
     );
-  if (!lobby) return loading ? <LobbyPending /> : null;
-  if (choosing && !lobby.gameConfig.isCustom)
+  // The client hasn't said yet whether there is a lobby.
+  if (!lobby) return null;
+  if (choosing)
     return (
       <FadeSwitch id="choose" className="h-full">
         <PlayScreen onClose={() => setChoosing(false)} />
@@ -553,8 +620,8 @@ export function LobbyTab() {
     }
   }
 
-  const leave = () =>
-    inChampSelect ? setConfirmLeave(true) : void run(() => lcu.del("/lol-lobby/v2/lobby"), t("Could not leave lobby"));
+  const leaveNow = () => run(() => lcu.del("/lol-lobby/v2/lobby"), t("Could not leave lobby"));
+  const leave = () => (inChampSelect || otherHumans > 0 ? setConfirmLeave(true) : void leaveNow());
 
   const title = queueNames?.get(lobby.gameConfig.queueId)?.description || queueName(lobby.gameConfig.queueId, lobby.gameConfig.gameMode);
   const mapEntry = (maps ?? []).find((m) => m.id === lobby.gameConfig.mapId && m.gameMode === lobby.gameConfig.gameMode) ?? (maps ?? []).find((m) => m.id === lobby.gameConfig.mapId);
@@ -751,6 +818,16 @@ export function LobbyTab() {
       </ConfirmDialog>
 
 
+      <ConfirmDialog
+        open={confirmLeave && !inChampSelect}
+        title={t("Leave the party?")}
+        confirmLabel={t("Leave")}
+        busy={busy}
+        onCancel={() => setConfirmLeave(false)}
+        onConfirm={() => void leaveNow().then(() => setConfirmLeave(false))}
+      >
+        <p>{lobby.localMember.isLeader ? t("The others stay in the party, and one of them becomes its owner.") : t("You can only come back with a new invitation.")}</p>
+      </ConfirmDialog>
       {/* In champion select, leaving the lobby doesn't stop the game; it has to be a dodge. */}
       <InviteFriendsModal open={inviteModalOpen} lobby={lobby} onClose={() => setInviteModalOpen(false)} />
       <DodgeDialog open={confirmLeave && inChampSelect} onClose={() => setConfirmLeave(false)} />
@@ -810,7 +887,7 @@ function FriendDropZone({ lobby, children }: { lobby: Lobby; children: ReactNode
       {children}
       <div
         aria-hidden
-        className={`pointer-events-none absolute inset-[6px] z-[40] flex items-start justify-center border-2 border-gold-3/80 bg-gold-3/[0.04] shadow-[inset_0_0_40px_rgba(200,170,110,0.18)] transition-opacity duration-200 ${over ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none absolute inset-[6px] z-[40] flex items-start justify-center border-2 border-gold-3/80 bg-gold-3/[0.04] shadow-[inset_0_0_40px_rgb(var(--gold-2)/0.18)] transition-opacity duration-200 ${over ? "opacity-100" : "opacity-0"}`}
       >
         <span className="mt-[14px] bg-hex-black/90 px-[14px] py-[6px] text-[13px] font-bold tracking-[0.05em] text-gold-1">{t("Drop to invite")}</span>
       </div>

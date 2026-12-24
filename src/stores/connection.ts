@@ -30,3 +30,6 @@ export const useConnection = create<ConnectionStore>((set, get) => ({
 }));
 
 export const useIsConnected = () => useConnection((s) => s.status.state === "connected");
+
+/** Asks open pages to read a path again: the client sends no event for some of the app's own changes. */
+export const announceChange = (uri: string) => useConnection.getState().dispatch({ uri, eventType: "Update", data: null });

@@ -695,7 +695,7 @@ function AccountCard({
     <div
       className={`group/card relative flex h-full flex-col border bg-hex-black/55 transition-[border-color,box-shadow,background-color] duration-200 ${
         current ? "border-gold-4" : "border-hex-line hover:border-gold-5"
-      } hover:bg-hex-raised/30 hover:shadow-[0_0_18px_rgba(200,170,110,0.12)]`}
+      } hover:bg-hex-raised/30 hover:shadow-[0_0_18px_rgb(var(--gold-2)/0.12)]`}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest("button, a, input")) return;
         if (!loginDisabled) onLogin();
@@ -972,6 +972,8 @@ function TransferDialog({ mode, onClose, onDone }: { mode: "export" | "import"; 
   async function run() {
     setError(null);
     try {
+      // Inside the client the file dialog would open behind it.
+      if (!encryptedFile && !(await invoke<boolean>("file_dialog_front"))) return;
       if (exporting) {
         const path = await save({ defaultPath: `hexcore-accounts-${new Date().toISOString().slice(0, 10)}.json`, filters });
         if (!path) return;

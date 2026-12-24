@@ -1,4 +1,4 @@
-// Right-click menu for a player name: open their profile in Player Lookup or
+// Right-click menu for a player name: open their profile in Profile Analysis or
 // copy their Riot ID. Rendered in a portal at the mouse position.
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";

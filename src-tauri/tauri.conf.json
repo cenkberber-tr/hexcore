@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Hexcore",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "identifier": "app.hexcore.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -26,7 +26,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https://raw.communitydragon.org https://cdn.communitydragon.org https://ddragon.leagueoflegends.com https://d392eissrffsyf.cloudfront.net https://skins.nerfplz.com https://cmsassets.rgpub.io https://cdn.discordapp.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://raw.communitydragon.org; media-src https://raw.communitydragon.org https://cmsassets.rgpub.io; connect-src 'self' ipc: http://ipc.localhost https://ddragon.leagueoflegends.com https://raw.communitydragon.org"
+      "csp": "default-src 'self'; img-src 'self' data: https://raw.communitydragon.org https://cdn.communitydragon.org https://ddragon.leagueoflegends.com https://d392eissrffsyf.cloudfront.net https://skins.nerfplz.com https://cmsassets.rgpub.io https://cdn.discordapp.com https://i.ytimg.com http://127.0.0.1:47311; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://raw.communitydragon.org; media-src https://raw.communitydragon.org https://cmsassets.rgpub.io http://127.0.0.1:47311; connect-src 'self' ipc: http://ipc.localhost https://ddragon.leagueoflegends.com https://raw.communitydragon.org"
     }
   },
   "bundle": {

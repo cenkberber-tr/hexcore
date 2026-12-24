@@ -3,33 +3,62 @@
 // tab that is clicked (`.sub-tab` in index.css, the client's own values). Hidden for sections with a single page. Profile ›
 // Overview has the client's player search at the right end (ProfileSearch).
 
+import { useEffect } from "react";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { HIGHLIGHTS_CONFIG, type HighlightsConfig } from "@/lib/highlights";
+import { challengesRetire } from "@/lib/rankedNotices";
 import { useNav } from "@/stores/navigation";
-import { usePlayScreen } from "@/stores/playScreen";
-import { t } from "@/i18n";
+import { useSeasonNews } from "@/stores/seasonNews";
+import { localeTag, t } from "@/i18n";
 import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
+import { LootWallet } from "./LootWallet";
 import { ProfileSearch } from "./ProfileSearch";
 import { StoreSubNav } from "./StoreSubNav";
 import { CollectionSubNav } from "./CollectionSubNav";
 import { SECTIONS, sectionOf } from "./sections";
+
+/**
+ * What the Challenges tab says before the year's seasonal challenges are retired: a mark on the tab
+ * until the page is opened once, and the date on hover.
+ */
+function useRetiring(page: string, on: boolean): { tip: string; fresh: boolean } | null {
+  const { data: season } = useLcuQuery<{ seasonId: number; seasonStart: number; seasonEnd: number; metadata?: { currentSplit?: number; totalSplit?: number } }>(on ? "/lol-seasons/v1/season/product/LOL" : null, { retry: false, keep: true });
+  const seen = useSeasonNews((s) => s.challenges);
+  const news = on ? challengesRetire(season, Date.now()) : null;
+  const id = season?.seasonId ?? 0;
+  useEffect(() => {
+    if (news && page === "profile-challenges" && seen !== id) useSeasonNews.getState().set({ challenges: id });
+  }, [news, page, seen, id]);
+  if (!news) return null;
+  const date = new Date(news.date).toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: "numeric" });
+  return {
+    tip: t("The {year} seasonal challenges are retired on {date}. The {next} ones come with the new ranked season.", { year: news.year, date, next: news.year + 1 }),
+    fresh: seen !== id,
+  };
+}
 
 export function SubNav() {
   const page = useNav((s) => s.page);
   const go = useNav((s) => s.go);
   const sectionId = sectionOf(page);
   const section = SECTIONS[sectionId];
-  // Create Lobby's game select has the client's own tab row in this place.
-  const gameSelect = usePlayScreen((s) => s.shown);
+  const inProfile = sectionId === "profile";
+  const retiring = useRetiring(page, inProfile);
+  // The client too shows its Highlights tab only where the feature is on.
+  const { data: highlights } = useLcuQuery<HighlightsConfig>(inProfile ? HIGHLIGHTS_CONFIG : null, { retry: false, keep: true });
   // The Store's sub-tabs are views of one page (its catalog, cart and dialogs stay loaded).
   if (sectionId === "store") return <StoreSubNav />;
   if (sectionId === "collection") return <CollectionSubNav />;
   // The LoL tab has the client's left menu instead (features/home/HomeRail).
   if (sectionId === "home") return null;
-  if (section.pages.length < 2) return null;
-  if (page === "lobby" && gameSelect) return null;
+  // Create Lobby has the client's own tab row in this place; champion select covers the window.
+  if (sectionId === "play" || section.pages.length < 2) return null;
   return (
     <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pb-[4px] pl-[36px] pr-[31px]">
       {section.pages.map((p) => {
         const active = p.id === page;
+        if (p.id === "profile-highlights" && !active && !highlights?.isHighlightsEnabled) return null;
+        const news = p.id === "profile-challenges" ? retiring : null;
         return (
           <button
             key={p.id}
@@ -42,14 +71,17 @@ export function SubNav() {
               go(p.id);
               if (searched && (p.id === "profile" || p.id === "profile-matches")) useNav.getState().setView("player", searched, false);
             }}
-            className="sub-tab"
+            title={news?.tip}
+            className="sub-tab relative"
           >
             {t(p.label)}
+            {news?.fresh && <span aria-hidden className="absolute right-[2px] top-[6px] h-[6px] w-[6px] rotate-45 bg-gold-3" />}
           </button>
         );
       })}
       {/* The client shows its player search on Overview only. */}
       {page === "profile" && <ProfileSearch />}
+      {sectionId === "loot" && <LootWallet />}
     </nav>
   );
 }

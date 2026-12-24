@@ -90,7 +90,7 @@ export function ReceivedInvites() {
           <video src={`${SOCIAL}/videos/socialpanel_bgloop.webm`} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
           <div className="relative flex max-h-[202px] flex-col">
             <div className="mt-px flex h-[32px] shrink-0 items-center pl-[9px] pr-[5px] text-[#a09b8c]">
-              <div className="mr-[7px] flex min-w-0 flex-1 font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-[#f0e6d2]">
+              <div className="mr-[7px] flex min-w-0 flex-1 font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">
                 <span className="truncate">{t("Game invites")}</span>
                 {pending.length > 1 && <span className="pl-[5px]">({pending.length})</span>}
               </div>
@@ -100,7 +100,7 @@ export function ReceivedInvites() {
                   onClick={() => void declineAll()}
                   title={t("Decline all")}
                   aria-label={t("Decline all")}
-                  className="h-[18px] w-[18px] bg-[#c8aa6e] transition-colors hover:bg-[#f0e6d2]"
+                  className="h-[18px] w-[18px] bg-gold-2 transition-colors hover:bg-gold-1"
                   style={{ WebkitMask: `url(${SOCIAL}/icon_declineall.png) no-repeat center / 18px` }}
                 />
               )}
@@ -131,7 +131,7 @@ export function ReceivedInvites() {
                         style={{ backgroundImage: `url(${mapBadge(cfg.mapId)})`, backgroundPosition: canAccept ? "center top" : "center -32px" }}
                       />
                       <div className="min-w-0 flex-1 overflow-hidden leading-[16px]">
-                        <div className="truncate text-[14px] leading-[20px] tracking-[0.025em] text-[#f0e6d2]">{name}</div>
+                        <div className="truncate text-[14px] leading-[20px] tracking-[0.025em] text-gold-1">{name}</div>
                         {mapName(cfg.mapId) && (
                           <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[#0acbe6]">{mapName(cfg.mapId)}</div>
                         )}
@@ -162,13 +162,13 @@ export function ReceivedInvites() {
                             disabled={!!busy}
                             title={t("Decline")}
                             aria-label={t("Decline")}
-                            className="mr-[3px] h-[30px] w-[30px] shrink-0 bg-[#0acbe6] transition-colors hover:bg-[#cdfafa] active:bg-[#005a82]"
+                            className="mr-[3px] h-[30px] w-[30px] shrink-0 bg-[#0acbe6] transition-colors hover:bg-teal-1 active:bg-teal-4"
                             style={{ WebkitMask: `url(${SOCIAL}/x_mask.png) no-repeat center / 18px` }}
                           />
                         </div>
                       )}
                       {/* The client's divider under each invite, hidden on hover. */}
-                      <span className="absolute bottom-0 left-[10px] right-[10px] h-px bg-[#005a82] group-hover:opacity-0" />
+                      <span className="absolute bottom-0 left-[10px] right-[10px] h-px bg-teal-4 group-hover:opacity-0" />
                     </motion.div>
                   );
                 })}

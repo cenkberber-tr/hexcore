@@ -6,24 +6,26 @@
 // Picks are saved with PUT /lol-lobby/v1/lobby/members/localMember/player-slots.
 import { useId, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Search, Sparkles } from "lucide-react";
+import { Check, Flame, Search, Sparkles } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
 import { Slot, useLookup } from "@/components/Loadout";
 import { Modal } from "@/components/Modal";
 import { DURATION, EASE, FadeSwitch } from "@/components/motion";
 import { GameImage, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
+import { isRealChampionId } from "@/lib/champions";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { skinSplashUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { useChromaParents, useGameData, useSkinNames } from "@/lib/gameData";
 import { aliasFitsLane, type Lane } from "@/lib/laneMeta";
 import { lcu } from "@/lib/lcu";
+import { swiftplayRules } from "@/lib/lobbyRules";
 import type { RecommendedPage, RunePage } from "@/lib/runes";
 import type { Lobby, LobbyMember, QuickPlaySlot, SkinMinimal } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { localeTag, t } from "@/i18n";
-import { POSITION_LABEL, PositionIcon } from "./PlayScreen";
+import { InfoMark, POSITION_LABEL, PositionIcon, PriorityMark } from "./PlayScreen";
 
 interface OwnedChamp {
   id: number;
@@ -101,8 +103,8 @@ export function QuickPicks({ member, onOpen }: { member: LobbyMember; onOpen?: (
               onClick={() => onOpen?.(i)}
               onMouseEnter={() => setHover(picked ? i : null)}
               aria-label={i === 0 ? t("Primary pick") : t("Secondary pick")}
-              className={`group/pick relative flex h-[52px] w-[52px] items-center justify-center border bg-[#010a13]/70 transition-colors duration-150 disabled:cursor-default ${
-                picked ? "border-[#785a28]" : "border-[#3c3c41]"
+              className={`group/pick relative flex h-[52px] w-[52px] items-center justify-center border bg-hex-black/70 transition-colors duration-150 disabled:cursor-default ${
+                picked ? "border-gold-4" : "border-[#3c3c41]"
               } ${onOpen ? "hover:border-gold-2" : ""}`}
             >
               {picked ? (
@@ -113,7 +115,7 @@ export function QuickPicks({ member, onOpen }: { member: LobbyMember; onOpen?: (
             </button>
             {/* On a dark disc over the square's edge: banner art can be busy right under it. */}
             <span
-              className="pointer-events-none absolute bottom-0 flex h-[24px] w-[24px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13]"
+              className="pointer-events-none absolute bottom-0 flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-hex-black"
               title={pos ? t(POSITION_LABEL[pos] ?? pos) : undefined}
             >
               {pos ? <PositionIcon position={pos} size={16} /> : <span className="h-[6px] w-[6px] rotate-45 border border-[#5b5a56]" />}
@@ -149,9 +151,9 @@ function PickCard({ slot }: { slot: QuickPlaySlot }) {
   const parents = useChromaParents();
   const pos = slot.positionPreference;
   return (
-    <div className="relative h-[136px] overflow-hidden border border-[#785a28] bg-[#010a13] shadow-[0_8px_30px_rgba(0,0,0,0.85)]">
+    <div className="relative h-[136px] overflow-hidden border border-gold-4 bg-hex-black shadow-[0_8px_30px_rgba(0,0,0,0.85)]">
       <GameImage src={skinSplashUrl(parents?.get(skinId) ?? skinId)} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#010a13] via-[#010a13]/50 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-hex-black via-hex-black/50 to-transparent" />
       <div className="absolute inset-x-[12px] bottom-[10px] flex items-end justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-display text-[15px] font-bold text-gold-1">{champions?.get(slot.championId)?.name ?? ""}</div>
@@ -178,6 +180,8 @@ function PickCard({ slot }: { slot: QuickPlaySlot }) {
 function useQuickPlay(lobby: Lobby) {
   const summonerId = lobby.localMember.summonerId;
   const mapId = lobby.gameConfig.mapId || 11;
+  // This queue's own list: what it doesn't let in (a champion turned off for the mode) isn't there.
+  const perQueue = useLcuQuery<OwnedChamp[]>(summonerId ? `/lol-champions/v1/inventories/${summonerId}/${lobby.gameConfig.queueId}/champions-minimal-per-queue` : null, { retry: false });
   const { data: owned } = useLcuQuery<OwnedChamp[]>("/lol-champions/v1/owned-champions-minimal");
   const { data: pages } = useLcuQuery<RunePage[]>("/lol-perks/v1/pages", { refetchOn: ["/lol-perks/v1/pages"] });
   const { data: allSkins } = useLcuQuery<SkinMinimal[]>(summonerId ? `/lol-champions/v1/inventories/${summonerId}/skins-minimal` : null);
@@ -191,13 +195,14 @@ function useQuickPlay(lobby: Lobby) {
     const points = new Map((mastery ?? []).map((m) => [m.championId, m.championPoints]));
     // The client's list can name a champion twice (owned and in the free rotation): once each here.
     const seen = new Set<number>();
+    const open = Array.isArray(perQueue.data) && perQueue.data.length ? new Set(perQueue.data.map((c) => c.id)) : null;
     return (owned ?? [])
-      .filter((c) => c.id > 0 && (c.ownership?.owned || c.freeToPlay) && !seen.has(c.id) && !!seen.add(c.id))
+      .filter((c) => isRealChampionId(c.id) && (c.ownership?.owned || c.freeToPlay) && !seen.has(c.id) && !!seen.add(c.id))
       .map((c) => {
         const info = champById?.get(c.id);
-        return { id: c.id, name: info?.name ?? c.name, alias: info?.alias, roles: info?.roles, points: points.get(c.id) ?? 0 };
+        return { id: c.id, off: !!open && !open.has(c.id), name: info?.name ?? c.name, alias: info?.alias, roles: info?.roles, points: points.get(c.id) ?? 0 };
       });
-  }, [owned, champById, mastery]);
+  }, [owned, champById, mastery, perQueue.data]);
 
   const spells = useMemo(() => {
     const loc = localeTag();
@@ -284,6 +289,12 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
   const [lane, setLane] = useState<Lane | null>(null);
   const [sort, setSort] = useState<"name" | "mastery">("name");
   const [query, setQuery] = useState("");
+  const size = lobby.members.filter((m) => !m.isBot).length;
+  const rules = swiftplayRules(size);
+  const popular = new Set(lobby.popularChampions ?? []);
+  const scarce = lobby.scarcePositions ?? [];
+  // Swiftplay lets both picks be one champion, unless it is in demand or the party is full.
+  const sameAllowed = (id: number) => lobby.gameConfig.queueId === 480 && size < 5 && !popular.has(id);
   const slot = q.slots[active];
   const other = q.slots[active === 0 ? 1 : 0];
 
@@ -298,7 +309,10 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-[#1e2328] px-[24px]">
-        <h2 className="font-display text-[20px] font-bold tracking-[0.05em] text-gold-1">{t("Choose your champions")}</h2>
+        <div className="flex items-center gap-[10px]">
+          <h2 className="font-display text-[20px] font-bold tracking-[0.05em] text-gold-1">{t("Choose your champions")}</h2>
+          <InfoMark text={[rules.heading, ...rules.rules.map((r) => `• ${r}`)].join("\n")} />
+        </div>
         {q.busy && <Spinner size={14} />}
       </div>
       <div className="flex min-h-0 flex-1">
@@ -320,14 +334,15 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                       type="button"
                       disabled={q.busy || (pos !== "FILL" && pos === other.positionPreference)}
                       onClick={() => q.update(active, { positionPreference: pos })}
-                      title={label}
+                      title={scarce.includes(pos) ? t("{position}: priority position, few players choose it", { position: label }) : label}
                       aria-label={label}
                       aria-pressed={on}
-                      className={`flex h-[34px] w-[38px] items-center justify-center border transition-colors duration-150 disabled:opacity-35 ${
-                        on ? "border-gold-3 bg-gold-6/60 text-gold-1" : "border-[#3c3c41] bg-[#010a13] text-grey-2 hover:border-gold-4 hover:text-gold-1"
+                      className={`relative flex h-[34px] w-[38px] items-center justify-center border transition-colors duration-150 disabled:opacity-35 ${
+                        on ? "border-gold-3 bg-gold-6/60 text-gold-1" : "border-[#3c3c41] bg-hex-black text-grey-2 hover:border-gold-4 hover:text-gold-1"
                       }`}
                     >
                       <PositionIcon position={pos} size={18} />
+                      {scarce.includes(pos) && <PriorityMark />}
                     </button>
                   );
                 })}
@@ -371,7 +386,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
-                className={`relative h-full font-display text-[13px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 ${tab === k ? "text-gold-1" : "text-[#a09b8c] hover:text-[#f0e6d2]"}`}
+                className={`relative h-full font-display text-[13px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 ${tab === k ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"}`}
               >
                 {k === "champions" ? t("Champions") : t("Cosmetics")}
                 {tab === k && <motion.span layoutId={`qp-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-3" />}
@@ -429,19 +444,25 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                 <div className="min-h-0 flex-1 overflow-y-auto px-[20px] pb-[16px] [scrollbar-gutter:stable]">
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-[10px]">
                     {list.map((c) => {
-                      const taken = c.id === other.championId;
+                      const taken = c.id === other.championId && !sameAllowed(c.id);
+                      const wanted = popular.has(c.id);
                       const on = c.id === slot.championId;
                       return (
                         <button
                           key={c.id}
                           type="button"
-                          disabled={q.busy || taken}
+                          disabled={q.busy || taken || c.off}
                           onClick={() => q.update(active, { championId: c.id })}
-                          title={c.name}
+                          title={c.off ? t("{champion} is off in this mode for now", { champion: c.name }) : wanted ? t("{champion}: in demand, your other pick has to differ and the queue may take longer", { champion: c.name }) : c.name}
                           className="group/c flex flex-col items-center gap-[4px] disabled:opacity-35"
                         >
-                          <span className={`block border-2 transition-colors duration-150 ${on ? "border-gold-2" : "border-transparent group-hover/c:border-gold-4"}`}>
+                          <span className={`relative block border-2 transition-colors duration-150 ${on ? "border-gold-2" : "border-transparent group-hover/c:border-gold-4"}`}>
                             <ChampionIcon id={c.id} size={58} />
+                            {wanted && (
+                              <span aria-hidden className="absolute right-0 top-0 flex h-[18px] w-[18px] items-center justify-center bg-hex-black/85 text-gold-2">
+                                <Flame size={12} />
+                              </span>
+                            )}
                           </span>
                           <span className={`w-full truncate text-center text-[11px] ${on ? "text-gold-1" : "text-[#a09b8c]"}`}>{c.name}</span>
                         </button>
@@ -474,7 +495,7 @@ function PickRow({ index, slot, active, onSelect }: { index: 0 | 1; slot: QuickP
       onClick={onSelect}
       aria-pressed={active}
       className={`flex h-[64px] items-center gap-[12px] border px-[8px] text-left transition-colors duration-150 ${
-        active ? "border-gold-3 bg-gold-6/25" : "border-[#3c3c41] bg-[#010a13]/60 hover:border-gold-5"
+        active ? "border-gold-3 bg-gold-6/25" : "border-[#3c3c41] bg-hex-black/60 hover:border-gold-5"
       }`}
     >
       {slot.championId > 0 ? (
@@ -574,7 +595,7 @@ function SkinGrid({ summonerId, slot, allSkins, busy, onChange }: { summonerId: 
             <div
               key={s.id}
               className={`group/s relative h-[120px] overflow-hidden border-2 transition-[border-color,box-shadow] duration-150 ${
-                on ? "border-gold-2 shadow-[0_0_10px_rgba(200,170,110,0.55)]" : "border-[#3c3c41] hover:border-[#a09b8c]"
+                on ? "border-gold-2 shadow-[0_0_10px_rgb(var(--gold-2)/0.55)]" : "border-[#3c3c41] hover:border-[#a09b8c]"
               }`}
             >
               <button type="button" disabled={busy} onClick={() => !on && onChange(s.id)} aria-label={s.name} aria-pressed={on} className="absolute inset-0 text-left">
@@ -583,7 +604,7 @@ function SkinGrid({ summonerId, slot, allSkins, busy, onChange }: { summonerId: 
                   alt=""
                   className={`absolute inset-0 h-full w-full object-cover object-top transition-[transform,filter] duration-300 group-hover/s:scale-[1.04] group-hover/s:brightness-100 ${on ? "" : "brightness-[0.7]"}`}
                 />
-                <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-[#010a13] to-transparent px-[8px] pb-[6px] pt-[24px] text-[12px] text-[#f0e6d2]">{name}</span>
+                <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-hex-black to-transparent px-[8px] pb-[6px] pt-[24px] text-[12px] text-gold-1">{name}</span>
               </button>
               <AnimatePresence initial={false}>
                 {on && (
@@ -593,7 +614,7 @@ function SkinGrid({ summonerId, slot, allSkins, busy, onChange }: { summonerId: 
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.6 }}
                     transition={{ duration: DURATION.micro, ease: EASE }}
-                    className="pointer-events-none absolute right-[6px] top-[6px] flex h-[20px] w-[20px] items-center justify-center rounded-full bg-gold-2 text-[#010a13]"
+                    className="pointer-events-none absolute right-[6px] top-[6px] flex h-[20px] w-[20px] items-center justify-center rounded-full bg-gold-2 text-hex-black"
                   >
                     <Check size={13} strokeWidth={3.5} />
                   </motion.span>
@@ -627,8 +648,8 @@ function ChromaDot({ label, colors, on, busy, onPick }: { label: string; colors?
       title={label}
       aria-label={label}
       aria-pressed={on}
-      className={`pointer-events-auto h-[16px] w-[16px] rounded-full border-2 transition-[border-color,transform] duration-150 hover:scale-[1.15] ${on ? "border-[#f0e6d2]" : "border-[#010a13] hover:border-gold-3"}`}
-      style={{ background: a ? `linear-gradient(135deg,${a} 50%,${b} 50%)` : "linear-gradient(135deg,#1e2328 44%,#c8aa6e 44%,#c8aa6e 56%,#1e2328 56%)" }}
+      className={`pointer-events-auto h-[16px] w-[16px] rounded-full border-2 transition-[border-color,transform] duration-150 hover:scale-[1.15] ${on ? "border-gold-1" : "border-hex-black hover:border-gold-3"}`}
+      style={{ background: a ? `linear-gradient(135deg,${a} 50%,${b} 50%)` : "linear-gradient(135deg,#1e2328 44%,rgb(var(--gold-2)) 44%,rgb(var(--gold-2)) 56%,#1e2328 56%)" }}
     />
   );
 }

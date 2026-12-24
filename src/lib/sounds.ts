@@ -53,8 +53,15 @@ const SOUNDS = {
   gridHover: ["sfx-ui", `${CS}/sfx-uikit-grid-hover.ogg`],
   gridClick: ["sfx-ui", `${CS}/sfx-uikit-grid-click.ogg`],
   // Item sets: an item taken up and put down.
+  identityHover: ["sfx-ui", `${STATIC}/sfx-summoner-icons-grid-hover.ogg`],
+  identitySelect: ["sfx-ui", `${STATIC}/sfx-summoner-icons-select.ogg`],
   drag: ["sfx-ui", "/fe/lol-collections/audio/sfx-uikit-drag.ogg"],
   drop: ["sfx-ui", "/fe/lol-collections/audio/sfx-uikit-drop.ogg"],
+  // Emotes taken up, put on the wheel and taken off, and a wheel with no empty place.
+  emotePickup: ["sfx-ui", "/fe/lol-collections/audio/sfx-emotes-pickup.ogg"],
+  emotePlace: ["sfx-ui", "/fe/lol-collections/audio/sfx-emotes-place.ogg"],
+  emoteRemove: ["sfx-ui", "/fe/lol-collections/audio/sfx-emotes-remove.ogg"],
+  emoteFull: ["sfx-ui", "/fe/lol-collections/audio/sfx-emotes-full.ogg"],
   lockInHover: ["sfx-ui", `${CS}/sfx-cs-lockin-button-hover.ogg`],
   lockIn: ["sfx-ui", `${CS}/sfx-cs-lockin-button-click.ogg`],
   banHover: ["sfx-ui", `${CS}/sfx-cs-draft-ban-button-hover.ogg`],
@@ -115,6 +122,16 @@ export function playSound(name: SoundName) {
   if (last?.name === name && now - last.at < 40) return;
   last = { name, at: now };
   post({ play: SOUNDS[name] });
+}
+
+/** One of the loot page's own sounds, by the client's file name ("reveal-acknowledge"). */
+export function playLootSound(name: string) {
+  post({ play: ["sfx-ui", `/fe/lol-loot/assets/audio/sfx-loot-${name}.ogg`] });
+}
+
+/** One of the client's shared sounds, by its file name ("sfx-exalted-hub-summon-x1-click"). */
+export function playStaticSound(name: string) {
+  post({ play: ["sfx-ui", `${STATIC}/${name}.ogg`] });
 }
 
 /** Once at start: everything above is loaded and decoded before it is needed. */

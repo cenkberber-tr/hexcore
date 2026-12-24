@@ -73,8 +73,8 @@ function Head({ entry, doc, list, onPick }: { entry: PatchEntry; doc: PatchDoc |
       <div className="absolute inset-0 bg-gradient-to-r from-hex-black via-hex-black/80 to-transparent" />
       <div className="relative flex min-h-[112px] items-end justify-between gap-4 p-[22px]">
         <div>
-          <div className="text-[12px] font-bold text-[#cdbe91]">{fmtDate(doc?.date || entry.date)}</div>
-          <h2 className="mt-[4px] font-display text-[24px] font-bold leading-[28px] tracking-[0.02em] text-[#f0e6d2]">{t("What patch {patch} did to you", { patch: entry.patch })}</h2>
+          <div className="text-[12px] font-bold text-gold-soft">{fmtDate(doc?.date || entry.date)}</div>
+          <h2 className="mt-[4px] font-display text-[24px] font-bold leading-[28px] tracking-[0.02em] text-gold-1">{t("What patch {patch} did to you", { patch: entry.patch })}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-[10px]">
           <Select size="sm" className="w-[96px]" aria-label={t("Patch")} value={entry.path} onChange={onPick} options={list.slice(0, PATCHES).map((p) => ({ value: p.path, label: p.patch }))} />
@@ -182,7 +182,7 @@ function Mine({ doc }: { doc: PatchDoc }) {
                 >
                   <RoundChampionIcon id={id} size={44} />
                   {verdict && (
-                    <span className="absolute -bottom-[3px] -right-[3px] flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-[#010a13] text-[#010a13]" style={{ background: VERDICT[verdict].color }}>
+                    <span className="absolute -bottom-[3px] -right-[3px] flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-hex-black text-hex-black" style={{ background: VERDICT[verdict].color }}>
                       {VERDICT[verdict].icon}
                     </span>
                   )}
@@ -231,7 +231,7 @@ function Mine({ doc }: { doc: PatchDoc }) {
 }
 
 function Title({ children }: { children: ReactNode }) {
-  return <h3 className="mb-[12px] font-display text-[16px] font-bold uppercase tracking-[0.05em] text-[#f0e6d2]">{children}</h3>;
+  return <h3 className="mb-[12px] font-display text-[16px] font-bold uppercase tracking-[0.05em] text-gold-1">{children}</h3>;
 }
 
 function Quiet({ children }: { children: ReactNode }) {

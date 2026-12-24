@@ -1,7 +1,7 @@
 // Dialogs. One look and one motion for every dialog in the app:
 //
 // - the backdrop dims the page in `DURATION.modal`;
-// - a Modal rises 10px and grows from 97% into place, and leaves the same way,
+// - a Modal fades in where it stands, on whole pixels (useWholePixels), and leaves the same way,
 //   quicker; a MorphDialog (MorphDialog.tsx) grows out of its source instead;
 // - Escape closes only the topmost dialog, focus moves into the dialog when it
 //   opens and back to where it was when it closes;
@@ -17,7 +17,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useIsPresent, type Transition } from "framer-motion";
-import { DURATION, EASE, useReduceMotion } from "@/components/motion";
+import { DURATION, EASE, useReduceMotion, useWholePixels } from "@/components/motion";
 import { GateContext, useGate } from "@/components/ready";
 
 // ---------------------------------------------------------------------------
@@ -171,6 +171,7 @@ const DIALOG_LIMIT = 200;
 /** The dialog itself, in place once its content has its first answers (see ready.tsx). */
 function Panel({ panel, label, enter, leave, className, children }: { panel: RefObject<HTMLDivElement>; label: string; enter: Transition; leave: Transition; className: string; children: ReactNode }) {
   const { ready, gate } = useGate(DIALOG_LIMIT);
+  useWholePixels(panel);
   return (
     <motion.div
       ref={panel}
@@ -178,9 +179,10 @@ function Panel({ panel, label, enter, leave, className, children }: { panel: Ref
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
-      initial={{ opacity: 0, y: 10, scale: 0.97 }}
-      animate={ready ? { opacity: 1, y: 0, scale: 1, transition: enter } : undefined}
-      exit={{ opacity: 0, y: 6, scale: 0.98, transition: leave }}
+      initial={{ opacity: 0 }}
+      animate={ready ? { opacity: 1, transition: enter } : undefined}
+      exit={{ opacity: 0, transition: leave }}
+      style={{ willChange: "opacity" }}
       className={`lol-panel-gold max-h-full max-w-full outline-none ${className}`}
     >
       <GateContext.Provider value={gate}>{children}</GateContext.Provider>

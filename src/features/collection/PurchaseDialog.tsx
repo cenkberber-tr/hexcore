@@ -25,6 +25,8 @@ export interface TileArt {
   src: string | null;
   /** Splash art that fills the frame (champions, skins), rather than a picture inside it. */
   cover: boolean;
+  /** A figure that nearly fills its tile (chromas). */
+  large?: boolean;
 }
 
 export function PurchaseDialog({
@@ -70,10 +72,14 @@ export function PurchaseDialog({
 
   if (!it) return null;
   const currencies = (["RP", "IP", "ME"] as const).filter((c) => it.prices[c]);
+  // A bundle costs what its unowned parts cost: the client's answer counts, the tile's price until then.
+  const priceOf = (c: Currency) =>
+    (it.category === "BUNDLE" && offer?.purchaseOptions?.flatMap((o) => o.priceDetails ?? []).find((d) => d.price.currencyType === c)?.price.price) || (it.prices[c] ?? 0);
+  const parts = offer?.bundledItems ?? [];
   const missing = (offer?.dependencies ?? []).filter((d) => d.owned === false);
   const refused = (offer?.validationErrors ?? []).map((v) => v.id).filter((id) => id !== "validation.item.not.enough.currency");
   const owned = it.owned || refused.includes("validation.item.owned") || offer?.item?.owned === true;
-  const canAfford = (c: Currency) => (it.prices[c] ?? 0) <= wallet[c];
+  const canAfford = (c: Currency) => priceOf(c) <= wallet[c];
   const blocked = owned || missing.length > 0;
   const focus = hover ?? currencies.find(canAfford) ?? currencies[0] ?? null;
   const wide = art.cover;
@@ -82,7 +88,7 @@ export function PurchaseDialog({
     setBusy(c);
     setError(null);
     try {
-      await buyItem({ item: it!, currency: c, price: it!.prices[c]! });
+      await buyItem({ item: it!, currency: c, price: priceOf(c) });
       onBought(it!);
     } catch (e) {
       setError(errorMessage(e));
@@ -93,6 +99,18 @@ export function PurchaseDialog({
 
   const notes = (
     <>
+      {it.category === "BUNDLE" && (
+        // What is in it, owned parts dimmed; its place is kept while the client answers.
+        <div className={`h-[74px] w-full overflow-y-auto text-[12px] leading-[18px] text-gold-1 ${wide ? "text-center" : ""}`}>
+          {parts.map((p) => (
+            <div key={`${p.inventoryType}:${p.itemId}`} className={p.owned ? "text-grey-2" : ""}>
+              {p.name}
+              {(p.bundledItemPrice?.quantity ?? 1) > 1 && ` ×${p.bundledItemPrice!.quantity}`}
+              {p.owned && ` (${t("Owned")})`}
+            </div>
+          ))}
+        </div>
+      )}
       {owned && <p className="text-[12px] text-teal-soft">{t("You already own this.")}</p>}
       {missing.map((d) => (
         <p key={`${d.inventoryType}:${d.itemId}`} className="text-[12px] text-[#e84057]">
@@ -122,7 +140,7 @@ export function PurchaseDialog({
               className="flex h-[38px] min-w-[128px] items-center justify-center gap-[8px] border-2 border-gold-4 bg-[#1e2328] px-[16px] font-display text-[15px] font-bold text-gold-1 transition-colors duration-150 enabled:hover:border-gold-2 enabled:hover:bg-[#28323a] disabled:border-[#3c3c41] disabled:text-grey-2"
             >
               {busy === c ? <Spinner size={14} /> : <img src={CURRENCY_ICON[c]} alt="" className={`h-[15px] w-[15px] ${ok ? "" : "opacity-50 grayscale"}`} draggable={false} />}
-              {formatNumber(it.prices[c]!)}
+              {formatNumber(priceOf(c))}
             </button>
           );
         })}
@@ -132,7 +150,7 @@ export function PurchaseDialog({
           <span className="normal-case tracking-normal text-[#e84057]">{error}</span>
         ) : focus && !blocked && canAfford(focus) ? (
           <span className="text-grey-1">
-            {t("New balance:")} <span className="text-gold-1">{formatNumber(wallet[focus] - it.prices[focus]!)} {shortCurrency(focus)}</span>
+            {t("New balance:")} <span className="text-gold-1">{formatNumber(wallet[focus] - priceOf(focus))} {shortCurrency(focus)}</span>
           </span>
         ) : focus && !blocked ? (
           <span className="text-[12px] font-normal normal-case tracking-normal text-[#e84057]">{t("Not enough {currency}", { currency: shortCurrency(focus) })}</span>
@@ -168,7 +186,7 @@ export function PurchaseDialog({
         onClick={onClose}
         disabled={!!busy}
         aria-label={t("Close")}
-        className="absolute right-[10px] top-[10px] z-10 flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-4 bg-[#010a13]/80 text-gold-1 transition-colors hover:border-gold-2"
+        className="absolute right-[10px] top-[10px] z-10 flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-4 bg-hex-black/80 text-gold-1 transition-colors hover:border-gold-2"
       >
         <X size={14} />
       </button>
@@ -176,7 +194,7 @@ export function PurchaseDialog({
         <div className="flex flex-col">
           <div className="relative h-[290px] overflow-hidden">
             <GameImage src={art.src} alt={name} className="h-full w-full object-cover" />
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#010a13] to-transparent" />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-hex-black to-transparent" />
           </div>
           <div className="-mt-[46px] flex flex-col items-center gap-[4px] px-[24px] pb-[20px] text-center [&>*]:relative">
             <h2 className="font-display text-[24px] font-bold text-gold-1">{name}</h2>
@@ -188,8 +206,8 @@ export function PurchaseDialog({
         </div>
       ) : (
         <div className="flex gap-[24px] p-[28px] pr-[44px]">
-          <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center overflow-hidden border border-[#3c3c41] bg-[#010a13]">
-            <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(10,200,185,0.14),transparent_65%)]" />
+          <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center overflow-hidden border border-[#3c3c41] bg-hex-black">
+            <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgb(var(--teal-2)/0.14),transparent_65%)]" />
             <GameImage src={art.src} alt={name} className="relative h-full w-full object-contain p-[12px]" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
@@ -212,8 +230,8 @@ export function UnlockedDialog({ item, name, art, onClose }: { item: StoreItem |
     <Modal open={!!item} onClose={onClose} label={t("Item unlocked!")} className="w-[440px]">
       <div className="flex flex-col items-center gap-[14px] px-[28px] pb-[26px] pt-[30px] text-center">
         <motion.h2
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ duration: DURATION.size, delay: 0.1 }}
           className="font-display text-[26px] font-bold uppercase tracking-[0.06em] text-gold-1"
         >
@@ -223,11 +241,11 @@ export function UnlockedDialog({ item, name, art, onClose }: { item: StoreItem |
           {/* Light turning slowly behind the item. */}
           <motion.span
             aria-hidden
-            className="absolute inset-[-20px] rounded-full bg-[conic-gradient(from_0deg,transparent,rgba(240,230,210,0.16),transparent_30%,rgba(10,200,185,0.14),transparent_60%,rgba(240,230,210,0.16),transparent_85%)] blur-[2px]"
+            className="absolute inset-[-20px] rounded-full bg-[conic-gradient(from_0deg,transparent,rgb(var(--gold-1)/0.16),transparent_30%,rgb(var(--teal-2)/0.14),transparent_60%,rgb(var(--gold-1)/0.16),transparent_85%)] blur-[2px]"
             animate={reduce ? undefined : { rotate: 360 }}
             transition={{ duration: 18, ease: "linear", repeat: Infinity }}
           />
-          <span aria-hidden className="absolute inset-[10px] rounded-full bg-[radial-gradient(circle,rgba(200,170,110,0.28),transparent_70%)]" />
+          <span aria-hidden className="absolute inset-[10px] rounded-full bg-[radial-gradient(circle,rgb(var(--gold-2)/0.28),transparent_70%)]" />
           <motion.div
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -237,7 +255,7 @@ export function UnlockedDialog({ item, name, art, onClose }: { item: StoreItem |
             <GameImage src={art.src} alt={name} className={`h-full w-full ${art.cover ? "object-cover" : "object-contain"}`} />
           </motion.div>
         </div>
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }} className="text-[15px] text-[#f0e6d2]">
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }} className="text-[15px] text-gold-1">
           {name}
         </motion.p>
         <button type="button" className="lol-btn mt-[6px] min-w-[150px]" onClick={onClose} autoFocus>

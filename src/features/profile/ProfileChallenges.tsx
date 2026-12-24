@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, type MotionStyle } from "framer-motion";
 import { Search, X } from "lucide-react";
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { HoverTip } from "@/components/HoverTip";
 import { RequiresClient } from "@/components/league";
 import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
@@ -22,7 +23,6 @@ import {
   closest,
   countLevels,
   groupRows,
-  nextReward,
   onMap,
   retiresIn,
   sections,
@@ -33,15 +33,15 @@ import {
   type Sort,
 } from "@/lib/challengeCollection";
 import { formatNumber } from "@/lib/format";
-import { useChallengeTexts } from "@/lib/gameData";
 import { challengeIcon } from "@/lib/progression";
-import type { ChallengeSummary, CurrentSummoner, Friend } from "@/lib/types";
+import type { ChallengeSummary } from "@/lib/types";
 import { useSessionState } from "@/stores/sessionState";
 import { localeTag, t, tk } from "@/i18n";
 import { ChallengeCard } from "./challenges/ChallengeCard";
 import { CapstoneRow, GroupRow, LooseRow, RowTitle } from "./challenges/CollectionRows";
 import { CollectionTip, StandingTip } from "./challenges/CollectionTips";
-import { art, Bar, CollectionContext, levelFilter, LevelIcon, levelName, useCollection, type Collection } from "./challenges/parts";
+import { art, Bar, CollectionContext, levelFilter, LevelIcon, levelName, useCollection } from "./challenges/parts";
+import { useCollectionValue } from "./challenges/useCollectionValue";
 import { Requirements } from "./challenges/Requirements";
 
 /** The client's categories, in its order. */
@@ -77,11 +77,6 @@ interface Standing {
   level: string;
   percentile: number;
   count: number;
-}
-
-interface TitleEntry {
-  itemId: number;
-  challengeTitleData: { challengeId: number; level: string } | null;
 }
 
 // Case-folding that works for Turkish İ/ı and English I/i.
@@ -133,7 +128,7 @@ function Crystal({ summary, next }: { summary?: ChallengeSummary; next: number }
       </span>
       <motion.span initial={false} animate={{ opacity: summary ? 1 : 0 }} transition={{ duration: DURATION.fade, ease: EASE }} className="relative flex min-h-[125px] flex-col items-center">
         <span className="-mt-[4px] h-[72px] w-[72px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${art(`crystal_${(level === "NONE" ? "iron" : level).toLowerCase()}.png`)})` }} />
-        <span className="-mt-[14px] bg-[linear-gradient(180deg,#cdbe91_0,#c8aa6e_35%,#765c29)] bg-clip-text font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-transparent">{formatNumber(score)}</span>
+        <span className="-mt-[14px] bg-[linear-gradient(180deg,rgb(var(--gold-soft))_0,rgb(var(--gold-2))_35%,rgb(var(--gold-4)))] bg-clip-text font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-transparent">{formatNumber(score)}</span>
         <span className="client-caps mb-[4px] w-[120px] text-center font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-[#a09b8c]">{levelName(level)}</span>
       </motion.span>
     </HoverTip>
@@ -167,9 +162,9 @@ function CategoryTabs({ value, standings, onChange }: { value: CategoryKey; stan
               }
             >
               <button type="button" onClick={() => onChange(key)} aria-current={active || undefined} className="group relative flex h-full w-full items-center text-left">
-                <span aria-hidden className={`absolute inset-0 border-l-[3px] border-[#c89b3c] bg-[linear-gradient(270deg,rgba(205,190,145,0)_36.98%,rgba(205,190,145,0.17))] transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0"}`} />
+                <span aria-hidden className={`absolute inset-0 border-l-[3px] border-gold-3 bg-[linear-gradient(270deg,rgb(var(--gold-soft)/0)_36.98%,rgb(var(--gold-soft)/0.17))] transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0"}`} />
                 <img src={categoryIcon(key)} alt="" className="relative ml-[20px] mr-[8px] h-[20px] w-[20px]" style={{ filter: levelFilter(legacy ? "NONE" : s?.level) }} />
-                <span className={`relative w-[178px] text-[12px] leading-[16px] tracking-[0.025em] transition-colors duration-150 ${active ? "text-[#f0e6d2]" : "text-[#a09b8c] group-hover:text-[#f0e6d2]"}`}>{t(label)}</span>
+                <span className={`relative w-[178px] text-[12px] leading-[16px] tracking-[0.025em] transition-colors duration-150 ${active ? "text-gold-1" : "text-[#a09b8c] group-hover:text-gold-1"}`}>{t(label)}</span>
               </button>
             </HoverTip>
           </div>
@@ -262,13 +257,13 @@ function Cards({ list, sort }: { list: CollectionChallenge[]; sort: Sort }) {
           <section key={g.key} data-heading={g.heading?.by === "level" ? g.heading.level : undefined}>
             {g.heading && (
               <div className="flex h-[34px] items-end">
-                <h3 className="client-caps mb-[6px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#f0e6d2]">
+                <h3 className="client-caps mb-[6px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">
                   <HeadingText heading={g.heading} first={g.items[0]!} />
                 </h3>
                 {days !== null && (
                   <span
                     title={t("These challenges retire on {date}", { date: new Date(g.items[0]!.retireTimestamp).toLocaleString(localeTag(), { dateStyle: "medium", timeStyle: "short" }) })}
-                    className="my-[5px] ml-[8px] flex items-center text-[12px] leading-[16px] tracking-[0.025em] text-[#c8aa6e] hover:text-[#f0e6d2]"
+                    className="my-[5px] ml-[8px] flex items-center text-[12px] leading-[16px] tracking-[0.025em] text-gold-2 hover:text-gold-1"
                   >
                     <img src={art("icon-clock.svg")} alt="" className="-mt-px mr-[4px] h-[20px] w-[20px]" />
                     <span className="border-b border-dashed border-current">{t("Retiring in {n} days", { n: days })}</span>
@@ -306,13 +301,9 @@ function Groups({ list }: { list: CollectionChallenge[] }) {
 // ---------------------------------------------------------------------------
 
 function Challenges() {
-  const { data: list } = useLcuQuery<Record<string, CollectionChallenge>>("/lol-challenges/v1/challenges/local-player", { refetchOn: ["/lol-challenges/v1/challenges/local-player"] });
-  const { data: progress } = useLcuQuery<Record<string, { nextThreshold: number }>>("/lol-challenges/v1/challenges/category-data", { refetchOn: ["/lol-challenges/v1/challenges/category-data"] });
-  const { data: summary } = useLcuQuery<ChallengeSummary>("/lol-challenges/v1/summary-player-data/local-player", { refetchOn: ["/lol-challenges/v1/summary-player-data/local-player"] });
-  const { data: allTitles } = useLcuQuery<Record<string, TitleEntry>>("/lol-challenges/v2/titles/all", { retry: false });
-  const { data: friendList } = useLcuQuery<Friend[]>("/lol-chat/v1/friends");
-  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
-  const texts = useChallengeTexts();
+  const { data: list } = useLcuQuery<Record<string, CollectionChallenge>>("/lol-challenges/v1/challenges/local-player", { disk: true, refetchOn: ["/lol-challenges/v1/challenges/local-player"] });
+  const { data: progress } = useLcuQuery<Record<string, { nextThreshold: number }>>("/lol-challenges/v1/challenges/category-data", { disk: true, refetchOn: ["/lol-challenges/v1/challenges/category-data"] });
+  const { data: summary } = useLcuQuery<ChallengeSummary>("/lol-challenges/v1/summary-player-data/local-player", { disk: true, refetchOn: ["/lol-challenges/v1/summary-player-data/local-player"] });
 
   const [category, setCategory] = useSessionState<CategoryKey>("profile.challenges.category", "EXPERTISE");
   const [sort, setSort] = useState<Sort>("CAPSTONE");
@@ -323,38 +314,10 @@ function Challenges() {
   const fade = useTransition(DURATION.fade);
   const swap = useTransition(DURATION.fade / 2);
   const arrived = useCallback(() => setGoal(null), []);
+  const goTo = useCallback((challenge: number) => setGoal({ challenge }), []);
 
   const all = useMemo(() => Object.values(list ?? {}), [list]);
-  const collection = useMemo<Collection>(() => {
-    const titles = new Map<string, number>();
-    for (const entry of Object.values(allTitles ?? {})) {
-      const d = entry.challengeTitleData;
-      if (d) titles.set(`${d.challengeId}-${d.level}`, entry.itemId);
-    }
-    return {
-      byId: new Map(all.map((c) => [c.id, c])),
-      // In the app's language where it is known; "@x@" stands for the next level's count.
-      text: (c) => {
-        const tx = texts.challenge(c.id);
-        const full = (s: string) => s.replace(/@\w+@/g, String(c.nextThreshold || c.currentThreshold));
-        return { name: tx?.name || c.name, short: full(tx?.descriptionShort || c.descriptionShort), description: full(tx?.description || c.description) };
-      },
-      reward: (c) => {
-        const next = nextReward(c);
-        if (!next) return null;
-        if (next.reward.category !== "TITLE") return { level: next.level, text: next.reward.name || t("New banner accent") };
-        const id = titles.get(`${c.id}-${next.level}`);
-        return { level: next.level, text: (id !== undefined && texts.title(id)) || next.reward.name || t("New title") };
-      },
-      friends: new Map((friendList ?? []).map((f) => [f.puuid, f])),
-      ladderUpdate: summary?.apexLadderUpdateTime ?? 0,
-      myIcon: me?.profileIconId,
-      openRequirements: setCollecting,
-      goTo: (challenge) => setGoal({ challenge }),
-    };
-    // `texts` is a new object on every draw: what it holds changes once, when it is ready.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, allTitles, friendList, summary, me, texts.ready]);
+  const collection = useCollectionValue(all, { openRequirements: setCollecting, goTo });
 
   const standings = useMemo(() => {
     const m = new Map<string, Standing>();
@@ -409,7 +372,9 @@ function Challenges() {
   return (
     <CollectionContext.Provider value={collection}>
       <PageBackdrop>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="absolute inset-0 bg-cover" style={{ backgroundImage: `url(${art("background-collection.png")})` }} />
+        <ClientBackground>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="absolute inset-0 bg-cover" style={{ backgroundImage: `url(${art("background-collection.png")})` }} />
+        </ClientBackground>
       </PageBackdrop>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="relative -mx-6 -my-5 flex h-[calc(100vh-118px)] min-h-[560px] overflow-hidden pt-[17px]">
         <aside className="w-[256px] shrink-0">
@@ -422,7 +387,7 @@ function Challenges() {
           <div className="relative shrink-0">
             <AnimatePresence mode="wait" initial={false}>
               <motion.header key={category} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap}>
-                <h2 className="client-caps flex items-end font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-[#f0e6d2]">
+                <h2 className="client-caps flex items-end font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">
                   <img src={categoryIcon(category)} alt="" className="mr-[5px] h-[25px]" style={{ filter: levelFilter(category === "LEGACY" ? "NONE" : standing.level) }} />
                   {t(meta.label)}
                 </h2>
@@ -440,7 +405,7 @@ function Challenges() {
                     aria-pressed={on}
                     title={t(m.label)}
                     onClick={() => setMap(on ? null : m.value)}
-                    className={`flex h-[26px] w-[26px] items-center justify-center border transition-[opacity,border-color,background-color] duration-150 ${on ? "border-[#785a28] bg-[#1e2328]" : `border-transparent hover:opacity-100 ${map ? "opacity-40" : "opacity-70"}`}`}
+                    className={`flex h-[26px] w-[26px] items-center justify-center border transition-[opacity,border-color,background-color] duration-150 ${on ? "border-gold-4 bg-[#1e2328]" : `border-transparent hover:opacity-100 ${map ? "opacity-40" : "opacity-70"}`}`}
                   >
                     <img src={art(`icon-map-${m.value}.svg`)} alt="" className="h-[20px] w-[20px]" />
                   </button>
@@ -450,16 +415,16 @@ function Challenges() {
           </div>
 
           <div className="mt-[15px] flex h-[32px] w-full shrink-0 items-center">
-            <label className="mr-[12px] flex h-[32px] w-[158px] items-center gap-[6px] border border-[#785a28] bg-black/70 px-[8px] transition-colors focus-within:border-[#c8aa6e]">
-              <Search size={13} strokeWidth={2.5} className="shrink-0 text-[#cdbe91]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={50} placeholder={t("Search")} spellCheck={false} className="min-w-0 flex-1 bg-transparent text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#785a28]" />
+            <label className="mr-[12px] flex h-[32px] w-[158px] items-center gap-[6px] border border-gold-4 bg-black/70 px-[8px] transition-colors focus-within:border-gold-2">
+              <Search size={13} strokeWidth={2.5} className="shrink-0 text-gold-soft" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={50} placeholder={t("Search")} spellCheck={false} className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-gold-4" />
               {query && (
-                <button type="button" onClick={() => setQuery("")} aria-label={t("Clear")} className="text-[#a09b8c] hover:text-[#f0e6d2]">
+                <button type="button" onClick={() => setQuery("")} aria-label={t("Clear")} className="text-[#a09b8c] hover:text-gold-1">
                   <X size={12} />
                 </button>
               )}
             </label>
-            <Select value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} size="sm" className="w-[160px]" buttonClassName="!h-[32px] border-[#785a28] bg-[#1e2328]" aria-label={t("Sort")} />
+            <Select value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} size="sm" className="w-[160px]" buttonClassName="!h-[32px] border-gold-4 bg-[#1e2328]" aria-label={t("Sort")} />
             <div className="ml-auto mr-[23px] flex items-center text-[12px] leading-[15px] tracking-[0.025em] text-[#a09b8c]">
               {levels.map(({ level, count }) => (
                 <button
@@ -470,7 +435,7 @@ function Challenges() {
                     setSort("LEVEL");
                     setGoal({ level });
                   }}
-                  className="ml-[14px] flex items-center transition-colors hover:text-[#f0e6d2]"
+                  className="ml-[14px] flex items-center transition-colors hover:text-gold-1"
                 >
                   <span className="mr-px">
                     <LevelIcon level={level} />

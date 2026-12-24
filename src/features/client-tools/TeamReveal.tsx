@@ -11,6 +11,7 @@ import { errorMessage } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import type { ChampSelectSession, CurrentSummoner, GameflowPhase, RegionLocale } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
+import { useSettingOn } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 
@@ -29,6 +30,9 @@ const POLL_MS = 3_000;
 /** Auto-open with whoever is known after this long, even if someone never joined the chat. */
 const AUTO_OPEN_FALLBACK_MS = 15_000;
 
+/** The champion select whose team was opened already: the drawer's tab can come and go during one. */
+let openedFor = 0;
+
 export function TeamReveal({
   inChampSelect: inChampSelectProp,
   session: sessionProp,
@@ -37,13 +41,15 @@ export function TeamReveal({
   session?: ChampSelectSession | null;
 } = {}) {
   const s = useSettings();
+  const reveal = useSettingOn("revealTeamNames");
+  const search = useSettingOn("autoMultiSearch");
   const hasPhaseProp = inChampSelectProp !== undefined;
   const { data: phase } = useLcuQuery<GameflowPhase>(
     !hasPhaseProp ? "/lol-gameflow/v1/gameflow-phase" : null,
     { refetchOn: ["/lol-gameflow/v1/gameflow-phase"] },
   );
   const inChampSelect = inChampSelectProp ?? phase === "ChampSelect";
-  const active = isTauri() && s.revealTeamNames && inChampSelect;
+  const active = isTauri() && reveal && inChampSelect;
   const hasSessionProp = sessionProp !== undefined;
   const { data: queriedSession } = useLcuQuery<ChampSelectSession>(
     active && !hasSessionProp ? "/lol-champ-select/v1/session" : null,
@@ -51,14 +57,15 @@ export function TeamReveal({
   );
   const session = hasSessionProp ? sessionProp : queriedSession;
   const { data: me } = useLcuQuery<CurrentSummoner>(active ? "/lol-summoner/v1/current-summoner" : null);
-  const { data: region } = useLcuQuery<RegionLocale>(s.revealTeamNames ? "/riotclient/region-locale" : null);
-  const { data: auth } = useLcuQuery<{ currentPlatformId?: string }>(s.revealTeamNames ? "/lol-rso-auth/v1/authorization" : null);
+  const { data: region } = useLcuQuery<RegionLocale>(reveal ? "/riotclient/region-locale" : null);
+  const { data: auth } = useLcuQuery<{ currentPlatformId?: string }>(reveal ? "/lol-rso-auth/v1/authorization" : null);
   const platformId = auth?.currentPlatformId || region?.region || undefined;
 
   const [players, setPlayers] = useState<Participant[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const autoOpened = useRef(false);
+  const gameId = session?.gameId ?? 0;
   const startedAt = useRef(0);
 
   // The list shows your teammates; the multi-search inspects the whole team (up to 5, including you).
@@ -122,18 +129,19 @@ export function TeamReveal({
     return () => clearInterval(id);
   }, [active, complete]);
 
-  // Open Player Lookup with the full team once per champion select: when complete, or after fallback delay.
+  // Open Profile Analysis with the full team once per champion select: when complete, or after fallback delay.
   useEffect(() => {
-    if (!active || !s.autoMultiSearch || autoOpened.current || players.length === 0 || teamRiotIds.length === 0) return;
+    if (!active || !search || autoOpened.current || (gameId > 0 && openedFor === gameId) || players.length === 0 || teamRiotIds.length === 0) return;
     const fire = () => {
       if (autoOpened.current) return;
       autoOpened.current = true;
+      openedFor = gameId;
       openTeamInLookup();
     };
     if (complete) return fire();
     const id = setTimeout(fire, Math.max(0, startedAt.current + AUTO_OPEN_FALLBACK_MS - Date.now()));
     return () => clearTimeout(id);
-  }, [active, s.autoMultiSearch, complete, players.length, teamRiotIds.length, openTeamInLookup]);
+  }, [active, gameId, search, complete, players.length, teamRiotIds.length, openTeamInLookup]);
 
   const openInAppLookup = (p: Participant) => {
     useNav.getState().go("player-lookup", {
@@ -149,18 +157,18 @@ export function TeamReveal({
         <Toggle
           label={t("Show hidden teammates")}
           detail={t("Lists your teammates' Riot IDs during champion select.")}
-          checked={s.revealTeamNames}
+          checked={reveal}
           onChange={(v) => s.set("revealTeamNames", v)}
         />
         <Toggle
           label={t("Search the team automatically")}
-          detail={t("Opens the whole team in Player Lookup once per champion select.")}
-          checked={s.autoMultiSearch}
+          detail={t("Opens the whole team in Profile Analysis once per champion select.")}
+          checked={search}
           onChange={(v) => s.set("autoMultiSearch", v)}
         />
       </div>
 
-      {s.revealTeamNames &&
+      {reveal &&
         (!inChampSelect ? (
           <div className="flex items-center gap-2 border border-hex-line/70 bg-hex-black/40 px-3 py-2.5 text-[12px] text-grey-faint">
             <EyeOff size={14} className="shrink-0" /> {t("Names appear here when champion select starts.")}
@@ -183,7 +191,7 @@ export function TeamReveal({
                   type="button"
                   onClick={() => openInAppLookup(p)}
                   className="min-w-0 flex-1 truncate text-left text-[13px] text-gold-1 transition-colors hover:text-gold-2 hover:underline"
-                  title={`${p.gameName}#${p.tagLine} — ${t("Open in Player Lookup")}`}
+                  title={`${p.gameName}#${p.tagLine} — ${t("Open in Profile Analysis")}`}
                 >
                   {p.gameName}
                   <span className="text-grey-faint">#{p.tagLine}</span>
@@ -191,8 +199,8 @@ export function TeamReveal({
                 <button
                   type="button"
                   onClick={() => openInAppLookup(p)}
-                  title={t("Open in Player Lookup")}
-                  aria-label={t("Open in Player Lookup")}
+                  title={t("Open in Profile Analysis")}
+                  aria-label={t("Open in Profile Analysis")}
                   className="inline-flex h-6 w-6 shrink-0 items-center justify-center border border-hex-line bg-hex-black/70 text-grey-2 transition-colors hover:border-gold-3 hover:text-gold-1"
                 >
                   <Search size={11} />
@@ -205,7 +213,7 @@ export function TeamReveal({
                 className="lol-btn lol-btn-sm mt-1 w-full justify-center"
                 onClick={openTeamInLookup}
               >
-                <Search size={12} /> {t("Inspect team in Player Lookup")}
+                <Search size={12} /> {t("Inspect team in Profile Analysis")}
               </button>
             )}
           </div>

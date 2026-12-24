@@ -1,22 +1,30 @@
-// Settings › Application: General, Appearance, Window and connection, Performance and data.
+// Settings › Hexcore: the parts of General (language, starting, motion, window), of Client and data
+// (attaching, caching, what is kept here) and of the panel's Look. A line under a setting only where its name doesn't say it
+// all. Which parts make a page: HexcorePages.tsx.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { FolderOpen, Trash2 } from "lucide-react";
 import { Panel, Select, Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
+import { PremiumOnly } from "@/components/Premium";
+import { useFeature } from "@/stores/premium";
+import { CLIENT_HOST } from "@/host/clientHost";
 import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
+import { appMemoryMb } from "@/lib/appMemory";
 import { cacheSize, clearCache } from "@/lib/ddragon";
-import { errorMessage } from "@/lib/format";
+import { errorMessage, formatNumber } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { clearSeasons, savedSeasonCount } from "@/lib/matchStore";
+import { clearAnswers, hasAnswers } from "@/lib/answerStore";
+import { clearProfiles, pruneProfiles, savedProfileCount } from "@/lib/profileStore";
 import { clearSeasonDetailsCache } from "@/lib/seasonMatchLoader";
 import { notify } from "@/stores/notifications";
 import { usePastNamesArchive } from "@/stores/pastNamesArchive";
-import { CACHE_LIMITS, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
+import { CACHE_LIMITS, SAVED_PROFILES, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
 import { t, tk } from "@/i18n";
-import { Item, Page, Row, Rows } from "./parts";
-import { UpdatePanel } from "./UpdatePanel";
+import { Item, Row, Rows } from "./parts";
+import { PageBackgroundPanel } from "./PageBackgroundPanel";
 
 const LANGUAGES: { id: LanguagePref; label: string }[] = [
   { id: "auto", label: tk("System default") },
@@ -24,8 +32,8 @@ const LANGUAGES: { id: LanguagePref; label: string }[] = [
   { id: "en", label: "English" },
 ];
 
-/** Language, how Hexcore starts and closes, updates. */
-export function GeneralTab() {
+/** Language and how Hexcore starts and closes. */
+export function StartPanels() {
   const s = useSettings();
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => {
@@ -41,7 +49,7 @@ export function GeneralTab() {
     }
   }
   return (
-    <Page>
+    <>
       <Item id="language" flush>
         <Panel title={t("Language")} bodyClassName="flex gap-2 p-4">
           {LANGUAGES.map((l) => (
@@ -53,7 +61,7 @@ export function GeneralTab() {
       </Item>
       <Rows title={t("Opening and closing")}>
         <Item id="autostart">
-          <Toggle label={t("Start with Windows")} detail={t("Open Hexcore when you sign in to Windows.")} checked={!!autostart} onChange={(v) => void toggleAutostart(v)} />
+          <Toggle label={t("Start with Windows")} checked={!!autostart} onChange={(v) => void toggleAutostart(v)} />
         </Item>
         <Item id="tray">
           <Toggle
@@ -64,54 +72,58 @@ export function GeneralTab() {
           />
         </Item>
       </Rows>
-      <Item id="updates" flush>
-        <UpdatePanel />
-      </Item>
-    </Page>
+    </>
   );
 }
 
-export function LookTab() {
+/** Hexcore Panel › Look, but for the theme and the opening. */
+export function LookPanels() {
   const s = useSettings();
+  const hd = useFeature("hdSplash");
   return (
-    <Rows title={t("Appearance")}>
-      <Item id="reduceMotion">
-        <Toggle label={t("Reduce motion")} detail={t("Turn off page and dialog animations.")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
-      </Item>
+    <>
+    <Rows title={t("Animation and pictures")}>
       <Item id="backgroundVideo">
         <Toggle
           label={t("Animated background")}
-          detail={t("The drifting smoke behind every page. Off while Reduce motion is on.")}
+          detail={t("Off while Reduce motion is on.")}
           checked={s.backgroundVideo}
           onChange={(v) => s.set("backgroundVideo", v)}
         />
       </Item>
-      <Item id="openingSound">
+      <Item id="clientBackgrounds">
         <Toggle
-          label={t("Opening sounds")}
-          detail={t("The opening and closing animation's sounds. In the client they follow its own volume.")}
-          checked={s.openingSound}
-          onChange={(v) => s.set("openingSound", v)}
+          label={t("The client's own backgrounds")}
+          detail={t("Loot, The Sanctum, Challenges, match details and the game screens show the client's background instead of Hexcore's.")}
+          checked={s.clientBackgrounds}
+          onChange={(v) => s.set("clientBackgrounds", v)}
         />
       </Item>
       <Item id="hdSplash">
-        <Toggle label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash} onChange={(v) => s.set("hdSplash", v)} />
+        <PremiumOnly id="hdSplash">
+          <Toggle label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash && hd} onChange={(v) => s.set("hdSplash", v)} />
+        </PremiumOnly>
       </Item>
     </Rows>
+    <Item id="pageBackground" flush>
+      <PageBackgroundPanel />
+    </Item>
+    </>
   );
 }
 
-/** Hexcore inside the client, finding the client, and Hexcore's own window. */
-export function WindowTab() {
+/** Settings › General: motion, and Hexcore's own window. */
+export function OwnWindowPanels() {
   const s = useSettings();
   return (
-    <Page>
-      <ClientIntegrationPanel />
-      <Rows title={t("Connection")}>
-        <Item id="autoDetect">
-          <Toggle label={t("Detect the client automatically")} detail={t("Connect by itself when the client starts.")} checked={s.autoDetect} onChange={(v) => s.set("autoDetect", v)} />
-        </Item>
-      </Rows>
+    <>
+    <Rows title={t("Motion")}>
+      <Item id="reduceMotion">
+        <Toggle label={t("Reduce motion")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
+      </Item>
+    </Rows>
+    {/* Inside the client the window is the client's. */}
+    {!CLIENT_HOST && (
       <Rows title={t("Hexcore's window")}>
         <Item id="windowSize">
           <WindowSizeRow />
@@ -119,13 +131,14 @@ export function WindowTab() {
         <Item id="alwaysOnTop">
           <Toggle
             label={t("Always on top")}
-            detail={t("Keep Hexcore above other windows. A game in full screen still covers it.")}
+            detail={t("A game in full screen still covers it.")}
             checked={s.alwaysOnTop}
             onChange={(v) => s.set("alwaysOnTop", v)}
           />
         </Item>
       </Rows>
-    </Page>
+    )}
+    </>
   );
 }
 
@@ -162,7 +175,7 @@ function WindowSizeRow() {
 }
 
 /** Hexcore inside the client (Pengu Loader and our plugin), and the way out. */
-function ClientIntegrationPanel() {
+export function ClientIntegrationPanel() {
   const [state, setState] = useState<ClientIntegration | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -232,17 +245,8 @@ function ClientIntegrationPanel() {
   );
 }
 
-export function DataTab() {
-  return (
-    <Page>
-      <CachePanel />
-      <SavedDataPanel />
-    </Page>
-  );
-}
-
 /** Caching mode, its memory limit and what is in use now. */
-function CachePanel() {
+export function CachePanel() {
   const on = useSettings((s) => s.cacheMode);
   const limit = useSettings((s) => s.cacheLimitGb);
   const set = useSettings((s) => s.set);
@@ -250,7 +254,7 @@ function CachePanel() {
   useEffect(() => {
     if (!isTauri()) return;
     let stopped = false;
-    const read = () => void invoke<number>("app_memory_mb").then((mb) => !stopped && setUsedMb(mb)).catch(() => undefined);
+    const read = () => void appMemoryMb().then((mb) => !stopped && setUsedMb(mb)).catch(() => undefined);
     read();
     const timer = window.setInterval(read, 3000);
     return () => {
@@ -282,7 +286,7 @@ function CachePanel() {
             className="w-28"
             value={String(limit)}
             onChange={(v) => set("cacheLimitGb", Number(v) as CacheLimitGb)}
-            options={CACHE_LIMITS.map((gb) => ({ value: String(gb), label: `${gb} GB` }))}
+            options={CACHE_LIMITS.map((gb) => ({ value: String(gb), label: gb < 1 ? `${gb * 1024} MB` : `${gb} GB` }))}
           />
         </Row>
       </Collapse>
@@ -298,9 +302,12 @@ interface DataDirs {
   portable: boolean;
 }
 
-function SavedDataPanel() {
+export function SavedDataPanel() {
   const [cacheKb, setCacheKb] = useState(() => Math.round(cacheSize() / 1024));
   const [savedSeasons, setSavedSeasons] = useState(() => savedSeasonCount());
+  const [profiles, setProfiles] = useState(() => savedProfileCount());
+  const keep = useSettings((s) => s.savedProfiles);
+  const set = useSettings((s) => s.set);
   const archived = usePastNamesArchive((x) => Object.keys(x.players).length);
   const clearArchive = usePastNamesArchive((x) => x.clear);
   const [dirs, setDirs] = useState<DataDirs | null>(null);
@@ -319,33 +326,40 @@ function SavedDataPanel() {
 
   return (
     <Rows title={t("Data on this computer")}>
-        <Item id="championCache">
-        <Row title={t("Champion data cache")} detail={t("{n} KB of Data Dragon data. Presets and settings are kept.", { n: cacheKb })}>
+        <Item id="savedProfiles">
+        <Row
+          title={t("Profiles kept")}
+          detail={t("The last profiles opened in Profile Analysis open at once, and only their new matches are fetched. Kept now: {n}.", { n: profiles })}
+        >
+          <Select
+            size="sm"
+            className="w-28"
+            value={String(keep)}
+            onChange={(v) => {
+              set("savedProfiles", Number(v));
+              pruneProfiles();
+              setProfiles(savedProfileCount());
+            }}
+            options={SAVED_PROFILES.map((n) => ({ value: String(n), label: t("{n} profiles", { n }) }))}
+          />
+        </Row>
+        </Item>
+        <Item id="storedData">
+        {/* Everything here is downloaded again when it is needed. */}
+        <Row title={t("Stored game data")} detail={t("{kb} KB of champion data and the season matches of {n} players. Downloaded again when needed.", { kb: formatNumber(cacheKb), n: savedSeasons })}>
           <button
             className="lol-btn-ghost lol-btn-sm"
-            disabled={cacheKb === 0}
+            disabled={cacheKb === 0 && savedSeasons === 0 && profiles === 0 && !hasAnswers()}
             onClick={() => {
               clearCache();
               setCacheKb(Math.round(cacheSize() / 1024));
-              notify.success(t("Cache cleared"));
-            }}
-          >
-            <Trash2 size={12} /> {t("Clear")}
-          </button>
-        </Row>
-        </Item>
-        <Item id="savedMatches">
-        <Row title={t("Saved matches")} detail={t("Season matches of {n} players, so a second lookup opens at once.", { n: savedSeasons })}>
-          <button
-            className="lol-btn-ghost lol-btn-sm"
-            disabled={savedSeasons === 0}
-            onClick={() =>
-              void clearSeasons().then(() => {
+              void Promise.all([clearSeasons(), clearProfiles(), clearAnswers()]).then(() => {
                 clearSeasonDetailsCache();
                 setSavedSeasons(savedSeasonCount());
-                notify.success(t("Saved matches cleared"));
-              })
-            }
+                setProfiles(savedProfileCount());
+                notify.success(t("Stored game data cleared"));
+              });
+            }}
           >
             <Trash2 size={12} /> {t("Clear")}
           </button>
@@ -370,10 +384,8 @@ function SavedDataPanel() {
           title={t("Data folders")}
           detail={
             <>
-              {dirs && !dirs.portable
-                ? t("The install folder can't be written to, so data is kept in %LOCALAPPDATA% instead. Install Hexcore in a folder you own to keep everything in one place.")
-                : t("Settings, saved accounts, presets and logs are all kept in the data folder next to the app.")}
-              {dirs && <span className="mt-0.5 block break-all font-mono text-[11px] text-grey-2">{dirs.data}</span>}
+              {dirs && !dirs.portable && t("The install folder can't be written to, so data is kept in %LOCALAPPDATA% instead.")}
+              {dirs && <span className="block break-all font-mono text-[11px] text-grey-2">{dirs.data}</span>}
             </>
           }
         >

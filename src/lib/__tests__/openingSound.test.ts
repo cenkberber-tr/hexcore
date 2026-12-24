@@ -9,7 +9,6 @@ describe("the opening's sounds", () => {
     expect(clientLevel({})).toBeCloseTo(0.16);
   });
   it("start at the scene's own moments", () => {
-    expect(CUES.window.map((c) => c.at)).toEqual([0, LOCK]);
     expect(CUES.enter.map((c) => c.at)).toEqual([0, LOCK, OPEN]);
     expect(CUES.leave.map((c) => c.at)).toEqual([0, CLOSE]);
   });

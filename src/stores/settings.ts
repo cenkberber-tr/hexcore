@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { persist } from "@/stores/persist";
-import { toMultiSearchSite, type MultiSearchSite } from "@/lib/external";
 
 export type LanguagePref = "auto" | "en" | "tr";
 
@@ -10,11 +9,20 @@ export type WindowSize = (typeof WINDOW_SIZES)[number];
 
 export interface Settings {
   language: LanguagePref;
-  autoDetect: boolean;
   notifyOnConnection: boolean;
   notifyOnPhase: boolean;
   reduceMotion: boolean;
   backgroundVideo: boolean;
+  /** The client's own backgrounds on the pages that have one; off: Hexcore's stands behind them too. */
+  clientBackgrounds: boolean;
+  /** Behind the pages: one of the player's own photos and videos (its id in lib/ownMedia.ts); null: the Hextech smoke. */
+  pageBackground: string | null;
+  /** How dark that one is made, in percent (0 to PAGE_DIM_MAX). */
+  pageBackgroundDim: number;
+  /** Hexcore's colours: a theme's id or the player's own "#rrggbb" (lib/themes.ts). */
+  theme: string;
+  /** The opening is this one of the player's own videos (its id in lib/ownMedia.ts); null: Hexcore's. */
+  openingVideo: string | null;
   /** The opening and closing animation's own sounds. */
   openingSound: boolean;
   /** Closing the window hides it to the system tray instead of quitting. */
@@ -31,11 +39,9 @@ export interface Settings {
   revealTeamNames: boolean;
   /** Open the team on a stats site once per champion select. */
   autoMultiSearch: boolean;
-  /** Which site the automatic search (and the main button) uses. */
-  multiSearchSite: MultiSearchSite;
   /** Champion card: load 4K splash art from Nerfplz (off by default; a third-party site). */
   hdSplash: boolean;
-  /** Window size, like the client's Settings › General › Window size; the client's three. */
+  /** Window size, of Hexcore's own window (Settings › Hexcore › General); the client's three. */
   windowSize: WindowSize;
   /** Keep the window above other windows. */
   alwaysOnTop: boolean;
@@ -51,6 +57,8 @@ export interface Settings {
   cacheMode: boolean;
   /** Caching mode's memory limit for the whole app, in GB. */
   cacheLimitGb: CacheLimitGb;
+  /** Profile Analysis: how many of the last profiles are kept on this computer. */
+  savedProfiles: number;
   /** Sign-in screen: the quick sign-in list folded away. */
   quickSignInCollapsed: boolean;
   /** Sign-in screen: the sign-in panel is slid off its edge, for the video. */
@@ -69,10 +77,14 @@ export interface Settings {
   loginBestQuality: boolean;
 }
 
-export const BACKDROP_KINDS = ["logins", "worlds", "champions", "cinematics", "skins"] as const;
+/** "own": the player's photos and videos (lib/ownMedia.ts). */
+export const BACKDROP_KINDS = ["own", "logins", "worlds", "champions", "cinematics", "skins"] as const;
 export type BackdropKind = (typeof BACKDROP_KINDS)[number];
 
-export const CACHE_LIMITS = [1, 2, 4] as const;
+export const PAGE_DIM_MAX = 90;
+
+export const SAVED_PROFILES = [5, 10, 20, 30] as const;
+export const CACHE_LIMITS = [0.5, 1, 2, 4] as const;
 export type CacheLimitGb = (typeof CACHE_LIMITS)[number];
 
 interface SettingsStore extends Settings {
@@ -82,12 +94,16 @@ interface SettingsStore extends Settings {
 
 const defaults: Settings = {
   language: "auto",
-  autoDetect: true,
   notifyOnConnection: true,
   notifyOnPhase: false,
   // Starts as Windows' own "Show animations" choice says.
   reduceMotion: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   backgroundVideo: true,
+  clientBackgrounds: false,
+  pageBackground: null,
+  pageBackgroundDim: 65,
+  theme: "hextech",
+  openingVideo: null,
   openingSound: true,
   closeToTray: true,
   hideAccountInfo: false,
@@ -96,7 +112,6 @@ const defaults: Settings = {
   discordShowRank: true,
   revealTeamNames: false,
   autoMultiSearch: false,
-  multiSearchSite: "opgg",
   hdSplash: false,
   windowSize: "1280x720",
   alwaysOnTop: false,
@@ -104,8 +119,9 @@ const defaults: Settings = {
   raiseOnChampSelect: true,
   matchClientWindow: false,
   benchQueue: true,
-  cacheMode: false,
-  cacheLimitGb: 2,
+  cacheMode: true,
+  cacheLimitGb: 1,
+  savedProfiles: 10,
   quickSignInCollapsed: false,
   signInPanelHidden: false,
   signInPanelRight: false,
@@ -118,6 +134,21 @@ const defaults: Settings = {
   loginBestQuality: false,
 };
 
+/** Saved settings of an older version. Keys added later are filled from the defaults. */
+export function migrateSettings(old: unknown, version: number): Settings {
+  const s = { ...defaults, ...(old as object) } as Settings;
+  // Version 2: "Sit over the client" starts off (it was saved as on while it defaulted on).
+  if (version < 2) s.matchClientWindow = false;
+  // Version 3: full screen is gone (Hexcore runs inside the client's window); the largest size instead.
+  if (!(WINDOW_SIZES as readonly string[]).includes(s.windowSize)) s.windowSize = "1600x900";
+  // Version 4: caching mode starts on, with 1 GB (it was saved as off while it defaulted off).
+  if (version < 4 && !s.cacheMode) {
+    s.cacheMode = true;
+    s.cacheLimitGb = 1;
+  }
+  return s;
+}
+
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
@@ -127,16 +158,8 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: "hexcore.settings",
-      version: 3,
-      // Keys added later are filled from the defaults; an unknown multi-search site falls back to OP.GG.
-      migrate: (old, version) => {
-        const s = { ...defaults, ...(old as object) } as Settings;
-        // Version 2: "Sit over the client" starts off (it was saved as on while it defaulted on).
-        if (version < 2) s.matchClientWindow = false;
-        // Version 3: full screen is gone (Hexcore runs inside the client's window); the largest size instead.
-        if (!(WINDOW_SIZES as readonly string[]).includes(s.windowSize)) s.windowSize = "1600x900";
-        return { ...s, multiSearchSite: toMultiSearchSite(s.multiSearchSite) } as unknown as SettingsStore;
-      },
+      version: 4,
+      migrate: (old, version) => migrateSettings(old, version) as unknown as SettingsStore,
     },
   ),
 );

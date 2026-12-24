@@ -27,7 +27,7 @@ function Head({ c, icon, note }: { c: CollectionChallenge; icon: "icon-capstone-
       </HoverTip>
       <div className="flex w-[585px] flex-col justify-center">
         <div className="flex justify-between">
-          <div className="client-caps flex min-w-0 font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">
+          <div className="client-caps flex min-w-0 font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">
             <img src={art(`${icon}.svg`)} alt="" className={icon === "icon-medal" ? "mr-[2px] mt-px h-[20px] w-[20px]" : "mr-[4px] mt-px h-[18px] w-[18px]"} />
             <span className="truncate">{text(c).name}</span>
           </div>
@@ -158,7 +158,7 @@ export function RowTitle({ title }: { title: "capstones" | "groups" | "retired" 
         }
       >
         <img src={art(`${look.icon}.svg`)} alt="" className="mr-[4px] h-[24px] w-[24px]" />
-        <span className="client-caps font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{look.text}</span>
+        <span className="client-caps font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{look.text}</span>
       </HoverTip>
       <span aria-hidden className="ml-[10px] h-px flex-1 bg-[#494d4e]" />
     </div>

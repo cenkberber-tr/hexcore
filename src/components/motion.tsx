@@ -17,13 +17,17 @@
 //   Reveal       content that has just loaded
 //   Modal        a dialog with nothing to grow from (src/components/Modal.tsx)
 //   MorphDialog  a dialog that grows out of the panel or card it belongs to
+//
+// Menus, dialogs and new content fade in where they stand: a box that slides or grows into place is
+// drawn off the pixel grid on the way and visibly jumps onto it at the end (CLAUDE.md, 15).
+//
 //   layoutId     a marker sliding between options (active tab rails)
 //
 // No exit animations on content that swaps in place: when the window is
 // hidden (the client opening) a paused exit kept the old content on screen, so
 // new content simply fades in over nothing. Dialogs and popovers do exit.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, MotionGlobalConfig, type Transition } from "framer-motion";
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { AnimatePresence, motion, MotionGlobalConfig, type HTMLMotionProps, type Transition } from "framer-motion";
 import { useSettings } from "@/stores/settings";
 import { GateContext, useGate } from "./ready";
 
@@ -91,7 +95,7 @@ export function AutoHeight({ children, className = "" }: { children: ReactNode; 
 /** The longest a new view stays unseen for its first answers, in ms (see ready.tsx). */
 const VIEW_LIMIT = 400;
 
-/** New content (another tab, view or filter) fades and rises in when `id` changes, once it is whole. */
+/** New content (another tab, view or filter) fades in when `id` changes, once it is whole. */
 export function FadeSwitch({ id, children, className = "" }: { id: string; children: ReactNode; className?: string }) {
   return (
     <FadeIn key={id} className={className}>
@@ -105,8 +109,8 @@ function FadeIn({ children, className }: { children: ReactNode; className: strin
   const { ready, gate } = useGate(VIEW_LIMIT);
   return (
     <motion.div
-      initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
-      animate={ready ? { opacity: 1, y: 0 } : undefined}
+      initial={{ opacity: 0 }}
+      animate={ready ? { opacity: 1 } : undefined}
       transition={{ duration: reduceMotion ? 0 : FADE_DURATION, ease: EASE }}
       className={className}
     >
@@ -136,59 +140,123 @@ export function Collapse({ open, children, className = "" }: { open: boolean; ch
   );
 }
 
-/** A dropdown or popover: fades in and drops a few pixels into place. */
 /**
- * `fade`: only fades in, with no nudge (the client's hover cards).
- * `instant`: hidden at once (a hover card handed straight to its neighbour).
+ * Keeps a floating box (a popover, a dialog) on whole screen pixels, whatever the window's zoom.
+ *
+ * Centred boxes come to rest on half pixels, and so do most boxes at 80% and 125%: their lines and
+ * text would then round one way while they fade and another at rest (CLAUDE.md, invariant 15).
+ *
+ * The box is moved by its layout, never by a transform: the client's browser draws a transformed
+ * box as a picture and then shifts that picture by the fraction, which blurs every letter in it.
+ * For the same reason such a box has `will-change: opacity`, not `transform`.
+ */
+export function useWholePixels(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const off = (v: number) => {
+      const d = (Math.round(v * devicePixelRatio) - v * devicePixelRatio) / devicePixelRatio;
+      return Math.abs(d) > 0.005 ? d : 0;
+    };
+    const place = () => {
+      const st = el.style;
+      // What was added last time comes off first, so it is measured where it stands by itself.
+      if (el.dataset.placed) {
+        for (const side of el.dataset.placed.split(" ")) st.removeProperty(side);
+        delete el.dataset.placed;
+      }
+      const { position } = getComputedStyle(el);
+      const floats = position === "absolute" || position === "fixed";
+      const at = el.getBoundingClientRect();
+      const placed: string[] = [];
+      const put = (side: string, px: number) => {
+        st.setProperty(side, `${px.toFixed(4)}px`);
+        placed.push(side);
+      };
+      for (const [axis, start, end] of [["x", "left", "right"], ["y", "top", "bottom"]] as const) {
+        const d = off(at[axis]);
+        if (!d) continue;
+        if (!floats) {
+          put(start, (parseFloat(getComputedStyle(el)[start]) || 0) + d);
+          continue;
+        }
+        const margin = (side: string) => parseFloat(getComputedStyle(el).getPropertyValue(`margin-${side}`)) || 0;
+        put(`margin-${start}`, margin(start) + d);
+        // Held by its other edge: that margin moves it.
+        if (Math.abs(el.getBoundingClientRect()[axis] - at[axis]) < Math.abs(d) / 2) put(`margin-${end}`, margin(end) - d);
+      }
+      if (!floats && placed.length && position === "static") {
+        st.position = "relative";
+        placed.push("position");
+      }
+      if (placed.length) el.dataset.placed = placed.join(" ");
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [ref]);
+}
+
+/**
+ * A dropdown or popover: fades in where it stands. `instant`: hidden at once (a hover card handed
+ * straight to its neighbour).
  */
 export function Pop({
   show,
   children,
   className = "",
-  fade = false,
   instant = false,
 }: {
   show: boolean;
   children: ReactNode;
   className?: string;
-  fade?: boolean;
   instant?: boolean;
 }) {
   const reduceMotion = useReduceMotion();
   return (
     <AnimatePresence>
       {show && (
-        <motion.div
-          initial={reduceMotion ? false : fade ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
-          // A fade moves nothing: no transform at all, and the layer kept for its whole life, so
-          // text and thin lines (a card's pointer) don't shift when the fade ends.
-          animate={fade ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-          style={fade ? { willChange: "opacity" } : undefined}
+        <PopBox
+          initial={reduceMotion ? false : { opacity: 0 }}
+          // It moves nothing and keeps its layer for its whole life, so text and thin lines don't
+          // shift when the fade ends. Never "transform": see useWholePixels.
+          animate={{ opacity: 1 }}
+          style={{ willChange: "opacity" }}
           exit={
             reduceMotion || instant
               ? { opacity: 0, transition: { duration: 0 } }
-              : fade
-                ? { opacity: 0, transition: { duration: 0.15 } }
-                : { opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.15 } }
+              : { opacity: 0, transition: { duration: 0.15 } }
           }
           transition={{ duration: FADE_DURATION, ease: EASE }}
           className={className}
         >
           {children}
-        </motion.div>
+        </PopBox>
       )}
     </AnimatePresence>
   );
 }
 
-/** Smoothly fades and nudges newly loaded panel/list content into place unless Reduce motion is enabled. */
+const PopBox = forwardRef<HTMLDivElement, HTMLMotionProps<"div">>(function PopBox(props, outer) {
+  const box = useRef<HTMLDivElement>(null);
+  useImperativeHandle(outer, () => box.current!);
+  useWholePixels(box);
+  return <motion.div ref={box} data-pop="" {...props} />;
+});
+
+/** Smoothly fades newly loaded panel/list content into place unless Reduce motion is enabled. */
 export function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   const reduceMotion = useReduceMotion();
   if (reduceMotion) return <div className={className}>{children}</div>;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: FADE_DURATION, delay, ease: EASE }}
       className={className}
     >

@@ -1,3 +1,4 @@
+import { LobbyNotices } from "@/shell/LobbyNotices";
 import { PlayerHoverLayer } from "@/shell/PlayerHover";
 import { startClientBridge } from "@/lib/clientBridge";
 import { CLIENT_HOST } from "@/host/clientHost";
@@ -10,10 +11,11 @@ import { PageBackdropSlot } from "@/components/PageBackdrop";
 import { applyReduceMotion } from "@/components/motion";
 import { MotionConfig } from "framer-motion";
 import { TopNav } from "@/shell/TopNav";
+import { TrollCard } from "@/shell/TrollCard";
 import { SubNav } from "@/shell/SubNav";
 import { SocialPanel } from "@/shell/SocialPanel";
 import { ChatWindow } from "@/shell/ChatWindow";
-import { BackgroundSmoke } from "@/components/layout/BackgroundSmoke";
+import { PageBackground } from "@/components/layout/PageBackground";
 import { Toasts } from "@/components/layout/Toasts";
 import { Tooltips } from "@/components/layout/Tooltips";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
@@ -22,6 +24,7 @@ import { useLcuBridge } from "@/hooks/useLcuBridge";
 import { useFirstAttach } from "@/hooks/useFirstAttach";
 import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
+import { useQueueTimerEngine, useQueueTimerResults } from "@/hooks/useQueueTimer";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay, loadChampSelectScreen, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
 import { CelebrationOverlay } from "@/features/celebrations/CelebrationOverlay";
@@ -29,15 +32,21 @@ import { ReadyCheckOverlay } from "@/features/readycheck/ReadyCheckOverlay";
 import { DebugDialog } from "@/shell/DebugDialog";
 import { VoicePanel } from "@/features/voice/VoicePanel";
 import { AccountNotices } from "@/features/notices/AccountNotices";
+import { RankedNotices } from "@/features/notices/RankedNotices";
+import { PurchaseHost } from "@/features/collection/PurchaseHost";
+import { PrivateProfileDialog } from "@/features/profile/PrivateProfileDialog";
 import { HonorOverlay } from "@/features/honor/HonorOverlay";
 import { InGameOverlay } from "@/features/ingame/InGameOverlay";
 import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
+import { useAutoBackground } from "@/hooks/useAutoBackground";
 import { useKeepChatIcon } from "@/hooks/useKeepChatIcon";
 import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
 import { useAccountLink } from "@/hooks/useAccountLink";
+import { usePersonalEngine } from "@/hooks/usePersonalEngine";
+import { applyTheme } from "@/lib/themes";
+import { useShownTheme } from "@/stores/theme";
 import { PageCache } from "@/shell/PageCache";
 import { ClientTransition } from "@/shell/ClientTransition";
-import { Splash } from "@/shell/Splash";
 import { ClientClosedScreen, useClientClosedScreen } from "@/shell/ClientClosedScreen";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
@@ -103,19 +112,20 @@ const ProfileStudioPage = page(() => import("@/features/profile/ProfileStudioPag
 const ProfileOverviewPage = page(() => import("@/features/profile/ProfileOverview"));
 const ProfileChallengesPage = page(() => import("@/features/profile/ProfileChallenges"));
 const ProfileRankedPage = page(() => import("@/features/profile/ProfileRanked"));
+const HighlightsPage = page(() => import("@/features/profile/HighlightsPage"));
 const ProfileMatchesPage = page(() => import("@/features/profile/ProfileMatches"));
 const ClientToolsPage = page(() => import("@/features/client-tools/ClientToolsPage"));
 const LobbyPage = page(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.LobbyPage })));
-const ChampSelectPage = page(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.ChampSelectPage })));
 const ChampionsPage = page(() => import("@/features/champions/ChampionsPage"));
 const PlayerLookupPage = page(() => import("@/features/lookup/PlayerLookupPage"));
 const LootPage = page(() => import("@/features/loot/LootPage"));
+const SanctumPage = page(() => import("@/features/loot/sanctum/SanctumPage"));
 const MythicShopPage = page(() => import("@/features/loot/LootPage").then((m) => ({ default: m.MythicShopPage })));
 const CollectionPage = page(() => import("@/features/collection/CollectionPage"));
 const RunesPage = page(() => import("@/features/runes/RunesPage"));
 const StorePage = page(() => import("@/features/collection/StorePage"));
 const YourShopPage = page(() => import("@/features/collection/YourShop"));
-const DiscordPage = page(() => import("@/features/discord/DiscordPage"));
+const PanelPage = page(() => import("@/features/panel/PanelPage"));
 const MissionsPage = page(() => import("@/features/missions/MissionsPage"));
 const ItemSetsPage = page(() => import("@/features/item-sets/ItemSetsPage"));
 const ItemsPage = page(() => import("@/features/items/ItemsPage"));
@@ -138,6 +148,8 @@ function Page({ id }: { id: PageId }) {
       return <ProfileRankedPage />;
     case "profile-matches":
       return <ProfileMatchesPage />;
+    case "profile-highlights":
+      return <HighlightsPage />;
     case "profile-studio":
       return <ProfileStudioPage />;
     case "advanced":
@@ -145,7 +157,8 @@ function Page({ id }: { id: PageId }) {
     case "lobby":
       return <LobbyPage />;
     case "champselect":
-      return <ChampSelectPage />;
+      // ChampSelectOverlay draws it, over the whole window.
+      return null;
     case "champions":
       return <ChampionsPage />;
     case "player-lookup":
@@ -154,6 +167,8 @@ function Page({ id }: { id: PageId }) {
       return <CollectionPage />;
     case "loot":
       return <LootPage />;
+    case "sanctum":
+      return <SanctumPage />;
     case "mythic-shop":
       return <MythicShopPage />;
     case "runes":
@@ -162,8 +177,8 @@ function Page({ id }: { id: PageId }) {
       return <StorePage />;
     case "yourshop":
       return <YourShopPage />;
-    case "discord":
-      return <DiscordPage />;
+    case "panel":
+      return <PanelPage />;
     case "missions":
       return <MissionsPage />;
     case "items":
@@ -184,9 +199,12 @@ function Page({ id }: { id: PageId }) {
  */
 function Engine() {
   useAutomationEngine();
+  useQueueTimerEngine();
   useKeepChatIcon();
+  useAutoBackground();
   useAccountSnapshot();
   useAccountLink();
+  usePersonalEngine();
   useDiscordPresence();
   useFriendAlertWatcher();
   useTrayShortcuts();
@@ -229,6 +247,7 @@ function useParked(): boolean {
 
 export default function App() {
   useLcuBridge();
+  useQueueTimerResults();
   const parked = useParked();
   usePreload(!parked);
   // Inside the client only (nothing plays in Hexcore's own window).
@@ -244,6 +263,8 @@ export default function App() {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   // Before paint, so not one frame animates after Reduce motion is turned on.
   useLayoutEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
+  const theme = useShownTheme();
+  useLayoutEffect(() => applyTheme(theme), [theme]);
   // Settings › Always on top, also after Restore defaults (Rust applies it at launch too).
   const alwaysOnTop = useSettings((s) => s.alwaysOnTop);
   useEffect(() => {
@@ -339,8 +360,8 @@ export default function App() {
         </div>
         <div className="flex min-h-0 flex-1">
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden" style={{ paddingTop: TOP_H }}>
-            {/* The smoke runs behind the sub-tab bar too: the bar itself is see-through. */}
-            <BackgroundSmoke />
+            {/* The smoke (or the player's own picture) runs behind the sub-tab bar too: the bar itself is see-through. */}
+            <PageBackground covered={covered} />
             <PageBackdropSlot />
             {home && <HomeBackdrop />}
             <SubNav />
@@ -365,9 +386,14 @@ export default function App() {
         <ChampSelectOverlay />
         <CelebrationOverlay />
         <ReadyCheckOverlay />
+        <LobbyNotices />
+        <RankedNotices />
+        <PrivateProfileDialog />
+        <PurchaseHost />
         {/* One hover card for every player row (the social column and champion select's list). */}
         <PlayerHoverLayer />
         <DebugDialog />
+        <TrollCard />
         <SettingsDialog />
         <HonorPanel />
         <AccountsDialog />
@@ -380,7 +406,7 @@ export default function App() {
       <ClientClosedScreen />
       </>
       )}
-      {CLIENT_HOST ? <ClientTransition /> : <Splash />}
+      <ClientTransition />
     </MotionConfig>
   );
 }

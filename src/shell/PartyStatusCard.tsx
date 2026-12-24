@@ -111,7 +111,7 @@ export function PartyStatusCard() {
                   }}
                   title={t("Stop queue")}
                   aria-label={t("Stop queue")}
-                  className="flex h-[22px] w-[22px] items-center justify-center text-[#f0e6d2] transition-colors duration-150 hover:text-white disabled:opacity-50"
+                  className="flex h-[22px] w-[22px] items-center justify-center text-gold-1 transition-colors duration-150 hover:text-white disabled:opacity-50"
                 >
                   <X size={16} strokeWidth={2.6} />
                 </button>
@@ -119,7 +119,7 @@ export function PartyStatusCard() {
             ) : (
               <>
                 <span aria-hidden className="mr-[6px] h-[18px] w-[18px] bg-contain bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/party_panel_header_icon.png)` }} />
-                <span className="truncate font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-[#f0e6d2]">{open ? t("Open party") : t("Closed party")}</span>
+                <span className="truncate font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-gold-1">{open ? t("Open party") : t("Closed party")}</span>
               </>
             )}
           </div>
@@ -127,9 +127,9 @@ export function PartyStatusCard() {
             <span aria-hidden className="h-[32px] w-[34px] shrink-0 bg-[length:auto_64px] bg-no-repeat" style={{ backgroundImage: `url(${mapBadge(lobby.gameConfig.mapId)})` }} />
             {searching ? (
               <div className="min-w-0">
-                <div className="font-display text-[30px] font-bold leading-[32px] tabular-nums text-[#f0e6d2]">{mmss(seconds)}</div>
+                <div className="font-display text-[30px] font-bold leading-[32px] tabular-nums text-gold-1">{mmss(seconds)}</div>
                 {search?.estimatedQueueTime !== undefined && (
-                  <div className="truncate text-[12px] leading-[14px] text-[#0ac8b9]">{t("Estimated {time}", { time: mmss(search.estimatedQueueTime) })}</div>
+                  <div className="truncate text-[12px] leading-[14px] text-teal-2">{t("Estimated {time}", { time: mmss(search.estimatedQueueTime) })}</div>
                 )}
               </div>
             ) : (

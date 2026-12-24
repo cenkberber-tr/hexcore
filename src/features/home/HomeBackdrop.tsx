@@ -37,8 +37,8 @@ export function HomeBackdrop() {
                 />
               </AnimatePresence>
             </div>
-            <div className="absolute inset-x-0 h-full opacity-80 [background:radial-gradient(circle,transparent_23%,#010a13_100%)]" style={{ top: TOP_H }} />
-            <div className="absolute inset-x-0 top-0 opacity-80 [background:radial-gradient(circle,transparent_23%,#010a13_100%)]" style={{ height: TOP_H }} />
+            <div className="absolute inset-x-0 h-full opacity-80 [background:radial-gradient(circle,transparent_23%,rgb(var(--hex-black))_100%)]" style={{ top: TOP_H }} />
+            <div className="absolute inset-x-0 top-0 opacity-80 [background:radial-gradient(circle,transparent_23%,rgb(var(--hex-black))_100%)]" style={{ height: TOP_H }} />
           </motion.div>
         )}
         {url && kind !== "skin" && (

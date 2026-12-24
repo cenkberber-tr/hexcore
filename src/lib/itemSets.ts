@@ -94,6 +94,14 @@ export function newItemSet(title: string): ItemSet {
   };
 }
 
+/** A player's items from a match, as a set for their champion on that map (the client's "Import Item Set"). */
+export function playerItemSet(title: string, block: string, items: number[], mapId: number, championId: number): ItemSet {
+  const count = new Map<number, number>();
+  for (const id of items) if (id > 0) count.set(id, (count.get(id) ?? 0) + 1);
+  const set: ItemSet = { ...newItemSet(title.slice(0, MAX_TITLE)), associatedMaps: [mapId], associatedChampions: [championId] };
+  return addBlock(set, block, [...count].map(([id, n]) => ({ id: String(id), count: n })));
+}
+
 export const onMap = (set: Pick<ItemSet, "associatedMaps">, map: number) => set.associatedMaps.length === 0 || set.associatedMaps.includes(map);
 
 /** A map on or off. None chosen means every map, as in the client. */

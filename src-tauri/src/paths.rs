@@ -7,6 +7,7 @@
 //!   accounts\           saved accounts (passwords and sessions DPAPI-sealed)
 //!   logs\               log files
 //!   webview\            WebView2 profile (localStorage, Data Dragon cache, presets)
+//!   media\              the player's own photos and videos for the backdrops
 //!   cache\              downloaded tool installers
 //! ```
 //!
@@ -100,4 +101,30 @@ pub fn data_dirs() -> DataDirs {
         logs: log_dir().display().to_string(),
         portable: r.map(|r| r.portable).unwrap_or(false),
     }
+}
+
+/// How much of the end of the log `log_tail` reads, in bytes.
+const TAIL: u64 = 256 * 1024;
+
+/// The last lines of the newest log file, for the panel's admin page.
+#[tauri::command]
+pub fn log_tail(lines: usize) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let newest = std::fs::read_dir(log_dir()).ok().and_then(|dir| {
+        dir.flatten()
+            .filter(|f| f.path().extension().is_some_and(|e| e == "log"))
+            .max_by_key(|f| f.metadata().and_then(|m| m.modified()).ok())
+    });
+    let read = |path: PathBuf| -> std::io::Result<Vec<u8>> {
+        let mut file = std::fs::File::open(path)?;
+        let from = file.metadata()?.len().saturating_sub(TAIL);
+        file.seek(SeekFrom::Start(from))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    };
+    let Some(bytes) = newest.and_then(|f| read(f.path()).ok()) else { return Vec::new() };
+    let text = String::from_utf8_lossy(&bytes);
+    let all: Vec<&str> = text.lines().collect();
+    all[all.len().saturating_sub(lines.min(1000))..].iter().map(|l| l.to_string()).collect()
 }

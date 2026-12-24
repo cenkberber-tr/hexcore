@@ -14,15 +14,19 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Settings, X } from "lucide-react";
 import { Checkbox, ConfirmDialog, GameImage } from "@/components/ui";
 import { ChatInput } from "@/components/ChatInput";
+import { ChatText } from "@/components/ChatText";
+import { EmojiButton } from "@/components/EmojiButton";
 import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { profileIconUrl } from "@/lib/assets";
+import { isBigEmoji } from "@/lib/chatEmotes";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu, subscribe } from "@/lib/lcu";
 import type { Friend } from "@/lib/types";
 import { CHAT_MIN_H, useChat, useChatPrefs } from "@/stores/chat";
 import { notify } from "@/stores/notifications";
+import { ChatReportDialog, chatReportHint, useChatReport, type ChatPlayer } from "@/features/report/DirectReport";
 import { t } from "@/i18n";
 import { presenceOf } from "./presence";
 
@@ -51,16 +55,40 @@ const LINK = /(https?:\/\/[^\s<>"]+)/g;
 
 /** A message with its web addresses as links, as in the client; they open in the browser. */
 function MessageText({ text }: { text: string }) {
-  return text.split(LINK).map((part, i) =>
-    i % 2 ? (
-      <button key={i} type="button" title={part} onClick={() => void openUrl(part).catch(() => undefined)} className="break-all text-left text-[#0397ab] underline transition-colors duration-150 hover:text-[#0acbe6]">
-        {part}
+  return text.split(LINK).map((part, i) => (i % 2 ? <ChatLink key={i} url={part} /> : <ChatText key={i} text={part} />));
+}
+
+/** A link someone sent: asks first, unless the warning is off (Settings › Chat & Friends). */
+function ChatLink({ url }: { url: string }) {
+  const [asking, setAsking] = useState(false);
+  const visit = () => void openUrl(url).catch(() => undefined);
+  async function click() {
+    const prefs = await lcu.get<{ data?: { linkClickWarningEnabled?: boolean } | null }>("/lol-settings/v2/account/LCUPreferences/lol-chat").catch(() => null);
+    if (prefs?.data?.linkClickWarningEnabled ?? true) setAsking(true);
+    else visit();
+  }
+  return (
+    <>
+      <button type="button" title={url} onClick={() => void click()} className="break-all text-left text-teal-3 underline transition-colors duration-150 hover:text-[#0acbe6]">
+        {url}
       </button>
-    ) : (
-      part
-    ),
+      <ConfirmDialog
+        open={asking}
+        title={t("Open this link?")}
+        confirmLabel={t("Open")}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          visit();
+        }}
+      >
+        <span className="block break-all text-gold-1">{url}</span>
+        <span className="mt-2 block">{t("Links in chat can lead to harmful sites. Open it only if you trust who sent it.")}</span>
+      </ConfirmDialog>
+    </>
   );
 }
+
 const messagesPath = (id: string) => `${CONVERSATIONS}/${encodeURIComponent(id)}/messages`;
 
 /** One-to-one chats with players; lobby, champion select and club rooms are left out. */
@@ -108,8 +136,8 @@ function ConversationRow({ c, friend, active, onClick, onClose }: { c: Conversat
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        <div className={`truncate text-[14px] ${active ? "text-gold-1" : "text-[#cdbe91]"}`}>{c.gameName || c.name || friend?.gameName}</div>
-        <div className="truncate text-[12px] text-grey-2">{c.lastMessage?.body ?? ""}</div>
+        <div className={`truncate text-[14px] ${active ? "text-gold-1" : "text-gold-soft"}`}>{c.gameName || c.name || friend?.gameName}</div>
+        <div className="truncate text-[12px] text-grey-2"><ChatText text={c.lastMessage?.body ?? ""} /></div>
       </div>
       {unread > 0 ? (
         <span className="flex h-[16px] min-w-[16px] items-center justify-center bg-gold-3 px-1 text-[10px] font-bold text-hex-black">{unread}</span>
@@ -207,13 +235,13 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
               ) : (
                 <span
                   title={new Date(m.timestamp).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
-                  className={`relative max-w-[80%] select-text whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] text-[14px] leading-[18px] ${
-                    mine ? "bg-[#785a28] text-[#f0e6d2]" : "bg-[#1e2328] text-[#f0e6d2]"
+                  className={`relative max-w-[80%] select-text whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] ${isBigEmoji(m.body) ? "text-[26px] leading-[36px]" : "text-[14px] leading-[18px]"} ${
+                    mine ? "bg-gold-4 text-gold-1" : "bg-[#1e2328] text-gold-1"
                   } ${first ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""}`}
                 >
                   {first && (
                     // Two pixels of it lie under the bubble, or the zoom leaves a seam between them.
-                    <svg viewBox="0 0 8 6" aria-hidden className={`absolute top-0 h-[6px] w-[8px] ${mine ? "-right-[6px] fill-[#785a28]" : "-left-[6px] -scale-x-100 fill-[#1e2328]"}`}>
+                    <svg viewBox="0 0 8 6" aria-hidden className={`absolute top-0 h-[6px] w-[8px] ${mine ? "-right-[6px] fill-gold-4" : "-left-[6px] -scale-x-100 fill-[#1e2328]"}`}>
                       <path d="M0 0h8L2 6H0z" />
                     </svg>
                   )}
@@ -230,6 +258,9 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
 
 /** How long after a chat opens the client's hidden chat may still take the cursor, in ms. */
 const RETURN_MS = 2000;
+
+/** The longest message the client takes. */
+const MAX_LENGTH = 1000;
 
 function Composer({ id }: { id: string }) {
   const [text, setText] = useState("");
@@ -270,18 +301,19 @@ function Composer({ id }: { id: string }) {
     }
   }
   return (
-    <div className="shrink-0 p-[1px]">
+    <div className="relative shrink-0 p-[1px]">
       <ChatInput
         ref={input}
         value={text}
         onText={setText}
         onSend={() => void send()}
-        maxLength={1000}
+        maxLength={MAX_LENGTH}
         placeholder={t("Type here…")}
         className="relative max-h-[108px] min-h-[36px] text-[14px] leading-[18px] text-grey-1"
-        pad="px-[11px] py-[8px]"
+        pad="pl-[11px] pr-[38px] py-[8px]"
         inputClassName="!border-hex-line !bg-hex-black transition-colors duration-150 focus:!border-gold-4"
       />
+      <EmojiButton input={input} value={text} onText={setText} max={MAX_LENGTH} className="absolute bottom-[7px] right-[8px]" />
     </div>
   );
 }
@@ -336,16 +368,16 @@ function ChatSettings({ conv }: { conv: Conversation }) {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={pop}
-            className="absolute right-0 top-[30px] z-[150] w-[232px] border border-gold-5 bg-[#010a13] py-[6px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+            className="absolute right-0 top-[30px] z-[150] w-[232px] border border-gold-5 bg-hex-black py-[6px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
           >
             <button
               type="button"
               onClick={() => (setOpen(false), setClearing(true))}
-              className="block w-full px-[14px] py-[7px] text-left text-[13px] font-bold text-[#cdbe91] transition-colors hover:bg-[#1e2328] hover:text-gold-1"
+              className="block w-full px-[14px] py-[7px] text-left text-[13px] font-bold text-gold-soft transition-colors hover:bg-[#1e2328] hover:text-gold-1"
             >
               {t("Clear history")}
             </button>
@@ -362,6 +394,34 @@ function ChatSettings({ conv }: { conv: Conversation }) {
         {t("The messages of this conversation are cleared. This cannot be undone.")}
       </ConfirmDialog>
     </div>
+  );
+}
+
+const REPORT_MASK = "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/report-mask.svg) center / contain no-repeat";
+
+/** The client's report button in the chat's header: red once this player is reported. */
+function ChatReportButton({ id, player }: { id: string; player: ChatPlayer }) {
+  const { offered, state } = useChatReport(id);
+  const [asking, setAsking] = useState<ChatPlayer | null>(null);
+  const hint = chatReportHint(state);
+  if (!offered) return null;
+  return (
+    <>
+      <button
+        type="button"
+        data-sound="none"
+        aria-label={hint}
+        aria-disabled={state !== "ready"}
+        title={hint}
+        onClick={() => state === "ready" && setAsking(player)}
+        className={`flex h-6 w-6 items-center justify-center transition-colors duration-150 ${
+          state === "ready" ? "text-[#a09b8c] hover:text-[#ff2345]" : state === "reported" ? "cursor-default text-[#ff657d] opacity-55" : "cursor-default text-[#5c5b57] opacity-55"
+        }`}
+      >
+        <span aria-hidden className="h-[15px] w-[15px] bg-current" style={{ mask: REPORT_MASK, WebkitMask: REPORT_MASK }} />
+      </button>
+      <ChatReportDialog player={asking} onClose={() => setAsking(null)} />
+    </>
   );
 }
 
@@ -428,13 +488,13 @@ export function ChatWindow() {
         <motion.div
           key="chat"
           data-sound="social"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 24, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
           transition={rise}
           ref={win}
           style={{ height }}
-          className="absolute bottom-0 right-0 z-30 flex max-h-[calc(100%-90px)] w-[548px] border-l border-t border-hex-line bg-[#010a13]/[0.97] shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
+          className="absolute bottom-0 right-0 z-30 flex max-h-[calc(100%-90px)] w-[548px] border-l border-t border-hex-line bg-hex-black/[0.97] shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
         >
           <div
             onPointerDown={startResize}
@@ -459,6 +519,10 @@ export function ChatWindow() {
                 <button type="button" data-sound="none" onClick={hide} aria-label={t("Minimize")} title={t("Minimize")} className="flex h-6 w-6 items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
                   <Minus size={15} />
                 </button>
+                <ChatReportButton
+                  id={current.id}
+                  player={{ puuid: current.id.split("@")[0] ?? "", gameName: current.gameName || friend?.gameName || "", gameTag: current.gameTag || friend?.gameTag || "", summonerId: friend?.summonerId }}
+                />
                 <ChatSettings conv={current} />
               </div>
               <FadeSwitch id={current.id} className="flex min-h-0 flex-1 flex-col">

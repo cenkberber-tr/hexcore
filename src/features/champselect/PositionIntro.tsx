@@ -202,7 +202,7 @@ export function PositionMap({ team, local, shown, intro }: { team: ChampSelectPl
                 initial={{ opacity: 0, scale: 2 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.2, delay: animate ? (Math.max(0, pinDelay(mine.slot) - behind) + line.after) / 1000 : 0.15 * (i + 1) }}
-                className={`absolute inset-x-0 text-center font-display text-[#f0e6d2] ${line.className}`}
+                className={`absolute inset-x-0 text-center font-display text-gold-1 ${line.className}`}
                 style={{ bottom: i === 0 ? 92 : 60 }}
               >
                 {line.text}

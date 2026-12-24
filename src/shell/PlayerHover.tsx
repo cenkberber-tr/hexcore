@@ -24,6 +24,8 @@ export interface CardPlace {
   right: number;
   top: number;
   notch: number;
+  /** The card is right of its target: its pointer is on the left edge. */
+  flip?: boolean;
 }
 
 interface Target {
@@ -161,11 +163,11 @@ function Placed({ shown }: { shown: Shown }) {
   useLayoutEffect(() => {
     const h = box.current?.offsetHeight ?? 0;
     const next = target.place(h);
-    setAt((cur) => (cur && cur.right === next.right && cur.top === next.top && cur.notch === next.notch ? cur : next));
+    setAt((cur) => (cur && cur.right === next.right && cur.top === next.top && cur.notch === next.notch && cur.flip === next.flip ? cur : next));
   });
   return (
     <div ref={box} className="absolute" style={at ? { right: at.right, top: at.top } : { right: 0, top: 0, visibility: "hidden" }}>
-      <PlayerHoverCard p={target.p} d={d} notch={at?.notch ?? 0} />
+      <PlayerHoverCard p={target.p} d={d} notch={at?.notch ?? 0} flip={at?.flip} />
     </div>
   );
 }

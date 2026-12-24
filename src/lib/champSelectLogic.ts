@@ -2,7 +2,7 @@
 // tested. useAutomationEngine reads the session, asks these what to do, then
 // talks to the client.
 import { baseChampionId, isRealChampionId } from "./champions";
-import type { ChampSelectAction, ChampSelectSession } from "./types";
+import type { ChampSelectAction, ChampSelectPlayer, ChampSelectSession } from "./types";
 
 /** Every action of the session in one list (the client groups them by turn). */
 export const allActions = (session: ChampSelectSession): ChampSelectAction[] => (session.actions ?? []).flat();
@@ -65,6 +65,21 @@ export const myLockedPick = (session: ChampSelectSession): ChampSelectAction | u
   allActions(session).find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && a.completed && a.championId > 0);
 
 /**
+ * The champion you will play as things stand, and whether it is yours already (locked in, or given
+ * by the mode). A trade or a bench swap changes the player, not the pick action, so once locked the
+ * player's own champion counts.
+ */
+export function myChampion(session: ChampSelectSession): { id: number; locked: boolean } {
+  const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
+  const locked = myLockedPick(session);
+  if (locked) return { id: me?.championId || locked.championId, locked: true };
+  const open = myOpenPick(session);
+  if (open) return { id: open.championId || me?.championId || me?.championPickIntent || 0, locked: false };
+  if (me?.championId) return { id: me.championId, locked: true };
+  return { id: me?.championPickIntent || 0, locked: false };
+}
+
+/**
  * Auto-dodge: the first champion of your pick list was banned (by anyone) and
  * nothing was locked in for you yet.
  */
@@ -88,17 +103,23 @@ export function actionsToHandle(session: ChampSelectSession, isHandled: (a: Cham
   return allActions(session).filter((a) => a.actorCellId === session.localPlayerCellId && a.isInProgress && !a.completed && !isHandled(a));
 }
 
-/** True when this champion select actually includes bans (hides empty ban rows in ARAM / subset modes). */
-export function sessionHasBans(session: ChampSelectSession): boolean {
-  const b = session.bans;
-  if ((b?.myTeamBans?.length ?? 0) > 0 || (b?.theirTeamBans?.length ?? 0) > 0 || (b?.numBans ?? 0) > 0) return true;
-  return allActions(session).some((a) => a.type === "ban");
-}
-
 /** False for augment-only modes that don't use rune pages (ARAM: Mayhem and Arena). */
 export function modeHasRunes(queueId?: number, gameMode?: string, mapId?: number): boolean {
   const mode = (gameMode ?? "").toUpperCase();
   if (queueId === 2400 || queueId === 3270 || mode === "KIWI") return false;
   if (queueId === 1700 || mode === "CHERRY" || mapId === 30) return false;
   return true;
+}
+
+/**
+ * What stands in the way of banning a champion someone on your team wants to play, as in the client:
+ * "self" when it is your own intent, "ally" (and which teammate) for a teammate's. `blocked` where
+ * the server refuses such a ban altogether.
+ */
+export function banConflict(session: ChampSelectSession, championId: number): { who: "self" | "ally"; player: ChampSelectPlayer; blocked: boolean } | null {
+  if (championId <= 0) return null;
+  const wants = session.myTeam.filter((p) => p.championPickIntent === championId || p.championId === championId);
+  const ally = wants.find((p) => p.cellId !== session.localPlayerCellId);
+  if (ally) return { who: "ally", player: ally, blocked: !!session.disallowBanningTeammateHoveredChampions };
+  return wants[0] ? { who: "self", player: wants[0], blocked: false } : null;
 }

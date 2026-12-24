@@ -78,7 +78,7 @@ export function StatFilters({ tags, selected, onToggle }: { tags: typeof TAG_FIL
                   aria-pressed={on}
                   onClick={() => onToggle(f.tag)}
                   className={`flex h-7 w-7 items-center justify-center border transition ${
-                    on ? "border-gold-2 bg-gold-6 shadow-[inset_0_0_8px_rgba(200,170,110,0.35)]" : "border-grey-3 bg-hex-black opacity-70 hover:border-gold-4 hover:opacity-100"
+                    on ? "border-gold-2 bg-gold-6 shadow-[inset_0_0_8px_rgb(var(--gold-2)/0.35)]" : "border-grey-3 bg-hex-black opacity-70 hover:border-gold-4 hover:opacity-100"
                   }`}
                 >
                   {f.icon ? <img src={f.icon} alt="" draggable={false} className="h-[18px] w-[18px]" /> : <Zap size={14} className="text-gold-2" />}

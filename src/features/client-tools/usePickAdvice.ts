@@ -32,28 +32,17 @@ import { notify } from "@/stores/notifications";
 import { useSessionState } from "@/stores/sessionState";
 import { t } from "@/i18n";
 
-export interface DraftPrepConfig {
-  enemyIds: number[];
-  allyIds: number[];
-  myChampionId: number;
-  lane: Lane | null;
-  queueId?: number;
-  gameMode?: string;
-  onPickChampion?: (id: number) => void;
-}
-
 export interface PickAdviceInput {
   session?: ChampSelectSession;
   queueId?: number;
   gameMode?: string;
   mapId?: number;
-  draftPrep?: DraftPrepConfig;
 }
 
 /** Modes where lanes, the patch tier lists and lane counters mean something. */
 const RIFT_MODES = new Set<RecommendModeFilter>(["all", "solo", "flex", "ranked", "sr"]);
 
-export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: PickAdviceInput) {
+export function usePickAdvice({ session, queueId, gameMode, mapId }: PickAdviceInput) {
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   const { data: region } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
   const { data: auth } = useLcuQuery<{ currentPlatformId?: string }>("/lol-rso-auth/v1/authorization");
@@ -76,13 +65,11 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
   const [lockingId, setLockingId] = useState<number | null>(null);
   const [period, setPeriod] = useSessionState<PerformancePeriod>("pickAdvisor.period", "season");
 
-  const effectiveQueueId = queueId ?? draftPrep?.queueId;
-  const effectiveGameMode = gameMode ?? draftPrep?.gameMode;
-  const detectedMode = useMemo(() => detectModeForSession(effectiveQueueId, effectiveGameMode, mapId), [effectiveQueueId, effectiveGameMode, mapId]);
+  const detectedMode = useMemo(() => detectModeForSession(queueId, gameMode, mapId), [queueId, gameMode, mapId]);
   const [modeFilter, setModeFilterState] = useState<RecommendModeFilter>(() => detectedMode);
   const userChangedModeRef = useRef(false);
   const lastSessionKeyRef = useRef("");
-  const sessionKey = `${session ? (session.gameId ?? "live") : "prep"}:${effectiveQueueId ?? ""}:${effectiveGameMode ?? ""}:${mapId ?? ""}`;
+  const sessionKey = `${session ? (session.gameId ?? "live") : "prep"}:${queueId ?? ""}:${gameMode ?? ""}:${mapId ?? ""}`;
   useEffect(() => {
     if (lastSessionKeyRef.current !== sessionKey) {
       lastSessionKeyRef.current = sessionKey;
@@ -98,16 +85,12 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
   };
 
   const assignedLane = useMemo(() => {
-    if (draftPrep) return draftPrep.lane;
     if (!session) return null;
     return normalizeLane(session.myTeam.find((p) => p.cellId === session.localPlayerCellId)?.assignedPosition);
-  }, [draftPrep, session]);
+  }, [session]);
 
-  // In draft prep the lane you choose is kept for the session; in a live draft it starts from your assigned role.
-  const [prepLane, setPrepLane] = useSessionState<Lane | "all" | null>("pickAdvisor.prepLane", null);
-  const [liveLane, setLiveLane] = useState<Lane | "all" | null>(null);
-  const laneOverride = draftPrep ? prepLane : liveLane;
-  const setLaneOverride = draftPrep ? setPrepLane : setLiveLane;
+  // The lane starts from your assigned role.
+  const [laneOverride, setLaneOverride] = useState<Lane | "all" | null>(null);
   const isRift = RIFT_MODES.has(modeFilter);
   const activeLane: Lane | null = !isRift ? null : laneOverride === "all" ? null : (laneOverride ?? assignedLane);
 
@@ -150,9 +133,8 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
 
   const takenSet = useMemo(() => {
     if (session) return new Set([...takenChampions(allActions(session)), ...allyChampions(session)]);
-    if (draftPrep) return new Set([...draftPrep.enemyIds, ...draftPrep.allyIds].filter((id) => id > 0));
     return new Set<number>();
-  }, [session, draftPrep]);
+  }, [session]);
 
   const { allies, allyIds, enemyIds, myChampionId } = useMemo(() => {
     if (session) {
@@ -168,14 +150,8 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
         myChampionId: local ? local.championId || local.championPickIntent || 0 : 0,
       };
     }
-    const ids = (draftPrep?.allyIds ?? []).filter((id) => id > 0);
-    return {
-      allies: ids.map((id) => ({ id, lane: null as Lane | null })),
-      allyIds: ids,
-      enemyIds: (draftPrep?.enemyIds ?? []).filter((id) => id > 0),
-      myChampionId: draftPrep?.myChampionId ?? 0,
-    };
-  }, [session, draftPrep]);
+    return { allies: [], allyIds: [], enemyIds: [], myChampionId: 0 };
+  }, [session]);
 
   // This patch's data from OP.GG: the lane tier lists once, then counters for each enemy pick and
   // synergies for each ally as they appear. Each piece arrives on its own; nothing waits for it.
@@ -298,10 +274,6 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
   const activeHoveredId = myPickAction?.championId || myChampionId || 0;
 
   async function selectOrHover(championId: number) {
-    if (draftPrep?.onPickChampion) {
-      draftPrep.onPickChampion(championId);
-      return;
-    }
     if (!myPickAction || !canHover || hoveringId !== null || lockingId !== null) return;
     setHoveringId(championId);
     try {
@@ -334,7 +306,6 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
 
   const canActOnPick = (id: number) => {
     if (takenSet.has(id)) return false;
-    if (draftPrep?.onPickChampion) return true;
     return !!myPickAction;
   };
 
@@ -357,7 +328,6 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, draftPrep }: 
     intelLoading: intelLoading > 0,
     /** Anything the suggestions are made of is still on its way. */
     dataLoading: !!me?.puuid && (!seasonStarted || snapshot.loading || intelLoading > 0),
-    isPrep: !!draftPrep?.onPickChampion,
     myPickAction,
     canHover,
     canLock,

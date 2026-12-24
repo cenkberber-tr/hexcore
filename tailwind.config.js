@@ -1,36 +1,18 @@
 /** @type {import('tailwindcss').Config} */
 // Palette follows the League client (Hextech) colour system, with surface tones
 // taken from the LeagueAccounts "league" theme.
+const tones = (names) => Object.fromEntries(names.map((n) => [n, `rgb(var(--${n}) / <alpha-value>)`]));
+
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      // The gold, teal and dark tones are variables (src/index.css), so a theme can move them (src/lib/themes.ts).
       colors: {
-        hex: {
-          black: "#010a13", // deepest client background
-          bg: "#060e17",
-          bg2: "#091722",
-          panel: "#0b1924",
-          raised: "#0f1f2b",
-          line: "#233039",
-          line2: "#3b4547",
-        },
-        gold: {
-          1: "#f0e6d2", // primary text
-          2: "#c8aa6e", // accent
-          3: "#c89b3c",
-          4: "#785a28",
-          5: "#463714",
-          6: "#32281e",
-        },
-        teal: {
-          1: "#cdfafa",
-          2: "#0ac8b9",
-          3: "#0397ab",
-          4: "#005a82",
-          5: "#0a323c",
-          soft: "#59c8c5",
-        },
+        ...tones(["hex-black", "hex-bg", "hex-bg2", "hex-panel", "hex-raised", "hex-line", "hex-line2"]),
+        // gold-1 primary text, gold-2 accent, gold-soft the client's nav text.
+        ...tones(["gold-1", "gold-2", "gold-3", "gold-4", "gold-5", "gold-6", "gold-soft"]),
+        ...tones(["teal-1", "teal-2", "teal-3", "teal-4", "teal-5", "teal-soft", "smoke"]),
         grey: {
           1: "#a09b8c",
           2: "#5b5a56",

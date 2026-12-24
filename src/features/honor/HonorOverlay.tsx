@@ -83,7 +83,7 @@ export function HonorOverlay() {
           transition={{ duration: 0.3, ease: EASE }}
           className="absolute inset-0 z-[60]"
         >
-          <Suspense fallback={<div className="h-full w-full bg-[#010a13]" />}>
+          <Suspense fallback={<div className="h-full w-full bg-hex-black" />}>
             <Screen ballot={active} secondsToVote={config?.SecondsToVote} sample={!!sample} />
           </Suspense>
         </motion.div>

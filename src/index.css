@@ -12,6 +12,55 @@
 /* Base                                                                */
 /* ------------------------------------------------------------------ */
 @layer base {
+  /* The tones a theme moves (src/lib/themes.ts, which has the same list). */
+  :root {
+    --gold-1: 240 230 210;
+    --gold-2: 200 170 110;
+    --gold-3: 200 155 60;
+    --gold-4: 120 90 40;
+    --gold-5: 70 55 20;
+    --gold-6: 50 40 30;
+    --gold-soft: 205 190 145;
+    --gold-dim: 105 86 37;
+    --gold-tip: 97 74 31;
+    --gold-ring: 152 116 47;
+    --btn-edge: 166 139 83;
+    --btn-lit-1: 195 170 117;
+    --btn-lit-2: 188 159 85;
+    --btn-lit-3: 121 97 49;
+    --btn-pressed-1: 85 61 28;
+    --btn-pressed-2: 57 43 27;
+    --btn-text: 230 212 169;
+    --btn-text-lit: 255 240 198;
+    --btn-fill: 49 51 42;
+    --btn-fill-lit: 72 68 48;
+    --cool-1: 191 225 219;
+    --cool-2: 81 114 116;
+    --cool-3: 23 51 58;
+    --cool-4: 16 35 44;
+    --cool-5: 231 255 251;
+    --cool-6: 127 187 181;
+    --cool-7: 35 82 90;
+    --cool-8: 23 55 64;
+    --cool-9: 161 175 180;
+    --cool-10: 61 75 80;
+    --cool-11: 21 35 42;
+    --cool-12: 27 44 52;
+    --teal-1: 205 250 250;
+    --teal-2: 10 200 185;
+    --teal-3: 3 151 171;
+    --teal-4: 0 90 130;
+    --teal-5: 10 50 60;
+    --teal-soft: 89 200 197;
+    --smoke: 4 34 47;
+    --hex-black: 1 10 19;
+    --hex-bg: 6 14 23;
+    --hex-bg2: 9 23 34;
+    --hex-panel: 11 25 36;
+    --hex-raised: 15 31 43;
+    --hex-line: 35 48 57;
+    --hex-line2: 59 69 71;
+  }
   html,
   body,
   #root {
@@ -27,8 +76,12 @@
   html:is([data-intro], [data-leaving]) body {
     background: transparent;
   }
+  /* In Hexcore's own window there is nothing behind but the dark it opens from (the plugin's cover has the same). */
+  html[data-intro="window"] body {
+    background: radial-gradient(60% 60% at 50% 45%, #06264d 0%, #021327 45%, rgb(var(--hex-black)) 100%);
+  }
   html:is([data-intro], [data-leaving]) #root {
-    background: #010a13;
+    background: rgb(var(--hex-black));
   }
   html[data-intro] #root {
     clip-path: circle(0);
@@ -54,7 +107,7 @@
     }
   }
   ::selection {
-    background: rgba(200, 170, 110, 0.35);
+    background: rgb(var(--gold-2) / 0.35);
   }
   ::-webkit-scrollbar {
     width: 8px;
@@ -66,12 +119,12 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #785a28 padding-box;
+    background: rgb(var(--gold-4)) padding-box;
     border: 1px solid transparent;
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #c8aa6e padding-box;
+    background: rgb(var(--gold-2)) padding-box;
   }
   /* The lobby chat's scrollbar and box, as in the client (chat-room-frame, chat-input). */
   .client-chat-log::-webkit-scrollbar {
@@ -83,7 +136,7 @@
     box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
   }
   .client-chat-log::-webkit-scrollbar-thumb {
-    background: #695625 padding-box;
+    background: rgb(var(--gold-dim)) padding-box;
     border: 1px solid transparent;
     border-radius: 7px;
   }
@@ -95,7 +148,7 @@
   }
   .client-chat-input:focus {
     background: linear-gradient(to bottom, rgba(7, 16, 25, 0.7), rgba(32, 39, 44, 0.7));
-    border-image: linear-gradient(#c8aa6e, #785a28) 1;
+    border-image: linear-gradient(rgb(var(--gold-2)), rgb(var(--gold-4))) 1;
   }
   .client-chat-input::-webkit-scrollbar {
     width: 0;
@@ -121,16 +174,16 @@
     height: 16px;
     margin: 0;
     border: 1px solid #5b5a56;
-    background: #010a13 no-repeat center / 12px;
+    background: rgb(var(--hex-black)) no-repeat center / 12px;
     cursor: pointer;
     transition: border-color 0.15s;
     vertical-align: middle;
   }
   input[type="checkbox"]:hover {
-    border-color: #c8aa6e;
+    border-color: rgb(var(--gold-2));
   }
   input[type="checkbox"]:checked {
-    border-color: #c8aa6e;
+    border-color: rgb(var(--gold-2));
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0e6d2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 12.5 9.5 18 20 6.5'/%3E%3C/svg%3E");
   }
   input[type="checkbox"]:disabled {
@@ -138,7 +191,7 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 1px solid #c8aa6e;
+    outline: 1px solid rgb(var(--gold-2));
     outline-offset: 2px;
   }
 }
@@ -162,7 +215,7 @@
   .lol-panel-gold {
     @apply relative bg-hex-black;
     border: 1px solid transparent;
-    border-image: linear-gradient(to top, #785a28, #463714 60%) 1;
+    border-image: linear-gradient(to top, rgb(var(--gold-4)), rgb(var(--gold-5)) 60%) 1;
   }
 
   /* Card with the client's gold rail on hover/selected */
@@ -173,7 +226,7 @@
   .lol-card:hover,
   .lol-card[data-selected="true"] {
     border-color: transparent;
-    border-image: linear-gradient(0deg, #c89b3c, #f0e6d2) 1;
+    border-image: linear-gradient(0deg, rgb(var(--gold-3)), rgb(var(--gold-1))) 1;
   }
   .lol-card[data-selected="true"] {
     @apply bg-gold-6/60;
@@ -196,59 +249,59 @@
   /* Buttons */
   .lol-btn {
     @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap px-5 font-display text-[12px] font-semibold uppercase tracking-client transition-colors duration-150;
-    color: #e6d4a9;
-    border: 1px solid #a68b53;
-    background: linear-gradient(180deg, #31332a, #171e20);
+    color: rgb(var(--btn-text));
+    border: 1px solid rgb(var(--btn-edge));
+    background: linear-gradient(180deg, rgb(var(--btn-fill)), #171e20);
   }
   .lol-btn:hover:not(:disabled) {
-    color: #fff0c6;
-    border-color: #c8aa6e;
-    background: linear-gradient(180deg, #484430, #212d2c);
+    color: rgb(var(--btn-text-lit));
+    border-color: rgb(var(--gold-2));
+    background: linear-gradient(180deg, rgb(var(--btn-fill-lit)), #212d2c);
   }
   .lol-btn:active:not(:disabled) {
-    color: #a68b53;
+    color: rgb(var(--btn-edge));
     background: #171e20;
   }
   /* The client's filled gold button (the LoL home pages' "Buy now", "Play Ranked"…). */
   .home-cta {
     @apply inline-flex h-[32px] items-center justify-center whitespace-nowrap px-[18px] font-display text-[14px] font-bold tracking-[0.05em];
-    color: #cdbe91;
+    color: rgb(var(--gold-soft));
     border: 2px solid transparent;
-    border-image: linear-gradient(180deg, #c3aa75, #bc9f55 45%, #796131) 1;
-    background: linear-gradient(180deg, #553d1c, #392b1b) padding-box;
+    border-image: linear-gradient(180deg, rgb(var(--btn-lit-1)), rgb(var(--btn-lit-2)) 45%, rgb(var(--btn-lit-3))) 1;
+    background: linear-gradient(180deg, rgb(var(--btn-pressed-1)), rgb(var(--btn-pressed-2))) padding-box;
     transition: color 150ms, box-shadow 150ms, filter 150ms;
   }
   .home-cta:hover {
-    color: #f0e6d2;
+    color: rgb(var(--gold-1));
     filter: brightness(1.2);
-    box-shadow: 0 0 10px rgba(200, 170, 110, 0.35);
+    box-shadow: 0 0 10px rgb(var(--gold-2) / 0.35);
   }
   .home-cta:active {
-    color: #785a28;
+    color: rgb(var(--gold-4));
     filter: brightness(0.8);
     box-shadow: none;
   }
   .lol-btn-play {
     @apply lol-btn;
-    color: #bfe1db;
-    border-color: #517274;
-    background: linear-gradient(180deg, #17333a, #10232c);
+    color: rgb(var(--cool-1));
+    border-color: rgb(var(--cool-2));
+    background: linear-gradient(180deg, rgb(var(--cool-3)), rgb(var(--cool-4)));
   }
   .lol-btn-play:hover:not(:disabled) {
-    color: #e7fffb;
-    border-color: #7fbbb5;
-    background: linear-gradient(180deg, #23525a, #173740);
+    color: rgb(var(--cool-5));
+    border-color: rgb(var(--cool-6));
+    background: linear-gradient(180deg, rgb(var(--cool-7)), rgb(var(--cool-8)));
   }
   .lol-btn-ghost {
     @apply lol-btn;
-    color: #a1afb4;
-    border-color: #3d4b50;
-    background: #15232a;
+    color: rgb(var(--cool-9));
+    border-color: rgb(var(--cool-10));
+    background: rgb(var(--cool-11));
   }
   .lol-btn-ghost:hover:not(:disabled) {
-    color: #f0e6d2;
-    border-color: #785a28;
-    background: #1b2c34;
+    color: rgb(var(--gold-1));
+    border-color: rgb(var(--gold-4));
+    background: rgb(var(--cool-12));
   }
   .lol-btn-danger {
     @apply lol-btn;
@@ -285,21 +338,21 @@
   }
   .lol-input:focus {
     outline: none;
-    border-color: #c8aa6e;
+    border-color: rgb(var(--gold-2));
   }
   /* The client's framed dropdown: a gold gradient frame, quiet text that lights up. */
   .lol-select {
     color: #a09b8c;
     background: rgba(30, 35, 40, 0.5);
-    border-image: linear-gradient(to top, #695625, #463714) 1;
+    border-image: linear-gradient(to top, rgb(var(--gold-dim)), rgb(var(--gold-5))) 1;
     transition: color 0.15s, background-color 0.15s;
   }
   .lol-select:hover:not(:disabled),
   .lol-select:focus-visible,
   .lol-select[aria-expanded="true"] {
-    color: #f0e6d2;
+    color: rgb(var(--gold-1));
     background-color: #1e2328;
-    border-image: linear-gradient(to top, #c89b3c, #f0e6d2) 1;
+    border-image: linear-gradient(to top, rgb(var(--gold-3)), rgb(var(--gold-1))) 1;
   }
   /* Sliders: a thin gold track filled up to the value (set --fill to the percentage), and a diamond thumb. */
   .lol-range {
@@ -311,7 +364,7 @@
   }
   .lol-range::-webkit-slider-runnable-track {
     height: 4px;
-    background: linear-gradient(to right, #c8aa6e 0%, #785a28 var(--fill, 0%), #1e2328 var(--fill, 0%), #1e2328 100%);
+    background: linear-gradient(to right, rgb(var(--gold-2)) 0%, rgb(var(--gold-4)) var(--fill, 0%), #1e2328 var(--fill, 0%), #1e2328 100%);
     border: 1px solid #3c3c41;
   }
   .lol-range::-webkit-slider-thumb {
@@ -320,15 +373,15 @@
     height: 13px;
     margin-top: -5.5px;
     transform: rotate(45deg);
-    background: #010a13;
-    border: 2px solid #c8aa6e;
-    box-shadow: 0 0 6px rgba(200, 170, 110, 0.45);
+    background: rgb(var(--hex-black));
+    border: 2px solid rgb(var(--gold-2));
+    box-shadow: 0 0 6px rgb(var(--gold-2) / 0.45);
     transition: border-color 0.15s, box-shadow 0.15s;
   }
   .lol-range:hover::-webkit-slider-thumb,
   .lol-range:focus-visible::-webkit-slider-thumb {
-    border-color: #f0e6d2;
-    box-shadow: 0 0 10px rgba(240, 230, 210, 0.5);
+    border-color: rgb(var(--gold-1));
+    box-shadow: 0 0 10px rgb(var(--gold-1) / 0.5);
   }
   .lol-range:focus {
     outline: none;
@@ -354,8 +407,8 @@
     opacity: 0.5;
   }
   select.lol-input option {
-    background: #010a13;
-    color: #f0e6d2;
+    background: rgb(var(--hex-black));
+    color: rgb(var(--gold-1));
   }
 
   /* Tabs: client-style uppercase with gold underline */
@@ -384,7 +437,7 @@
   /* Ornamental gold divider */
   .lol-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, #785a28 15%, #c8aa6e 50%, #785a28 85%, transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--gold-4)) 15%, rgb(var(--gold-2)) 50%, rgb(var(--gold-4)) 85%, transparent);
   }
 
   /* Small chip / badge */
@@ -392,13 +445,13 @@
     @apply inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap px-2 font-display text-[10px] font-bold uppercase tracking-[0.1em];
     border: 1px solid #3c3c41;
     color: #a09b8c;
-    background: #010a13;
+    background: rgb(var(--hex-black));
   }
 
   /* Circular icon frame (summoner icon) */
   .lol-icon-ring {
     @apply relative rounded-full p-[3px];
-    background: linear-gradient(180deg, #c8aa6e, #785a28);
+    background: linear-gradient(180deg, rgb(var(--gold-2)), rgb(var(--gold-4)));
   }
   .lol-icon-ring > img {
     @apply block rounded-full bg-hex-black;
@@ -419,17 +472,19 @@
   pointer-events: auto;
   /* The client's: the page's picture shows through under a light shade, with no blur. */
   background: rgba(1, 0, 13, 0.3);
-  border-bottom: 1px solid rgba(240, 230, 210, 0.25);
+  border-bottom: 1px solid rgb(var(--gold-1) / 0.25);
 }
 /* The player card heads the social column: as dark as the column. */
-.top-nav:not(.top-nav-bare) > .top-nav-player { background: rgba(1, 10, 19, 0.9); }
+.top-nav:not(.top-nav-bare) > .top-nav-player { background: rgb(var(--hex-black) / 0.9); }
 .top-nav::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
   height: 2px;
-  background: linear-gradient(90deg, #463714, #785a28 30%, #785a28 70%, #463714);
+  background: linear-gradient(90deg, rgb(var(--gold-5)), rgb(var(--gold-4)) 30%, rgb(var(--gold-4)) 70%, rgb(var(--gold-5)));
   pointer-events: none;
+  /* Over the player card's own dark ground too, so the line runs to the window's edge. */
+  z-index: 1;
 }
 
 /* Over the end-of-game screen: see-through, and clicks reach the screen's own header. */
@@ -444,7 +499,7 @@
 
 /* Social column: as dark as the top bar. */
 .social-panel {
-  background: rgba(1, 10, 19, 0.9);
+  background: rgb(var(--hex-black) / 0.9);
 }
 
 /* Presence colours, as the client shows them. */
@@ -452,14 +507,14 @@
 .presence-ingame { color: #16cae5; --dot: #025579; --dot-edge: #0acbe6; }
 .presence-away { color: #a09b8c; --dot: #400a12; --dot-edge: #be1e37; }
 .presence-mobile,
-.presence-offline { color: #5b5a56; --dot: #010a13; --dot-edge: #5b5a56; }
+.presence-offline { color: #5b5a56; --dot: rgb(var(--hex-black)); --dot-edge: #5b5a56; }
 /* The client's status dot: a 2px ring around a darker disc, in its own colours. */
 .presence-dot {
   display: inline-block;
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: var(--dot, #010a13);
+  background: var(--dot, rgb(var(--hex-black)));
   box-shadow: inset 0 0 0 2px var(--dot-edge, #5b5a56);
 }
 
@@ -513,12 +568,12 @@
 @keyframes setting-found {
   0%,
   45% {
-    background-color: rgb(200 170 110 / 0.18);
-    box-shadow: inset 2px 0 0 #c8aa6e;
+    background-color: rgb(var(--gold-2) / 0.18);
+    box-shadow: inset 2px 0 0 rgb(var(--gold-2));
   }
   100% {
-    background-color: rgb(200 170 110 / 0);
-    box-shadow: inset 2px 0 0 rgb(200 170 110 / 0);
+    background-color: rgb(var(--gold-2) / 0);
+    box-shadow: inset 2px 0 0 rgb(var(--gold-2) / 0);
   }
 }
 
@@ -537,29 +592,29 @@ html.reduce-motion *::after {
 /* App backdrop: subtle hextech wash behind the shell */
 .app-backdrop {
   background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(10, 200, 185, 0.06), transparent 60%),
-    radial-gradient(900px 500px at 10% 110%, rgba(200, 155, 60, 0.05), transparent 60%),
-    #010a13;
+    radial-gradient(1200px 600px at 85% -10%, rgb(var(--teal-2) / 0.06), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgb(var(--gold-3) / 0.05), transparent 60%),
+    rgb(var(--hex-black));
 }
 
 /*
  * "Go to this account" from the Accounts search: the card's frame lights up in
- * the client's gold (#c8aa6e → #f0e6d2) twice, then fades back.
+ * the client's gold (rgb(var(--gold-2)) → rgb(var(--gold-1))) twice, then fades back.
  */
 @keyframes accountGlow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(200, 170, 110, 0);
-    outline-color: rgba(200, 170, 110, 0);
+    box-shadow: 0 0 0 0 rgb(var(--gold-2) / 0);
+    outline-color: rgb(var(--gold-2) / 0);
   }
   20%,
   60% {
-    box-shadow: 0 0 22px 4px rgba(200, 155, 60, 0.55), inset 0 0 18px rgba(200, 170, 110, 0.18);
-    outline-color: rgba(240, 230, 210, 0.95);
+    box-shadow: 0 0 22px 4px rgb(var(--gold-3) / 0.55), inset 0 0 18px rgb(var(--gold-2) / 0.18);
+    outline-color: rgb(var(--gold-1) / 0.95);
   }
   40% {
-    box-shadow: 0 0 10px 1px rgba(200, 155, 60, 0.3);
-    outline-color: rgba(200, 170, 110, 0.7);
+    box-shadow: 0 0 10px 1px rgb(var(--gold-3) / 0.3);
+    outline-color: rgb(var(--gold-2) / 0.7);
   }
 }
 .account-glow {
@@ -585,9 +640,9 @@ html.reduce-motion *::after {
 
 /* Profile banner: a dark hanging banner with a gold edge and a pointed bottom. */
 .profile-banner {
-  background: linear-gradient(180deg, #010a13, #091421);
+  background: linear-gradient(180deg, rgb(var(--hex-black)), #091421);
   clip-path: polygon(0 0, 100% 0, 100% 88%, 50% 100%, 0 88%);
-  box-shadow: inset 0 0 0 1px rgba(120, 90, 40, 0.55);
+  box-shadow: inset 0 0 0 1px rgb(var(--gold-4) / 0.55);
 }
 
 /* Headings the client writes in capitals, except in Turkish (as its own styles do). */
@@ -611,13 +666,13 @@ html.reduce-motion *::after {
   opacity: 0;
   pointer-events: none;
   transition: opacity 400ms ease-in;
-  background: linear-gradient(0deg, rgba(205, 190, 145, 0.2), rgba(31, 37, 38, 0) 55%);
+  background: linear-gradient(0deg, rgb(var(--gold-soft) / 0.2), rgba(31, 37, 38, 0) 55%);
 }
 .nav-tab::before {
   transition: opacity 200ms ease-out;
   background:
     url("https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-uikit/global/default/images/nav-pointer.png") center -1px / auto 15px no-repeat,
-    linear-gradient(0deg, rgba(205, 190, 145, 0.15), rgba(31, 37, 38, 0) 55%);
+    linear-gradient(0deg, rgb(var(--gold-soft) / 0.15), rgba(31, 37, 38, 0) 55%);
 }
 .nav-tab[aria-current]::before {
   opacity: 1;
@@ -638,7 +693,7 @@ html.reduce-motion *::after {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #cdbe91;
+  color: rgb(var(--gold-soft));
   transition: color 150ms;
 }
 .sub-tab::after {
@@ -647,15 +702,15 @@ html.reduce-motion *::after {
   inset: calc(50% + 10px) 0 auto;
   height: 1px;
   opacity: 0;
-  background: linear-gradient(to left, transparent, #cdbe91, transparent);
+  background: linear-gradient(to left, transparent, rgb(var(--gold-soft)), transparent);
   transition: opacity 200ms;
 }
 .sub-tab[aria-current],
 .sub-tab:hover {
-  color: #f0e6d2;
+  color: rgb(var(--gold-1));
 }
 .sub-tab:active:not([aria-current]) {
-  color: #c89b3c;
+  color: rgb(var(--gold-3));
 }
 .sub-tab[aria-current]::after {
   opacity: 1;
@@ -693,12 +748,12 @@ html.reduce-motion *::after {
   background: transparent;
 }
 .client-scroll::-webkit-scrollbar-thumb {
-  background: #785a28 padding-box;
+  background: rgb(var(--gold-4)) padding-box;
   border: 2px solid transparent;
   border-radius: 5px;
 }
 .client-scroll::-webkit-scrollbar-thumb:hover {
-  background: #c8aa6e padding-box;
+  background: rgb(var(--gold-2)) padding-box;
 }
 
 /* Its pages scroll without a bar, as there; the ends fade out while there is more past them. */
@@ -715,6 +770,15 @@ html.reduce-motion *::after {
 /* The loot reroll crafter's inner plate turns once every 12 seconds, like the client's. */
 .reroll-plate-spin {
   animation: reroll-plate-spin 12s linear infinite;
+}
+/* The light on a loot item you haven't looked at yet breathes slowly. */
+.loot-new {
+  animation: loot-new 2.4s ease-in-out infinite;
+}
+@keyframes loot-new {
+  50% {
+    filter: opacity(0.45);
+  }
 }
 @keyframes reroll-plate-spin {
   to {
@@ -805,7 +869,7 @@ html.reduce-motion .challenge-card-light {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, #0ac8b9 40%, #cdfafa 60%, transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--teal-2)) 40%, rgb(var(--teal-1)) 60%, transparent);
   animation: working-run 1.7s cubic-bezier(0.45, 0.1, 0.55, 0.9) infinite;
 }
 @keyframes working-core {

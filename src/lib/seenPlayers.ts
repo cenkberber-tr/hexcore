@@ -105,15 +105,27 @@ export const useSeenPlayers = create<{
   ),
 );
 
+let waiting: Omit<SeenPlayer, "seenAt">[] = [];
+
+/** Notes players seen. A page of matches brings them one match at a time: they are saved together, a moment later. */
 export function recordSeenPlayers(entries: Omit<SeenPlayer, "seenAt">[]): void {
   if (!entries.length) return;
-  useSeenPlayers.getState().record(entries);
+  if (!waiting.length) setTimeout(flushSeenPlayers, 300);
+  waiting.push(...entries);
+}
+
+/** Saves the ones still waiting now. */
+export function flushSeenPlayers(): void {
+  const all = waiting;
+  waiting = [];
+  if (all.length) useSeenPlayers.getState().record(all);
 }
 
 /** Resolve a real PUUID by current Riot ID or previously recorded alias. */
 export function findSeenPuuid(riotId: string): string | undefined {
   const key = riotId.trim().toLowerCase();
   if (!key) return undefined;
+  flushSeenPlayers();
   const hit = useSeenPlayers
     .getState()
     .players.find((p) => p.id.toLowerCase() === key || p.aliases?.some((a) => a.toLowerCase() === key));

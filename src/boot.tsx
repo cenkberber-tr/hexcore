@@ -6,9 +6,9 @@ import App from "./App";
 import { CLIENT_HOST } from "./host/clientHost";
 import { watchDrawing } from "./host/drawGuard";
 import { isTauri } from "./lib/lcu";
+import { usePremium } from "./stores/premium";
 import { useSettings, type Settings } from "./stores/settings";
 import { t } from "./i18n";
-import { toMultiSearchSite } from "./lib/external";
 import "./index.css";
 import { loadClientFonts } from "./clientFonts";
 
@@ -16,7 +16,7 @@ import { loadClientFonts } from "./clientFonts";
 loadClientFonts();
 watchDrawing();
 
-const SETTING_KEYS: (keyof Settings)[] = ["language", "autoDetect", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "openingSound", "closeToTray", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "multiSearchSite", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop"];
+const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop"];
 const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as unknown as Settings;
 
 /**
@@ -27,9 +27,11 @@ const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k
 async function loadSettings() {
   try {
     const raw = await invoke<string | null>("settings_read");
-    if (raw) {
+    // Inside the client the settings just came from the app, which read the file: writing them back
+    // here could undo a change made there meanwhile.
+    if (raw && !CLIENT_HOST) {
       const merged = pick({ ...pick(useSettings.getState()), ...(JSON.parse(raw) as Partial<Settings>) });
-      useSettings.setState({ ...merged, multiSearchSite: toMultiSearchSite(merged.multiSearchSite) });
+      useSettings.setState(merged);
     }
   } catch {
     /* no file yet, or not running in Tauri: keep localStorage values */
@@ -73,6 +75,7 @@ function reportDisplay() {
   requestAnimationFrame(() => requestAnimationFrame(() => window.clearTimeout(timer)));
 }
 
+void usePremium.getState().refresh();
 void loadSettings().finally(() => {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>

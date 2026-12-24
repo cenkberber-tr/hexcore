@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "@/stores/persist";
 import { baseChampionId, isRealChampionId } from "@/lib/champions";
+import type { Lane } from "@/lib/laneMeta";
 
 /**
  * Opt-in champion-select automation (KBotExt-style). Everything is off by
@@ -12,6 +13,10 @@ export interface AutomationSettings {
   acceptDelay: number;
   autoBan: boolean;
   banChampions: number[]; // first available wins
+  /** Lists of their own for each lane; a lane without one uses the general list. */
+  laneLists: boolean;
+  lanePicks: Partial<Record<Lane, number[]>>;
+  laneBans: Partial<Record<Lane, number[]>>;
   autoPick: boolean;
   pickChampions: number[];
   /** Lock in, or only hover the champion. */
@@ -45,11 +50,14 @@ interface AutomationStore extends AutomationSettings {
   set: (p: Partial<AutomationSettings>) => void;
 }
 
-const defaults: AutomationSettings = {
+export const automationDefaults: AutomationSettings = {
   autoAccept: false,
   acceptDelay: 2,
   autoBan: false,
   banChampions: [],
+  laneLists: false,
+  lanePicks: {},
+  laneBans: {},
   autoPick: false,
   pickChampions: [],
   lockIn: true,
@@ -71,14 +79,14 @@ const defaults: AutomationSettings = {
 export const useAutomation = create<AutomationStore>()(
   persist(
     (set) => ({
-      ...defaults,
+      ...automationDefaults,
       set: (p) => set(p),
     }),
     {
       name: "hexcore.automation",
       version: 4,
       migrate: (old) => {
-        const o = { ...defaults, ...(old as Partial<AutomationSettings>) };
+        const o = { ...automationDefaults, ...(old as Partial<AutomationSettings>) };
         // v3: lists could hold a champion's "Classic" variant (60001 for Annie), which
         // draft never offers, so ban/pick silently did nothing. Map them to the champion.
         const fix = (ids: number[]) => [...new Set(ids.map(baseChampionId))].filter(isRealChampionId);

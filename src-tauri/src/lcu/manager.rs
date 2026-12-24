@@ -1,7 +1,6 @@
 //! Connection manager: detects the client, keeps the HTTP client and the
 //! WebSocket alive, and reconnects when the client restarts.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -16,6 +15,8 @@ use super::{
 };
 
 const DETECT_INTERVAL: Duration = Duration::from_secs(3);
+/// While the client starts: it is there within seconds, and someone is waiting for it.
+const STARTING_INTERVAL: Duration = Duration::from_millis(500);
 const WS_RETRY_INTERVAL: Duration = Duration::from_secs(2);
 
 /// URI prefixes forwarded to the frontend by default.
@@ -64,8 +65,6 @@ pub struct LcuManager {
     client: RwLock<Option<LcuClient>>,
     subscriptions: RwLock<Vec<String>>,
     wake: Notify,
-    auto_detect: AtomicBool,
-    force_detect: AtomicBool,
 }
 
 impl LcuManager {
@@ -75,14 +74,7 @@ impl LcuManager {
             client: RwLock::new(None),
             subscriptions: RwLock::new(DEFAULT_SUBSCRIPTIONS.iter().map(|s| s.to_string()).collect()),
             wake: Notify::new(),
-            auto_detect: AtomicBool::new(true),
-            force_detect: AtomicBool::new(false),
         }
-    }
-
-    pub fn set_auto_detect(&self, enabled: bool) {
-        self.auto_detect.store(enabled, Ordering::Relaxed);
-        self.wake();
     }
 
     pub fn status(&self) -> ConnectionStatus {
@@ -98,7 +90,6 @@ impl LcuManager {
     }
 
     pub fn reconnect(&self) {
-        self.force_detect.store(true, Ordering::Relaxed);
         self.wake();
     }
 
@@ -144,13 +135,6 @@ impl LcuManager {
     /// Main supervision loop; runs for the lifetime of the app.
     pub async fn run(self: Arc<Self>, app: AppHandle) {
         loop {
-            if !self.auto_detect.load(Ordering::Relaxed) && !self.force_detect.swap(false, Ordering::Relaxed) {
-                self.set_status(ConnectionStatus::disconnected("Automatic detection is off"), &app);
-                // Sleep until a command changes the setting or asks to reconnect.
-                self.wake.notified().await;
-                continue;
-            }
-
             let detected = tokio::task::spawn_blocking(lockfile::detect)
                 .await
                 .unwrap_or(Detection::NotRunning);
@@ -172,7 +156,7 @@ impl LcuManager {
                         },
                         &app,
                     );
-                    self.idle(DETECT_INTERVAL).await;
+                    self.idle(STARTING_INTERVAL).await;
                     continue;
                 }
                 Detection::Invalid(e) => {
@@ -202,7 +186,7 @@ impl LcuManager {
                     },
                     &app,
                 );
-                self.idle(Duration::from_secs(2)).await;
+                self.idle(STARTING_INTERVAL).await;
                 continue;
             }
 

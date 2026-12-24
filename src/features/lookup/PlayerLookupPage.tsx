@@ -30,6 +30,7 @@ import {
   type PastNameSource,
 } from "@/lib/matchAnalytics";
 import { mergeArchivedNames, pastNameArchiveKeys, usePastNamesArchive } from "@/stores/pastNamesArchive";
+import { keepProfile, readProfile, saveProfilePart, type SavedPart } from "@/lib/profileStore";
 import { loadPlayerSeasonDetails, matchDetailToSummary, peekSeasonDetails, type PlayerIdentity, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { formatPercent } from "@/lib/statNames";
@@ -41,6 +42,7 @@ import {
   fetchExternalProfile,
   fetchExternalSeasonSummary,
   fetchLpTimeline,
+  type LpTimeline,
   fetchProfileEnrichment,
   mergeRankedQueue,
   needsAutoSync,
@@ -62,8 +64,11 @@ import {
   loadUntilFor,
   MatchList,
   runLoadMore,
+  historySnapshot,
+  seedHistory,
   useMatchHistory,
   type LoadMoreProgress,
+  type MatchHistorySnapshot,
   type MatchFocusRequest,
   type LoadMoreRequest,
   type ServiceSource,
@@ -75,6 +80,7 @@ import { PlayerAnalyticsDashboard, RankedQueueCard, type StatsScope } from "./Pl
 import { useRecent, type RecentMeta } from "@/stores/lookupRecent";
 import { RiotIdInput } from "./RiotIdInput";
 import { localeTag, t, tk } from "@/i18n";
+import { ProfileTools, type ToolPlayer } from "./ProfileTools";
 
 interface Found {
   puuid: string;
@@ -105,6 +111,10 @@ interface LookupSessionState {
   activeMatchId: number | null;
   error: string | null;
   notFoundName: string | null;
+  /** The profile shown is the signed-in player's own, not one that was searched. */
+  own: boolean;
+  /** Who is being looked up while there is nothing of them to show yet. */
+  opening: string | null;
   playerRefreshSeq: number;
   detailedQuery: string;
   detailedHits: ExternalSearchHit[] | null;
@@ -135,6 +145,8 @@ const useLookupSession = create<LookupSessionState>((set) => ({
   activeMatchId: null,
   error: null,
   notFoundName: null,
+  own: false,
+  opening: null,
   playerRefreshSeq: 0,
   detailedQuery: "",
   detailedHits: null,
@@ -223,7 +235,16 @@ function parseMatchId(input: string): number | null {
 
 async function lookup(gameName: string, tagLine: string, puuidHint?: string, regionHint?: string): Promise<Found | null> {
   const q = `gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`;
-  const alias = await lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?${q}`).catch(() => null);
+  // Finding a player by name goes to Riot and takes up to a second. Where we have an id that the
+  // client knows under this very name, that is the answer already.
+  const byId = puuidHint && !puuidHint.startsWith("ext:")
+    ? lcu
+        .get<Found["summoner"]>(`/lol-summoner/v2/summoners/puuid/${puuidHint}`)
+        .then((s) => (s?.gameName?.toLowerCase() === gameName.toLowerCase() && s.tagLine?.toLowerCase() === tagLine.toLowerCase() ? { puuid: puuidHint } : null))
+        .catch(() => null)
+    : Promise.resolve(null);
+  const byName = lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?${q}`).catch(() => null);
+  const alias = await Promise.race([byName.then((hit) => (hit?.puuid ? hit : byId)), byId.then((hit) => hit ?? byName)]);
   let puuid = alias?.puuid || (puuidHint && !puuidHint.startsWith("ext:") ? puuidHint : "");
   // Fallback for renamed accounts searched for the first time: grab PUUID from OP.GG v3 cache and resolve live Riot ID via LCU.
   if (!puuid) {
@@ -252,6 +273,19 @@ async function lookup(gameName: string, tagLine: string, puuidHint?: string, reg
     if (top) backgroundSkinId = top.championId * 1000;
   }
   return { puuid, summoner, ranked, backgroundSkinId };
+}
+
+/** The second player of a comparison: from the client on its own server, else from OP.GG and U.GG. */
+async function findToolPlayer(gameName: string, tagLine: string, platformId: string, clientPlatform: string | null, puuid?: string): Promise<ToolPlayer | null> {
+  if (clientPlatform && clientPlatform === platformId && isConnectedNow()) {
+    const hit = await lookup(gameName, tagLine, puuid, platformId).catch(() => null);
+    if (hit) {
+      const { summoner: s } = hit;
+      return { puuid: hit.puuid, gameName: s.gameName, tagLine: s.tagLine, platformId, icon: s.profileIconId, level: s.summonerLevel, solo: hit.ranked?.queues.find((q) => q.queueType === "RANKED_SOLO_5x5") };
+    }
+  }
+  const p = await fetchExternalProfile(gameName, tagLine, platformId);
+  return { puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine, platformId, icon: p.profileIconId, level: p.summonerLevel, solo: p.soloQueue };
 }
 
 function mapFilterToOpggGameType(filter: QueueFilterId): string | undefined | null {
@@ -412,13 +446,42 @@ function freshEnrichment(puuid: string): ProfileEnrichment | undefined {
   return c && Date.now() - c.at < LOOKUP_VIEW_TTL_MS ? c.data : undefined;
 }
 
-const lpTimelineCache = new Map<string, { at: number; timeline: LpTimelineEntry[] }>();
+/**
+ * A profile kept from an earlier look (profileStore), put into this session's caches: it shows at
+ * once, old as it may be, and every part is then brought up to date in place.
+ */
+async function openKeptProfile(key: string): Promise<Found | null> {
+  const parts = await readProfile(key).catch(() => null);
+  if (!parts) return null;
+  const newer = (part: SavedPart | undefined, have: { at: number } | undefined) => !!part && (!have || have.at < part.at);
+  const found = parts.found?.data as Found | undefined;
+  if (found) {
+    if (newer(parts.enrichment, enrichmentCache.get(found.puuid))) {
+      enrichmentCache.set(found.puuid, parts.enrichment as { at: number; data: ProfileEnrichment });
+    }
+    if (parts.history) seedHistory(found.puuid, parts.history.data as MatchHistorySnapshot);
+  }
+  if (newer(parts.lp, lpTimelineCache.get(key))) {
+    lpTimelineCache.set(key, { at: parts.lp!.at, ...(parts.lp!.data as LpTimeline) });
+  }
+  if (newer(parts.ext, extResultCache.get(key))) extResultCache.set(key, parts.ext!.data as CachedExtResult);
+  return found ?? null;
+}
+
+/** The names scans kept with a profile, one per kind of source. */
+interface SavedNames {
+  client: PastNameScanResult;
+  ext: PastNameScanResult;
+}
+
+const lpTimelineCache = new Map<string, LpTimeline & { at: number }>();
 function lpTimelineKey(gameName: string, tagLine: string, platformId: string): string {
   return `${canonicalPlatform(platformId)}:${gameName.trim().toLowerCase()}#${tagLine.trim().toLowerCase()}`;
 }
 function freshLpTimeline(key: string): LpTimelineEntry[] | undefined {
   const c = lpTimelineCache.get(key);
-  return c && Date.now() - c.at < LOOKUP_VIEW_TTL_MS ? c.timeline : undefined;
+  // One with pages missing is shown, but asked for again.
+  return c?.complete && Date.now() - c.at < LOOKUP_VIEW_TTL_MS ? c.timeline : undefined;
 }
 
 /** Ranked matches with real LP changes / promotions (U.GG) for the rank history chart. */
@@ -431,7 +494,7 @@ function useLpTimeline(
 ): { timeline: LpTimelineEntry[] | undefined; loading: boolean } {
   const key = lpTimelineKey(gameName, tagLine, platformId);
   const [state, setState] = useState(() => {
-    const cached = freshLpTimeline(key);
+    const cached = lpTimelineCache.get(key)?.timeline;
     return { key, timeline: cached, loading: !cached };
   });
   useEffect(() => {
@@ -441,12 +504,17 @@ function useLpTimeline(
       return;
     }
     const ctrl = new AbortController();
-    setState((prev) => ({ key, timeline: prev.key === key ? prev.timeline : undefined, loading: true }));
-    void fetchLpTimeline(gameName, tagLine, platformId, { signal: ctrl.signal })
+    setState((prev) => {
+      const timeline = prev.key === key ? prev.timeline : lpTimelineCache.get(key)?.timeline;
+      return { key, timeline, loading: !timeline };
+    });
+    void fetchLpTimeline(gameName, tagLine, platformId, { signal: ctrl.signal, known: lpTimelineCache.get(key) })
       .then((res) => {
         if (ctrl.signal.aborted) return;
-        lpTimelineCache.set(key, { at: Date.now(), timeline: res });
-        setState({ key, timeline: res, loading: false });
+        const lp: LpTimeline = { timeline: res.timeline, complete: res.complete };
+        lpTimelineCache.set(key, { at: Date.now(), ...lp });
+        void saveProfilePart(key, "lp", lp);
+        setState({ key, timeline: res.timeline, loading: false });
       })
       .catch(() => {
         /* chart falls back to match-based estimates */
@@ -456,7 +524,7 @@ function useLpTimeline(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, refreshSeq, forced]);
   if (state.key !== key) {
-    const cached = freshLpTimeline(key);
+    const cached = lpTimelineCache.get(key)?.timeline;
     return { timeline: cached, loading: !cached };
   }
   return { timeline: state.timeline, loading: state.loading };
@@ -517,6 +585,7 @@ function PastNamesButton({
     const emptyRes: PastNameScanResult = { scannedGames: 0, names: [], coverage: [] };
     let clientRes = emptyRes;
     let extRes = emptyRes;
+    const profileKey = extResultKey(platformId, currentGameName, currentTagLine);
     const publish = (scanning: boolean) => {
       if (ctrl.signal.aborted) return;
       const merged = new Map<string, PastNameRecord>();
@@ -549,15 +618,19 @@ function PastNamesButton({
         const keys = pastNameArchiveKeys({ puuids: [puuid, altPuuid], platformId, gameName: currentGameName, tagLine: currentTagLine });
         const currentId = currentTagLine.trim() ? `${currentGameName.trim()}#${currentTagLine.trim()}` : currentGameName.trim();
         recordArchive(keys, [...merged.values(), ...(currentId ? [{ name: currentId, games: 0, lastSeen: Date.now() }] : [])]);
+        // With the profile too, so the next look only reads the matches played since.
+        const names: SavedNames = { client: clientRes, ext: extRes };
+        void saveProfilePart(profileKey, "names", names);
       }
     };
     setScanState({ scanning: true, scannedGames: 0, names: [], coverage: [] });
 
     // Client, OP.GG and U.GG are always scanned together: each keeps a different depth of history.
-    const clientScan =
+    const clientScan = (known: PastNameScanResult | undefined) =>
       connected && targetPuuid
         ? scanSgpPastNames({
             puuid: targetPuuid,
+            known,
             currentGameName,
             currentTagLine,
             signal: ctrl.signal,
@@ -571,7 +644,8 @@ function PastNamesButton({
             })
             .catch(() => undefined)
         : Promise.resolve();
-    const extScan = scanExternalPastNames({
+    const extScan = (known: PastNameScanResult | undefined) => scanExternalPastNames({
+      known,
       puuid: altPuuid || puuid || "",
       platformId,
       currentGameName,
@@ -589,7 +663,18 @@ function PastNamesButton({
       })
       .catch(() => undefined);
 
-    void Promise.all([clientScan, extScan]).then(() => publish(false));
+    void readProfile(profileKey)
+      .catch(() => null)
+      .then((parts) => {
+        if (ctrl.signal.aborted) return;
+        const kept = parts?.names?.data as SavedNames | undefined;
+        if (kept) {
+          clientRes = kept.client;
+          extRes = kept.ext;
+          publish(true);
+        }
+        return Promise.all([clientScan(kept?.client), extScan(kept?.ext)]).then(() => publish(false));
+      });
 
     return () => {
       ctrl.abort();
@@ -909,7 +994,8 @@ function SnapshotGroup({ label, title, extra, children }: { label: string; title
 
 function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found: Found; region: RegionLocale | undefined; refreshSeq?: number; onSelectPlayer: (riotId: string, puuid?: string) => void }) {
   const s = found.summoner;
-  const fallbackRegion = region?.region || "TR1";
+  // Named as the matches name it: a "TR" that turns into "TR1" with them would load it all again.
+  const fallbackRegion = canonicalPlatform(region?.region || "TR1");
   const history = useMatchHistory(found.puuid, true, {
     gameName: s.gameName,
     tagLine: s.tagLine,
@@ -934,8 +1020,8 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
   const seasonSnap = useDeferredValue(seasonSnapLive);
   // Saved matches on screen while newer ones load: the page works as usual, no loading overlays.
   const seasonBusy = seasonSnap.loading && !seasonSnap.fromDisk;
-  const [enrichment, setEnrichment] = useState<ProfileEnrichment | null>(() => freshEnrichment(found.puuid) ?? null);
-  const [enrichmentLoading, setEnrichmentLoading] = useState(() => !freshEnrichment(found.puuid));
+  const [enrichment, setEnrichment] = useState<ProfileEnrichment | null>(() => enrichmentCache.get(found.puuid)?.data ?? null);
+  const [enrichmentLoading, setEnrichmentLoading] = useState(() => !enrichmentCache.has(found.puuid));
   const effectivePlatform = platformId || fallbackRegion;
   const seasonPuuid = enrichment?.opggPuuid || found.puuid;
   const lpTimelineState = useLpTimeline(s.gameName, s.tagLine, effectivePlatform, refreshSeq, forced);
@@ -945,7 +1031,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
   useEffect(() => {
     if (shownPuuidRef.current === found.puuid) return;
     shownPuuidRef.current = found.puuid;
-    const cachedEnrichment = freshEnrichment(found.puuid);
+    const cachedEnrichment = enrichmentCache.get(found.puuid)?.data;
     setQueueFilter("all");
     setStatsScope("season");
     setCutoff30d(0);
@@ -980,6 +1066,14 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshSeq]);
 
+  // The first page of its history is kept with the profile.
+  useEffect(() => {
+    if (history.loading || games.length === 0) return;
+    const snap = historySnapshot(found.puuid);
+    if (snap) void saveProfilePart(extResultKey(effectivePlatform, s.gameName, s.tagLine), "history", snap, snap.at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.loading, games, found.puuid]);
+
   useEffect(() => {
     if (statsScope !== "30d") {
       setCutoff30d(0);
@@ -1002,11 +1096,13 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
       return;
     }
     let alive = true;
-    setEnrichmentLoading(true);
+    // An older one stays on screen while the new one loads.
+    setEnrichmentLoading(!enrichmentCache.has(puuid));
     void fetchProfileEnrichment(s.gameName, s.tagLine, effectivePlatform, puuid)
       .then((res) => {
         if (!alive) return;
         enrichmentCache.set(puuid, { at: Date.now(), data: res });
+        void saveProfilePart(extResultKey(effectivePlatform, s.gameName, s.tagLine), "enrichment", res);
         setEnrichment(res);
       })
       .catch(() => {
@@ -1185,8 +1281,14 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
                 </span>
               )}
             </div>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <ProfileLinks region={region?.region} platformId={platformId} gameName={s.gameName} tagLine={s.tagLine} only={["log"]} />
+              <ProfileTools
+                player={{ puuid: found.puuid, gameName: s.gameName, tagLine: s.tagLine, platformId: effectivePlatform, icon: s.profileIconId, level: s.summonerLevel, solo: mergedSolo }}
+                games={seasonGames.length > 0 ? seasonGames : games}
+                loading={seasonSnapLive.loading}
+                find={(name, tag, puuid) => findToolPlayer(name, tag, effectivePlatform, fallbackRegion, puuid)}
+              />
             </div>
           </div>
           </div>
@@ -1236,7 +1338,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
         refreshing={!!seasonSnap.fromDisk}
         hasSeasonGames={seasonGames.length > 0}
         connected
-        loading={history.loading}
+        loading={history.loading && games.length === 0}
         loadingSummary={activeSeasonLoading}
         loadingEnrichment={enrichmentLoading}
         loadingTimeline={lpTimelineState.loading}
@@ -1307,12 +1409,11 @@ function ExternalPlayerResult({
   const lpTimeline = lpTimelineState.timeline;
   const cacheKey = extResultKey(platform, gameName, tagLine);
   const initialCache = extResultCache.get(cacheKey);
-  const cacheFresh = !!initialCache && Date.now() - initialCache.at < EXT_RESULT_CACHE_TTL_MS;
 
-  const [profile, setProfile] = useState<ExternalProfile | null>(() => (cacheFresh ? initialCache!.profile : null));
-  const [games, setGames] = useState<MatchGame[]>(() => (cacheFresh ? initialCache!.games : []));
-  const [extSources, setExtSources] = useState<ServiceSource[]>(() => (cacheFresh ? initialCache!.extSources : ["opgg", "ugg"]));
-  const [seasonSummary, setSeasonSummary] = useState<SeasonSummary | null>(() => (cacheFresh ? initialCache!.seasonSummary : null));
+  const [profile, setProfile] = useState<ExternalProfile | null>(() => (initialCache ? initialCache.profile : null));
+  const [games, setGames] = useState<MatchGame[]>(() => (initialCache ? initialCache.games : []));
+  const [extSources, setExtSources] = useState<ServiceSource[]>(() => (initialCache ? initialCache.extSources : ["opgg", "ugg"]));
+  const [seasonSummary, setSeasonSummary] = useState<SeasonSummary | null>(() => (initialCache ? initialCache.seasonSummary : null));
   const [summaryFor, setSummaryFor] = useState<QueueFilterId>("all");
   const setAllSummary = (s: SeasonSummary | null) => {
     setSeasonSummary(s);
@@ -1322,10 +1423,10 @@ function ExternalPlayerResult({
   const [statsScope, setStatsScope] = useState<StatsScope>("season");
   const [cutoff30d, setCutoff30d] = useState<number>(0);
   const [loading30d, setLoading30d] = useState(false);
-  const [avgTier, setAvgTier] = useState<AverageTierInfo | undefined>(() => (cacheFresh ? initialCache!.avgTier : undefined));
-  const [hasMore, setHasMore] = useState(() => (cacheFresh ? initialCache!.hasMore : false));
-  const [nextPage, setNextPage] = useState(() => (cacheFresh ? initialCache!.nextPage : 2));
-  const [opggCursor, setOpggCursor] = useState<string | undefined>(() => (cacheFresh ? initialCache!.opggCursor : undefined));
+  const [avgTier, setAvgTier] = useState<AverageTierInfo | undefined>(() => (initialCache ? initialCache.avgTier : undefined));
+  const [hasMore, setHasMore] = useState(() => (initialCache ? initialCache.hasMore : false));
+  const [nextPage, setNextPage] = useState(() => (initialCache ? initialCache.nextPage : 2));
+  const [opggCursor, setOpggCursor] = useState<string | undefined>(() => (initialCache ? initialCache.opggCursor : undefined));
   const gamesRef = useRef<MatchGame[]>([]);
   gamesRef.current = games;
   const paginationRef = useRef({ hasMore: false, nextPage: 2, opggCursor: undefined as string | undefined });
@@ -1338,13 +1439,18 @@ function ExternalPlayerResult({
   const [error, setError] = useState<string | null>(null);
   const [errorKind, setErrorKind] = useState<"network" | "not_found" | "other" | null>(null);
   const [seasonSnapLive, setSeasonSnap] = useState<SeasonDetailsSnapshot>(
-    () => (cacheFresh ? peekSeasonDetails(initialCache!.profile.puuid) : undefined) ?? { details: [], sources: [], loading: false, scannedCount: 0 },
+    () => initialCache ? (peekSeasonDetails(initialCache.profile.puuid) ?? EMPTY_LOADING_SNAP) : { details: [], sources: [], loading: false, scannedCount: 0 },
   );
   const seasonSnap = useDeferredValue(seasonSnapLive);
   // Saved matches on screen while newer ones load: the page works as usual, no loading overlays.
   const seasonBusy = seasonSnap.loading && !seasonSnap.fromDisk;
-  const snapOwnerRef = useRef<string | null>(cacheFresh ? initialCache!.profile.puuid : null);
+  const snapOwnerRef = useRef<string | null>(initialCache ? initialCache.profile.puuid : null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+
+  const storeResult = (result: CachedExtResult) => {
+    extResultCache.set(cacheKey, result);
+    void saveProfilePart(cacheKey, "ext", result, result.at);
+  };
 
   const mergeSourcesWithProfile = (prof: ExternalProfile, matchSources?: ("opgg" | "ugg")[]): ServiceSource[] => {
     const set = new Set<ServiceSource>(matchSources ?? []);
@@ -1373,8 +1479,8 @@ function ExternalPlayerResult({
       return;
     }
 
-    // A stale copy of this same player stays on screen while it reloads.
-    if (!existing) {
+    // What is on screen of this same player stays while it reloads, on a refresh too.
+    if (!existing && !forced) {
       setProfile(null);
       setGames([]);
       setAllSummary(null);
@@ -1420,7 +1526,8 @@ function ExternalPlayerResult({
         setOpggCursor(page.opggNextCursor);
         setAvgTier(page.averageEnemyTier);
         setLoading(false);
-        extResultCache.set(cacheKey, {
+        keepProfile(cacheKey, prof.puuid);
+        storeResult({
           at: Date.now(),
           profile: prof,
           games: mergedGames,
@@ -1460,7 +1567,7 @@ function ExternalPlayerResult({
               },
             ]);
             onProfileLoaded?.(searchedId, fresh.profile);
-            extResultCache.set(cacheKey, {
+            storeResult({
               at: Date.now(),
               profile: fresh.profile,
               games: freshGames,
@@ -1661,6 +1768,17 @@ function ExternalPlayerResult({
     () => (wantsAll && allGames.length > 0 ? allGames : seasonGames.length > 0 ? seasonGames : games),
     [wantsAll, games, seasonGames, allGames],
   );
+  // Once the season is in, so the picture doesn't change while games arrive.
+  const seasonSettled = !seasonSnap.loading || !!seasonSnap.fromDisk;
+  const topChampion = useMemo(() => {
+    if (!seasonSettled) return 0;
+    const n = new Map<number, number>();
+    for (const g of seasonGames) {
+      const id = g.participants[0]?.championId;
+      if (id) n.set(id, (n.get(id) ?? 0) + 1);
+    }
+    return [...n].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 0;
+  }, [seasonGames, seasonSettled]);
   const resolvedExtSources = useStableList(useMemo<ServiceSource[]>(() => {
     const set = new Set<ServiceSource>(extSources);
     for (const s of seasonSnap.sources) {
@@ -1791,9 +1909,19 @@ function ExternalPlayerResult({
   return (
     <FadeSwitch id={`ext-profile:${profile.puuid}`}>
     <div className="flex flex-col gap-5">
+      {/* The kept profile stays below: only bringing it up to date failed. */}
+      {error && <InlineError message={error} />}
       <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="lol-panel-gold relative flex min-h-[144px] items-center gap-6 overflow-hidden px-6 py-5 md:col-span-2 xl:col-span-1">
-          <div className="relative">
+        <div className="lol-panel-gold relative flex min-h-[144px] flex-col overflow-hidden px-6 py-5 md:col-span-2 xl:col-span-1">
+          {/* Their own background isn't known outside the client: the champion they play most. */}
+          {topChampion > 0 && (
+            <>
+              <GameImage src={skinSplashUrl(topChampion * 1000)} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_25%]" />
+              <div className="absolute inset-0 bg-gradient-to-r from-hex-black via-hex-black/75 to-hex-black/20" />
+            </>
+          )}
+          <div className="relative flex flex-1 items-center gap-6">
+          <div className="relative flex h-[112px] w-[171px] shrink-0 items-center justify-center">
             <SummonerIcon
               id={profile.profileIconId}
               size={76}
@@ -1834,7 +1962,7 @@ function ExternalPlayerResult({
                 </span>
               )}
             </div>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <ProfileLinks
                 region={PLATFORM_REGION[platform] ?? profile.region}
                 platformId={platform}
@@ -1842,8 +1970,16 @@ function ExternalPlayerResult({
                 tagLine={profile.tagLine}
                 only={["log"]}
               />
+              <ProfileTools
+                player={{ puuid: profile.puuid, gameName: profile.gameName, tagLine: profile.tagLine, platformId: platform, icon: profile.profileIconId, level: profile.summonerLevel, solo: profile.soloQueue }}
+                games={seasonGames.length > 0 ? seasonGames : games}
+                loading={seasonSnapLive.loading}
+                find={(name, tag) => findToolPlayer(name, tag, platform, null)}
+              />
             </div>
           </div>
+          </div>
+          <ProfileSnapshot recent={games} season={analyticsGames} />
         </div>
         <div className="grid grid-cols-1 gap-3 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1 xl:grid-rows-2">
           <RankedQueueCard
@@ -1889,7 +2025,7 @@ function ExternalPlayerResult({
         loadingAll={allBusy}
         refreshing={!!seasonSnap.fromDisk}
         hasSeasonGames={seasonGames.length > 0}
-        loading={loading}
+        loading={loading && games.length === 0}
         loadingSummary={summaryLoading || !summaryReady}
         loadingTimeline={lpTimelineState.loading}
         onOpenMatch={openMatch}
@@ -2281,9 +2417,10 @@ function Lookup({
   const connected = useIsConnected();
   const prevConnectedRef = useRef(connected);
   const reduceMotion = useReduceMotion();
-  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
+  // Asked again the moment the client has it: right after a sign-in it answers with errors for a while.
+  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { keep: true, refetchOn: ["/lol-summoner/v1/current-summoner"] });
   const { data: region } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
-  const { items: recent, meta, add, remove, rename, clear, platform: offlinePlatform, setPlatform } = useRecent();
+  const { items: recent, meta, add, update, remove, rename, clear, platform: offlinePlatform, setPlatform } = useRecent();
   const favorites = useFavorites((s) => s.items);
   const removeFavorite = useFavorites((s) => s.remove);
   const clearFavorites = useFavorites((s) => s.clear);
@@ -2299,6 +2436,8 @@ function Lookup({
     activeMatchId,
     error,
     notFoundName,
+    own,
+    opening,
     playerRefreshSeq,
     set: setLookupSession,
     setOffline,
@@ -2328,6 +2467,14 @@ function Lookup({
   const focusGameId = useNav((s) => s.focusGameId);
   const connectedPlatform = region?.region ? canonicalPlatform(region.region) : null;
 
+  /** The latest search: an older one's answer that comes later is dropped. */
+  const searchRef = useRef(0);
+  const keepFound = (f: Found) => {
+    const key = extResultKey(region?.region || offlinePlatform, f.summoner.gameName, f.summoner.tagLine);
+    keepProfile(key, f.puuid);
+    void saveProfilePart(key, "found", f);
+  };
+
   async function refreshCurrent() {
     const nextSeq = useLookupSession.getState().playerRefreshSeq + 1;
     setLookupSession({ playerRefreshSeq: nextSeq });
@@ -2337,7 +2484,6 @@ function Lookup({
       return;
     }
     if (offline) {
-      extResultCache.delete(extResultKey(offline.platform, offline.gameName, offline.tagLine));
       setOffline((prev) => (prev ? { ...prev, seq: prev.seq + 1, refreshKey: (prev.refreshKey ?? 0) + 1 } : prev));
       return;
     }
@@ -2359,16 +2505,29 @@ function Lookup({
     setHistoryOpen(false);
     setFavoritesOpen(false);
     setBusy(true);
+    const searchNo = ++searchRef.current;
+    const mine = `${me.gameName}#${me.tagLine}`;
+    setLookupSession({ own: true, input: mine });
+    // Another player's profile doesn't stay up under your name.
+    if (useLookupSession.getState().found?.puuid !== me.puuid) setLookupSession({ found: null, opening: mine });
     try {
+      const kept = await openKeptProfile(extResultKey(region?.region || offlinePlatform, me.gameName, me.tagLine));
+      if (searchRef.current !== searchNo) return;
+      if (kept && useLookupSession.getState().found?.puuid !== kept.puuid) setFound(kept);
       const res = await lookup(me.gameName, me.tagLine, me.puuid, region?.region || offlinePlatform);
+      if (searchRef.current !== searchNo) return;
       if (res) {
         setFound(res);
+        keepFound(res);
         setInput(`${res.summoner.gameName}#${res.summoner.tagLine}`);
       }
     } catch (e) {
-      setError(errorMessage(e));
+      if (searchRef.current === searchNo) setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      if (searchRef.current === searchNo) {
+        setBusy(false);
+        setLookupSession({ opening: null });
+      }
     }
   }
 
@@ -2382,7 +2541,8 @@ function Lookup({
       const effPlatform = meta[key]?.platformId || connectedPlatform || offlinePlatform;
       setFound(null);
       setOffline((prev) => ({ gameName, tagLine, puuid: effPuuid, platform: effPlatform, seq: (prev?.seq ?? 0) + 1, refreshKey: 0 }));
-    } else if (!wasConnected && connected && offline?.gameName && offline?.tagLine) {
+    } else if (!wasConnected && connected && !own && offline?.gameName && offline?.tagLine) {
+      // Your own profile waits for who signs in: it may be another account.
       void search(`${offline.gameName}#${offline.tagLine}`, offline.puuid, offline.platform);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2394,11 +2554,11 @@ function Lookup({
       return;
     }
     if (
-      autoLoadedMeRef.current ||
+      (autoLoadedMeRef.current && !(own && found && found.puuid !== me?.puuid)) ||
       !me?.gameName ||
       !me?.tagLine ||
-      found ||
-      offline ||
+      (found && !(own && found.puuid !== me.puuid)) ||
+      (offline && !own) ||
       teamOverview ||
       activeMatchId !== null ||
       busy ||
@@ -2493,6 +2653,10 @@ function Lookup({
     platformOverride?: string,
     opts?: { keepTeam?: boolean },
   ) {
+    const searchNo = ++searchRef.current;
+    const latest = () => searchRef.current === searchNo;
+    setBusy(false);
+    setLookupSession({ own: false, opening: null });
     const trimmed = value.trim();
     if (!trimmed) {
       setError(t("Enter a Riot ID or player name."));
@@ -2558,6 +2722,7 @@ function Lookup({
       try {
         const searchPlatform = isConnectedNow() ? (clientPlatform || activePlatform) : activePlatform;
         const hits = await searchExternalPlayers(trimmed, searchPlatform);
+        if (!latest()) return;
         if (hits.length === 1) {
           const hit = hits[0]!;
           const full = `${hit.gameName}#${hit.tagLine}`;
@@ -2581,9 +2746,9 @@ function Lookup({
           setError(t("No matches found for {name}. Try including the tag, e.g. Name#TR1.", { name: trimmed }));
         }
       } catch (e) {
-        setError(errorMessage(e));
+        if (latest()) setError(errorMessage(e));
       } finally {
-        setBusy(false);
+        if (latest()) setBusy(false);
       }
       return;
     }
@@ -2598,6 +2763,8 @@ function Lookup({
     // Without League OR targeting a different server than the connected client:
     // route directly to OP.GG + U.GG on that server instead of calling local LCU.
     if (!isConnectedNow() || isCrossServer) {
+      await openKeptProfile(extResultKey(activePlatform, id.gameName, id.tagLine));
+      if (!latest()) return;
       setFound(null);
       setOffline((prev) => ({ ...id, puuid: effectivePuuid, platform: activePlatform, seq: (prev?.seq ?? 0) + 1, refreshKey: 0 }));
       add(fullInput, {
@@ -2609,14 +2776,24 @@ function Lookup({
     }
     setOffline(null);
     setBusy(true);
+    // The page turns to the new player at once, not when the client has answered.
+    const shown = useLookupSession.getState().found;
+    if (shown && `${shown.summoner.gameName}#${shown.summoner.tagLine}`.toLowerCase() !== fullInput.toLowerCase()) setFound(null);
+    setLookupSession({ opening: fullInput });
     try {
+      const kept = await openKeptProfile(extResultKey(clientPlatform || activePlatform, id.gameName, id.tagLine));
+      if (!latest()) return;
+      if (kept && useLookupSession.getState().found?.puuid !== kept.puuid) setFound(kept);
       const res = await lookup(id.gameName, id.tagLine, effectivePuuid, clientPlatform || activePlatform);
+      // Another player was picked while this one was being asked for.
+      if (!latest()) return;
       if (!res) {
         setFound(null);
         setNotFoundName(id.gameName);
         setError(t("No player named {id} in {region}.", { id: fullInput, region: region?.region ?? t("your region") }));
       } else {
         setFound(res);
+        keepFound(res);
         const full = `${res.summoner.gameName}#${res.summoner.tagLine}`;
         setInput(full);
         const info: RecentMeta = {
@@ -2641,6 +2818,7 @@ function Lookup({
         ]);
       }
     } catch (e) {
+      if (!latest()) return;
       const msg = errorMessage(e);
       if (/no summoner name for puuid|404|not found/i.test(msg)) {
         // Seamless fallback to external OP.GG + U.GG lookup when local LCU cannot resolve the PUUID.
@@ -2656,7 +2834,10 @@ function Lookup({
         setError(msg);
       }
     } finally {
-      setBusy(false);
+      if (latest()) {
+        setBusy(false);
+        setLookupSession({ opening: null });
+      }
     }
   }
 
@@ -3000,6 +3181,14 @@ function Lookup({
         </FadeSwitch>
       )}
 
+      {connected && opening && !found && !offline && activeMatchId === null && (!teamOverview || teamHidden) && (
+        <FadeSwitch id={`opening:${opening}`}>
+          <Panel bodyClassName="flex h-[300px] flex-col items-center justify-center gap-[14px]">
+            <Spinner size={28} />
+            <div className="font-display text-[18px] font-bold tracking-[0.05em] text-gold-1">{opening}</div>
+          </Panel>
+        </FadeSwitch>
+      )}
       {connected && found && (!teamOverview || teamHidden) && (
         <div className={activeMatchId !== null ? "hidden" : ""}>
           <FadeSwitch id={`live:${found.puuid}`}>
@@ -3041,7 +3230,7 @@ function Lookup({
                 setInput(resolvedId);
                 rename(searchedId, resolvedId, info);
               } else {
-                add(resolvedId, info);
+                update(resolvedId, info);
               }
               syncFavoriteIdentity(searchedId, resolvedId, info);
             }}
@@ -3250,11 +3439,11 @@ export default function PlayerLookupPage() {
 
   return (
     <>
-      <PageHeader title={t("Player Lookup")} subtitle={t("View your match history or search any player by Riot ID or Match ID.")} />
+      <PageHeader title={t("Profile Analysis")} subtitle={t("View your match history or search any player by Riot ID or Match ID.")} />
       <div className="mb-5">
         <Tabs
           tabs={[
-            { id: "lookup", label: t("Player Lookup") },
+            { id: "lookup", label: t("Profile Analysis") },
             { id: "detailed", label: t("Detailed Search") },
             { id: "encounters", label: t("Shared matches") },
             { id: "top", label: t("Top players") },

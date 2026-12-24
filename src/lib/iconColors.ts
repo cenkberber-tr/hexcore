@@ -47,7 +47,7 @@ export function colorSortKey(c: Hsv): number {
   return f * 1_000_000 + Math.round(c[0]) * 1000 + (100 - c[2]);
 }
 
-function toHsv(r: number, g: number, b: number): Hsv {
+export function toHsv(r: number, g: number, b: number): Hsv {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const d = max - min;

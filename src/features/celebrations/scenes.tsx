@@ -55,7 +55,7 @@ export function MasteryScene({ c, still }: { c: MasteryUp; still: boolean }) {
         transition={{ delay: still ? 0 : scene.textAt, duration: still ? 0 : 1, ease: "easeOut" }}
         className="absolute inset-x-0 bottom-[130px] flex flex-col items-center px-[40px] text-center"
       >
-        <h3 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-[#cdbe91]">{t("Mastery level {n}", { n: c.level })}</h3>
+        <h3 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-soft">{t("Mastery level {n}", { n: c.level })}</h3>
         <p className="mt-[15px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">
           {title ? t("You have reached mastery level {n} and unlocked the champion title.", { n: c.level }) : t("You have reached mastery level {n}.", { n: c.level })}
         </p>
@@ -229,7 +229,7 @@ export function HonorScene({ c, still }: { c: HonorUp; still: boolean }) {
       )}
       {c.emblem && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={still ? { duration: 0 } : { delay: 3.1, duration: 0.3 }} className="absolute inset-x-0 top-[526px] px-[40px] text-center">
-          <h3 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-[#f0e6d2]">{c.emblem.title}</h3>
+          <h3 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{c.emblem.title}</h3>
           <p className="mt-[6px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{c.emblem.body}</p>
         </motion.div>
       )}

@@ -2,14 +2,18 @@
 // and the Ban / Lock In button under it. Hexcore adds its suggestions: "Recommended" sorts by
 // the pick advisor (for your team, the enemy team and your lane), and in a ban the champions
 // you struggle against and your ban list come first, each marked on its tile.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Search } from "lucide-react";
-import { Select, Spinner } from "@/components/ui";
+import { ConfirmDialog, Select, Spinner } from "@/components/ui";
+import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
+import { TipCard } from "@/components/HoverTip";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { GameImage } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl } from "@/lib/assets";
+import type { ChampionRecord } from "@/lib/banSuggest";
 import { aliasFitsLane, LANES, type Lane } from "@/lib/laneMeta";
 import { errorMessage } from "@/lib/format";
 import { loadChampionSounds, playChampionVoice, playSound } from "@/lib/sounds";
@@ -17,17 +21,38 @@ import type { ChampionSummary } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { localeTag, t, tk } from "@/i18n";
 import { CS_ART } from "./art";
+import { ChampionCard, type Mastery } from "./ChampionCard";
+import type { GridChampions } from "./gridChampions";
+import { nextTile, startsSearch } from "./gridKeys";
 import "./banShowcase.css";
 import { useHeldOrder, type OrderSource } from "./heldOrder";
 import type { ChampSelectCalls, DraftView } from "./model";
 import { laneName } from "./TeamColumn";
 
-type Sort = "name" | "mastery" | "recommended";
+type Sort = "name" | "mastery" | "recommended" | "favorite";
+const COLUMNS = 6;
+/** How long the pointer rests on a champion before its card, as in the client. */
+const CARD_DELAY = 700;
 const SORTS: { value: Sort; label: string }[] = [
   { value: "recommended", label: tk("Sort by Hexcore's picks") },
   { value: "name", label: tk("Sort By Name") },
+  { value: "favorite", label: tk("Sort By Favorite") },
   { value: "mastery", label: tk("Sort By Mastery") },
 ];
+const LANE_FILTER: Record<Lane, string> = {
+  top: tk("Show champions played at Top"),
+  jungle: tk("Show champions played at Jungle"),
+  middle: tk("Show champions played at Mid"),
+  bottom: tk("Show champions played at Bot"),
+  utility: tk("Show champions played at Support"),
+};
+const FAVORITE: Record<Lane, [add: string, remove: string]> = {
+  top: [tk("Favorite as Top"), tk("Unfavorite as Top")],
+  jungle: [tk("Favorite as Jungle"), tk("Unfavorite as Jungle")],
+  middle: [tk("Favorite as Middle"), tk("Unfavorite as Middle")],
+  bottom: [tk("Favorite as Bottom"), tk("Unfavorite as Bottom")],
+  utility: [tk("Favorite as Support"), tk("Unfavorite as Support")],
+};
 const LANE_SVG: Record<Lane, string> = { top: "top", jungle: "jungle", middle: "middle", bottom: "bottom", utility: "utility" };
 
 export interface Suggestion {
@@ -45,6 +70,9 @@ export function ChampionGrid({
   bans,
   offered,
   left,
+  grid,
+  records,
+  conflictOf,
 }: {
   view: DraftView;
   champs: Map<number, ChampionSummary> | null;
@@ -58,14 +86,19 @@ export function ChampionGrid({
   offered: number[] | null;
   /** Seconds left: the button's light breathes in the last ten. */
   left: number | null;
+  grid: GridChampions;
+  /** Your season with each champion. */
+  records: Map<number, ChampionRecord>;
+  /** Who on your team wants to play this champion, asked before a ban. */
+  conflictOf: (id: number) => { who: "self" | "ally"; name: string; blocked: boolean } | null;
 }) {
   const banning = view.turn === "ban";
   const action = banning ? view.myBan : view.myPick;
   const canAct = view.turn !== null && !!action;
   const { data: pickable } = useLcuQuery<number[]>(sample ? null : "/lol-champ-select/v1/pickable-champion-ids", { refetchOn: ["/lol-champ-select/v1/pickable-champion-ids"] });
   const { data: bannable } = useLcuQuery<number[]>(sample || !banning ? null : "/lol-champ-select/v1/bannable-champion-ids", { refetchOn: ["/lol-champ-select/v1/bannable-champion-ids"] });
-  const { data: mastery } = useLcuQuery<{ championId: number; championPoints: number }[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
-  const points = useMemo(() => new Map((mastery ?? []).map((m) => [m.championId, m.championPoints])), [mastery]);
+  const { data: mastery } = useLcuQuery<({ championId: number } & Mastery)[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
+  const points = useMemo(() => new Map((mastery ?? []).map((m) => [m.championId, m])), [mastery]);
 
   const [lane, setLane] = useState<Lane | null>(null);
   const [sort, setSort] = useState<Sort>("recommended");
@@ -100,15 +133,25 @@ export function ChampionGrid({
     const allowed = offered ? new Set(offered) : banning ? real(bannable) : real(pickable);
     const q = query.trim().toLocaleLowerCase(localeTag());
     const shown = all.filter(
-      (c) => (!allowed || allowed.has(c.id)) && (!lane || aliasFitsLane(c.alias, lane, c.roles)) && (!q || c.name.toLocaleLowerCase(localeTag()).includes(q)),
+      (c) => (!allowed || allowed.has(c.id)) && (!lane || aliasFitsLane(c.alias, lane, c.roles) || grid.favourite(c.id, lane)) && (!q || c.name.toLocaleLowerCase(localeTag()).includes(q)),
     );
     const byName = (a: ChampionSummary, b: ChampionSummary) => a.name.localeCompare(b.name, localeTag());
-    if (sort === "mastery") return shown.sort((a, b) => (points.get(b.id) ?? 0) - (points.get(a.id) ?? 0) || byName(a, b));
+    if (sort === "mastery") return shown.sort((a, b) => (points.get(b.id)?.championPoints ?? 0) - (points.get(a.id)?.championPoints ?? 0) || byName(a, b));
     if (sort === "recommended") return shown.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || byName(a, b));
+    if (sort === "favorite") return shown.sort((a, b) => Number(grid.favourite(b.id, lane)) - Number(grid.favourite(a.id, lane)) || byName(a, b));
     return shown.sort(byName);
-  }, [champs, offered, banning, bannable, pickable, query, lane, sort, points, rank]);
+  }, [champs, offered, banning, bannable, pickable, query, lane, sort, points, rank, grid]);
 
-  const unavailable = (id: number) => view.taken.has(id) || (!banning && view.allyIntents.has(id));
+  /** Why a champion can't be chosen now, in the client's words; undefined when it can. */
+  const blockedBy = (id: number) =>
+    grid.disabled(id)
+      ? t("Temporarily disabled")
+      : view.allyBans.includes(id) || view.enemyBans.includes(id)
+        ? t("Banned")
+        : view.taken.has(id) || (!banning && view.allyIntents.has(id))
+          ? t("Selected")
+          : undefined;
+  const unavailable = (id: number) => blockedBy(id) !== undefined;
   // The suggestions marked on their tiles: the first few still available.
   const marked = useMemo(() => new Set(suggestions.filter((s) => !unavailable(s.championId)).slice(0, banning ? 6 : 5).map((s) => s.championId)), [suggestions, view, banning]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -139,48 +182,124 @@ export function ChampionGrid({
     const c = free[Math.floor(Math.random() * free.length)];
     if (c) await hover(c.id);
   }
-  async function lock() {
-    if (!action || !selected || busy) return;
+  const conflict = banning && selected > 0 ? conflictOf(selected) : null;
+  const [askFor, setAskFor] = useState<number | null>(null);
+  async function lock(sure = false) {
+    if (!action || !selected || busy || conflict?.blocked) return;
+    // As in the client: banning what you or a teammate want to play is asked first.
+    if (conflict && !sure) return setAskFor(selected);
+    setAskFor(null);
     playSound(banning ? "ban" : "lockIn");
     setBusy(true);
     try {
       await calls.lock(action, selected);
       if (!banning) playChampionVoice(selected);
     } catch (e) {
-      notify.error(banning ? t("Could not ban the champion") : t("Could not lock in champion"), errorMessage(e));
+      const text = errorMessage(e);
+      if (text.includes("TEAMMATE_HOVERING_CHAMPION")) notify.error(t("Can't Ban Champion"), t("Your teammate has signaled that they want to play this champion."));
+      else notify.error(banning ? t("Could not ban the champion") : t("Could not lock in champion"), text);
     } finally {
       setBusy(false);
     }
   }
 
-  const lockable = canAct && view.turn !== "intent" && selected > 0 && !unavailable(selected);
+  const lockable = canAct && view.turn !== "intent" && selected > 0 && !unavailable(selected) && !conflict?.blocked;
+
+  // One card for the whole grid, over the champion the pointer rests on.
+  const [card, setCard] = useState<{ id: number; anchor: HTMLElement } | null>(null);
+  const cardTimer = useRef(0);
+  const closeCard = useCallback(() => {
+    window.clearTimeout(cardTimer.current);
+    setCard(null);
+  }, []);
+  useEffect(() => closeCard, [closeCard]);
+  const restOn = (id: number, anchor: HTMLElement) => {
+    window.clearTimeout(cardTimer.current);
+    // A card already open moves on at once.
+    cardTimer.current = window.setTimeout(() => setCard({ id, anchor }), card ? 80 : CARD_DELAY);
+  };
+  const carded = card && list.find((c) => c.id === card.id);
+
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const openMenu = (id: number, x: number, y: number) => {
+    closeCard();
+    if (!grid.ready) return;
+    setMenu({
+      x,
+      y,
+      items: LANES.map((l) => ({
+        key: l,
+        label: t(FAVORITE[l][grid.favourite(id, l) ? 1 : 0]),
+        icon: <span aria-hidden className="block h-[16px] w-[16px] bg-current" style={maskOf(l)} />,
+        onPick: () => void grid.toggle(id, l),
+      })),
+    });
+  };
+
+  // The keyboard: typing anywhere searches, arrows move through the grid, Enter chooses. Enter
+  // never bans or locks in, so a hurried key can't cost you your pick.
+  const search = useRef<HTMLInputElement>(null);
+  // A search for the ban is over with the ban.
+  useEffect(() => setQuery(""), [view.turn]);
+  const tiles = () => [...(gridRef.current?.querySelectorAll<HTMLElement>("[data-tile]") ?? [])];
+  const focusTile = (i: number) => {
+    const el = tiles()[i];
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.defaultPrevented || !startsSearch(e) || el?.closest?.("input, textarea, [contenteditable=true], [role=menu], [role=listbox]") || document.querySelector("[role=dialog]")) return;
+      // The letter itself lands in the box: it is focused before the key types.
+      search.current?.select();
+      search.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <>
       {/* The client's header: lane filters, sort, search. */}
-      <div className="absolute left-[351px] top-[88px] flex h-[40px] w-[578px] items-center border-b border-[rgba(120,90,40,0.6)]">
+      <div className="absolute left-[351px] top-[88px] flex h-[40px] w-[578px] items-center border-b border-[rgb(var(--gold-4)/0.6)]">
         <div className="flex items-center gap-[12px]">
           {LANES.map((l) => {
             const on = lane === l;
-            const mask = `url(${CS_ART.position(LANE_SVG[l])}) center / contain no-repeat`;
             return (
               <button
                 key={l}
                 type="button"
-                title={laneName(l)}
+                title={t(LANE_FILTER[l])}
+                aria-label={laneName(l)}
                 aria-pressed={on}
                 onClick={() => setLane(on ? null : l)}
-                className={`group flex h-[28px] w-[28px] items-center justify-center transition-colors duration-200 ${on ? "text-[#f0e6d2]" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
+                className={`group flex h-[28px] w-[28px] items-center justify-center transition-colors duration-200 ${on ? "text-gold-1" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
               >
-                <span aria-hidden className="block h-[22px] w-[22px] bg-current" style={{ mask, WebkitMask: mask }} />
+                <span aria-hidden className="block h-[22px] w-[22px] bg-current" style={maskOf(l)} />
               </button>
             );
           })}
         </div>
         <div className="flex-1" />
         <Select size="sm" className="mr-[3px] w-[170px]" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} />
-        <label className="relative flex h-[24px] w-[195px] items-center border border-[#1e2328] bg-[#010a13]/80 focus-within:border-[#785a28]">
+        <label className="relative flex h-[24px] w-[195px] items-center border border-[#1e2328] bg-hex-black/80 focus-within:border-gold-4">
           <Search size={12} className="ml-[8px] shrink-0 text-[#5b5a56]" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search")} className="h-full min-w-0 flex-1 bg-transparent px-[6px] text-[12px] text-[#f0e6d2] outline-none placeholder:text-[#5b5a56]" />
+          <input
+            ref={search}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                focusTile(0);
+              } else if (e.key === "Escape" && query) {
+                setQuery("");
+              } else if (e.key === "Enter" && query.trim()) {
+                const first = list.find((c) => !unavailable(c.id));
+                if (first) void hover(first.id);
+              }
+            }}
+            value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search")} className="h-full min-w-0 flex-1 bg-transparent px-[6px] text-[12px] text-gold-1 outline-none placeholder:text-[#5b5a56]" />
         </label>
       </div>
       {sort === "recommended" && <LoadMark loading={loading} />}
@@ -189,7 +308,24 @@ export function ChampionGrid({
       <div
         data-sound="none"
         onPointerEnter={() => setPointerOver(true)}
-        onPointerLeave={() => setPointerOver(false)}
+        onPointerLeave={() => {
+          setPointerOver(false);
+          closeCard();
+        }}
+        onScroll={closeCard}
+        onKeyDown={(e) => {
+          const all = tiles();
+          const at = all.indexOf(document.activeElement as HTMLElement);
+          if (at < 0) return;
+          const to = nextTile(at, e.key, all.length, COLUMNS);
+          if (to !== null) {
+            e.preventDefault();
+            focusTile(to);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            search.current?.focus();
+          }
+        }}
         className="absolute left-[344px] top-[132px] h-[444px] w-[612px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
         style={{ WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 2%,#000 97%,transparent)" }}
       >
@@ -203,39 +339,75 @@ export function ChampionGrid({
               name={c.name}
               img={championIconUrl(c.id)}
               disabled={unavailable(c.id)}
+              favorite={grid.favourite(c.id, lane)}
+              free={grid.free(c.id)}
+              onRest={(el) => restOn(c.id, el)}
+              onMenu={(x, y) => openMenu(c.id, x, y)}
               idle={!canAct}
               selected={selected === c.id}
               banning={banning}
               mark={marked.has(c.id) ? (banning ? "ban" : "pick") : undefined}
-              note={noteOf.get(c.id)}
               onClick={() => void hover(c.id)}
             />
           ))}
         </div>
       </div>
 
+      {createPortal(
+        <AnimatePresence>
+          {card && carded && !menu && (
+            <TipCard
+              key={card.id}
+              anchor={card.anchor}
+              side="right"
+              onClose={closeCard}
+              tip={<ChampionCard id={carded.id} name={carded.name} blocked={blockedBy(carded.id)} mastery={points.get(carded.id)} record={records.get(carded.id)} note={noteOf.get(carded.id)} />}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+      <ContextMenu at={menu} onClose={closeMenu} />
+      <ConfirmDialog
+        // Gone with the turn: the question never outlives the ban it is about.
+        open={banning && askFor !== null && askFor === selected && !!conflict}
+        title={conflict?.who === "self" ? t("Ban your own champion?") : t("Ban ally's champion?")}
+        confirmLabel={t("Ban")}
+        danger
+        busy={busy}
+        onCancel={() => setAskFor(null)}
+        onConfirm={() => void lock(true)}
+      >
+        {conflict?.who === "self"
+          ? t("You have declared intent to play the champion you are about to ban. Do you want to ban it anyway?")
+          : t("{name} has declared intent to play the champion you are about to ban. Do you want to ban it anyway?", { name: conflict?.name ?? "" })}
+      </ConfirmDialog>
+
       {/* Ban / Lock In: the client's button art, red for a ban. */}
       <AnimatePresence>
         {view.turn && view.turn !== "intent" && (
           <motion.div
             key={banning ? "ban" : "pick"}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: EASE }}
             className="!pointer-events-none absolute left-[240px] top-[580px] h-[82px] w-[800px]"
           >
             {/* The client's linework round the button, and its light: red for a ban, blue for a pick. */}
             <span aria-hidden className="absolute inset-0" style={{ background: `url(${CS_ART.buttonLines}) 50% -240px no-repeat` }} />
             <span aria-hidden className={`action-glow absolute inset-0 ${left !== null && left <= 10 ? "pulse" : ""}`} style={{ background: `url(${CS_ART.buttonGlow}) 50% ${banning ? -120 : 0}px no-repeat` }} />
+            {/* The reason sits on a frame over it: a disabled button hears no pointer. */}
+            {conflict?.blocked && <span className="pointer-events-auto absolute left-[311px] top-[5px] z-10 h-[42px] w-[178px]" title={`${t("Can't Ban Champion")}\n${t("Your teammate has signaled that they want to play this champion.")}`} />}
             <button
               type="button"
               data-sound="none"
               disabled={!lockable || busy}
               onClick={() => void lock()}
+              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
               onMouseEnter={() => lockable && !busy && playSound(banning ? "banHover" : "lockInHover")}
               className={`group pointer-events-auto absolute left-[311px] top-[5px] flex h-[42px] w-[178px] items-center justify-center pb-[2px] font-display text-[14px] font-bold uppercase tracking-[0.0325em] transition-colors duration-150 disabled:cursor-default disabled:text-[#5c5b57] ${
-                banning ? "text-[#be1e37] enabled:hover:text-[#ff2345] enabled:active:text-[#802626]" : "text-[#b2d9db] enabled:hover:text-[#cdfafa] enabled:active:text-[#005a82]"
+                banning ? "text-[#be1e37] enabled:hover:text-[#ff2345] enabled:active:text-[#802626]" : "text-[#b2d9db] enabled:hover:text-teal-1 enabled:active:text-teal-4"
               }`}
             >
               {/* Each state's picture lies over the last, so they fade into one another. */}
@@ -257,6 +429,11 @@ export function ChampionGrid({
     </>
   );
 }
+
+const maskOf = (l: Lane) => {
+  const mask = `url(${CS_ART.position(LANE_SVG[l])}) center / contain no-repeat`;
+  return { mask, WebkitMask: mask };
+};
 
 /** At the grid's top right: turns while your matches and the draft's data load, then a tick that fades. */
 function LoadMark({ loading }: { loading: boolean }) {
@@ -280,7 +457,7 @@ function LoadMark({ loading }: { loading: boolean }) {
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.8 }}
           transition={{ duration: 0.2, ease: EASE }}
-          className="absolute left-[934px] top-[97px] z-10 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-[#010a13]/80"
+          className="absolute left-[934px] top-[97px] z-10 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-hex-black/80"
         >
           {loading ? <Spinner size={14} /> : <Check size={14} className="text-[#0acbe6]" />}
         </motion.span>
@@ -297,7 +474,10 @@ function Tile({
   selected,
   banning,
   mark,
-  note,
+  favorite,
+  free,
+  onRest,
+  onMenu,
   onClick,
 }: {
   name: string;
@@ -307,17 +487,28 @@ function Tile({
   selected: boolean;
   banning: boolean;
   mark?: "pick" | "ban";
-  note?: string;
+  favorite?: boolean;
+  /** In the free rotation. */
+  free?: boolean;
+  /** The pointer came over it: its card opens if it rests here. */
+  onRest?: (el: HTMLElement) => void;
+  onMenu?: (x: number, y: number) => void;
   onClick: () => void;
 }) {
   const roundSel = selected && !banning;
   return (
     <button
       type="button"
-      disabled={disabled}
-      onClick={onClick}
-      title={note ? `${name} · ${note}` : name}
-      className={`group relative flex w-[67px] flex-col items-center ${disabled || idle ? "cursor-default" : ""}`}
+      data-tile
+      // Not `disabled`: a champion you can't choose still shows its card and takes the arrows.
+      aria-disabled={disabled}
+      onClick={() => !disabled && onClick()}
+      onMouseEnter={(e) => onRest?.(e.currentTarget)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu?.(e.clientX, e.clientY);
+      }}
+      className={`group relative flex w-[67px] outline-none flex-col items-center ${disabled || idle ? "cursor-default" : ""}`}
     >
       {/* The picture never moves: it is clipped from square to round, and the frame is drawn over it
           (a border on the picture's own box pushed it aside when its width changed). */}
@@ -332,10 +523,10 @@ function Tile({
           aria-hidden
           className={`pointer-events-none absolute inset-0 border transition-[border-radius,box-shadow,border-color] duration-200 ${
             roundSel
-              ? "border-[#f0e6d2] shadow-[inset_0_0_0_1px_#f0e6d2]"
+              ? "border-gold-1 shadow-[inset_0_0_0_1px_rgb(var(--gold-1))]"
               : selected && banning
-                ? "border-[#fe734f] shadow-[0_0_0_1px_rgba(1,10,19,.85),0_0_7px_1px_rgba(190,30,55,.85)]"
-                : `border-transparent ${disabled || idle ? "" : banning ? "group-hover:border-[#fe734f]" : "group-hover:border-[#c89b3c]"}`
+                ? "border-[#fe734f] shadow-[0_0_0_1px_rgb(var(--hex-black)/.85),0_0_7px_1px_rgba(190,30,55,.85)]"
+                : `border-transparent group-focus-visible:border-gold-1 ${disabled || idle ? "" : banning ? "group-hover:border-[#fe734f]" : "group-hover:border-gold-3"}`
           }`}
           style={{ borderRadius: roundSel ? "50%" : "0%" }}
         />
@@ -345,21 +536,23 @@ function Tile({
       {roundSel && (
         <motion.span aria-hidden initial={{ opacity: 0, scale: 1.15 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2, ease: EASE }} className="pointer-events-none absolute -left-[4px] -top-[4px] h-[75px] w-[75px]">
           {["left-0 top-0 border-l-2 border-t-2", "right-0 top-0 border-r-2 border-t-2", "left-0 bottom-0 border-b-2 border-l-2", "right-0 bottom-0 border-b-2 border-r-2"].map((c) => (
-            <span key={c} className={`absolute h-[12px] w-[12px] border-[#c8aa6e] ${c}`} />
+            <span key={c} className={`absolute h-[12px] w-[12px] border-gold-2 ${c}`} />
           ))}
         </motion.span>
       )}
+      {free && <img src={CS_ART.freeToPlay} alt="" title={t("Free to play this week")} className="absolute right-[-9px] top-[-6px] z-10 h-[20px] w-[20px] object-contain" />}
+      {favorite && <img src={CS_ART.favorite} alt="" className="pointer-events-none absolute left-0 top-0 h-[26px] w-[26px]" />}
       {mark && (
         <span
           aria-hidden
           className={`absolute right-[-5px] top-[-5px] flex h-[16px] w-[16px] items-center justify-center rounded-full border text-[9px] font-bold leading-none ${
-            mark === "ban" ? "border-[#e84057] bg-[#3c0d16] text-[#ff8a9a]" : "border-[#c8aa6e] bg-[#1e2328] text-[#f0e6d2]"
+            mark === "ban" ? "border-[#e84057] bg-[#3c0d16] text-[#ff8a9a]" : "border-gold-2 bg-[#1e2328] text-gold-1"
           }`}
         >
           {mark === "ban" ? "!" : "★"}
         </span>
       )}
-      <span className={`mt-[3px] w-[140%] truncate text-center text-[12px] leading-[14px] tracking-[0.025em] ${selected ? "text-[#f0e6d2]" : "text-[#a09b8c]"}`}>{name}</span>
+      <span className={`mt-[3px] w-[140%] truncate text-center text-[12px] leading-[14px] tracking-[0.025em] ${selected ? "text-gold-1" : "text-[#a09b8c]"}`}>{name}</span>
     </button>
   );
 }

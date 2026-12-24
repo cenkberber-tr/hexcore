@@ -1,8 +1,8 @@
-// Champion select takes the whole window while the Champion Select page is open and the client
+// Champion select takes the whole window while its page ("champselect", which draws nothing itself) is open and the client
 // is in champion select, as the client's own screen does (top bar and social column hidden).
-// The dev app can open a sample draft from the Champion Select page.
+// The dev app can open a sample draft from the Debug window.
 import { AnimatePresence, motion } from "framer-motion";
-import { lazy, Suspense, useLayoutEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { create } from "zustand";
 import { EASE } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
@@ -27,6 +27,17 @@ export function ChampSelectOverlay() {
     useChampSelectShown.setState(show, true);
     return () => useChampSelectShown.setState(false, true);
   }, [show]);
+  // Without a draft the page is empty: Create Lobby takes its place once the draft ends. A page
+  // opened just before the phase arrives here gets a moment. It takes the history entry's place
+  // too, so Back never lands on the empty page.
+  const wasShown = useRef(false);
+  useEffect(() => {
+    const ended = wasShown.current;
+    wasShown.current = show;
+    if (page !== "champselect" || show) return;
+    const timer = window.setTimeout(() => useNav.setState({ page: "lobby", view: {} }), ended ? 0 : 1000);
+    return () => window.clearTimeout(timer);
+  }, [page, show]);
   return (
     <AnimatePresence>
       {show && (
@@ -41,7 +52,7 @@ export function ChampSelectOverlay() {
           transition={{ duration: 0.35, ease: EASE }}
           className="absolute inset-0 z-[60]"
         >
-          <Suspense fallback={<div className="h-full w-full bg-[#010a13]" />}>{live ? <Live /> : <Sample />}</Suspense>
+          <Suspense fallback={<div className="h-full w-full bg-hex-black" />}>{live ? <Live /> : <Sample />}</Suspense>
         </motion.div>
       )}
     </AnimatePresence>

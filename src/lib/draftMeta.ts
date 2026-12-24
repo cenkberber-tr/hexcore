@@ -2,6 +2,7 @@
 // list, head-to-head counters for the enemy picks and lane-pair synergies for the allies. Every
 // call is cached for the session (the data moves once a patch), and a failure just means less
 // data: the advisor still works from the player's own matches.
+import { isRealChampionId } from "./champions";
 import { invoke } from "@tauri-apps/api/core";
 import { parseOpggTree } from "./externalProfile";
 import { loadGameData } from "./gameData";
@@ -81,7 +82,8 @@ export function englishChampions(): Promise<{ byId: Map<number, string>; byKey: 
     const byId = new Map<number, string>();
     const byKey = new Map<string, number>();
     for (const c of list) {
-      if (c.id <= 0) continue;
+      // Mode copies share the name; the last one would take the real champion's place.
+      if (!isRealChampionId(c.id)) continue;
       byId.set(c.id, c.name);
       byKey.set(nameKey(c.name), c.id);
     }

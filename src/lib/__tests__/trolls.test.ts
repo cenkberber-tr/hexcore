@@ -1,0 +1,207 @@
+import { describe, expect, it } from "vitest";
+import { benchDance, HadEnough, inviteRain, inWords, isEnough, LIMITS, mocked, newsLines, onlyFriends, parrot, repeated, restLeft, sendLines, TrollOver, undecided, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
+import type { ChampSelectSession, Lobby } from "@/lib/types";
+
+const target = { id: "a@x", puuid: "a", summonerId: 7, name: "A" };
+
+/** A client on a table: time passes only in `wait`. */
+function table(more: Partial<Hands> = {}, script: { at: number; body: string }[] = []) {
+  const w = { t: 0, on: true, sent: [] as string[], invites: 0, lobbies: 0, members: [1], phase: "None", open: false, queue: 0 };
+  let told = 0;
+  const hands: Hands = {
+    on: () => w.on,
+    wait: async (ms) => void (w.t += ms),
+    now: () => w.t,
+    progress: () => undefined,
+    say: async (text) => void w.sent.push(text),
+    heard: async () => {
+      const got: Heard[] = script.filter((m, i) => i >= told && m.at <= w.t).map((m, i) => ({ id: String(told + i), body: m.body }));
+      told += got.length;
+      return got;
+    },
+    phase: async () => w.phase,
+    lobby: async () => (w.open ? ({ members: w.members.map((summonerId) => ({ summonerId })), gameConfig: { queueId: w.queue || 440, isCustom: false } } as unknown as Lobby) : null),
+    openLobby: async (q) => {
+      w.open = true;
+      w.queue = q;
+      w.lobbies++;
+    },
+    leaveLobby: async () => void (w.open = false),
+    invite: async () => void w.invites++,
+    ...more,
+  };
+  return { w, hands };
+}
+
+describe("texts", () => {
+  it("knows when a friend has had enough", () => {
+    for (const x of ["dur", "DURRR", "yeter artık!", "ya yeteeer", "stop pls", "Bırak", "kes şunu"]) expect(isEnough(x), x).toBe(true);
+    for (const x of ["durum ne", "ne yapıyorsun", "yeterince iyi", "kestane", ""]) expect(isEnough(x), x).toBe(false);
+  });
+  it("mocks, splits and counts within the limit", () => {
+    expect(mocked("ne istiyon?")).toBe("nE iSt" + "İyOn?");
+    expect(inWords("  bir iki   üç ")).toEqual(["bir", "iki", "üç"]);
+    const long = inWords(Array.from({ length: 95 }, (_, i) => `w${i}`).join(" "));
+    expect(long.length).toBeLessThanOrEqual(LIMITS.messages);
+    expect(long.join(" ").split(" ")).toHaveLength(95);
+    expect(newsLines().length).toBeLessThanOrEqual(LIMITS.messages);
+    expect(repeated("x", 500)).toHaveLength(LIMITS.messages);
+  });
+  it("lets a friend rest", () => {
+    expect(restLeft(undefined, 5)).toBe(0);
+    expect(restLeft(1000, 1000 + LIMITS.restMs - 1)).toBe(1);
+    expect(restLeft(1000, 1000 + LIMITS.restMs)).toBe(0);
+  });
+});
+
+describe("messages", () => {
+  it("sends no more than the limit, however many are given", async () => {
+    const { w, hands } = table();
+    expect(await sendLines(hands, Array(200).fill("hey"))).toBe(LIMITS.messages);
+    expect(w.sent).toHaveLength(LIMITS.messages);
+  });
+  it("ends when the friend has had enough, and when stopped", async () => {
+    const a = table({}, [{ at: 3000, body: "yeter" }]);
+    await expect(sendLines(a.hands, Array(20).fill("hey"))).rejects.toBeInstanceOf(HadEnough);
+    expect(a.w.sent.length).toBeLessThan(5);
+    const b = table();
+    b.hands.say = async (x) => {
+      b.w.sent.push(x);
+      if (b.w.sent.length === 3) b.w.on = false;
+    };
+    expect(await sendLines(b.hands, Array(20).fill("hey"))).toBe(3);
+  });
+  it("parrots each message once, then falls silent", async () => {
+    const { w, hands } = table({}, [{ at: 2000, body: "naber" }, { at: 9000, body: "lan" }]);
+    expect(await parrot(hands)).toBe(2);
+    expect(w.sent).toEqual([mocked("naber"), mocked("lan")]);
+    expect(w.t).toBeGreaterThanOrEqual(LIMITS.parrotMs);
+    const chatty = table({}, Array.from({ length: 90 }, (_, i) => ({ at: i * 100, body: "a" })));
+    expect(await parrot(chatty.hands)).toBe(LIMITS.messages);
+  });
+});
+
+describe("invite rain", () => {
+  it("opens a new lobby for each invite, never more than the limit", async () => {
+    const { w, hands } = table();
+    expect(await inviteRain(hands, target, 99)).toBe(LIMITS.invites);
+    expect(w).toMatchObject({ invites: LIMITS.invites, lobbies: LIMITS.invites, queue: 450 });
+  });
+  it("ends when the friend comes, and leaves others' lobbies alone", async () => {
+    const came = table();
+    came.hands.invite = async () => {
+      if (++came.w.invites === 3) came.w.members = [1, 7];
+    };
+    expect(await inviteRain(came.hands, target, 10)).toBe(3);
+    expect(came.w.open).toBe(true);
+    const party = table();
+    Object.assign(party.w, { open: true, members: [1, 2] });
+    await expect(inviteRain(party.hands, target, 10)).rejects.toBeInstanceOf(TrollOver);
+    expect(party.w).toMatchObject({ open: true, invites: 0 });
+    const queued = table();
+    queued.w.phase = "Matchmaking";
+    await expect(inviteRain(queued.hands, target, 10)).rejects.toBeInstanceOf(TrollOver);
+  });
+});
+
+/** A draft on a table: one of five, a bench, a clock. */
+function draft(left = 60_000, refuse = 0) {
+  const w = { left, on: true, mine: 1, bench: [10, 11, 12], log: [] as number[], pick: { id: 5, championId: 99, completed: false }, over: false, refuse };
+  const hands: DraftHands = {
+    on: () => w.on,
+    wait: async (ms) => void (w.left -= ms),
+    progress: () => undefined,
+    draft: () =>
+      w.over
+        ? null
+        : {
+            left: w.left,
+            session: {
+              localPlayerCellId: 0,
+              myTeam: [{ cellId: 0, championId: w.mine }, { cellId: 1, championId: 50, championPickIntent: 51 }],
+              theirTeam: [],
+              benchChampions: w.bench.map((championId) => ({ championId })),
+              actions: [[{ id: 5, actorCellId: 0, championId: w.pick.championId, type: "pick", completed: w.pick.completed, isInProgress: true }]],
+            } as unknown as ChampSelectSession,
+          },
+    swap: async (id) => {
+      if (w.refuse-- > 0) throw new Error("not yet");
+      w.bench = [...w.bench.filter((b) => b !== id), w.mine];
+      w.mine = id;
+      w.log.push(id);
+    },
+    hover: async (_, id) => {
+      w.pick.championId = id;
+      w.log.push(id);
+    },
+  };
+  return { w, hands };
+}
+
+describe("bench dance", () => {
+  it("goes round and ends on your champion", async () => {
+    const { w, hands } = draft();
+    expect(await benchDance(hands)).toBe(9);
+    expect(w.log).toEqual([10, 11, 12, 10, 11, 12, 10, 11, 12, 1]);
+    expect(w.mine).toBe(1);
+  });
+  it("comes home when stopped, refused for a while, or short of time", async () => {
+    const a = draft();
+    const swap = a.hands.swap;
+    a.hands.swap = async (id) => {
+      await swap(id);
+      if (a.w.log.length === 2) a.w.on = false;
+    };
+    await benchDance(a.hands);
+    expect(a.w.log).toEqual([10, 11, 1]);
+    const b = draft(60_000, 3);
+    await benchDance(b.hands);
+    expect(b.w.mine).toBe(1);
+    const c = draft(LIMITS.draftSpareMs + 1000);
+    await benchDance(c.hands);
+    expect(c.w.mine).toBe(1);
+    expect(c.w.left).toBeGreaterThan(LIMITS.draftSpareMs - 2000);
+  });
+  it("tells when a friend took your champion meanwhile", async () => {
+    const { w, hands } = draft();
+    const swap = hands.swap;
+    hands.swap = async (id) => {
+      await swap(id);
+      w.bench = w.bench.filter((b) => b !== 1);
+    };
+    await expect(benchDance(hands)).rejects.toBeInstanceOf(TrollOver);
+  });
+  it("is only for a team of friends", () => {
+    const team = (puuids: (string | undefined)[]) => ({ localPlayerCellId: 0, myTeam: [{ cellId: 0, championId: 1 }, ...puuids.map((puuid, i) => ({ cellId: i + 1, championId: 1, puuid }))], theirTeam: [] }) as ChampSelectSession;
+    const friends = new Set(["a", "b"]);
+    expect(onlyFriends(team(["a", "b"]), friends)).toBe(true);
+    expect(onlyFriends(team(["a", "stranger"]), friends)).toBe(false);
+    expect(onlyFriends(team(["a", undefined]), friends)).toBe(false);
+    expect(onlyFriends(team([]), friends)).toBe(false);
+  });
+});
+
+describe("undecided", () => {
+  it("ends on the champion you meant, with time left", async () => {
+    const { w, hands } = draft(20_000);
+    const n = await undecided(hands, [2, 3, 4, 50, 51], () => 0.5);
+    expect(n).toBeGreaterThan(5);
+    expect(w.pick.championId).toBe(99);
+    expect(w.left).toBeGreaterThan(LIMITS.draftSpareMs - 1500);
+    // Nothing a teammate wants or has.
+    expect(w.log.filter((id) => id === 50 || id === 51)).toEqual([]);
+  });
+  it("ends on it when stopped too, and leaves a locked pick alone", async () => {
+    const a = draft();
+    const hover = a.hands.hover;
+    a.hands.hover = async (i, id) => {
+      await hover(i, id);
+      if (a.w.log.length === 3) a.w.on = false;
+    };
+    await undecided(a.hands, [2, 3, 4]);
+    expect(a.w.pick.championId).toBe(99);
+    const b = draft();
+    b.w.pick.completed = true;
+    await expect(undecided(b.hands, [2, 3])).rejects.toBeInstanceOf(TrollOver);
+  });
+});

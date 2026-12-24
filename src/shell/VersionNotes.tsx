@@ -33,7 +33,7 @@ export function VersionNotes({ installed }: { installed: string }) {
                 type="button"
                 onClick={() => select(r.version)}
                 className={`relative flex h-[32px] w-full shrink-0 items-center justify-between pl-4 pr-2 text-left font-display text-[13px] font-bold tracking-[0.06em] transition-colors duration-150 ${
-                  active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"
+                  active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"
                 }`}
               >
                 {active && <motion.span layoutId={`version-notes-rail-${rail}`} transition={slide} className="absolute inset-y-[6px] left-0 w-[2px] bg-gold-2" />}

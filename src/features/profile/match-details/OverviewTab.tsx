@@ -113,7 +113,7 @@ function GoldChart({ data, kind, shown, hover, told, onHover }: { data: Overview
         <g fontSize={12} fill="#a09b8c" letterSpacing=".03em" textAnchor="end">
           {niceTicks(low, top, kind === "lead" ? 8 : 6).map((v) => (
             <g key={v}>
-              <line x1={M.l} x2={W - M.r} y1={still(v)} y2={still(v)} stroke={v === 0 ? "#cdbe91" : "#666"} strokeWidth={v === 0 ? 0.9 : 0.5} />
+              <line x1={M.l} x2={W - M.r} y1={still(v)} y2={still(v)} stroke={v === 0 ? "rgb(var(--gold-soft))" : "#666"} strokeWidth={v === 0 ? 0.9 : 0.5} />
               <text x={M.l - 7} y={still(v) + 4}>
                 {v === 0 ? "0" : t("{n}k", { n: formatNumber(Math.abs(v) / 1000) })}
               </text>
@@ -146,7 +146,7 @@ function GoldChart({ data, kind, shown, hover, told, onHover }: { data: Overview
             ))}
           </AnimatePresence>
         )}
-        {at && <line x1={px(at.timestamp)} x2={px(at.timestamp)} y1={0} y2={H - M.b} stroke="#cdbe91" strokeWidth={0.7} pointerEvents="none" />}
+        {at && <line x1={px(at.timestamp)} x2={px(at.timestamp)} y1={0} y2={H - M.b} stroke="rgb(var(--gold-soft))" strokeWidth={0.7} pointerEvents="none" />}
         {lines.map((l) =>
           l.points.map((p, i) => (
             <circle key={`${l.key}-${i}`} cx={px(p.x)} cy={py(p.y)} r={i === hover ? 5.6 : 4.2} fill={colorAt(l, p.y)} stroke="#000" strokeWidth={1.5} style={{ transition: "r 100ms" }} />
@@ -155,7 +155,7 @@ function GoldChart({ data, kind, shown, hover, told, onHover }: { data: Overview
       </svg>
       {told && at && tips.length > 0 && (
         <div
-          className="pointer-events-none absolute z-10 whitespace-nowrap border-2 border-[#614a1f] bg-[#1a1c21] px-[14px] py-[9px] text-[12px] leading-[18px] text-[#f0e6d2] shadow-[0_0_14px_rgba(0,0,0,0.6)]"
+          className="pointer-events-none absolute z-10 whitespace-nowrap border-2 border-[rgb(var(--gold-tip))] bg-[#1a1c21] px-[14px] py-[9px] text-[12px] leading-[18px] text-gold-1 shadow-[0_0_14px_rgba(0,0,0,0.6)]"
           style={{
             left: px(at.timestamp) + (tipLeft ? -14 : 14),
             top: Math.max(4, Math.min(H - 30 - tips.length * 18, Math.min(...tips.map((x) => x.y)) - 12)),
@@ -192,7 +192,7 @@ const Swords = () => <img src={`${MH}/kills.png`} alt="" className="mx-[10px] h-
 function FrameTip({ rows, side, time }: { rows: KillRow[]; side: Side; time: number }) {
   return (
     <div className="max-w-[420px] px-[16px] py-[12px]">
-      <div className="mb-[8px] text-center font-bold tabular-nums text-[#f0e6d2]">{clock(time)}</div>
+      <div className="mb-[8px] text-center font-bold tabular-nums text-gold-1">{clock(time)}</div>
       <div className="flex flex-col gap-[6px]">
         {rows.map((r, i) => (
           <div key={i} className="flex items-center">
@@ -222,7 +222,7 @@ function EventChart({ events, end, hover, onHover }: { events: EventFrame[]; end
           <span className="pointer-events-none absolute left-[6px] top-[3px] text-[12px] leading-[14px] text-[#a09b8c] opacity-60">{label}</span>
         </div>
       ))}
-      {hover !== null && events[hover] && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-[#cdbe91] opacity-70" style={{ left: M.l + (events[hover]!.timestamp / end) * PLOT_W }} />}
+      {hover !== null && events[hover] && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-gold-soft opacity-70" style={{ left: M.l + (events[hover]!.timestamp / end) * PLOT_W }} />}
       {events.map((f, i) => (
         <span key={i} onMouseEnter={() => onHover(i)} onMouseLeave={() => onHover(null)} className="absolute inset-y-0" style={{ left: M.l + (f.timestamp / end) * PLOT_W - step / 2, width: step }}>
           {(["mine", "theirs"] as const).map((side, n) => {
@@ -263,7 +263,7 @@ function MapTip({ mark, data }: { mark: MapMark; data: Overview }) {
         <Swords />
         <VictimIcon v={victim ? { championId: victim } : { objective: mark.building ?? "tower", side: loser(mark) }} />
       </div>
-      <div className="mt-[6px] text-center tabular-nums text-[#f0e6d2]">{clock(mark.timestamp)}</div>
+      <div className="mt-[6px] text-center tabular-nums text-gold-1">{clock(mark.timestamp)}</div>
     </div>
   );
 }
@@ -274,7 +274,7 @@ function MapView({ data, mapId, what, player }: { data: Overview; mapId: number;
   const marks = (what === "kills" ? data.kills : data.buildings).filter((m) => player === null || m.killer === player || m.victim === player);
   const at = (v: number, axis: 0 | 1) => ((v - bounds.min[axis]) / (bounds.max[axis] - bounds.min[axis])) * MAP;
   return (
-    <div className="relative border border-[#32281e] bg-[#010a13]" style={{ width: MAP + 2, height: MAP + 2 }}>
+    <div className="relative border border-gold-6 bg-hex-black" style={{ width: MAP + 2, height: MAP + 2 }}>
       <img src={`${MH}/map${mapId}.png`} alt="" draggable={false} className="h-full w-full" />
       <AnimatePresence initial={false}>
         {marks.map((m) => {
@@ -354,7 +354,7 @@ export function OverviewTab({ data, loading, mapId }: { data: Overview | null; l
   if (!data) {
     return (
       <div className="flex h-full items-center justify-center">
-        {loading ? <Spinner size={26} /> : <p className="max-w-[560px] text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-[#f0e6d2]">{t("This game has no available timeline data")}</p>}
+        {loading ? <Spinner size={26} /> : <p className="max-w-[560px] text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This game has no available timeline data")}</p>}
       </div>
     );
   }

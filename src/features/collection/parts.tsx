@@ -7,7 +7,7 @@ import { formatNumber } from "@/lib/format";
 import type { InventoryItem } from "@/lib/types";
 
 /** "20260728T140000.000Z" → ms (0 when unknown). */
-function riotDate(s: string | undefined): number {
+export function riotDate(s: string | undefined): number {
   const m = s?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/);
   return m ? Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) : 0;
 }
@@ -18,7 +18,7 @@ function riotDate(s: string | undefined): number {
  * anyway (the starter icons 0–29, free emotes); only rentals are left out.
  */
 export function useOwned(type: string) {
-  const q = useLcuQuery<InventoryItem[]>(`/lol-inventory/v2/inventory/${type}`);
+  const q = useLcuQuery<InventoryItem[]>(`/lol-inventory/v2/inventory/${type}`, { refetchOn: [`/lol-inventory/v2/inventory/${type}`] });
   const map = useMemo(() => new Map((q.data ?? []).filter((i) => i.owned || !i.rental).map((i) => [i.itemId, riotDate(i.purchaseDate)])), [q.data]);
   return { ...q, map };
 }
@@ -65,7 +65,7 @@ export function TotalPanel({ value, label, children }: { value: number | string;
     <div className={`relative ${children ? "pb-[18px]" : "pb-[20px]"}`}>
       <PanelFrame art="control-panel-frame" top={144} bottom={13} />
       <div className="relative flex h-[144px] flex-col items-center pt-[34px]">
-        <div className="bg-gradient-to-b from-[#cdbe91] via-[#c8aa6e] via-35% to-[#765c29] bg-clip-text font-display text-[40px] font-bold leading-[44px] text-transparent">
+        <div className="bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text font-display text-[40px] font-bold leading-[44px] text-transparent">
           {typeof value === "number" ? formatNumber(value) : value}
         </div>
         <div className="mt-[2px] max-w-[100px] text-center font-display text-[12px] leading-[16px] tracking-[0.05em] text-[#a09b8c]">{label}</div>

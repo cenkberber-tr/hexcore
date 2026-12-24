@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsToHandle, chooseBan, chooseIntent, choosePick, modeHasRunes, myLockedPick, myOpenPick, sessionHasBans, shouldDodge } from "../champSelectLogic";
+import { actionsToHandle, banConflict, chooseBan, chooseIntent, choosePick, modeHasRunes, myLockedPick, myOpenPick, shouldDodge } from "../champSelectLogic";
 import type { ChampSelectAction, ChampSelectSession } from "../types";
 
 // Ids: Annie 1, Olaf 2, Galio 3, Twisted Fate 4, Xin Zhao 5. Local player is cell 0.
@@ -117,23 +117,6 @@ describe("which actions to handle", () => {
   });
 });
 
-describe("sessionHasBans", () => {
-  it("returns false for ARAM / subset sessions without bans", () => {
-    const s: ChampSelectSession = {
-      ...session({ actions: [action({ id: 1, type: "pick", isInProgress: true })] }),
-      bans: { myTeamBans: [], theirTeamBans: [], numBans: 0 },
-      allowSubsetChampionPicks: true,
-    };
-    expect(sessionHasBans(s)).toBe(false);
-  });
-
-  it("returns true when bans exist via numBans, ban actions, or team ban lists", () => {
-    expect(sessionHasBans({ ...session(), bans: { numBans: 10 } })).toBe(true);
-    expect(sessionHasBans(session({ actions: [action({ id: 1, type: "ban" })] }))).toBe(true);
-    expect(sessionHasBans({ ...session(), bans: { myTeamBans: [1], theirTeamBans: [] } })).toBe(true);
-  });
-});
-
 describe("modeHasRunes", () => {
   it("returns false for ARAM: Mayhem and Arena", () => {
     expect(modeHasRunes(2400, "KIWI", 12)).toBe(false);
@@ -148,5 +131,23 @@ describe("modeHasRunes", () => {
     expect(modeHasRunes(420, "CLASSIC", 11)).toBe(true);
     expect(modeHasRunes(450, "ARAM", 12)).toBe(true);
     expect(modeHasRunes()).toBe(true);
+  });
+});
+
+describe("ban conflict", () => {
+  const team = [
+    { cellId: ME, championPickIntent: 1 },
+    { cellId: 1, championPickIntent: 2 },
+  ];
+  it("tells your own intent from a teammate's", () => {
+    expect(banConflict(session({ team }), 1)?.who).toBe("self");
+    expect(banConflict(session({ team }), 2)).toMatchObject({ who: "ally", player: { cellId: 1 }, blocked: false });
+    expect(banConflict(session({ team }), 3)).toBeNull();
+    expect(banConflict(session({ team: [{ cellId: 1 }] }), 0)).toBeNull();
+  });
+  it("is blocked only for a teammate's, where the server says so", () => {
+    const s = { ...session({ team }), disallowBanningTeammateHoveredChampions: true };
+    expect(banConflict(s, 2)?.blocked).toBe(true);
+    expect(banConflict(s, 1)?.blocked).toBe(false);
   });
 });

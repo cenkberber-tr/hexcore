@@ -209,7 +209,7 @@ function connect() {
       shown = true;
       layout();
     }
-    // Settings › Window and connection: the view inside the client turned off or on.
+    // Settings › Client and data: the view inside the client turned off or on.
     if (m.type === "view-off") {
       dropCover();
       frameEl()?.remove();
@@ -285,7 +285,7 @@ async function openFrame(url) {
     });
   } else {
     // A match is on its way: no effect, the UI shows as soon as it is there.
-    frame.addEventListener("load", () => setTimeout(dropCover, 300), { once: true });
+    frame.addEventListener("load", () => (stayAhead(frame), setTimeout(dropCover, 300)), { once: true });
   }
   frame.src = intro ? `${url}&intro=1` : url;
   document.body.appendChild(frame);
@@ -308,10 +308,34 @@ function start(url) {
   settling = setTimeout(() => !leaving && frameEl() && settle(frameEl()), INTRO_MS);
 }
 
-/** The frame is an ordinary, solid one again. */
+/**
+ * The frame is an ordinary, solid one again. Its page is whole by now, so nothing may be seen of
+ * this: the cover goes in the same moment (fading, it would lie over Hexcore, which steps down
+ * under it), and only once the page has drawn itself whole.
+ */
 function settle(frame) {
-  frame.classList.remove("over", "up");
-  dropCover();
+  clearTimeout(settling);
+  let done = false;
+  const solid = () => {
+    if (done || leaving || !frame.isConnected) return;
+    done = true;
+    coverEl()?.remove();
+    stayAhead(frame);
+    frame.classList.remove("over", "up");
+  };
+  requestAnimationFrame(() => requestAnimationFrame(solid));
+  // No frames are drawn out of sight.
+  setTimeout(solid, 200);
+}
+
+/**
+ * The client's loading screen lies above the frame's own place. Normally it is gone by now, but the
+ * client can get stuck on it for good (a busy computer at its start): Hexcore stays above it then.
+ */
+function stayAhead(frame) {
+  const stuck = loadingShows();
+  frame.classList.toggle("ahead", stuck);
+  if (stuck) setTimeout(() => frame.isConnected && stayAhead(frame), 1000);
 }
 
 // The client's own chat follows the conversation Hexcore opens and puts the cursor in its box,
@@ -428,9 +452,10 @@ const CSS = `
 .hexcore-btn[data-on="1"]::before{filter:none}
 .hexcore-btn[data-on="1"]:hover::before{filter:drop-shadow(0 0 5px #3aa8ff)}
 .hexcore-frame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9990;background:#010a13;
-  transition:opacity .25s}
-/* See-through needs the same color scheme on both sides of the frame. */
-.hexcore-frame.over{z-index:2147483001;background:transparent;color-scheme:normal;pointer-events:none}
+  transition:opacity .25s;color-scheme:normal}
+/* See-through needs the same color scheme on both sides of the frame: it never changes, or the frame is drawn anew. */
+.hexcore-frame.ahead{z-index:2147483001}
+.hexcore-frame.over{z-index:2147483001;background:transparent;pointer-events:none}
 .hexcore-frame.over.up{pointer-events:auto}
 .hexcore-frame.hidden{opacity:0;pointer-events:none}
 .hexcore-gone{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;opacity:0;pointer-events:none}

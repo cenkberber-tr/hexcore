@@ -92,8 +92,7 @@ fn status() -> VanguardStatus {
 }
 
 /// Start the tray app if it isn't running (no administrator rights needed) and
-/// wait a few seconds for the service. Called before every League launch, so a
-/// client started from here never races Vanguard. Returns whether the service is up.
+/// wait a few seconds for the service. Returns whether the service is up.
 pub(crate) fn ensure_running() -> bool {
     let Some(exe) = tray_exe() else { return false };
     if service_running() && tray_running() {
@@ -107,6 +106,16 @@ pub(crate) fn ensure_running() -> bool {
         }
     }
     wait_for_service(16)
+}
+
+/// Called before every League launch. With the tray app up Vanguard is ready: its `vgc` service
+/// starts on demand, and the Riot Client starts it itself while it launches League (seen on every
+/// launch in Vanguard's own log). Waiting for the service here only ever ran into the 8 second
+/// limit. Only when the tray app has to be started first is it given time to come up.
+pub(crate) fn ready_for_launch() {
+    if !tray_running() {
+        ensure_running();
+    }
 }
 
 /// Last resort: start the service elevated via ShellExecuteW("runas") without PowerShell.

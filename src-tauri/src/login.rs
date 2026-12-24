@@ -49,6 +49,10 @@ fn riot_data_dir() -> AppResult<PathBuf> {
 /* Riot Client local API                                               */
 /* ------------------------------------------------------------------ */
 
+/// Windows takes 2 seconds to refuse a connection to a local port nobody listens on (an old
+/// lockfile's, or a window's that is still starting). A listening one answers at once.
+const LOCAL_CONNECT: Duration = Duration::from_millis(250);
+
 struct Api {
     base: String,
     port: u16,
@@ -73,6 +77,7 @@ impl Api {
             client: reqwest::Client::builder()
                 .danger_accept_invalid_certs(true) // local self-signed certificate
                 .no_proxy()
+                .connect_timeout(LOCAL_CONNECT)
                 .timeout(Duration::from_secs(3))
                 .build()
                 .ok()?,
@@ -92,6 +97,22 @@ impl Api {
             .basic_auth("riot", Some(&self.password))
             .header("Content-Type", "application/json")
             .body("{}")
+            .send()
+            .await
+            .ok()?;
+        Some(r.status().as_u16())
+    }
+
+    /// Asks for League. The answer comes only once League has been started, usually after 6 to 9
+    /// seconds; asking again meanwhile only queues the same request behind it.
+    async fn start_league(&self) -> Option<u16> {
+        let r = self
+            .client
+            .post(format!("{}/product-launcher/v1/products/league_of_legends/patchlines/live", self.base))
+            .basic_auth("riot", Some(&self.password))
+            .header("Content-Type", "application/json")
+            .body("{}")
+            .timeout(Duration::from_secs(30))
             .send()
             .await
             .ok()?;
@@ -192,17 +213,25 @@ fn region_candidates(platform: &str) -> Vec<String> {
 /// A value the client doesn't know is stored as "NA" without an error (201), and League then
 /// starts on NA with no session. So each candidate is read back, and the first one that stays
 /// is kept; if none does, the old value is put back.
-async fn match_region(api: &Api) {
+///
+/// `before` is the region read before signing in: right after it the Riot Client is busy and takes
+/// over a second to say.
+async fn match_region(api: &Api, before: Option<Value>) {
     let Some(platform) = api.account_platform().await else {
         log::warn!("account region unknown, League keeps the Riot Client's region");
         return;
     };
     let candidates = region_candidates(&platform);
-    let Some((200, current)) = api.get("/riotclient/region-locale").await else { return };
-    let have = current.get("region").and_then(Value::as_str).unwrap_or("").to_string();
-    if candidates.iter().any(|c| c.eq_ignore_ascii_case(&have)) {
+    let region_of = |v: &Value| v.get("region").and_then(Value::as_str).unwrap_or("").to_string();
+    let fits = |v: &Value| candidates.iter().any(|c| c.eq_ignore_ascii_case(&region_of(v)));
+    if before.as_ref().is_some_and(fits) {
         return;
     }
+    let Some((200, current)) = api.get("/riotclient/region-locale").await else { return };
+    if fits(&current) {
+        return;
+    }
+    let have = region_of(&current);
     for want in &candidates {
         let mut body = current.clone();
         body["region"] = json!(want);
@@ -296,7 +325,7 @@ fn free_port() -> AppResult<u16> {
 }
 
 async fn wait_for_page(port: u16, child: &mut Child) -> AppResult<String> {
-    let http = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(2)).build()?;
+    let http = reqwest::Client::builder().no_proxy().connect_timeout(LOCAL_CONNECT).timeout(Duration::from_secs(2)).build()?;
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(30) {
         if matches!(child.try_wait(), Ok(Some(_))) {
@@ -311,9 +340,19 @@ async fn wait_for_page(port: u16, child: &mut Child) -> AppResult<String> {
                 }
             }
         }
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
     Err(err("RENDERER_FAILED"))
+}
+
+/// Seconds since this sign-in began at the end of each stage, for the log ("where did it wait?").
+/// Only stage names and times: never an account name.
+struct Stages(Instant);
+
+impl Stages {
+    fn mark(&self, stage: &str) {
+        log::info!("sign-in {:5.1}s  {stage}", self.0.elapsed().as_secs_f32());
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -330,6 +369,7 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
     //    (like the client's Sign Out). The Riot Client's data files are never
     //    deleted: they hold the device id (tdid) that tells Riot this PC is
     //    known, and losing it on every sign-in made Riot ask for a captcha.
+    let stages = Stages(Instant::now());
     let spawn = || command(&services).arg("--headless").spawn().map_err(|e| err(format!("could not start the Riot Client: {e}")));
     let mut child = spawn()?;
     // The process we started, while we still watch it (see restarts below).
@@ -342,7 +382,7 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
         if start.elapsed() > Duration::from_secs(60) {
             return Err(err("RIOT_CLIENT_TIMEOUT"));
         }
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
         // On its first start after a Riot patch the client updates itself and
         // restarts; that restart can fail and it just exits (see
         // accounts::riot_exited_early). Start it again, twice at most, with a
@@ -370,7 +410,8 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
             Some(true) => {
                 if api.username().await.is_some_and(|n| n.eq_ignore_ascii_case(&username)) {
                     if launch {
-                        match launch_league(&api).await {
+                        prepare_launch(&api, None).await;
+                        match launch_league(&stages, &api).await {
                             Launch::Started => {}
                             Launch::NeedsUpdate => {
                                 // Bring up the Riot Client's own window, where its Update button is.
@@ -397,9 +438,12 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
         }
     };
 
+    stages.mark("Riot Client answers, signed out");
+
     // 2. Riot's own UI, with a DevTools port on 127.0.0.1.
     let machine = api.string("/riotclient/machine-id").await?;
     let session = api.string("/product-session/v1/host-session/id").await?;
+    let region = api.get("/riotclient/region-locale").await.filter(|(code, _)| *code == 200).map(|(_, v)| v);
     let root = services.parent().ok_or_else(|| err("RIOT_CLIENT_NOT_FOUND"))?;
     let ux = root.join("RiotClientElectron").join("Riot Client.exe");
     if !ux.exists() {
@@ -424,11 +468,25 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
     let child = command(&ux).args(&debug_args).spawn().map_err(|_| err("RENDERER_FAILED"))?;
     let mut renderer = Renderer { child, ux, args };
 
-    match fill_and_wait(&api, port, &mut renderer, &username, password, verification_timeout).await {
+    match fill_and_wait(&stages, &api, port, &mut renderer, &username, password, verification_timeout).await {
         Ok(mut cdp) => {
             // 3. Signed in: close the debug window and start League (if asked).
-            renderer.finish(Some(&mut cdp), false).await;
-            let started = if launch { launch_league(&api).await } else { Launch::Started };
+            // League doesn't need the window gone, so it is asked for meanwhile.
+            let started = if launch {
+                let closing = async {
+                    renderer.finish(Some(&mut cdp), false).await;
+                    stages.mark("Riot's window closed");
+                };
+                let starting = async {
+                    prepare_launch(&api, region).await;
+                    stages.mark("region and Vanguard checked");
+                    launch_league(&stages, &api).await
+                };
+                tokio::join!(closing, starting).1
+            } else {
+                renderer.finish(Some(&mut cdp), false).await;
+                Launch::Started
+            };
             if started != Launch::Started {
                 // League didn't start: show the normal Riot Client so nothing is hidden (and its
                 // Update button is there when League needs one).
@@ -466,6 +524,7 @@ fn rebuild_args(api: &Api, machine: &str, session: &str, root: &Path, data: &Pat
 }
 
 async fn fill_and_wait(
+    stages: &Stages,
     api: &Api,
     port: u16,
     renderer: &mut Renderer,
@@ -474,6 +533,7 @@ async fn fill_and_wait(
     verification_timeout: Option<Duration>,
 ) -> Result<Cdp, (AppError, Option<Cdp>)> {
     let url = wait_for_page(port, &mut renderer.child).await.map_err(|e| (e, None))?;
+    stages.mark("Riot's window is up");
     let (ws, _) = tokio_tungstenite::connect_async(url.as_str()).await.map_err(|_| (err("RENDERER_FAILED"), None))?;
     let mut cdp = Cdp { ws, seq: 0 };
     macro_rules! tryc {
@@ -494,8 +554,9 @@ async fn fill_and_wait(
             log::warn!("sign-in: the form never became ready: {page}");
             return Err((err("RENDERER_FAILED"), Some(cdp)));
         }
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    stages.mark("sign-in form ready");
     // Let Riot's own sign-in setup settle before filling.
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let mut expression = format!("globalThis.__hexcoreLogin.fill(...{})", json!([username, password]));
@@ -514,6 +575,8 @@ async fn fill_and_wait(
         return Err((err("RENDERER_FAILED"), Some(cdp)));
     }
 
+    stages.mark("form sent");
+
     // Wait for the result. A verification code or captcha shows the window and keeps waiting.
     let start = Instant::now();
     let mut shown: Option<Instant> = None;
@@ -529,6 +592,7 @@ async fn fill_and_wait(
         }
         if api.signed_in().await == Some(true) {
             if let Some(name) = api.username().await {
+                stages.mark("signed in to Riot");
                 return if name.eq_ignore_ascii_case(username) { Ok(cdp) } else { Err((err("ACCOUNT_MISMATCH"), Some(cdp))) };
             }
         }
@@ -543,7 +607,7 @@ async fn fill_and_wait(
             }
             _ => {}
         }
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::sleep(Duration::from_millis(150)).await;
     }
 }
 
@@ -579,15 +643,32 @@ fn league_update_required() -> bool {
     std::fs::read_to_string(league_update_status_file()).is_ok_and(|raw| update_required(&raw))
 }
 
-/// Ask the Riot Client to start League; retries while it's busy or patching.
-async fn launch_league(api: &Api) -> Launch {
-    match_region(api).await;
-    let _ = tokio::task::spawn_blocking(crate::vanguard::ensure_running).await;
-    for _ in 0..40 {
-        if league_update_required() {
-            return Launch::NeedsUpdate;
-        }
-        match api.post_empty("/product-launcher/v1/products/league_of_legends/patchlines/live").await {
+/// The account's region and Vanguard, both needed before League starts.
+async fn prepare_launch(api: &Api, region: Option<Value>) {
+    tokio::join!(match_region(api, region), async {
+        let _ = tokio::task::spawn_blocking(crate::vanguard::ready_for_launch).await;
+    });
+}
+
+/// Ask the Riot Client to start League (after `prepare_launch`); retries while it's busy or patching.
+async fn launch_league(stages: &Stages, api: &Api) -> Launch {
+    let start = Instant::now();
+    let mut attempt = 0;
+    while start.elapsed() < Duration::from_secs(90) {
+        attempt += 1;
+        // The Riot Client can find an update while it is starting League, too.
+        let update_found = async {
+            while !league_update_required() {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+        };
+        let answer = tokio::select! {
+            biased;
+            _ = update_found => return Launch::NeedsUpdate,
+            answer = api.start_league() => answer,
+        };
+        stages.mark(&format!("asked for League: {answer:?}"));
+        match answer {
             // 423: already launching.
             Some(code) if (200..300).contains(&code) || code == 423 => {
                 // The Riot Client may accept the launch and then find the update (a server switch
@@ -600,7 +681,9 @@ async fn launch_league(api: &Api) -> Launch {
                 }
                 return Launch::Started;
             }
-            _ => tokio::time::sleep(Duration::from_secs(1)).await,
+            // Right after a sign-in the Riot Client may not know yet that the account accepted
+            // the terms (464) and is ready a moment later: ask again soon at first, then every second.
+            _ => tokio::time::sleep(Duration::from_millis(if attempt <= 6 { 250 } else { 1000 })).await,
         }
     }
     if league_update_required() { Launch::NeedsUpdate } else { Launch::Failed }

@@ -264,7 +264,7 @@ export function ItemSetEditor(p: EditorProps) {
             {firstChampion ? (
               <RoundChampionIcon id={firstChampion} size={30} />
             ) : (
-              <span className="flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full border-2 border-[#c8aa6e]">
+              <span className="flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full border-2 border-gold-2">
                 <GameImage src={`${COLLECTIONS}/icon-helmet.png`} alt="" className="h-full w-full object-contain" />
               </span>
             )}
@@ -300,7 +300,7 @@ export function ItemSetEditor(p: EditorProps) {
             title={t("Clear all filters")}
             disabled={!filters.length}
             onClick={() => setFilters([])}
-            className="mb-[10px] h-[20px] font-display text-[12px] font-bold uppercase tracking-[0.075em] text-[#c8aa6e] transition-colors duration-150 hover:text-[#f0e6d2] disabled:text-[#5c5b57]"
+            className="mb-[10px] h-[20px] font-display text-[12px] font-bold uppercase tracking-[0.075em] text-gold-2 transition-colors duration-150 hover:text-gold-1 disabled:text-[#5c5b57]"
           >
             ✕ {t("Clear")}
           </button>
@@ -320,7 +320,7 @@ export function ItemSetEditor(p: EditorProps) {
             </div>
             <Select size="sm" className="w-[92px]" aria-label={t("Sort")} value={sort} onChange={setSort} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} />
           </div>
-          <div className={`relative mt-[10px] min-h-0 w-[322px] flex-1 transition-shadow duration-150 ${over?.kind === "list" && dragged?.from ? "shadow-[0_0_0_1px_#785a28]" : ""}`}>
+          <div className={`relative mt-[10px] min-h-0 w-[322px] flex-1 transition-shadow duration-150 ${over?.kind === "list" && dragged?.from ? "shadow-[0_0_0_1px_rgb(var(--gold-4))]" : ""}`}>
             <ItemGrid items={shown} onGrab={onGrab} onPick={onPick} onAdd={onAdd} onHover={onHover} />
           </div>
           <Recipe item={recipe} byId={byId} onClose={() => setRecipe(null)} onGrab={onGrab} onPick={onPick} onAdd={onAdd} onHover={onHover} />
@@ -336,7 +336,7 @@ export function ItemSetEditor(p: EditorProps) {
                     key={bi}
                     data-block={bi}
                     onPointerDown={() => setLit(bi)}
-                    className={`relative min-h-[136px] border-2 p-[2px] transition-colors duration-150 ${over?.kind === "block" && over.block === bi ? "border-[#785a28]" : bi === block ? "border-[#0a323c]" : "border-[#1e282d]"}`}
+                    className={`relative min-h-[136px] border-2 p-[2px] transition-colors duration-150 ${over?.kind === "block" && over.block === bi ? "border-gold-4" : bi === block ? "border-teal-5" : "border-[#1e282d]"}`}
                   >
                     <BlockTitle
                       name={b.type}
@@ -362,7 +362,7 @@ export function ItemSetEditor(p: EditorProps) {
                         return (
                           <div key={n} data-tile={n} className={`group relative mr-[28px] mt-[12px] w-[48px] transition-opacity duration-100 ${dragged?.from?.block === bi && dragged.from.index === n ? "opacity-30" : ""}`}>
                             {over?.kind === "block" && over.block === bi && (over.at === n || (over.at === b.items.length && n === b.items.length - 1)) && (
-                              <span aria-hidden className={`absolute top-0 h-[48px] w-[2px] bg-[#c8aa6e] ${over.at === n ? "-left-[14px]" : "-right-[14px]"}`} />
+                              <span aria-hidden className={`absolute top-0 h-[48px] w-[2px] bg-gold-2 ${over.at === n ? "-left-[14px]" : "-right-[14px]"}`} />
                             )}
                             <ItemButton
                               item={item}
@@ -386,10 +386,10 @@ export function ItemSetEditor(p: EditorProps) {
                                 title={t("Choose the slot this item goes to")}
                                 aria-label={t("Choose the slot this item goes to")}
                                 onClick={(e) => setSlotFor({ id: i.id, el: e.currentTarget })}
-                                className={`absolute left-1/2 top-[-7px] grid -translate-x-1/2 grid-cols-3 bg-[#010a13] px-[2px] transition-opacity duration-150 group-hover:opacity-100 ${slot === null ? "opacity-0 focus-visible:opacity-100" : "opacity-70"}`}
+                                className={`absolute left-1/2 top-[-7px] grid -translate-x-1/2 grid-cols-3 bg-hex-black px-[2px] transition-opacity duration-150 group-hover:opacity-100 ${slot === null ? "opacity-0 focus-visible:opacity-100" : "opacity-70"}`}
                               >
                                 {SLOTS.map((x) => (
-                                  <span key={x} className={`h-[7px] w-[7px] border border-[#010a13] ${x === slot ? "bg-[#f0e6d2]" : "bg-[#5b5a56]"}`} />
+                                  <span key={x} className={`h-[7px] w-[7px] border border-hex-black ${x === slot ? "bg-gold-1" : "bg-[#5b5a56]"}`} />
                                 ))}
                               </button>
                             )}
@@ -411,7 +411,7 @@ export function ItemSetEditor(p: EditorProps) {
               onChange((s) => addBlock(s, t("New Block")));
               scrollToEnd();
             }}
-            className={`mr-[10px] flex h-[80px] shrink-0 items-center gap-[18px] border-2 px-[25px] text-left text-[14px] leading-[20px] text-[#c89b3c] transition-colors duration-150 disabled:opacity-40 ${over?.kind === "new" ? "border-[#785a28] bg-[#785a28]/10" : "border-[#1e282d] hover:border-[#3c3c41]"}`}
+            className={`mr-[10px] flex h-[80px] shrink-0 items-center gap-[18px] border-2 px-[25px] text-left text-[14px] leading-[20px] text-gold-3 transition-colors duration-150 disabled:opacity-40 ${over?.kind === "new" ? "border-gold-4 bg-gold-4/10" : "border-[#1e282d] hover:border-[#3c3c41]"}`}
           >
             <img src={`${COLLECTIONS}/images/icon_drop.png`} alt="" draggable={false} className="h-[41px] w-[48px] object-contain" />
             {set.blocks.length >= maxBlocks ? t("This set has as many blocks as it can.") : t("Drag an item here, or click, to make a new block")}
@@ -424,7 +424,7 @@ export function ItemSetEditor(p: EditorProps) {
       </ToolbarPopover>
       <ToolbarPopover open={!!slotFor} anchorRef={slotAnchor} onClose={closeSlots} className="w-[190px]">
         <div className="p-[10px]">
-          <div className="mb-[8px] text-center text-[13px] text-[#cdbe91]">{t("Choose an item slot")}</div>
+          <div className="mb-[8px] text-center text-[13px] text-gold-soft">{t("Choose an item slot")}</div>
           <div className="grid grid-cols-3 gap-[8px]">
             {SLOTS.map((x) => {
               const key = slotKey(input?.GameEvents?.[`evtUseItem${x + 1}`], x);
@@ -440,7 +440,7 @@ export function ItemSetEditor(p: EditorProps) {
                     onChange((s) => setSlot(s, id, on ? null : x));
                     closeSlots();
                   }}
-                  className={`h-[50px] truncate border-2 font-display font-bold uppercase text-[#f0e6d2] transition-colors duration-150 hover:bg-[#f0e6d2]/10 ${on ? "border-[#c8aa6e]" : "border-[#1e282d]"} ${key.length < 3 ? "text-[24px]" : key.length > 5 ? "text-[9px]" : "text-[12px]"}`}
+                  className={`h-[50px] truncate border-2 font-display font-bold uppercase text-gold-1 transition-colors duration-150 hover:bg-gold-1/10 ${on ? "border-gold-2" : "border-[#1e282d]"} ${key.length < 3 ? "text-[24px]" : key.length > 5 ? "text-[9px]" : "text-[12px]"}`}
                 >
                   {key}
                 </button>
@@ -461,7 +461,7 @@ export function ItemSetEditor(p: EditorProps) {
       )}
       {dragged &&
         createPortal(
-          <div ref={ghost} className="pointer-events-none fixed left-0 top-0 z-[160] h-[46px] w-[46px] border border-[#c8aa6e] shadow-[0_6px_16px_rgba(0,0,0,0.6)]">
+          <div ref={ghost} className="pointer-events-none fixed left-0 top-0 z-[160] h-[46px] w-[46px] border border-gold-2 shadow-[0_6px_16px_rgba(0,0,0,0.6)]">
             <GameImage src={lcuAssetUrl(byId.get(dragged.id)?.iconPath)} alt="" className="h-full w-full" />
           </div>,
           document.body,
@@ -517,9 +517,9 @@ function ItemButton({ item, source, size = 46, count, onGrab, onHover, onClick, 
       }}
       className="flex cursor-pointer flex-col items-center"
     >
-      <span className={`relative block border p-px transition-[border-color,filter] duration-100 hover:border-[#c8aa6e] hover:brightness-110 ${item.active && !isTrinket(item) ? "border-[#785a28]" : "border-[#3c3732]"}`} style={{ width: size, height: size }}>
+      <span className={`relative block border p-px transition-[border-color,filter] duration-100 hover:border-gold-2 hover:brightness-110 ${item.active && !isTrinket(item) ? "border-gold-4" : "border-[#3c3732]"}`} style={{ width: size, height: size }}>
         <GameImage src={lcuAssetUrl(item.iconPath)} alt="" className={`h-full w-full ${removed ? "grayscale" : ""}`} />
-        {count !== undefined && <span className="absolute bottom-0 right-0 h-[15px] min-w-[15px] bg-[#010a13] px-[3px] text-center text-[12px] leading-[15px] text-[#f0e6d2]">{count}</span>}
+        {count !== undefined && <span className="absolute bottom-0 right-0 h-[15px] min-w-[15px] bg-hex-black px-[3px] text-center text-[12px] leading-[15px] text-gold-1">{count}</span>}
       </span>
       {!bare && <span className="mt-[4px] text-[13px] leading-[20px] text-[#a09b8c]">{price(item)}</span>}
     </button>
@@ -559,12 +559,12 @@ function Recipe({ item, byId, onClose, ...actions }: { item: ClientItem | null; 
         {icon(i)}
         {parts.length > 0 && (
           <>
-            <span className="h-[8px] w-px bg-[#785a28]" />
+            <span className="h-[8px] w-px bg-gold-4" />
             <div className="flex">
               {parts.map((c, n) => (
                 <div key={n} className="relative flex flex-col items-center px-[4px]">
-                  {parts.length > 1 && <span className={`absolute top-0 h-px bg-[#785a28] ${n === 0 ? "left-1/2 right-0" : n === parts.length - 1 ? "left-0 right-1/2" : "inset-x-0"}`} />}
-                  <span className="h-[8px] w-px bg-[#785a28]" />
+                  {parts.length > 1 && <span className={`absolute top-0 h-px bg-gold-4 ${n === 0 ? "left-1/2 right-0" : n === parts.length - 1 ? "left-0 right-1/2" : "inset-x-0"}`} />}
+                  <span className="h-[8px] w-px bg-gold-4" />
                   {tree(c, depth + 1)}
                 </div>
               ))}
@@ -578,7 +578,7 @@ function Recipe({ item, byId, onClose, ...actions }: { item: ClientItem | null; 
     <Collapse open={!!item} className="w-[310px] shrink-0">
       {it && (
         <div className="relative border-t border-[#1e282d] pb-[4px] pt-[10px]">
-          <button type="button" data-sound="close" title={t("Close the recipe")} aria-label={t("Close the recipe")} onClick={onClose} className="absolute right-0 top-[8px] z-10 text-[#f0e6d2] opacity-80 transition-opacity hover:opacity-100">
+          <button type="button" data-sound="close" title={t("Close the recipe")} aria-label={t("Close the recipe")} onClick={onClose} className="absolute right-0 top-[8px] z-10 text-gold-1 opacity-80 transition-opacity hover:opacity-100">
             <X size={16} />
           </button>
           {into.length > 0 && (
@@ -656,24 +656,24 @@ function BlockTitle({
       />
     );
   return (
-    <div className={`flex h-[25px] items-center gap-[8px] px-[8px] transition-colors duration-150 ${lit ? "bg-[#0a323c]" : "bg-[#1e282d]"}`}>
+    <div className={`flex h-[25px] items-center gap-[8px] px-[8px] transition-colors duration-150 ${lit ? "bg-teal-5" : "bg-[#1e282d]"}`}>
       {canRename && (
-        <button type="button" title={t("Edit the block's name")} aria-label={t("Edit the block's name")} onClick={() => setEditing(true)} className="shrink-0 text-[#cdbe91] transition-colors hover:text-[#f0e6d2]">
+        <button type="button" title={t("Edit the block's name")} aria-label={t("Edit the block's name")} onClick={() => setEditing(true)} className="shrink-0 text-gold-soft transition-colors hover:text-gold-1">
           <Pencil size={11} />
         </button>
       )}
-      <span className="min-w-0 flex-1 truncate font-display text-[12px] font-bold uppercase tracking-[0.0375em] text-[#f0e6d2]" onDoubleClick={() => canRename && setEditing(true)}>
+      <span className="min-w-0 flex-1 truncate font-display text-[12px] font-bold uppercase tracking-[0.0375em] text-gold-1" onDoubleClick={() => canRename && setEditing(true)}>
         {name}
       </span>
       {gold > 0 && (
-        <span className="shrink-0 text-[12px] text-[#c8aa6e]" title={t("Cost of the whole block")}>
+        <span className="shrink-0 text-[12px] text-gold-2" title={t("Cost of the whole block")}>
           {t("{n} gold", { n: formatNumber(gold) })}
         </span>
       )}
       <div className="flex shrink-0 items-center gap-[8px]">
-        <button type="button" title={t("Move the block up")} aria-label={t("Move the block up")} disabled={first} onClick={() => onMove(-1)} className={`${arrow} border-b-[10px] ${first ? "border-b-[#5c5b57]" : "border-b-[#f0e6d2]"}`} />
-        <button type="button" title={t("Move the block down")} aria-label={t("Move the block down")} disabled={last} onClick={() => onMove(1)} className={`${arrow} border-t-[10px] ${last ? "border-t-[#5c5b57]" : "border-t-[#f0e6d2]"}`} />
-        <button type="button" title={t("Remove the block")} aria-label={t("Remove the block")} onClick={onRemove} className="text-[#f0e6d2] opacity-80 transition-opacity hover:opacity-100">
+        <button type="button" title={t("Move the block up")} aria-label={t("Move the block up")} disabled={first} onClick={() => onMove(-1)} className={`${arrow} border-b-[10px] ${first ? "border-b-[#5c5b57]" : "border-b-gold-1"}`} />
+        <button type="button" title={t("Move the block down")} aria-label={t("Move the block down")} disabled={last} onClick={() => onMove(1)} className={`${arrow} border-t-[10px] ${last ? "border-t-[#5c5b57]" : "border-t-gold-1"}`} />
+        <button type="button" title={t("Remove the block")} aria-label={t("Remove the block")} onClick={onRemove} className="text-gold-1 opacity-80 transition-opacity hover:opacity-100">
           <X size={16} />
         </button>
       </div>
@@ -705,7 +705,7 @@ function ItemCard({ item, box, source, only }: { item: ClientItem; box: DOMRect;
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={fade}
-      className="pointer-events-none fixed z-[200] w-[325px] border-2 border-[#463714] bg-[#010a13] p-[16px] text-[12px] leading-[16px] text-[#f0e6d2]"
+      className="pointer-events-none fixed z-[200] w-[325px] border-2 border-gold-5 bg-hex-black p-[16px] text-[12px] leading-[16px] text-gold-1"
       style={pos ?? { left: -9999, top: 0 }}
     >
       <div className="flex gap-[10px]">
@@ -714,16 +714,16 @@ function ItemCard({ item, box, source, only }: { item: ClientItem; box: DOMRect;
         </span>
         <div className="min-w-0">
           <div className="font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.0375em]">{item.name}</div>
-          <div className="mt-[6px] text-[#c8aa6e]">{price(item)}</div>
+          <div className="mt-[6px] text-gold-2">{price(item)}</div>
         </div>
       </div>
       {!isListed(item) && <div className="mt-[12px] text-[#be1e37]">{t("This item was removed and is no longer in the game")}</div>}
       <div className="mt-[12px]">
         <GameText markup={item.description} />
       </div>
-      {only.champion && <div className="mt-[10px] text-[#c89b3c]">{t("Only usable by {champion}", { champion: only.champion })}</div>}
-      {only.ally && <div className="mt-[10px] text-[#c89b3c]">{t("Only usable when {champion} is your teammate", { champion: only.ally })}</div>}
-      <div className="mt-[12px] text-[#0ac8b9]">
+      {only.champion && <div className="mt-[10px] text-gold-3">{t("Only usable by {champion}", { champion: only.champion })}</div>}
+      {only.ally && <div className="mt-[10px] text-gold-3">{t("Only usable when {champion} is your teammate", { champion: only.ally })}</div>}
+      <div className="mt-[12px] text-teal-2">
         {hints.map((h) => (
           <div key={h}>{t(h)}</div>
         ))}

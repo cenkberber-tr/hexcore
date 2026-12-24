@@ -178,7 +178,7 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
   };
 
   return (
-    <div className="relative flex h-[530px] w-[530px] flex-col items-center justify-center text-[#f0e6d2]">
+    <div className="relative flex h-[530px] w-[530px] flex-col items-center justify-center text-gold-1">
       {/* The map, in the client's circle mask. */}
       <div
         className={`absolute left-[calc(50%-205px)] top-[calc(50%-205px)] h-[410px] w-[410px] bg-cover bg-center transition-[filter] duration-300 ${declined ? "grayscale" : ""}`}
@@ -206,7 +206,7 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
         <div className="relative h-[80px] w-[300px] text-center">
           {!responded ? (
             <>
-              <div className="mx-auto mt-[10px] font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-[#f0e6d2]">{t("Match Found")}</div>
+              <div className="mx-auto mt-[10px] font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-gold-1">{t("Match Found")}</div>
               <div className="mt-[5px] text-[12px] leading-[16px] tracking-[0.1em] text-[#a09b8c]">
                 {session?.map?.name}
                 {queue?.description && (
@@ -225,7 +225,7 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
             </>
           ) : (
             <>
-              <div className="mx-auto mt-[10px] font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-[#f0e6d2]">
+              <div className="mx-auto mt-[10px] font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-gold-1">
                 {accepted ? t("Accepted!") : t("Declined")}
               </div>
               {accepted && <div className="mt-[5px] text-[12px] leading-[16px] tracking-[0.1em] text-[#a09b8c]">{t("Waiting for other players…")}</div>}
@@ -244,7 +244,7 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
           disabled={responded || busy}
           onClick={() => void reply(true)}
           onMouseEnter={() => !responded && !busy && playSound("acceptHover")}
-          className="group relative flex h-[70px] w-[212px] items-start justify-center bg-contain bg-center bg-no-repeat pt-[20px] text-center font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[#a3c7c7] enabled:hover:text-[#cdfafa] disabled:cursor-default disabled:text-[#5c5b57]"
+          className="group relative flex h-[70px] w-[212px] items-start justify-center bg-contain bg-center bg-no-repeat pt-[20px] text-center font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[#a3c7c7] enabled:hover:text-teal-1 disabled:cursor-default disabled:text-[#5c5b57]"
           style={{ backgroundImage: `url(${responded ? ART.acceptDisabled : ART.accept})` }}
         >
           {!responded && <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url(${ART.acceptHover})` }} />}
@@ -254,7 +254,7 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
           type="button"
           disabled={responded || busy}
           onClick={() => void reply(false)}
-          className={`mt-[8px] h-[32px] w-[120px] border border-[#c8aa6e] bg-[#1e2328] font-display text-[14px] font-bold uppercase tracking-[0.075em] text-[#cdbe91] transition-[opacity,color,border-color] duration-100 enabled:hover:border-[#f0e6d2] enabled:hover:text-[#f0e6d2] ${responded ? "opacity-0" : ""}`}
+          className={`mt-[8px] h-[32px] w-[120px] border border-gold-2 bg-[#1e2328] font-display text-[14px] font-bold uppercase tracking-[0.075em] text-gold-soft transition-[opacity,color,border-color] duration-100 enabled:hover:border-gold-1 enabled:hover:text-gold-1 ${responded ? "opacity-0" : ""}`}
         >
           {t("Decline")}
         </button>

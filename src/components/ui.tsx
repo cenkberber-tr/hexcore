@@ -212,20 +212,23 @@ export function Checkbox({
   label,
   detail,
   alignTop = false,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
-  label: string;
+  label: ReactNode;
   detail?: string;
   alignTop?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <label className={`flex cursor-pointer select-none gap-2.5 text-[12px] text-grey-muted ${alignTop ? "items-start" : "items-center"}`}>
+    <label className={`flex select-none gap-2.5 text-[12px] text-grey-muted transition-opacity duration-150 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"} ${alignTop ? "items-start" : "items-center"}`}>
       <span className={`relative flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${alignTop ? "mt-0.5" : ""} ${checked ? "border-gold-2 bg-gold-5/80 text-gold-1" : "border-grey-3 bg-hex-black hover:border-gold-4"}`}>
         <input
           type="checkbox"
           className="peer sr-only"
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
         />
         {checked && <Check size={11} strokeWidth={3} />}
@@ -747,7 +750,7 @@ export function Select({
                     visibility: "hidden",
                   }
             }
-            className="fixed z-[150] max-h-64 overflow-y-auto border border-[#463714] bg-[#010a13] shadow-xl shadow-black/80"
+            className="fixed z-[150] max-h-64 overflow-y-auto border border-gold-5 bg-hex-black shadow-xl shadow-black/80"
           >
             {options.map((opt, idx) => {
               const showGroup = opt.group !== undefined && opt.group !== prevGroup;
@@ -785,8 +788,8 @@ export function Select({
                       opt.disabled
                         ? "cursor-not-allowed text-grey-2/70 opacity-50"
                         : highlighted
-                          ? "bg-[#1e2328] text-[#f0e6d2]"
-                          : "text-[#cdbe91]"
+                          ? "bg-[#1e2328] text-gold-1"
+                          : "text-gold-soft"
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>

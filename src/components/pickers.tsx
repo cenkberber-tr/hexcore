@@ -9,11 +9,15 @@ import { useGameData, useSkinNames } from "@/lib/gameData";
 import { isRealChampionId } from "@/lib/champions";
 import type { CurrentSummoner, InventoryItem, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
-import { GameImage, InlineError, Spinner } from "./ui";
+import { useSessionState } from "@/stores/sessionState";
+import { useChampions } from "@/hooks/useGameData";
+import { firstOf, groupSkins, type SkinGrouping } from "@/lib/skinGroups";
+import { GameImage, InlineError, Select, Spinner } from "./ui";
+import { RoundChampionIcon } from "./league";
 import { useReduceMotion } from "./motion";
 import { useAnimatedSkins, type AnimatedSkin } from "@/lib/animatedSkins";
 import { COLOR_FAMILIES, FAMILY_SWATCH, colorSortKey, familyOf, useIconColors, useSkinColors, type ColorFamily, type Hsv } from "@/lib/iconColors";
-import { t, tk } from "@/i18n";
+import { localeTag, t, tk } from "@/i18n";
 
 const PAGE = 120;
 
@@ -282,6 +286,7 @@ function MoreButtons({ total, limit, step, onLimit }: { total: number; limit: nu
 }
 
 const TILES = 120;
+const TILE_GRID = "grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-[6px]";
 
 /** A skin as the backgrounds list it; `moving` when its splash is animated. */
 interface Background {
@@ -290,7 +295,16 @@ interface Background {
   tilePath: string;
   owned: boolean;
   moving?: AnimatedSkin;
+  /** The skin an animated stage belongs to. */
+  skinId?: number;
 }
+
+const GROUPINGS: { value: SkinGrouping | "name"; label: string }[] = [
+  { value: "tier", label: tk("Tier") },
+  { value: "set", label: tk("Set") },
+  { value: "champion", label: tk("Champion") },
+  { value: "name", label: tk("Name") },
+];
 
 export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id: number) => void }) {
   const { data, error } = useAllSkins();
@@ -301,6 +315,11 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
   const [scope, setScope] = useState<Scope>("owned");
   const [moving, setMoving] = useState(false);
   const [limit, setLimit] = useState(TILES);
+  // Under headings by tier, set or champion, as in the client; "Name" is one plain list.
+  const [by, setBy] = useSessionState<SkinGrouping | "name">("backgrounds.by", "tier");
+  const { data: skinData } = useGameData<Record<string, { rarity?: string; skinLines?: { id: number }[] | null }>>("skins.json");
+  const { data: lines } = useGameData<{ id: number; name: string }[]>("skinlines.json");
+  const champions = useChampions();
   const color = useColorChoice();
   const restart = () => setLimit(TILES);
 
@@ -311,7 +330,7 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
     const known = new Set(list.map((s) => s.id));
     return [
       ...list.map((s) => ({ id: s.id, name: s.name, tilePath: s.tilePath, owned: owned.has(s.id), moving: animated.get(s.id) })),
-      ...(list.length ? [...animated.values()] : []).filter((a) => !known.has(a.id)).map((a) => ({ id: a.id, name: a.name, tilePath: a.tilePath, owned: owned.has(a.skinId), moving: a })),
+      ...(list.length ? [...animated.values()] : []).filter((a) => !known.has(a.id)).map((a) => ({ id: a.id, name: a.name, tilePath: a.tilePath, owned: owned.has(a.skinId), moving: a, skinId: a.skinId })),
     ];
   }, [data, animated]);
   const matching = useMemo(() => {
@@ -326,15 +345,21 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
   const tiles = useMemo(() => new Map(all.map((s) => [s.id, s.tilePath])), [all]);
   const { colors, missing } = useSkinColors(ids, (id) => lcuAssetUrl(tiles.get(id)), color.on);
   const skins = useMemo(() => inColor(matching, colors, color), [matching, colors, color]);
+  const groups = useMemo(() => {
+    if (by === "name" || !skinData || !lines || !champions) return null;
+    return groupSkins(skins, by, { skins: skinData, lines: new Map(lines.map((l) => [l.id, l.name])), champions }, localeTag());
+  }, [skins, by, skinData, lines, champions]);
 
   if (error) return <InlineError message={error} />;
-  if (!data)
+  // The headings come with the first picture, not after it.
+  if (!data || (by !== "name" && !groups))
     return (
       <div className="flex h-40 items-center justify-center">
         <Spinner />
       </div>
     );
 
+  const tile = (s: Background) => <BackgroundTile key={s.id} s={s} chosen={s.id === value} fav={favs.includes(s.id)} onFav={() => toggleBackground(s.id)} onPick={() => onPick(s.id)} />;
   return (
     <div>
       <div className="mb-3 flex items-center gap-3">
@@ -350,6 +375,7 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
             }}
           />
         </div>
+        <Select className="w-[132px] shrink-0" value={by} onChange={(v) => (setBy(v as SkinGrouping | "name"), restart())} options={GROUPINGS.map((g) => ({ value: g.value, label: t(g.label) }))} aria-label={t("Group by")} />
         <ScopeSwitch value={scope} onChange={(s) => (setScope(s), restart())} favCount={favs.length} />
         <span className="w-24 shrink-0 text-right text-[12px] tabular-nums text-grey-faint">{t("{n} skins", { n: skins.length })}</span>
       </div>
@@ -370,11 +396,23 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
         </button>
       </ColorBar>
       {!skins.length && missing === 0 && <p className="py-6 text-center text-[12px] text-grey-faint">{t("No skins found")}</p>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-[6px]">
-        {skins.slice(0, limit).map((s) => (
-          <BackgroundTile key={s.id} s={s} chosen={s.id === value} fav={favs.includes(s.id)} onFav={() => toggleBackground(s.id)} onPick={() => onPick(s.id)} />
-        ))}
-      </div>
+      {groups ? (
+        <div className="flex flex-col gap-[16px]">
+          {firstOf(groups, limit).map((g) => (
+            <section key={g.key}>
+              <h4 className="mb-[8px] flex h-[24px] items-center gap-[8px] font-display text-[14px] font-bold uppercase tracking-[0.04em] text-gold-1">
+                {g.gem && <GameImage src={g.gem} alt="" className="h-[18px] w-[18px] object-contain" />}
+                {g.championId !== undefined && <RoundChampionIcon id={g.championId} size={22} />}
+                {g.title}
+                <span className="text-[12px] tabular-nums text-gold-3">{g.owned === g.total ? g.total : `${g.owned} / ${g.total}`}</span>
+              </h4>
+              <div className={TILE_GRID}>{g.items.map(tile)}</div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className={TILE_GRID}>{skins.slice(0, limit).map(tile)}</div>
+      )}
       <MoreButtons total={skins.length} limit={limit} step={TILES} onLimit={setLimit} />
     </div>
   );

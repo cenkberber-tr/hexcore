@@ -27,7 +27,7 @@ export function Swatch({ colors, size = 14 }: { colors?: string[]; size?: number
   return (
     <span
       aria-hidden
-      className="inline-block shrink-0 rounded-full border border-hex-black/80 shadow-[0_0_0_1px_rgba(200,170,110,0.5)]"
+      className="inline-block shrink-0 rounded-full border border-hex-black/80 shadow-[0_0_0_1px_rgb(var(--gold-2)/0.5)]"
       style={{ width: size, height: size, background: a === b ? a : `linear-gradient(135deg, ${a} 50%, ${b} 50%)` }}
     />
   );

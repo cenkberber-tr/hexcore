@@ -4,7 +4,7 @@
 //
 // A page's selectedPerkIds has 9 entries:
 //   [keystone, primary row 1, row 2, row 3, secondary A, secondary B, shard 1, shard 2, shard 3]
-import { fetchBuild, pickBest } from "./champBuild";
+import { bestFirst, fetchBuild } from "./champBuild";
 import { normalizeLane } from "./laneMeta";
 import { lcu } from "./lcu";
 
@@ -14,10 +14,15 @@ export interface RunePage {
   current: boolean;
   isEditable: boolean;
   isDeletable: boolean;
+  /** The client's one page for recommended runes: it takes no slot, and the next one replaces it. */
+  isTemporary?: boolean;
   primaryStyleId: number;
   subStyleId: number;
   selectedPerkIds: number[];
   order?: number;
+  /** What the client changed on the page because its runes changed. */
+  autoModifiedSelections?: unknown[];
+  isValid?: boolean;
 }
 
 export interface PerkSlot {
@@ -54,6 +59,8 @@ export interface RecommendedPage {
   perks: { id: number }[];
   position: string;
   summonerSpellIds?: number[];
+  keystone?: { recommendationDescriptor?: string };
+  primaryRecommendationAttribute?: string;
 }
 
 /** Rows of a style: keystone row, the three regular rows, and the shard rows. */
@@ -73,77 +80,160 @@ export function defaultPerks(primary: PerkStyle, secondary: PerkStyle): number[]
   return [p.keystones[0]!, p.rows[0]![0]!, p.rows[1]![0]!, p.rows[2]![0]!, s.rows[0]![0]!, s.rows[1]![0]!, ...p.shards.map((r) => r[0]!)];
 }
 
-export const savePage = (page: Pick<RunePage, "name" | "primaryStyleId" | "subStyleId" | "selectedPerkIds"> & { id?: number }) =>
+export const savePage = (page: Pick<RunePage, "name" | "primaryStyleId" | "subStyleId" | "selectedPerkIds" | "isTemporary"> & { id?: number }) =>
   page.id
     ? lcu.put(`/lol-perks/v1/pages/${page.id}`, { ...page, current: true })
     : lcu.post<RunePage>("/lol-perks/v1/pages", { ...page, current: true });
 
 export const deletePage = (id: number) => lcu.del(`/lol-perks/v1/pages/${id}`);
+/** Moves a page to where another one is: behind it when it moves back in the list, else before it. */
+export const reorderPage = (page: number, to: number, forward: boolean) => lcu.post("/lol-perks/v1/update-page-order", { destinationPageId: to, offset: forward ? 1 : -1, targetPageId: page });
+/** The client marks pages it had to change itself; opening one takes the mark off. */
+export const clearAutoModified = (id: number) => lcu.del(`/lol-perks/v1/pages/${id}/auto-modified-selections`);
 export const setCurrentPage = (id: number) => lcu.put("/lol-perks/v1/currentpage", id);
 
-/**
- * Apply the client's recommended runes for a champion: overwrite the page
- * named after the app if it exists, otherwise create one when there's room.
- * The user's own pages are never overwritten; with no free slot it throws
- * NO_FREE_PAGE so the caller can say so.
- */
-export async function applyRecommended(championId: number, position: string, mapId: number, pageName: string): Promise<string> {
-  const pos = position || "NONE";
-  const recs = await lcu.get<RecommendedPage[]>(`/lol-perks/v1/recommended-pages/champion/${championId}/position/${pos}/map/${mapId}`);
-  const rec = recs[0];
-  if (!rec) throw new Error("no recommendation");
-  return writeAppPage(pageName, rec.primaryPerkStyleId, rec.secondaryPerkStyleId, rec.perks.map((p) => p.id));
+/** The page Hexcore writes runes to. */
+export const APP_RUNE_PAGE = "Hexcore";
+
+/** Runes that can be put on, and where they come from. */
+export interface RuneOption {
+  /** "opgg": this patch's games; "client": the client's own recommendation. */
+  source: "opgg" | "client";
+  primaryStyleId: number;
+  subStyleId: number;
+  perkIds: number[];
+  /** OP.GG: games played with it, and the share of them won (0..1). */
+  play?: number;
+  winRate?: number;
+  /** OP.GG: the lane opponent the page is for. */
+  opponentId?: number;
+  /** The client: what its keystone is for, what the page is built for, and the spells to take. */
+  descriptor?: string;
+  attribute?: string;
+  spellIds?: number[];
 }
 
-export interface BestRunesResult {
-  /** "created" or "updated". */
-  result: string;
-  /** "opgg": this patch's blended page (against the lane opponent when known); "client": the client's own recommendation. */
-  source: "opgg" | "client";
-  /** The lane opponent the page was built against. */
+export interface RuneTarget {
+  position: string;
+  mapId: number;
   opponentId?: number;
 }
 
-/**
- * The best runes for a champion this patch, written to the app's page: on Summoner's Rift against
- * the lane opponent when it is known, in ARAM modes ARAM's; the page picked often enough with the
- * best win rate (see pickBest). If OP.GG has nothing (or in Arena), the client's recommendation.
- */
-export async function applyBestRunes(
-  championId: number,
-  opts: { position: string; mapId: number; pageName: string; opponentId?: number },
-): Promise<BestRunesResult> {
-  const lane = normalizeLane(opts.position);
-  const mode = opts.mapId === 12 ? "aram" : opts.mapId === 11 ? "ranked" : null;
-  if (mode) {
-    try {
-      const build = await fetchBuild(championId, { lane, opponentId: opts.opponentId, mode });
-      const best = pickBest(build.runes);
-      if (best) {
-        const result = await writeAppPage(opts.pageName, best.value.primaryStyleId, best.value.subStyleId, best.value.perkIds);
-        return { result, source: "opgg", opponentId: build.matchup?.opponentId };
-      }
-    } catch (e) {
-      if (e instanceof Error && e.message === "NO_FREE_PAGE") throw e;
-      // OP.GG unavailable: the client's own recommendation below.
-    }
-  }
-  const result = await applyRecommended(championId, opts.position, opts.mapId, opts.pageName);
-  return { result, source: "client" };
+/** How long OP.GG may take before the client's own recommendation is used instead (ms). */
+const OPGG_PATIENCE = 5000;
+
+const within = <T,>(work: Promise<T>, ms: number): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+
+/** OP.GG's pages for the champion, best first: against the lane opponent when known, in ARAM modes ARAM's. */
+async function opggOptions(championId: number, target: RuneTarget): Promise<RuneOption[]> {
+  const mode = target.mapId === 12 ? "aram" : target.mapId === 11 ? "ranked" : null;
+  if (!mode) return [];
+  const build = await fetchBuild(championId, { lane: normalizeLane(target.position), opponentId: target.opponentId, mode });
+  return bestFirst(build.runes).map((o) => ({
+    source: "opgg",
+    ...o.value,
+    play: o.play,
+    winRate: o.play > 0 ? o.win / o.play : undefined,
+    opponentId: build.matchup?.opponentId,
+  }));
 }
 
-/** Overwrite the page named after the app, or create it when there is room; never the user's own pages. */
-async function writeAppPage(pageName: string, primaryStyleId: number, subStyleId: number, selectedPerkIds: number[]): Promise<string> {
-  const body = { name: pageName, primaryStyleId, subStyleId, selectedPerkIds };
-  const [pages, inv] = await Promise.all([lcu.get<RunePage[]>("/lol-perks/v1/pages"), lcu.get<RuneInventory>("/lol-perks/v1/inventory")]);
-  const own = pages.find((p) => p.isEditable && p.name === pageName);
-  if (own) {
-    await savePage({ ...body, id: own.id });
-    return "updated";
+/** The client's own recommended pages. Without a lane on Summoner's Rift, those of the champion's usual one, as the client does. */
+async function clientOptions(championId: number, target: RuneTarget): Promise<RuneOption[]> {
+  let position = target.position;
+  if (!position && target.mapId === 11) position = (await lcu.get<string>(`/lol-perks/v1/recommended-pages-position/champion/${championId}`).catch(() => "")) || "";
+  const ask = (p: string) => lcu.get<RecommendedPage[]>(`/lol-perks/v1/recommended-pages/champion/${championId}/position/${p}/map/${target.mapId}`);
+  let recs = await ask(position || "NONE");
+  // A champion the client has no page for in this lane: its page for any lane.
+  if (!recs.length && position && position !== "NONE") recs = await ask("NONE");
+  return recs.map((r) => ({ source: "client", primaryStyleId: r.primaryPerkStyleId, subStyleId: r.secondaryPerkStyleId, perkIds: r.perks.map((p) => p.id), descriptor: r.keystone?.recommendationDescriptor, attribute: r.primaryRecommendationAttribute, spellIds: r.summonerSpellIds }));
+}
+
+/** Every page to choose from: OP.GG's best three, then the client's, none twice within one of them. Either source may be missing. */
+export async function runeOptions(championId: number, target: RuneTarget): Promise<RuneOption[]> {
+  const [opgg, client] = await Promise.all([
+    within(opggOptions(championId, target), OPGG_PATIENCE * 2).catch(() => [] as RuneOption[]),
+    clientOptions(championId, target).catch(() => [] as RuneOption[]),
+  ]);
+  const seen = new Set<string>();
+  return [...opgg.slice(0, 3), ...client].filter((o) => {
+    const key = `${o.source}:${o.perkIds.join()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** The runes written last: the page they are on, and whether they were picked by hand (auto runes then leave that champion alone). */
+export const lastRunes: { pageId: number | null; byHand: number | null } = { pageId: null, byHand: null };
+
+/**
+ * The best runes for a champion this patch, put on: OP.GG's page picked often enough with the best
+ * win rate (see pickBest). If OP.GG has nothing, is slow, or in Arena, the client's recommendation.
+ */
+export async function applyBestRunes(championId: number, target: RuneTarget): Promise<RuneOption> {
+  // OP.GG being unavailable is no reason to go without runes.
+  const best = (await within(opggOptions(championId, target), OPGG_PATIENCE).catch(() => [] as RuneOption[]))[0];
+  const option = best ?? (await clientOptions(championId, target))[0];
+  if (!option) throw new Error("no recommendation");
+  await writeRunes(option, championId);
+  return option;
+}
+
+/** Whether the client says this page, with these runes, is the one in use (it may take a moment to). */
+async function inUse(id: number, perkIds: number[]): Promise<boolean> {
+  for (let i = 0; i < 5; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 150));
+    const now = await lcu.get<RunePage>("/lol-perks/v1/currentpage").catch(() => null);
+    if (now?.id === id && perkIds.every((p) => now.selectedPerkIds?.includes(p))) return true;
   }
-  if (inv.canAddCustomPage) {
-    await savePage(body);
-    return "created";
+  return false;
+}
+
+/**
+ * Put runes on without needing a free page slot, the client's own way: its recommended runes go on
+ * a temporary page, which takes no slot and which the next one replaces. A page named after the app
+ * that you kept is written over instead, and a page of its own is made only if the client refuses a
+ * temporary one. Your own pages are never written over. Each way counts only once the client says
+ * the page in use has these runes; when none does, it throws (NO_FREE_PAGE when that is why).
+ */
+export async function writeRunes(runes: Pick<RuneOption, "primaryStyleId" | "subStyleId" | "perkIds">, championId?: number): Promise<number> {
+  const body = { name: APP_RUNE_PAGE, primaryStyleId: runes.primaryStyleId, subStyleId: runes.subStyleId, selectedPerkIds: runes.perkIds };
+  const pages = await lcu.get<RunePage[]>("/lol-perks/v1/pages");
+  const kept = pages.find((p) => p.isEditable && !p.isTemporary && p.name === APP_RUNE_PAGE);
+  const ways: (() => Promise<number | null>)[] = [];
+  if (kept) {
+    ways.push(async () => {
+      await savePage({ ...body, id: kept.id });
+      return kept.id;
+    });
   }
-  throw new Error("NO_FREE_PAGE");
+  ways.push(async () => {
+    const made = await lcu.post<RunePage>("/lol-perks/v1/pages", { ...body, isTemporary: true, order: pages.length, ...(championId ? { recommendationChampionId: championId } : {}) });
+    return made?.id ?? null;
+  });
+  ways.push(async () => {
+    const inv = await lcu.get<RuneInventory>("/lol-perks/v1/inventory");
+    if (!inv.canAddCustomPage) throw new Error("NO_FREE_PAGE");
+    return (await savePage(body) as RunePage)?.id ?? null;
+  });
+  let failure: unknown = null;
+  for (const way of ways) {
+    try {
+      const id = await way();
+      if (id === null) continue;
+      await setCurrentPage(id);
+      if (await inUse(id, runes.perkIds)) {
+        lastRunes.pageId = id;
+        return id;
+      }
+    } catch (e) {
+      failure = e;
+    }
+  }
+  throw failure ?? new Error("The client did not take the runes");
 }

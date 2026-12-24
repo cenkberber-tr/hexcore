@@ -24,6 +24,7 @@ import { playSound } from "@/lib/sounds";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
 import { lcu, subscribe, isTauri } from "@/lib/lcu";
+import { openPayments, usePayments } from "@/lib/payments";
 import type { CurrentSummoner } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav, type PageId } from "@/stores/navigation";
@@ -244,7 +245,7 @@ function PlayButton() {
             className={`flex h-full w-[calc(100%-16px)] items-center justify-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] transition-colors ${
               // On the Play pages the text dims with the click burst (its light is gone in about
               // half a second), not after it.
-              grey || (active && !canRestoreInGame && enabled) ? "text-[#3c3c41] duration-500" : "text-[#f0e6d2] duration-200"
+              grey || (active && !canRestoreInGame && enabled) ? "text-[#3c3c41] duration-500" : "text-gold-1 duration-200"
             }`}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -272,7 +273,7 @@ function TextTab({ id }: { id: SectionId }) {
       onClick={() => openSection(id)}
       aria-current={active ? "page" : undefined}
       className={`nav-tab flex h-full items-center px-[12px] font-display text-[14px] font-bold uppercase tracking-[0.075em] transition-colors duration-150 ${
-        active ? "text-[#f0e6d2]" : "text-[#cdbe91] hover:text-[#f0e6d2]"
+        active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"
       }`}
     >
       {/* "LoL" keeps its own casing, as in the client. */}
@@ -296,7 +297,7 @@ function IconTab({ id, icon }: { id: SectionId; icon: string }) {
       title={connected ? label : t("{page} · Needs the client", { page: label })}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
+      className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
     >
       <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
     </button>
@@ -340,6 +341,7 @@ function WalletAmounts() {
   const connected = useConnection((s) => s.status.state === "connected");
   const { data } = useLcuQuery<Wallet>(WALLET, { refetchOn: ["/lol-inventory/v1/wallet"] });
   const show = connected && !!data;
+  const opening = usePayments((s) => s.opening);
   // Kept in place while the client is closed (dimmed, with dashes), so the bar doesn't shift.
   return (
     <motion.div
@@ -356,8 +358,9 @@ function WalletAmounts() {
         </span>
         <button
           type="button"
-          onClick={() => useNav.getState().go("store")}
-          className="flex h-[18px] w-[18px] items-center justify-center rounded-full border border-grey-2 text-grey-1 transition-colors duration-150 hover:border-gold-2 hover:text-gold-1"
+          disabled={opening !== null}
+          onClick={() => void openPayments("rp")}
+          className="flex h-[18px] w-[18px] items-center justify-center rounded-full border border-grey-2 text-grey-1 transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50"
           aria-label={t("Buy RP")}
           title={t("Buy RP")}
         >
@@ -386,18 +389,18 @@ function LevelIcon({ me }: { me: CurrentSummoner }) {
   const pct = Math.max(0, Math.min(100, me.percentCompleteForNextLevel ?? 0));
   return (
     <div className="relative h-[59px] w-[59px] shrink-0">
-      <div className="absolute inset-0 rounded-full bg-[#98742f]" />
+      <div className="absolute inset-0 rounded-full bg-[rgb(var(--gold-ring))]" />
       <div
         className="absolute inset-[1.5px] rounded-full transition-[background] duration-500"
-        style={{ background: `conic-gradient(from 180deg, #0596aa ${pct * 3.6}deg, #0a323c 0)` }}
+        style={{ background: `conic-gradient(from 180deg, #0596aa ${pct * 3.6}deg, rgb(var(--teal-5)) 0)` }}
       />
-      <div className="absolute inset-[4.7px] rounded-full bg-[#98742f]" />
+      <div className="absolute inset-[4.7px] rounded-full bg-[rgb(var(--gold-ring))]" />
       <div className="absolute inset-[6.2px] rounded-full bg-hex-black p-[2.4px]">
         <GameImage src={profileIconUrl(me.profileIconId)} alt="" className="h-full w-full rounded-full" />
       </div>
       <span className="absolute -bottom-[7px] left-1/2 flex h-[18px] w-[34px] -translate-x-1/2 items-center justify-center">
         <svg width="34" height="18" viewBox="0 0 34 18" className="absolute inset-0" aria-hidden>
-          <path d="M5.5.75h23l4.6 8.25-4.6 8.25h-23L.9 9z" fill="#1e2328" stroke="#98742f" strokeWidth="1.5" />
+          <path d="M5.5.75h23l4.6 8.25-4.6 8.25h-23L.9 9z" fill="#1e2328" stroke="rgb(var(--gold-ring))" strokeWidth="1.5" />
         </svg>
         <span className="relative font-display text-[12px] font-bold leading-none tracking-[0.05em] text-[#a09b8c]">{me.summonerLevel}</span>
       </span>
@@ -464,7 +467,7 @@ function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined
         <span className={`presence-${presence} absolute inset-0 flex items-center gap-1 transition-all duration-200 ${profileHover ? "-translate-y-full opacity-0" : ""}`}>
           <span className="presence-dot shrink-0" />
           <span className="truncate">{text}</span>
-          <ChevronDown size={12} className={`shrink-0 text-[#cdbe91] transition-all duration-150 ${open ? "rotate-180 opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
+          <ChevronDown size={12} className={`shrink-0 text-gold-soft transition-all duration-150 ${open ? "rotate-180 opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
         </span>
         <span className={`absolute inset-0 flex items-center gap-1 whitespace-nowrap text-gold-1 transition-all duration-200 ${profileHover ? "" : "translate-y-full opacity-0"}`}>
           <span className="truncate">{t("View profile")}</span>
@@ -473,18 +476,18 @@ function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={pop}
-            className="absolute right-[-24px] top-[22px] z-[150] w-[200px] border border-gold-5 bg-[#010a13] py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+            className="absolute right-[-24px] top-[22px] z-[150] w-[200px] border border-gold-5 bg-hex-black py-[4px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
           >
             {STATUSES.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => (setOpen(false), void put({ availability: s.id }))}
-                className={`flex w-full items-center gap-[8px] px-[12px] py-[6px] text-left text-[13px] transition-colors hover:bg-[#1e2328] ${chat?.availability === s.id ? "text-gold-1" : "text-[#cdbe91]"}`}
+                className={`flex w-full items-center gap-[8px] px-[12px] py-[6px] text-left text-[13px] transition-colors hover:bg-[#1e2328] ${chat?.availability === s.id ? "text-gold-1" : "text-gold-soft"}`}
               >
                 <span className={`presence-${s.presence}`}>
                   <span className="presence-dot" />
@@ -614,7 +617,7 @@ function YourShopTab() {
       aria-disabled={!live}
       aria-current={active ? "page" : undefined}
       className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${
-        live || active ? (active ? "text-gold-1" : "text-[#cdbe91] hover:text-gold-1") : `text-[#5b5a56] opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
+        live || active ? (active ? "text-gold-1" : "text-gold-soft hover:text-gold-1") : `text-[#5b5a56] opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
       }`}
     >
       <span aria-hidden className="relative block h-[24px] w-[18px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />

@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { ArrowLeftToLine } from "lucide-react";
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { AppLogo } from "@/components/layout/AppLogo";
 import { useQueueName } from "@/components/league";
 import { FadeSwitch, useReduceMotion } from "@/components/motion";
@@ -211,7 +212,7 @@ export default function InGameScreen({
   const reconnect = mode === "reconnect" || mode === "failed-to-launch";
 
   const emblem = (
-    <div className="relative mb-5 flex h-[84px] w-[84px] items-center justify-center rounded-full border border-[#785a28]/80 bg-[#010a13]/75 shadow-[0_0_28px_rgba(10,200,185,0.12)]">
+    <div className="relative mb-5 flex h-[84px] w-[84px] items-center justify-center rounded-full border border-gold-4/80 bg-hex-black/75 shadow-[0_0_28px_rgb(var(--teal-2)/0.12)]">
       {!reduceMotion && mode === "in-progress" && (
         <span
           aria-hidden
@@ -227,25 +228,23 @@ export default function InGameScreen({
   );
 
   return (
-    <div className="relative h-full w-full select-none overflow-hidden bg-[#010a13]">
+    <div className="relative h-full w-full select-none overflow-hidden bg-hex-black">
       {/* Drag strip at top */}
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-20 h-[40px]" />
 
       {/* Map background + vignette */}
       {bgUrl && !waiting && (
-        <GameImage
-          src={bgUrl}
-          alt=""
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
-        />
+        <ClientBackground covering>
+          <GameImage src={bgUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55" />
+        </ClientBackground>
       )}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
           background: waiting
-            ? "radial-gradient(600px 400px at 50% 45%, rgba(10, 28, 43, 0.45), rgba(1, 10, 19, 0.96) 75%)"
-            : "radial-gradient(620px 420px at 50% 48%, rgba(1, 10, 19, 0.45), rgba(1, 10, 19, 0.92) 80%)",
+            ? "radial-gradient(600px 400px at 50% 45%, rgba(10, 28, 43, 0.45), rgb(var(--hex-black)/0.96) 75%)"
+            : "radial-gradient(620px 420px at 50% 48%, rgb(var(--hex-black)/0.45), rgb(var(--hex-black)/0.92) 80%)",
         }}
       />
 
@@ -254,7 +253,7 @@ export default function InGameScreen({
         {waiting ? (
           <div className="relative flex h-full w-full flex-col items-center justify-center">
             <Spinner size={36} />
-            <h2 className="mt-5 font-display text-[18px] font-bold tracking-[0.04em] text-[#f0e6d2]">
+            <h2 className="mt-5 font-display text-[18px] font-bold tracking-[0.04em] text-gold-1">
               {mode === "waiting-stats" ? t("Waiting for Stats") : t("Waiting for post-game…")}
             </h2>
             {subtitle && <p className="mt-1.5 text-[12px] text-[#a09b8c]">{subtitle}</p>}
@@ -276,7 +275,7 @@ export default function InGameScreen({
         ) : reconnect ? (
           <div className="flex flex-col items-center">
             {emblem}
-            <h2 className="font-display text-[20px] font-bold tracking-[0.04em] text-[#f0e6d2]">
+            <h2 className="font-display text-[20px] font-bold tracking-[0.04em] text-gold-1">
               {mode === "failed-to-launch" ? t("The game failed to launch.") : t("Game is still in progress…")}
             </h2>
             {subtitle && <p className="mt-1.5 text-[13px] text-[#a09b8c]">{subtitle}</p>}
@@ -319,14 +318,14 @@ export default function InGameScreen({
         ) : (
           <div className="flex flex-col items-center">
             {emblem}
-            <h2 className="font-display text-[20px] font-bold tracking-[0.04em] text-[#f0e6d2]">
+            <h2 className="font-display text-[20px] font-bold tracking-[0.04em] text-gold-1">
               {mode === "loading" ? t("Game is loading") : t("Game is still in progress…")}
             </h2>
             {subtitle && <p className="mt-1.5 text-[13px] text-[#a09b8c]">{subtitle}</p>}
 
             {live && (
-              <div className="mt-5 flex items-center gap-4 border border-[#785a28]/70 bg-[#010a13]/85 px-4 py-2 text-[12px] text-[#cdbe91] tabular-nums">
-                <span className="font-display font-bold text-[#f0e6d2]">
+              <div className="mt-5 flex items-center gap-4 border border-gold-4/70 bg-hex-black/85 px-4 py-2 text-[12px] text-gold-soft tabular-nums">
+                <span className="font-display font-bold text-gold-1">
                   {formatElapsed(live.gameTime + tickOffset)}
                 </span>
                 <span className="h-3 w-px bg-[#3c3c41]" />
@@ -365,7 +364,7 @@ export default function InGameScreen({
         </button>
 
         {sample && onSampleMode && (
-          <div className="ml-2 flex items-center gap-1 border border-[#3c3c41] bg-[#010a13]/85 p-1">
+          <div className="ml-2 flex items-center gap-1 border border-[#3c3c41] bg-hex-black/85 p-1">
             {SAMPLE_MODES.map((m) => (
               <button
                 key={m.mode}
@@ -373,8 +372,8 @@ export default function InGameScreen({
                 onClick={() => onSampleMode(m.mode)}
                 className={`px-2 py-0.5 text-[11px] transition-colors ${
                   mode === m.mode
-                    ? "bg-[#1e2328] font-semibold text-[#f0e6d2]"
-                    : "text-[#a09b8c] hover:text-[#f0e6d2]"
+                    ? "bg-[#1e2328] font-semibold text-gold-1"
+                    : "text-[#a09b8c] hover:text-gold-1"
                 }`}
               >
                 {t(m.label)}

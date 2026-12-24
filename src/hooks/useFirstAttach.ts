@@ -1,6 +1,6 @@
 // First start: Hexcore attaches itself to the client, once (the installer normally has already,
 // or noted that it was unticked there). Windows asks for approval; declined, Hexcore stays in its
-// own window and doesn't ask again. Settings › Window and connection has both ways.
+// own window and doesn't ask again. Settings › Client and data has both ways.
 import { useEffect } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { attachToClient, isAttached, readClientIntegration } from "@/lib/clientIntegration";
@@ -24,7 +24,7 @@ export function useFirstAttach() {
         if (isAttached(s)) return void invoke("client_integration_dismiss").catch(() => undefined);
         notify.info(
           t("Hexcore is attaching to the client"),
-          `${t("Windows asks for administrator approval once. You can change it any time in Settings › Window and connection.")} ${t("Pengu Loader changes the client in a way Riot does not approve: use it at your own risk.")}`,
+          `${t("Windows asks for administrator approval once. You can change it any time in Settings › Client and data.")} ${t("Pengu Loader changes the client in a way Riot does not approve: use it at your own risk.")}`,
         );
         timer = window.setTimeout(() => void attachToClient(), READ_MS);
       })

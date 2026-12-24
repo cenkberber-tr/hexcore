@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeUggMatch } from "../externalProfile";
 import { isEvidencedPastName, normalizePastNameRecords, RIOT_ID_ERA_START, type PastNameRecord } from "../matchAnalytics";
-import { migrateSeenPlayers, recordSeenPlayers, useSeenPlayers } from "../seenPlayers";
+import { migrateSeenPlayers, flushSeenPlayers, recordSeenPlayers, useSeenPlayers } from "../seenPlayers";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
@@ -60,6 +60,7 @@ describe("past names evidence", () => {
     recordSeenPlayers([{ id: "Taken#TR1", puuid: "first-owner" }]); // first owner renames: alias Old#1
     recordSeenPlayers([{ id: "Gone#2", puuid: "first-owner" }]); // and again, freeing Taken#TR1
     recordSeenPlayers([{ id: "Taken#TR1", puuid: "second-owner" }]); // someone else takes it
+    flushSeenPlayers();
     const players = useSeenPlayers.getState().players;
     expect(players.find((p) => p.puuid === "second-owner")?.aliases).toBeUndefined();
     expect(players.find((p) => p.puuid === "first-owner")?.aliases).toEqual(["Old#1", "Taken#TR1"]);

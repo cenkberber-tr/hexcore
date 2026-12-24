@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { buildLinks, profileLinks, type ChampionRef, type ExternalLink as Link, type PlayerRef, type ServiceId } from "@/lib/external";
+import { profileLinks, type ExternalLink as Link, type PlayerRef, type ServiceId } from "@/lib/external";
 
 /** A row of buttons to stats sites. `compact` uses short labels and small text links. */
 export function ExternalLinks({ links, compact = false, className = "" }: { links: Link[]; compact?: boolean; className?: string }) {
@@ -30,9 +30,4 @@ export function ExternalLinks({ links, compact = false, className = "" }: { link
 export function ProfileLinks({ compact, className, only, ...player }: PlayerRef & { compact?: boolean; className?: string; only?: ServiceId[] }) {
   const links = only ? profileLinks(player).filter((l) => only.includes(l.id)) : profileLinks(player);
   return <ExternalLinks links={links} compact={compact} className={className} />;
-}
-
-/** Every stats site's build guide for a champion. */
-export function BuildLinks({ champion, compact, className }: { champion: ChampionRef; compact?: boolean; className?: string }) {
-  return <ExternalLinks links={buildLinks(champion)} compact={compact} className={className} />;
 }

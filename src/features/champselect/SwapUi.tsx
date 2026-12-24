@@ -61,7 +61,7 @@ export function SwapButton({ options, name, busy, onRequest }: { options: { type
         title={label}
         aria-label={label}
         className={`flex h-[28px] w-[28px] items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
-          unavailable ? "cursor-default border-[#3c3c41] bg-[#1e2328]/70 text-[#5b5a56]" : "border-[#785a28] bg-[#1e2328] text-[#cdbe91] hover:border-[#c8aa6e] hover:text-[#f0e6d2]"
+          unavailable ? "cursor-default border-[#3c3c41] bg-[#1e2328]/70 text-[#5b5a56]" : "border-gold-4 bg-[#1e2328] text-gold-soft hover:border-gold-2 hover:text-gold-1"
         }`}
       >
         {sending ? <Spinner size={11} /> : <ArrowLeftRight size={13} />}
@@ -69,18 +69,18 @@ export function SwapButton({ options, name, busy, onRequest }: { options: { type
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.15, ease: EASE }}
-            className="absolute left-0 top-[34px] z-[150] w-max min-w-[200px] border border-[#785a28] bg-[#010a13] py-[4px] shadow-[0_6px_20px_rgba(0,0,0,0.6)]"
+            className="absolute left-0 top-[34px] z-[150] w-max min-w-[200px] border border-gold-4 bg-hex-black py-[4px] shadow-[0_6px_20px_rgba(0,0,0,0.6)]"
           >
             {options.map((o) => (
               <button
                 key={o.type}
                 type="button"
                 onClick={() => void send(o.type, o.id)}
-                className="block w-full px-[12px] py-[6px] text-left text-[12px] text-[#a09b8c] transition-colors hover:bg-[#1e2328] hover:text-[#f0e6d2]"
+                className="block w-full px-[12px] py-[6px] text-left text-[12px] text-[#a09b8c] transition-colors hover:bg-[#1e2328] hover:text-gold-1"
               >
                 {t(MENU_LABEL[o.type], { name })}
               </button>
@@ -149,11 +149,11 @@ export function SwapPrompt({
     };
     body = (
       <>
-        <div className="font-display text-[14px] font-bold uppercase tracking-[0.05em] text-[#f0e6d2]">{t(TITLE[o.type])}</div>
+        <div className="font-display text-[14px] font-bold uppercase tracking-[0.05em] text-gold-1">{t(TITLE[o.type])}</div>
         <div className="mt-[4px] text-[12px] leading-[16px] text-[#a09b8c]">
           {received ? (
             <>
-              <span className="font-bold text-[#f0e6d2]">{name}</span> · {gain}
+              <span className="font-bold text-gold-1">{name}</span> · {gain}
             </>
           ) : open ? (
             t("Waiting for {name} to respond to your swap request...", { name })
@@ -194,7 +194,7 @@ export function SwapPrompt({
           exit={{ opacity: 0, x: -8 }}
           transition={{ duration: 0.2, ease: EASE }}
           style={{ top: ROW_TOP + row * ROW_H + 6 }}
-          className="absolute left-[312px] z-40 w-[300px] border border-[#785a28] bg-[#010a13]/95 px-[16px] py-[12px] text-center shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
+          className="absolute left-[312px] z-40 w-[300px] border border-gold-4 bg-hex-black/95 px-[16px] py-[12px] text-center shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
         >
           {body}
         </motion.div>

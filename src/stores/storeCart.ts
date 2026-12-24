@@ -20,6 +20,8 @@ interface StoreCartState {
   setQuantity: (key: string, quantity: number) => void;
   /** Blue Essence ↔ RP, when the item has both prices. */
   switchCurrency: (key: string) => void;
+  /** Brings the lines in step with a newer catalogue: prices, and what is owned by now leaves. */
+  sync: (current: ReadonlyMap<string, StoreItem>) => void;
   clear: () => void;
   setConfirm: (open: boolean) => void;
   setBuying: (b: { done: number; total: number } | null) => void;
@@ -70,6 +72,24 @@ export const useStoreCart = create<StoreCartState>((set) => ({
       const price = l.item.prices[other];
       if (!price) return {};
       return { lines: new Map(lines).set(key, { ...l, currency: other, price }) };
+    }),
+  sync: (current) =>
+    set((s) => {
+      if (s.buying) return s;
+      let changed = false;
+      const n = new Map(s.lines);
+      for (const [key, l] of s.lines) {
+        const item = current.get(key);
+        if (!item || l.item.mythic) continue;
+        const price = item.prices[l.currency];
+        if (item.owned && !item.stackable) n.delete(key);
+        // No longer sold for this currency: its other price, if it has one.
+        else if (!price && (item.prices.IP || item.prices.RP)) n.set(key, { ...newLine(item, l.label), quantity: l.quantity });
+        else if (price && price !== l.price) n.set(key, { ...l, item, price });
+        else continue;
+        changed = true;
+      }
+      return changed ? { lines: n } : s;
     }),
   clear: () => set({ lines: new Map() }),
   setConfirm: (confirm) => set({ confirm }),

@@ -11,8 +11,9 @@ import { EASE } from "@/components/motion";
 import { useChampions, useSummoners } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl, skinSplashUrl } from "@/lib/assets";
-import { banThreats } from "@/lib/banSuggest";
+import { banThreats, championRecords } from "@/lib/banSuggest";
 import { bringForwardSoon } from "@/lib/bringForward";
+import { banConflict } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { normalizeLane } from "@/lib/laneMeta";
 import { loadPlayerSeasonDetails, peekSeasonDetails, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
@@ -29,11 +30,15 @@ import { usePickAdvice } from "../client-tools/usePickAdvice";
 import { CS_ART } from "./art";
 import { BanShowcase } from "./BanShowcase";
 import { BottomBar, useSpellIcons } from "./BottomBar";
+import { Disconnected } from "./Disconnected";
+import { useGridChampions } from "./gridChampions";
+import { useReports } from "./reports";
 import { ChampionGrid, type Suggestion } from "./ChampionGrid";
 import { Finalization } from "./Finalization";
 import { Header } from "./Header";
 import type { OrderSource } from "./heldOrder";
 import { useBenchQueue } from "./benchQueue";
+import { useDraftPort } from "./DraftTrolls";
 import { CardSelect } from "./CardSelect";
 import { playSound } from "@/lib/sounds";
 import { liveCalls, MAYHEM_CARDS, phaseMessage, phaseTimeLeft, tickSound, useClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
@@ -41,7 +46,7 @@ import { PositionMap, usePositionIntro } from "./PositionIntro";
 import { OPEN_STATES, useSwaps } from "./swaps";
 import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
 import { samePlayer, senderIds, useMutes } from "./mutes";
-import { AllyColumn, EnemyColumn } from "./TeamColumn";
+import { AllyColumn, EnemyColumn, laneName } from "./TeamColumn";
 import { ToolsDrawer } from "./ToolsDrawer";
 
 /** The live draft from the client. */
@@ -75,6 +80,7 @@ function SampleMayhem() {
 
 function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session: ChampSelectSession; calls: ChampSelectCalls; sample: boolean; queueId?: number; gameMode?: string; mapId?: number }) {
   const view = useDraftView(session);
+  useDraftPort(session, calls, sample);
   const champs = useChampions();
   const names = useSummoners(session.myTeam.map((p) => p.summonerId ?? 0));
   const nameOf = (p: ChampSelectPlayer) => p.gameName || (p.summonerId ? names.get(p.summonerId)?.gameName : undefined) || "";
@@ -88,7 +94,12 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   }, [left]);
   const spells = useSpellIcons();
   const mutes = useMutes(session.localPlayerCellId, sample);
+  const reports = useReports(session, queueId, mutes, sample);
+  const notices = useMemo(() => [...mutes.notices, ...reports.notices].sort((a, b) => a.at - b.at), [mutes.notices, reports.notices]);
+  const grid = useGridChampions(sample);
   const advice = usePickAdvice({ session, queueId, gameMode, mapId });
+  const { data: summoner } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
+  const records = useMemo(() => championRecords(advice.snapshot.details, [summoner?.puuid, advice.snapshot.opggPuuid]), [advice.snapshot, summoner?.puuid]);
   const banSuggestions = useBanSuggestions(session, view.turn === "ban");
   const [drawer, setDrawer] = useSessionState<boolean>("champselect.drawerOpen", false);
   const [dodge, setDodge] = useState(false);
@@ -145,7 +156,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#010a13] text-[#a09b8c]">
+    <div className="relative h-full w-full overflow-hidden bg-hex-black text-[#a09b8c]">
       {/* The map with everyone's lane: the draft's opening, then dimmed until a champion is on. */}
       <PositionMap team={session.myTeam} local={session.localPlayerCellId} intro={intro} shown={intro.playing || (bgChamp === 0 && !final && (view.planning || view.phase === "BAN_PICK"))} />
       {/* The background: the champion you're on, dimmed; red light over everything in a ban. */}
@@ -157,7 +168,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         )}
       </AnimatePresence>
       <motion.div aria-hidden initial={false} animate={{ opacity: tone === "red" ? 0.2 : 0 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 bg-cover mix-blend-screen" style={{ backgroundImage: `url(${CS_ART.banGlow})` }} />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(1,10,19,.85)_100%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgb(var(--hex-black)/.85)_100%)]" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[100px] bg-cover" style={{ backgroundImage: `url(${CS_ART.topDarken})` }} />
       {/* The client's dashed ring arcs round the middle. */}
       <img aria-hidden src={CS_ART.ringOuter} alt="" className="pointer-events-none absolute left-[300px] top-[120px] h-[440px] w-[82px] opacity-70" />
@@ -175,6 +186,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         left={left}
         done={done}
         tone={tone}
+        champs={champs}
         allyBans={view.allyBanSlots}
         enemyBans={view.enemyBanSlots}
         simultaneousBans={view.simultaneousBans}
@@ -187,8 +199,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         players={session.myTeam}
         local={session.localPlayerCellId}
         nameOf={nameOf}
-        spellIcon={spells.icon}
+        spellOf={(id) => spells.byId.get(id)}
         mutes={mutes}
+        reports={reports}
         view={view}
         champs={champs}
         left={left}
@@ -213,14 +226,14 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         }}
       />
 
-      {session.benchEnabled && <Bench session={session} calls={calls} />}
+      {session.benchEnabled && <Bench session={session} calls={calls} champs={champs} />}
 
       <SwapPrompt swaps={swaps} team={session.myTeam} actions={view.actions} champs={champs} nameOf={nameOf} />
 
       {/* Crossfaded, not one after the other: a lock shows the next view at once. */}
       <AnimatePresence initial={false}>
         {intro.playing && !final ? null : final ? (
-          <motion.div key="final" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+          <motion.div key="final" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
           </motion.div>
         ) : showcase ? (
@@ -232,8 +245,13 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
             <CardSelect ids={cards} view={view} champs={champs} calls={calls} />
           </motion.div>
         ) : (
-          <motion.div key="grid" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
-            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} left={left} />
+          <motion.div key="grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} left={left} grid={grid} records={records}
+              conflictOf={(id) => {
+                const c = banConflict(session, id);
+                return c && { who: c.who, blocked: c.blocked, name: nameOf(c.player) || c.player.playerAlias || (laneName(c.player.assignedPosition) ? t("Your teammate ({lane})", { lane: laneName(c.player.assignedPosition) }) : t("A teammate")) };
+              }}
+            />
           </motion.div>
         )}
       </AnimatePresence>
@@ -256,7 +274,11 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
           return p ? nameOf(p) || p.playerAlias || "" : "";
         }}
         mutes={mutes}
+        notices={notices}
+        ready={view.locked && view.phase !== "GAME_STARTING"}
+        planning={view.planning && !intro.playing}
       />
+      {!sample && <Disconnected session={session} />}
 
       <ToolsDrawer
         open={drawer}
@@ -279,7 +301,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 }
 
 /** ARAM's bench across the top, as in the client: "Available Champions", ten slots, the reroll die on the right. */
-function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSelectCalls }) {
+function Bench({ session, calls, champs }: { session: ChampSelectSession; calls: ChampSelectCalls; champs: ReturnType<typeof useChampions> }) {
   const [rolling, setRolling] = useState(false);
   const { queued, busy, click } = useBenchQueue(session, calls.swapBench);
   async function reroll() {
@@ -292,7 +314,8 @@ function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSe
       setRolling(false);
     }
   }
-  const canReroll = session.allowRerolling !== false && (session.rerollsRemaining ?? 0) > 0;
+  const rerolls = session.rerollsRemaining ?? 0;
+  const canReroll = session.allowRerolling !== false && rerolls > 0;
   return (
     <div className="absolute left-[340px] top-[9px] z-10 flex h-[50px] items-center">
       <span className="absolute right-[calc(100%+12px)] w-[90px] text-right text-[12px] font-bold leading-[14px] text-[#a09b8c]">{t("Available Champions")}</span>
@@ -306,42 +329,45 @@ function Bench({ session, calls }: { session: ChampSelectSession; calls: ChampSe
               type="button"
               disabled={busy !== null || rolling}
               onClick={() => void click(b.championId)}
-              title={queued === b.championId ? t("Taken as soon as the client allows it. Click to cancel.") : t("Swap from bench")}
+              title={queued === b.championId ? t("Taken as soon as the client allows it. Click to cancel.") : t("Click to switch your selection to {champion}.", { champion: champs?.get(b.championId)?.name ?? "" })}
               aria-pressed={queued === b.championId}
               className={`relative h-[50px] w-[50px] overflow-hidden border transition-[filter,border-color,box-shadow] duration-200 hover:brightness-125 ${
-                queued === b.championId ? "border-[#0ac8b9] shadow-[0_0_10px_rgba(10,200,185,0.65)]" : "border-[#785a28]"
+                queued === b.championId ? "border-teal-2 shadow-[0_0_10px_rgb(var(--teal-2)/0.65)]" : "border-gold-4"
               }`}
             >
               <GameImage src={championIconUrl(b.championId)} alt="" className="h-full w-full scale-110" />
               {busy === b.championId && (
-                <span className="absolute inset-0 flex items-center justify-center bg-[#010a13]/70">
+                <span className="absolute inset-0 flex items-center justify-center bg-hex-black/70">
                   <Spinner size={12} />
                 </span>
               )}
               <AnimatePresence>
                 {queued === b.championId && busy === null && (
-                  <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="absolute inset-0 flex items-center justify-center bg-[#010a13]/55 text-[#cdfafa]">
+                  <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="absolute inset-0 flex items-center justify-center bg-hex-black/55 text-teal-1">
                     <Hourglass size={18} className="animate-pulse" />
                   </motion.span>
                 )}
               </AnimatePresence>
             </motion.button>
           ) : (
-            <span key={`empty-${i}`} className="block h-[50px] w-[50px] border border-[#1e2328] bg-[#010a13]/60" />
+            <span key={`empty-${i}`} className="block h-[50px] w-[50px] border border-[#1e2328] bg-hex-black/60" />
           );
         })}
       </div>
       {session.allowRerolling !== false && (
+        // The tip sits on the frame: a disabled button hears no pointer.
+        <span className="ml-[16px] block" title={rerolls ? t("You have {n} champion rerolls available.", { n: rerolls }) : t("You have no champion rerolls available.")}>
         <button
           type="button"
           disabled={!canReroll || busy !== null || rolling}
           onClick={() => void reroll()}
-          title={t("Get a new random champion")}
-          className="relative ml-[16px] flex h-[36px] w-[36px] items-center justify-center rounded-full border border-[#785a28] bg-[#1e2328] text-[#cdbe91] transition-colors hover:text-[#f0e6d2] disabled:opacity-40"
+          aria-label={t("Get a new random champion")}
+          className="relative flex h-[36px] w-[36px] items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] text-gold-soft transition-colors hover:text-gold-1 disabled:opacity-40"
         >
           {rolling ? <Spinner size={12} /> : <Dices size={16} />}
-          <span className="absolute -bottom-[4px] -right-[4px] flex h-[16px] w-[16px] items-center justify-center rounded-full border border-[#785a28] bg-[#010a13] text-[10px] font-bold text-[#f0e6d2]">{session.rerollsRemaining ?? 0}</span>
+          <span className="absolute -bottom-[4px] -right-[4px] flex h-[16px] w-[16px] items-center justify-center rounded-full border border-gold-4 bg-hex-black text-[10px] font-bold text-gold-1">{rerolls}</span>
         </button>
+        </span>
       )}
     </div>
   );

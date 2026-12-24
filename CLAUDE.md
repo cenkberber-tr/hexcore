@@ -1,6 +1,6 @@
 # CLAUDE.md — Hexcore
 
-**Hexcore**, v0.1.1 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
+**Hexcore**, v0.2.0 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
 lean core client: the original client is heavy, Hexcore is the light one. Hexcore is its only name:
 no earlier name appears anywhere (code, UI, docs, import formats).
 Tauri v2 (Rust) + React + Vite + Tailwind CSS + TypeScript. It talks to the League client (LCU) and the
@@ -24,7 +24,7 @@ anything, ask where the real client puts it. The maintainer sends client screens
   window buttons), `SubNav` (sub-tabs), `SocialPanel` (friend folders). `sections.ts` says which
   top tab and sub-tab every page sits under; a test checks every page is placed once.
 - Pages written before the shell still render inside it and are restyled one by one.
-- Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › Window and connection › Window size;
+- Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › Hexcore › General › Hexcore's window size;
   `window_set_size` falls back to the largest size that fits the screen). No full screen: Hexcore
   mostly runs inside the client's window.
 - Quitting (the X, the tray's Quit) closes Hexcore only, as Rose does: the client stays open, Hexcore
@@ -34,7 +34,14 @@ anything, ask where the real client puts it. The maintainer sends client screens
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
   (`src/shell/DebugDialog.tsx`, the dev app's bug button in the top left corner), never on a key.
 - Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
-  `openSettings()` from the gear and "?" buttons), not a page.
+  `openSettings()` from the gear and "?" buttons), not a page. They hold the client's settings and how
+  Hexcore itself runs; everything else of its own is in the **Hexcore Panel** (`src/features/panel/`, page
+  `panel` under Tools, opened with `openPanel(section, settingId)`).
+- Premium: which features there are and which are premium is one table, `src/lib/features.ts`. Ask with
+  `useFeature(id)` / `hasFeature(id)` and show a closed one with `PremiumOnly`. Never sell what leans on
+  Riot's rules. Codes: `src-tauri/src/premium.rs`; the private key (`scripts/premium-key.mjs`) never enters the repo.
+- Colours: use the Tailwind tones (`gold-*`, `teal-*`, `hex-*`) or `rgb(var(--gold-2))`, never their hex codes:
+  themes move the variables (`src/lib/themes.ts`, `src/index.css`).
 
 ## Motion
 
@@ -64,7 +71,7 @@ Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm
 `cargo check` after Rust changes), and report what each run actually returned.
 
 pnpm is pinned to 12.26.0 (`packageManager`); another pnpm version rebuilds `node_modules`.
-The version (0.1.1) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
+The version (0.2.0) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
 `src-tauri/tauri.conf.json`.
 
 Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one, the lower
@@ -86,7 +93,7 @@ not from an agent's shell: that one can see a private AppData and registry.
 - `src/shell/`: the client-style frame (see above).
 - `src/features/<page>/`: one folder per page (`accounts`, `champions`, `client-tools` (lobby,
   champion select), `collection`, `customization`, `discord`, `home`, `item-sets`, `items`,
-  `lookup`, `loot`, `matches`, `missions`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`).
+  `lookup`, `loot`, `matches`, `missions`, `panel`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`).
 - `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
   (SummonerIcon, ChampionIcon, RequiresClient), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),
   `QuickSignIn.tsx`, `layout/` (tooltips, toasts, logo; `Sidebar.tsx` only keeps `NAV_META`).
@@ -154,3 +161,11 @@ not from an agent's shell: that one can see a private AppData and registry.
     animates its content (clip it, or enter without moving past the bottom). Space for a
     scrollbar that can appear for real is reserved (`scrollbar-gutter: stable`), so content
     doesn't shift when it shows. Check every new screen while switching views, not only at rest.
+15. **Nothing settles after its animation.** A menu, popover or dialog must never jump a pixel into
+    place once its entrance ends. Entrances use the shared pieces (`Pop`, `Modal`…), which fade a box in
+    where it stands: never slide or scale a menu, dialog or page. A box's resting place must be on whole pixels at every window size
+    (0.8, 1 and 1.25): `useWholePixels` puts it there by layout. Never with a transform, and never
+    `will-change: transform` on a box with text: the client's browser then blurs every letter in it.
+    Content that arrives late must not change the box's size or place either.
+    Check a new menu with `node scripts/check-settle.mjs`: it compares the last moment of the
+    entrance with the resting picture and lists every box that moved.
