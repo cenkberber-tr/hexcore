@@ -1,6 +1,7 @@
 // Loot milestones: some chests count towards a track of rewards. As in the client, over the Open
 // buttons: how many were opened, how far the next reward is, the time left, and the rewards
 // themselves, claimed by a click. Resting on an Open button shows how far it would take you.
+import { ArtBack } from "@/components/ArtBack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameImage, Spinner } from "@/components/ui";
 import { HoverTip } from "@/components/HoverTip";
@@ -40,7 +41,7 @@ function Radial({ state, preview }: { state: TrackState; preview: number }) {
       <span className="absolute inset-0 rounded-full border-4 border-teal-5 bg-hex-black" />
       <span
         className="absolute inset-0 rounded-full"
-        style={{ background: `conic-gradient(#0a96aa 0 ${now}%, rgba(250,190,10,.8) ${now}% ${then}%, transparent ${then}%)` }}
+        style={{ background: `conic-gradient(rgb(var(--teal-3)) 0 ${now}%, rgba(250,190,10,.8) ${now}% ${then}%, transparent ${then}%)` }}
       />
       <span className="absolute left-[7px] top-[7px] flex h-[37px] w-[37px] items-center justify-center rounded-full bg-hex-black">
         <span className={`font-display text-[17px] tabular-nums transition-colors duration-300 ${preview ? "text-[#fabe0a] [text-shadow:0_0_3px_rgba(250,190,10,.8)]" : "text-gold-soft"}`}>{shown}</span>
@@ -59,7 +60,7 @@ function Step({ step, many, value, busy, onClaim }: { step: TrackState["steps"][
       tip={
         <div className="w-[220px]">
           <GameImage src={main ? rewardArt(main) : null} alt="" className="h-[150px] w-full bg-hex-black object-contain" />
-          <div className={`mt-[8px] text-center font-display text-[13px] font-bold ${ready ? "text-[#fabe0a]" : step.state === "claimed" ? "text-[#0acbe6]" : "text-[#a09b8c]"}`}>{banner}</div>
+          <div className={`mt-[8px] text-center font-display text-[13px] font-bold ${ready ? "text-[#fabe0a]" : step.state === "claimed" ? "text-[rgb(var(--cool-lit))]" : "text-[#a09b8c]"}`}>{banner}</div>
           {step.rewards.map((r, n) => (
             <div key={n} className="mt-[4px] text-center text-[12px] text-gold-1">
               {rewardName(r)}
@@ -75,9 +76,9 @@ function Step({ step, many, value, busy, onClaim }: { step: TrackState["steps"][
         aria-label={`${step.rewards.map(rewardName).join(", ")} · ${banner}`}
         className={`flex w-[58px] flex-col items-center gap-[5px] pt-[8px] ${ready ? "cursor-pointer" : "cursor-default"}`}
       >
-        <span className={`relative h-[42px] w-[42px] border bg-hex-black transition-[border-color,opacity] duration-150 ${ready ? "border-[#fabe0a] hover:border-gold-1" : step.state === "claimed" ? "border-[#0a96aa] opacity-60" : "border-gold-5"}`}>
+        <span className={`relative h-[42px] w-[42px] border bg-hex-black transition-[border-color,opacity] duration-150 ${ready ? "border-[#fabe0a] hover:border-gold-1" : step.state === "claimed" ? "border-teal-3 opacity-60" : "border-gold-5"}`}>
           <GameImage src={main ? rewardArt(main) : null} alt="" className="h-full w-full object-contain" />
-          {step.state !== "ahead" && <span className={`absolute -right-[4px] -top-[4px] h-[8px] w-[8px] rotate-45 border border-hex-black ${ready ? "bg-[#fabe0a]" : "bg-[#0acbe6]"}`} />}
+          {step.state !== "ahead" && <span className={`absolute -right-[4px] -top-[4px] h-[8px] w-[8px] rotate-45 border border-hex-black ${ready ? "bg-[#fabe0a]" : "bg-[rgb(var(--cool-lit))]"}`} />}
         </span>
         <span className={`text-[12px] tabular-nums ${step.state === "ahead" ? "text-[#a09b8c]" : "text-gold-soft"}`}>{step.threshold}</span>
       </button>
@@ -147,7 +148,8 @@ export function MilestoneTracker({ trackId, preview, count, onClaim }: { trackId
               </div>
             }
           >
-            <span className="border-b border-dashed border-gold-4 pl-[18px]" style={{ background: `url(${STATIC}/${state.repeats ? "loop-arrow" : "clock-icon"}.svg) left center / 12px no-repeat` }}>
+            <span className="relative isolate border-b border-dashed border-gold-4 pl-[18px]">
+              <ArtBack src={`${STATIC}/${state.repeats ? "loop-arrow" : "clock-icon"}.svg`} className="bg-[length:12px] bg-[position:left_center]" />
               {right}
             </span>
           </HoverTip>

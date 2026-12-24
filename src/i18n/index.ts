@@ -31,6 +31,9 @@ export function useLang(): Lang {
   return resolveLang(useSettings((s) => s.language));
 }
 
+/** One English text with two meanings: "Objectives##window" reads "Objectives" and has its own translation. */
+const english = (key: string) => key.replace(/##\w+$/, "");
+
 type Vars = Record<string, string | number>;
 
 function interpolate(s: string, vars?: Vars): string {
@@ -43,7 +46,7 @@ function interpolate(s: string, vars?: Vars): string {
  */
 export function t(key: string, vars?: Vars): string {
   const lang = currentLang();
-  const s = lang === "en" ? key : (DICTS[lang][key] ?? key);
+  const s = lang === "en" ? english(key) : (DICTS[lang][key] ?? english(key));
   return interpolate(s, vars);
 }
 

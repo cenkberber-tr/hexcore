@@ -3,6 +3,7 @@
 // when there are several) and a 72px row for each invite: the map badge, who invites you, the
 // map and the game type. The tick and X slide in on hover, as in the client.
 
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Spinner } from "@/components/ui";
@@ -56,7 +57,8 @@ export function ReceivedInvites() {
   const queues = useQueueNames();
   const lock = usePartyLock();
   const reduceMotion = useReduceMotion();
-  const ease = { duration: 0.2, ease: [0.22, 1, 0.36, 1] as const };
+  // Quick: an invite is answered, not watched.
+  const ease = { duration: 0.1, ease: [0.22, 1, 0.36, 1] as const };
 
   async function answer(inv: ReceivedInvite, action: "accept" | "decline") {
     setBusy(inv.invitationId);
@@ -84,10 +86,12 @@ export function ReceivedInvites() {
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={ease}
-          className="relative shrink-0 overflow-hidden"
+          className="relative shrink-0 overflow-hidden bg-gradient-to-b from-teal-5 to-hex-bg"
         >
           {/* The panel's own blue loop behind the invites. */}
-          <video src={`${SOCIAL}/videos/socialpanel_bgloop.webm`} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
+          <ClientBackground>
+            <video src={`${SOCIAL}/videos/socialpanel_bgloop.webm`} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
+          </ClientBackground>
           <div className="relative flex max-h-[202px] flex-col">
             <div className="mt-px flex h-[32px] shrink-0 items-center pl-[9px] pr-[5px] text-[#a09b8c]">
               <div className="mr-[7px] flex min-w-0 flex-1 font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">
@@ -123,7 +127,7 @@ export function ReceivedInvites() {
                       animate={{ height: 72, opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={ease}
-                      className="group relative flex shrink-0 items-center overflow-hidden hover:bg-gradient-to-r hover:from-[#0acbe6]/20 hover:to-[#0acbe6]/0"
+                      className="group relative flex shrink-0 items-center overflow-hidden hover:bg-gradient-to-r hover:from-[rgb(var(--cool-lit)/0.2)] hover:to-[rgb(var(--cool-lit)/0)]"
                     >
                       <span
                         aria-hidden
@@ -133,9 +137,9 @@ export function ReceivedInvites() {
                       <div className="min-w-0 flex-1 overflow-hidden leading-[16px]">
                         <div className="truncate text-[14px] leading-[20px] tracking-[0.025em] text-gold-1">{name}</div>
                         {mapName(cfg.mapId) && (
-                          <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[#0acbe6]">{mapName(cfg.mapId)}</div>
+                          <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{mapName(cfg.mapId)}</div>
                         )}
-                        {type && <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[#0acbe6]">{type}</div>}
+                        {type && <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{type}</div>}
                       </div>
                       {mine ? (
                         <span className="mr-[8px] flex w-[30px] justify-center">
@@ -162,7 +166,7 @@ export function ReceivedInvites() {
                             disabled={!!busy}
                             title={t("Decline")}
                             aria-label={t("Decline")}
-                            className="mr-[3px] h-[30px] w-[30px] shrink-0 bg-[#0acbe6] transition-colors hover:bg-teal-1 active:bg-teal-4"
+                            className="mr-[3px] h-[30px] w-[30px] shrink-0 bg-[rgb(var(--cool-lit))] transition-colors hover:bg-teal-1 active:bg-teal-4"
                             style={{ WebkitMask: `url(${SOCIAL}/x_mask.png) no-repeat center / 18px` }}
                           />
                         </div>

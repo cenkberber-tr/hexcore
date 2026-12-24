@@ -1,7 +1,7 @@
 // Automation: what Hexcore does by itself in the queue and in champion select. The Hexcore Panel and
-// the tools drawer in champion select show the same switches.
-import { useMemo, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+// champion select's assistant window show the same switches.
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { AlertTriangle, Ban, Bell, CircleCheckBig, Crosshair, DoorOpen, Flag, MessageSquareText, Route, ShoppingBag, Sparkles, Swords, Wand2, X, type LucideIcon } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
 import { Collapse } from "@/components/motion";
 import { PremiumOnly } from "@/components/Premium";
@@ -13,6 +13,7 @@ import { lcuAssetUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
 import { useAutomation } from "@/stores/automation";
 import { useQueueTimer } from "@/stores/queueTimer";
+import { Box, Option } from "../panel/ui";
 import { AutomationProfiles } from "./AutomationProfiles";
 import { NumberField } from "./NumberField";
 import { POSITION_LABEL, PositionIcon } from "./PlayScreen";
@@ -122,7 +123,7 @@ function LaneSlots({ kind, wide }: { kind: "pick" | "ban"; wide: boolean }) {
 function ChatSettings() {
   const a = useAutomation();
   return (
-    <div className="flex flex-col gap-2 pb-3">
+    <div className="flex flex-col gap-2">
       <textarea
         className="lol-input min-h-[64px] w-full px-2 py-1.5 text-[12px]"
         placeholder={t("One message per line")}
@@ -139,6 +140,9 @@ function ChatSettings() {
   );
 }
 
+/** A switch: with its icon on the panel's page, plain in the narrow columns of champion select. */
+const Switchable = ({ wide, icon, ...row }: { wide: boolean; icon: LucideIcon } & ComponentProps<typeof Toggle>) => (wide ? <Option icon={icon} label={row.label} detail={row.detail} checked={row.checked} onChange={row.onChange} /> : <Toggle {...row} />);
+
 /** Every switch with its own options under it, for the page's panels and the drawer's list. */
 function useAutomationParts(wide: boolean) {
   const a = useAutomation();
@@ -151,17 +155,21 @@ function useAutomationParts(wide: boolean) {
 
   const open = { laneLists: useFeature("laneLists"), autoItemSet: useFeature("autoItemSet"), autoChat: useFeature("autoChat") };
 
+  const under = wide ? "pb-[14px] pl-[66px] pr-[16px]" : "pb-3";
+
   return {
     accept: (
       <div>
-        <Toggle
+        <Switchable
+          wide={wide}
+          icon={CircleCheckBig}
           label={t("Auto-accept matches")}
           detail={t("Accepts the match-found prompt after a short delay.")}
           checked={a.autoAccept}
           onChange={(v) => a.set({ autoAccept: v })}
         />
         <Collapse open={a.autoAccept}>
-          <div className="flex items-center gap-2 pb-3 text-[12px] text-grey-muted">
+          <div className={`flex items-center gap-2 text-[12px] text-grey-muted ${under}`}>
             {t("Delay")}
             <Select
               size="sm"
@@ -177,7 +185,9 @@ function useAutomationParts(wide: boolean) {
     ),
     ban: (
       <div>
-        <Toggle
+        <Switchable
+          wide={wide}
+          icon={Ban}
           label={t("Auto-ban")}
           detail={t("Bans the first champion from your list that isn't banned, picked or wanted by a teammate.")}
           checked={a.autoBan}
@@ -185,7 +195,7 @@ function useAutomationParts(wide: boolean) {
           onChange={(v) => a.set(v ? { autoBan: true, banChampions: [], laneBans: {} } : { autoBan: false })}
         />
         <Collapse open={a.autoBan}>
-          <div className="pb-3">
+          <div className={under}>
             <LaneSlots wide={wide} kind="ban" />
           </div>
         </Collapse>
@@ -193,7 +203,9 @@ function useAutomationParts(wide: boolean) {
     ),
     pick: (
       <div>
-        <Toggle
+        <Switchable
+          wide={wide}
+          icon={Crosshair}
           label={t("Auto-pick")}
           detail={t("Picks the first champion from your list that you own and is still available.")}
           checked={a.autoPick}
@@ -201,7 +213,7 @@ function useAutomationParts(wide: boolean) {
           onChange={(v) => a.set(v ? { autoPick: true, pickChampions: [], lanePicks: {}, lockIn: true, dodgeIfPickBanned: false } : { autoPick: false })}
         />
         <Collapse open={a.autoPick}>
-          <div className="flex flex-col gap-2.5 pb-3">
+          <div className={`flex flex-col gap-2.5 ${under}`}>
             <LaneSlots wide={wide} kind="pick" />
             <Checkbox
               checked={a.lockIn}
@@ -222,7 +234,9 @@ function useAutomationParts(wide: boolean) {
     lanes: (
       <Collapse open={a.autoBan || a.autoPick}>
         <PremiumOnly id="laneLists">
-          <Toggle
+          <Switchable
+            wide={wide}
+            icon={Route}
             label={t("Lists for each lane")}
             detail={t("The pick and ban lists get one of their own for each lane. A lane without one uses the general list.")}
             checked={a.laneLists && open.laneLists}
@@ -233,14 +247,16 @@ function useAutomationParts(wide: boolean) {
     ),
     spells: (
       <div>
-        <Toggle
+        <Switchable
+          wide={wide}
+          icon={Wand2}
           label={t("Auto summoner spells")}
           detail={t("Sets your summoner spells when champion select starts.")}
           checked={a.autoSpells}
           onChange={(v) => a.set({ autoSpells: v })}
         />
         <Collapse open={a.autoSpells}>
-          <div className="grid grid-cols-2 gap-2 pb-3">
+          <div className={`grid grid-cols-2 gap-2 ${under}`}>
             {(["spell1", "spell2"] as const).map((k, idx) => {
               const sp = spellById.get(a[k]);
               return (
@@ -269,15 +285,19 @@ function useAutomationParts(wide: boolean) {
       </div>
     ),
     runes: (
-      <Toggle
+      <Switchable
+        wide={wide}
+        icon={Sparkles}
         label={t("Auto runes")}
-        detail={t("After you lock in, writes this patch's best runes for your champion (most played pages, best win rate) to a page named \"Hexcore\", and updates them against your lane opponent once it is picked. It never overwrites your own pages.")}
+        detail={t("Puts on the runes that suit your champion, your lane opponent and both teams best, and follows the picks as they show. Your own pages are never changed. While it is on, runes can't be edited in champion select.")}
         checked={a.autoRunes}
         onChange={(v) => a.set({ autoRunes: v })}
       />
     ),
     items: (
-      <PremiumOnly id="autoItemSet"><Toggle
+      <PremiumOnly id="autoItemSet"><Switchable
+        wide={wide}
+        icon={ShoppingBag}
         label={t("Auto item set")}
         detail={t("After you lock in, writes the suggested items (against your lane opponent and the enemy team) as an item set named \"Hexcore\", shown in the in-game shop. Your own item sets stay as they are.")}
         checked={a.autoItemSet && open.autoItemSet}
@@ -286,72 +306,123 @@ function useAutomationParts(wide: boolean) {
     ),
     chat: (
       <PremiumOnly id="autoChat">
-        <Toggle
+        <Switchable
+          wide={wide}
+          icon={MessageSquareText}
           label={t("Auto chat message")}
           detail={t("Writes your lines in the champion select chat when it starts. Teammates see them; spamming can get you reported and chat-restricted.")}
           checked={a.autoChat && open.autoChat}
           onChange={(v) => a.set({ autoChat: v })}
         />
         <Collapse open={a.autoChat && open.autoChat}>
-          <ChatSettings />
+          <div className={under}>
+            <ChatSettings />
+          </div>
         </Collapse>
       </PremiumOnly>
     ),
   };
 }
 
-/** One list, for champion select's tools drawer. */
+/** Which of the panel's switches count as on. */
+const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoChat"] as const;
+
+/** How many of them work now. */
+export const useAutomationsOn = () => {
+  const a = useAutomation();
+  const locked = { autoItemSet: !useFeature("autoItemSet"), autoChat: !useFeature("autoChat") } as Partial<Record<(typeof SWITCHES)[number], boolean>>;
+  return SWITCHES.filter((k) => a[k] && !locked[k]).length;
+};
+
+/** By the moment they act, for champion select's assistant window. */
 export function AutomationPanel() {
   const parts = useAutomationParts(false);
   return (
-    <div className="divide-y divide-hex-line px-4 py-1.5">
-      {Object.entries(parts).map(([key, part]) => (
-        <div key={key}>{part}</div>
-      ))}
+    <div className="grid grid-cols-2 items-start gap-[18px]">
+      <div className="flex min-w-0 flex-col gap-[18px]">
+        <Panel title={t("Bans and picks")} bodyClassName="divide-y divide-hex-line px-4 py-1">
+          {parts.ban}
+          {parts.pick}
+          {parts.lanes}
+        </Panel>
+        <Panel title={t("Queue and chat")} bodyClassName="divide-y divide-hex-line px-4 py-1">
+          {parts.accept}
+          {parts.chat}
+        </Panel>
+      </div>
+      <div className="flex min-w-0 flex-col gap-[18px]">
+        <Panel title={t("Once you have a champion")} bodyClassName="divide-y divide-hex-line px-4 py-1">
+          {parts.runes}
+          {parts.spells}
+          {parts.items}
+        </Panel>
+      </div>
     </div>
   );
 }
 
-/** Which of the panel's switches count as on. */
-const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoChat"] as const;
+/** Turns off everything that works by itself, a running timer too; at the page's head. */
+export function TurnAllOff() {
+  const a = useAutomation();
+  const timing = useQueueTimer((s) => !!s.run);
+  const any = timing || SWITCHES.some((k) => a[k]);
+  return (
+    <button
+      type="button"
+      className="lol-btn-ghost lol-btn-sm shrink-0"
+      disabled={!any}
+      onClick={() => {
+        a.set(Object.fromEntries(SWITCHES.map((k) => [k, false])));
+        useQueueTimer.getState().stop();
+      }}
+    >
+      {t("Turn all off")}
+    </button>
+  );
+}
 
-/** The Automation page: what happens in the queue and the draft on the left, what is set up for the game on the right. */
+/** One moment of a game's start: its place on the line, lit while something works then. */
+function Step({ icon: Icon, title, on, last = false, children }: { icon: LucideIcon; title: string; on: boolean; last?: boolean; children: ReactNode }) {
+  return (
+    <section className={`relative pl-[54px] ${last ? "" : "pb-[22px]"}`}>
+      {!last && <span aria-hidden className="absolute bottom-0 left-[17px] top-[40px] w-px bg-gradient-to-b from-gold-5 to-gold-5/40" />}
+      <span aria-hidden className={`absolute left-0 top-0 flex h-[35px] w-[35px] items-center justify-center rounded-full border transition-colors duration-200 ${on ? "border-gold-2 bg-gold-6 text-gold-1" : "border-gold-5 bg-hex-black text-grey-1"}`}>
+        <Icon size={16} strokeWidth={1.9} />
+      </span>
+      <h3 className={`mb-[8px] flex h-[35px] items-center font-display text-[15px] font-bold tracking-[0.03em] transition-colors duration-200 ${on ? "text-gold-1" : "text-gold-soft"}`}>{title}</h3>
+      <Box>{children}</Box>
+    </section>
+  );
+}
+
+/** The Automation page: profiles, then what works by itself along a line, in the order it happens. */
 export function AutomationPage() {
   const a = useAutomation();
   const parts = useAutomationParts(true);
-  const timing = useQueueTimer((s) => !!s.run);
-  const on = SWITCHES.filter((k) => a[k]).length + (timing ? 1 : 0);
-  const allOff = () => {
-    a.set(Object.fromEntries(SWITCHES.map((k) => [k, false])));
-    useQueueTimer.getState().stop();
-  };
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3 border border-loss/50 bg-loss/10 px-4 py-2.5 text-[12px] leading-[17px] text-[#f2c4c4]">
-        <AlertTriangle size={16} className="shrink-0 text-loss" />
-        <p className="min-w-0 flex-1">{t(AUTOMATION_RISK_TEXT)}</p>
-        <button type="button" className="lol-btn-ghost lol-btn-sm shrink-0" disabled={on === 0} onClick={allOff}>
-          {t("Turn all off")}
-        </button>
-      </div>
+    <div className="flex flex-col gap-[22px]">
+      <p className="flex items-start gap-[10px] border border-loss/40 bg-loss/[0.07] px-[14px] py-[10px] text-[12px] leading-[17px] text-[#e8b4b4]">
+        <AlertTriangle size={15} className="mt-[1px] shrink-0 text-loss" />
+        {t(AUTOMATION_RISK_TEXT)}
+      </p>
       <AutomationProfiles />
-      <div className="grid grid-cols-2 items-start gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Panel title={t("Queue and draft")} bodyClassName="divide-y divide-hex-line px-4 py-1">
-            {parts.accept}
-            {parts.ban}
-            {parts.pick}
-            {parts.lanes}
-          </Panel>
-          <Panel title={t("Chat")} bodyClassName="px-4 py-1">
-            {parts.chat}
-          </Panel>
-        </div>
-        <Panel title={t("Spells, runes and items")} bodyClassName="divide-y divide-hex-line px-4 py-1">
+      <div>
+        <Step icon={Bell} title={t("A match is found")} on={a.autoAccept}>
+          {parts.accept}
+        </Step>
+        <Step icon={DoorOpen} title={t("Champion select opens")} on={a.autoSpells || a.autoChat}>
           {parts.spells}
+          {parts.chat}
+        </Step>
+        <Step icon={Swords} title={t("Your ban and your pick")} on={a.autoBan || a.autoPick}>
+          {parts.ban}
+          {parts.pick}
+          {parts.lanes}
+        </Step>
+        <Step icon={Flag} title={t("You have a champion")} on={a.autoRunes || a.autoItemSet} last>
           {parts.runes}
           {parts.items}
-        </Panel>
+        </Step>
       </div>
       <PremiumOnly id="queueTimers">
         <QueueTimers />

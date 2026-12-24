@@ -136,7 +136,7 @@ export function MassDisenchant({
         )}
       </div>
       <button type="button" className="lol-btn relative mt-[16px] h-[34px] min-w-[170px] justify-center overflow-hidden" disabled={busy || total === 0} onClick={() => setAsking(true)}>
-        {busy && <motion.span aria-hidden className="absolute inset-y-0 left-0 bg-[#0a96aa]/40" initial={{ width: 0 }} animate={{ width: `${progress * 100}%` }} />}
+        {busy && <motion.span aria-hidden className="absolute inset-y-0 left-0 bg-teal-3/40" initial={{ width: 0 }} animate={{ width: `${progress * 100}%` }} />}
         <span className="relative">{total ? t("Disenchant ({n})", { n: total }) : t("Disenchant")}</span>
       </button>
       {burst && (

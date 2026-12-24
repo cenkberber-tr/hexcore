@@ -196,9 +196,9 @@ export function EmojiButton({
     if (disabled) setOpen(false);
   }, [disabled]);
 
-  // Over the button, its right edge on the button's, inside the window.
+  // Over the chat box it belongs to (else the button), right edges in line, inside the window.
   useLayoutEffect(() => {
-    const r = button.current?.getBoundingClientRect();
+    const r = (button.current?.closest("[data-chat-box]") ?? button.current)?.getBoundingClientRect();
     if (!open || !r) return;
     setPos({
       left: wholePixel(Math.max(EDGE, Math.min(r.right - W, window.innerWidth - W - EDGE))),

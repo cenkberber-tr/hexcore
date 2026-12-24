@@ -9,6 +9,7 @@ const STATIC = "/fe/lol-static-assets/sounds";
 const PARTIES = "/fe/lol-parties";
 const CS = "/fe/lol-champ-select/sounds";
 const UIKIT = "/fe/lol-uikit";
+const PERKS = "/fe/lol-collections/perks/audio";
 const SOCIAL = "/fe/lol-social/sounds";
 const HONOR = `${STATIC}/honor`;
 const GAME_DATA = "/lol-game-data/assets/v1";
@@ -66,6 +67,21 @@ const SOUNDS = {
   lockIn: ["sfx-ui", `${CS}/sfx-cs-lockin-button-click.ogg`],
   banHover: ["sfx-ui", `${CS}/sfx-cs-draft-ban-button-hover.ogg`],
   ban: ["sfx-ui", `${CS}/sfx-cs-draft-ban-button-click.ogg`],
+  gridOpen: ["sfx-ui", `${CS}/sfx-cs-champgrid-button-open.ogg`],
+  gridClose: ["sfx-ui", `${CS}/sfx-cs-champgrid-button-close.ogg`],
+  // Champion select's lower half: the spell box and the ward list opening, skins and chromas.
+  spellsOpen: ["sfx-ui", `${CS}/sfx-cs-spells-open.ogg`],
+  wardSelect: ["sfx-ui", `${CS}/sfx-cs-ward-select.ogg`],
+  skinForward: ["sfx-ui", `${CS}/sfx-cs-splash-forward.ogg`],
+  skinBack: ["sfx-ui", `${CS}/sfx-cs-splash-back.ogg`],
+  skinTile: ["sfx-ui", `${CS}/sfx-cs-button-thumbnail-click.ogg`],
+  skinDot: ["sfx-ui", `${CS}/sfx-uikit-button-pip-click.ogg`],
+  chromasOpen: ["sfx-ui", `${CS}/sfx-cs-button-chromas-open.ogg`],
+  chromaPick: ["sfx-ui", `${CS}/sfx-cs-button-chromas-click.ogg`],
+  // The rune editor.
+  runeHover: ["sfx-ui", `${PERKS}/sfx-uikit-grid-hover.ogg`],
+  runePick: ["sfx-ui", `${PERKS}/sfx-perks-grid-select-default.ogg`],
+  runePath: ["sfx-ui", `${PERKS}/sfx-perks-lightsaber.ogg`],
   // For the sample draft: in a real one the client plays these itself.
   bansLocked: ["sfx-notifications", `${CS}/sfx-cs-draft-10ban-team-bans-locked.ogg`],
   enemyBan: ["sfx-notifications", `${CS}/sfx-cs-draft-10ban-enemy-ban.ogg`],
@@ -127,6 +143,11 @@ export function playSound(name: SoundName) {
 /** One of the loot page's own sounds, by the client's file name ("reveal-acknowledge"). */
 export function playLootSound(name: string) {
   post({ play: ["sfx-ui", `/fe/lol-loot/assets/audio/sfx-loot-${name}.ogg`] });
+}
+
+/** A summoner spell chosen: each has its own sound. */
+export function playSpellSound(id: number) {
+  post({ play: ["sfx-ui", `${CS}/sfx-spellchoose-${id}.ogg`] });
 }
 
 /** One of the client's shared sounds, by its file name ("sfx-exalted-hub-summon-x1-click"). */

@@ -166,7 +166,7 @@ export function ServiceStatus() {
                   ))}
                   {url && (
                     <div className="mt-[12px] text-right">
-                      <button type="button" onClick={() => void openUrl(url).catch(() => undefined)} className="inline-flex items-center gap-[5px] uppercase tracking-[0.05em] text-[#0596aa] transition-colors duration-150 hover:text-teal-1">
+                      <button type="button" onClick={() => void openUrl(url).catch(() => undefined)} className="inline-flex items-center gap-[5px] uppercase tracking-[0.05em] text-teal-3 transition-colors duration-150 hover:text-teal-1">
                         {t("Service status")}
                         <span aria-hidden className="h-[9px] w-[9px] bg-current" style={{ mask: LINK_MASK, WebkitMask: LINK_MASK }} />
                       </button>

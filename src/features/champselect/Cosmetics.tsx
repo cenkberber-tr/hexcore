@@ -1,6 +1,7 @@
 // The ward skin and emote buttons after the summoner spells, where the client has them. Both open
 // once your champion is locked in. Wards rise in a list over the button; emotes open the
 // Collection's own emote wheel in a dialog.
+import { playSound } from "@/lib/sounds";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Modal } from "@/components/Modal";
@@ -74,10 +75,10 @@ function WardButton({ ready, sample }: { ready: boolean; sample: boolean }) {
   }
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} data-sound="none" className="relative">
       {/* The tip sits on the frame: a disabled button hears no pointer. */}
       <span className="block" title={ready ? (shown?.name ?? t("Ward skin")) : t("Ward skin selection is disabled until you have locked in a champion.")}>
-        <button type="button" aria-label={t("Ward skin")} aria-expanded={open} disabled={!ready} onClick={() => setOpen(!open)} className={FRAME}>
+        <button type="button" aria-label={t("Ward skin")} aria-expanded={open} disabled={!ready} onClick={() => (open || playSound("spellsOpen"), setOpen(!open))} className={FRAME}>
           {shown && <GameImage src={lcuAssetUrl(shown.wardImagePath)} alt="" className={`pointer-events-none h-full w-full object-contain p-[2px] transition-[filter] duration-200 ${ready ? "" : "brightness-50 grayscale"}`} />}
         </button>
       </span>
@@ -86,7 +87,7 @@ function WardButton({ ready, sample }: { ready: boolean; sample: boolean }) {
           <div className="mb-[8px] font-display text-[13px] font-bold tracking-[0.05em] text-gold-1">{t("Ward skin")}</div>
           <div className="grid max-h-[238px] grid-cols-5 gap-[6px] overflow-y-auto [scrollbar-gutter:stable]">
             {wards.map((w) => (
-              <button key={w.id} type="button" title={w.name} aria-pressed={w.id === current} onClick={() => void pick(w.id)} className={`h-[54px] border transition-[border-color,filter] duration-150 hover:brightness-125 ${w.id === current ? "border-gold-1" : "border-[#3c3c41]"}`}>
+              <button key={w.id} type="button" title={w.name} aria-pressed={w.id === current} onMouseEnter={() => playSound("gridHover")} onClick={() => (playSound("wardSelect"), void pick(w.id))} className={`h-[54px] border transition-[border-color,filter] duration-150 hover:brightness-125 ${w.id === current ? "border-gold-1" : "border-[#3c3c41]"}`}>
                 <GameImage src={lcuAssetUrl(w.wardImagePath)} alt="" className="h-full w-full object-contain p-[3px]" />
               </button>
             ))}

@@ -5,6 +5,7 @@
 // loot plugin, served by CommunityDragon like the rest of the loot art), each
 // placed so its centre sits on the ring's centre. With Reduce motion the
 // videos stand still on their first frame and the one-off clips are skipped.
+import { ArtBack } from "@/components/ArtBack";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { GameImage } from "@/components/ui";
@@ -257,14 +258,14 @@ function Slot({ slot, busy, onRemove }: { slot: CrafterSlot | undefined; busy: b
         disabled={!slot || busy}
         onClick={() => slot && onRemove(slot.id)}
         title={slot ? `${slot.name} · ${t("Click to take it out")}` : t("Empty slot")}
-        className="relative h-[66px] w-[66px] bg-[length:66px_66px]"
-        style={{ backgroundImage: `url(${ASSETS}/flexible_crafter/socket_champ_shard.png)` }}
+        className="relative isolate h-[66px] w-[66px]"
       >
+        <ArtBack src={`${ASSETS}/flexible_crafter/socket_champ_shard.png`} className="bg-[length:66px_66px]" />
         <AnimatePresence initial={false}>
           {slot && (
             <motion.span
               key={slot.id}
-              className="absolute inset-0 border-2 border-[#0a96aa] bg-hex-black p-[2px] transition-colors hover:border-teal-1"
+              className="absolute inset-0 border-2 border-teal-3 bg-hex-black p-[2px] transition-colors hover:border-teal-1"
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.85 }}

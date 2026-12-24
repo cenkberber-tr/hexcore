@@ -14,7 +14,6 @@ export const PAGE_IDS = [
   "lobby",
   "champselect",
   "runes",
-  "missions",
   "items",
   "item-info",
   "scenario",

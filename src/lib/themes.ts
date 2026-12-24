@@ -1,18 +1,19 @@
 // Hexcore's colours as themes. Every gold, blue and dark tone in the UI is a CSS variable (index.css,
 // tailwind.config.js); a theme moves them to its own hue and keeps how light each looks, so texts
-// stay as readable as in the original. The client's own artwork keeps its gold.
+// stay as readable as in the original. The client's own interface pictures follow through a filter
+// (themeArt.ts); its artwork (splashes, crests, currencies) keeps its colours.
 import { tk } from "@/i18n";
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 type Hsl = [number, number, number];
 
 /** The original tones, by variable. `gold` follows the accent, `glow` the second colour. */
 export const TONES = {
   gold: { "gold-1": "#f0e6d2", "gold-2": "#c8aa6e", "gold-3": "#c89b3c", "gold-4": "#785a28", "gold-5": "#463714", "gold-6": "#32281e", "gold-soft": "#cdbe91" },
   /** Used in the stylesheet and a few drawings only; they follow the accent too. */
-  detail: { "gold-dim": "#695625", "gold-tip": "#614a1f", "gold-ring": "#98742f", "btn-edge": "#a68b53", "btn-lit-1": "#c3aa75", "btn-lit-2": "#bc9f55", "btn-lit-3": "#796131", "btn-pressed-1": "#553d1c", "btn-pressed-2": "#392b1b", "btn-text": "#e6d4a9", "btn-text-lit": "#fff0c6", "btn-fill": "#31332a", "btn-fill-lit": "#484430" },
+  detail: { "gold-dim": "#695625", "gold-tip": "#614a1f", "gold-ring": "#98742f", "btn-edge": "#a68b53", "btn-lit-1": "#c3aa75", "btn-lit-2": "#bc9f55", "btn-lit-3": "#796131", "btn-pressed-1": "#553d1c", "btn-pressed-2": "#392b1b", "btn-text": "#e6d4a9", "btn-text-lit": "#fff0c6", "btn-fill": "#31332a", "btn-fill-lit": "#484430", "lamp-1": "#ffe9a8", "lamp-2": "#f5c542", "lamp-3": "#d49a1e", "lamp-4": "#a8700f", "lamp-light": "#f5b932", "badge": "#e5ba4f", "edge-on": "#b08d45", "edge-off": "#8a6b32", "edge-soft": "#a08a5c", "ring-1": "#a9852d", "ring-2": "#b88d35", "line-1": "#9b7d23", "line-2": "#c99c3d", "pill-1": "#372918", "pill-2": "#251a0c", "pill-3": "#4f391f", "pill-4": "#382f24" },
   /** The same for the blue-green buttons, which follow the second colour. */
-  cool: { "cool-1": "#bfe1db", "cool-2": "#517274", "cool-3": "#17333a", "cool-4": "#10232c", "cool-5": "#e7fffb", "cool-6": "#7fbbb5", "cool-7": "#23525a", "cool-8": "#173740", "cool-9": "#a1afb4", "cool-10": "#3d4b50", "cool-11": "#15232a", "cool-12": "#1b2c34" },
+  cool: { "cool-1": "#bfe1db", "cool-2": "#517274", "cool-3": "#17333a", "cool-4": "#10232c", "cool-5": "#e7fffb", "cool-6": "#7fbbb5", "cool-7": "#23525a", "cool-8": "#173740", "cool-9": "#a1afb4", "cool-10": "#3d4b50", "cool-11": "#15232a", "cool-12": "#1b2c34", "cool-lit": "#0acbe6", "cool-pale": "#b2d9db", "cool-text": "#a3c7c7" },
   glow: {
     "teal-1": "#cdfafa", "teal-2": "#0ac8b9", "teal-3": "#0397ab", "teal-4": "#005a82", "teal-5": "#0a323c", "teal-soft": "#59c8c5", smoke: "#04222f",
     "hex-black": "#010a13", "hex-bg": "#060e17", "hex-bg2": "#091722", "hex-panel": "#0b1924", "hex-raised": "#0f1f2b", "hex-line": "#233039", "hex-line2": "#3b4547",
@@ -93,6 +94,21 @@ function moved(tone: string, from: string, to: string): Rgb {
   // blue theme's darks came out violet.
   const off = ((h - h0 + 540) % 360) - 180;
   return asLight(h1 + off * 0.25, Math.min(1, s * Math.min(1.6, s1 / s0)), brightness(toRgb(tone)));
+}
+
+/** The original's gold and blue-green, and what the theme makes of each. */
+export function movedTones(choice: string): Record<"gold" | "teal", { from: Rgb; to: Rgb }> {
+  const theme = themeOf(choice);
+  const [base] = THEMES;
+  return {
+    gold: { from: toRgb(TONES.gold["gold-2"]), to: moved(TONES.gold["gold-2"], base!.accent, theme.accent) },
+    teal: { from: toRgb(TONES.glow["teal-2"]), to: moved(TONES.glow["teal-2"], base!.glow, theme.glow) },
+  };
+}
+
+/** The theme's gold as "#rrggbb", where a shade is made from it by adding an opacity ("#rrggbb40"). */
+export function accentHex(choice: string): string {
+  return themeOf(choice).id === DEFAULT_THEME ? TONES.gold["gold-2"] : `#${movedTones(choice).gold.to.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Every variable of a theme as "r g b"; none for the original, whose tones are in index.css. */

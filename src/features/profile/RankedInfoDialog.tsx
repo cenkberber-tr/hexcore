@@ -4,6 +4,7 @@
 //
 // Motion: the arrows slide the cards a page at a time; a card's text rises on hover to make room
 // for the rewards that don't fit.
+import { ArtBack } from "@/components/ArtBack";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
@@ -87,7 +88,7 @@ function Card({ tier, mine }: { tier: RankTier; mine?: Queue | null }) {
               <Line key={i} {...r} />
             ))}
             <div className="relative">
-              <div className="absolute inset-x-0 top-0 text-[#0596aa] transition-opacity duration-300 group-hover/card:opacity-0">{t("and {n} more", { n: more })}</div>
+              <div className="absolute inset-x-0 top-0 text-teal-3 transition-opacity duration-300 group-hover/card:opacity-0">{t("and {n} more", { n: more })}</div>
               <div className="opacity-0 transition-opacity duration-500 group-hover/card:opacity-100">
                 {rewards.slice(3).map((r, i) => (
                   <Line key={i} {...r} />
@@ -102,7 +103,8 @@ function Card({ tier, mine }: { tier: RankTier; mine?: Queue | null }) {
         </div>
       </div>
       {current && (
-        <div className="pointer-events-none absolute bottom-[-1px] left-[-1px] h-[328px] w-[218px] bg-[length:100%_100%] bg-no-repeat text-center" style={{ backgroundImage: `url(${ART}/current_rank_overlay.png)` }}>
+        <div className="pointer-events-none absolute bottom-[-1px] left-[-1px] isolate h-[328px] w-[218px] text-center">
+          <ArtBack src={`${ART}/current_rank_overlay.png`} className="bg-[length:100%_100%]" />
           <span className="font-display text-[12px] font-bold uppercase leading-[25px] tracking-[0.08em] text-[#1e2328]">{t("Current rank")}</span>
         </div>
       )}
@@ -191,7 +193,8 @@ function Body({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <div className="absolute right-[27px] top-[80px] h-[164px] w-[414px] bg-cover bg-bottom bg-no-repeat" style={{ backgroundImage: `url(${ART}/ranked-reference-modal-visual.png)` }}>
+      <div className="absolute right-[27px] top-[80px] isolate h-[164px] w-[414px]">
+        <ArtBack src={`${ART}/ranked-reference-modal-visual.png`} className="theme-art bg-cover bg-bottom" />
         <span className={`${caption} absolute inset-x-0 top-[30px] text-center`}>{t("Divisions")}</span>
         {[from, to].map((tier, i) => (
           <span key={i} className={`absolute top-[8px] flex h-[150px] w-[187px] flex-col items-center ${i ? "right-0" : "left-0"}`}>

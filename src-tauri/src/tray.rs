@@ -59,6 +59,7 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     // Its UI wakes up again (it idles while Hexcore shows inside the client).
     let _ = app.emit_to("main", "bridge://in-client", false);
     if let Some(w) = app.get_webview_window("main") {
+        crate::window::save_memory(&w, false);
         let was_hidden = !w.is_visible().unwrap_or(true);
         let _ = w.unminimize();
         let _ = w.show();

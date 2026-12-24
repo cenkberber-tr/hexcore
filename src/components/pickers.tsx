@@ -377,7 +377,6 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
         </div>
         <Select className="w-[132px] shrink-0" value={by} onChange={(v) => (setBy(v as SkinGrouping | "name"), restart())} options={GROUPINGS.map((g) => ({ value: g.value, label: t(g.label) }))} aria-label={t("Group by")} />
         <ScopeSwitch value={scope} onChange={(s) => (setScope(s), restart())} favCount={favs.length} />
-        <span className="w-24 shrink-0 text-right text-[12px] tabular-nums text-grey-faint">{t("{n} skins", { n: skins.length })}</span>
       </div>
       <ColorBar color={color} onChange={restart} missing={missing}>
         <button

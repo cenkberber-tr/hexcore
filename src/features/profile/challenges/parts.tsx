@@ -79,7 +79,7 @@ export function Bar({ share, current, next, className = "" }: { share: number; c
           initial={{ scaleX: 0 }}
           animate={{ scaleX: share }}
           transition={grow}
-          className="absolute inset-y-0 left-0 w-full origin-left bg-[linear-gradient(90deg,rgb(var(--teal-4)),#0a96aa_58.33%,#b2d9db)]"
+          className="absolute inset-y-0 left-0 w-full origin-left bg-[linear-gradient(90deg,rgb(var(--teal-4)),rgb(var(--teal-3))_58.33%,rgb(var(--cool-pale)))]"
         />
         <span className="relative mt-[2px] font-body text-[12px] font-[550] leading-[16px] tracking-[0.05em] text-gold-1">
           {current} / {next}

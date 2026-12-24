@@ -4,7 +4,11 @@
 // per-match performance badges + kill participation.
 import { getCachedMatchDetail } from "./matchAnalytics";
 import type { MatchDetail, MatchGame } from "./types";
+import { formatPercent } from "./statNames";
 import { tk } from "@/i18n";
+
+/** A win rate and how far it is from the usual one: "54% (−1)". */
+const withDiff = (rate: number, diff: number) => `${formatPercent(rate)} (${diff >= 0 ? "+" : "−"}${Math.abs(diff)})`;
 
 export type RoleId = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
 
@@ -306,7 +310,7 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
     patterns.push({
       id: "surrender",
       labelKey: tk("Surrender rate"),
-      valueText: `${surrPct}%`,
+      valueText: formatPercent(surrPct),
       barPct: Math.min(100, surrPct),
       tone: surrPct >= 35 ? "warn" : "info",
     });
@@ -315,7 +319,7 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
       patterns.push({
         id: "first-blood",
         labelKey: tk("First blood rate"),
-        valueText: `${fbPct}%`,
+        valueText: formatPercent(fbPct),
         barPct: Math.min(100, fbPct),
         tone: fbPct >= 20 ? "good" : "info",
       });
@@ -326,7 +330,7 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
       patterns.push({
         id: "early-wr",
         labelKey: tk("Under 25 min games winrate"),
-        valueText: `${sWr}% (${diff >= 0 ? "+" : ""}${diff}%)`,
+        valueText: withDiff(sWr, diff),
         barPct: sWr,
         tone: sWr >= 52 ? "good" : sWr <= 45 ? "bad" : "info",
       });
@@ -337,7 +341,7 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
       patterns.push({
         id: "late-wr",
         labelKey: tk("25+ min games winrate"),
-        valueText: `${lWr}% (${diff >= 0 ? "+" : ""}${diff}%)`,
+        valueText: withDiff(lWr, diff),
         barPct: lWr,
         tone: lWr >= 52 ? "good" : lWr <= 45 ? "bad" : "info",
       });
@@ -348,7 +352,7 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
       patterns.push({
         id: "side-wr",
         labelKey: tk("Blue / Red winrate"),
-        valueText: `${bWr}% / ${rWr}%`,
+        valueText: `${formatPercent(bWr)} / ${formatPercent(rWr)}`,
         barPct: Math.max(bWr, rWr),
         tone: "info",
       });

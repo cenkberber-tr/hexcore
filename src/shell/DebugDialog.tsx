@@ -1,10 +1,9 @@
 // The developer tools' Debug window: every action that only exists for development, in one place,
 // instead of keyboard shortcuts nobody remembers. Opened from the small bug button in the top
-// left corner, in the dev app and where the tools are turned on (stores/developer.ts). F5 is the only key left: it reloads
+// Admin page, and for the code-word developer path from Settings (stores/developer.ts). F5 is the only key left: it reloads
 // the UI (and puts Hexcore's own window back to its size when it has one).
 
 import { useNav } from "@/stores/navigation";
-import { Bug } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import type { ReactNode } from "react";
@@ -42,23 +41,6 @@ const IN_GAME: { mode: InGameMode; label: string }[] = [
   { mode: "waiting-stats", label: tk("Waiting for Stats") },
   { mode: "waiting-pre-eog", label: tk("Waiting for the end of game") },
 ];
-
-/** The bug button in the window's top left corner, above the Play button. */
-export function DebugButton() {
-  const on = useDeveloperTools();
-  if (!on) return null;
-  return (
-    <button
-      type="button"
-      onClick={openDebug}
-      title={t("Debug")}
-      aria-label={t("Debug")}
-      className="absolute left-[6px] top-[5px] z-10 flex h-[18px] w-[18px] items-center justify-center text-[#5b5a56] transition-colors duration-150 hover:text-gold-1"
-    >
-      <Bug size={13} strokeWidth={2.2} />
-    </button>
-  );
-}
 
 export function DebugDialog() {
   const open = useDebug((s) => s.open);

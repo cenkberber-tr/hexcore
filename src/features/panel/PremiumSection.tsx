@@ -1,18 +1,54 @@
 // Hexcore Panel › Premium: whether it is on, the box for a code, and what premium has, each a click
 // away from where it is set up.
 import { useState } from "react";
-import { Check, ChevronRight, Gem, Lock } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Clapperboard,
+  Expand,
+  Gem,
+  Hourglass,
+  IdCard,
+  Layers,
+  Lock,
+  MessageSquareText,
+  Palette,
+  Route,
+  Save,
+  Scale,
+  ShoppingBag,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { english } from "@/components/EnglishWords";
 import { Collapse } from "@/components/motion";
-import { ConfirmDialog, Panel } from "@/components/ui";
-import { Item, Page } from "@/features/settings/parts";
-import { FEATURES, isOpen, lastDate, licenseOver, tierOf, type Feature } from "@/lib/features";
+import { ConfirmDialog } from "@/components/ui";
+import { Item } from "@/features/settings/parts";
+import { FEATURES, isOpen, lastDate, licenseOver, tierOf, type Feature, type FeatureId } from "@/lib/features";
 import { errorMessage } from "@/lib/format";
 import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { usePanel } from "@/stores/panel";
 import { useIsPremium, usePremium } from "@/stores/premium";
 import { localeTag, t } from "@/i18n";
+import { Group, Mark } from "./ui";
+
+const ICONS: Partial<Record<FeatureId, LucideIcon>> = {
+  themes: Palette,
+  openingVideo: Clapperboard,
+  hdSplash: Expand,
+  automationProfiles: Layers,
+  laneLists: Route,
+  autoItemSet: ShoppingBag,
+  autoChat: MessageSquareText,
+  queueTimers: Hourglass,
+  accountSettings: Users,
+  profileLayouts: IdCard,
+  compare: Scale,
+  weeklySummary: CalendarDays,
+  backup: Save,
+};
 
 const dateOf = (d: Date) => d.toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: "numeric" });
 
@@ -84,7 +120,7 @@ export function PremiumSection() {
   const last = license && lastDate(license);
   const list = FEATURES.filter((f) => tierOf(s, f.id) === "premium");
   return (
-    <Page>
+    <div className="flex flex-col gap-[22px]">
       <section className="lol-panel-gold relative overflow-hidden p-5">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_120%_at_100%_0%,rgb(var(--gold-3)/0.16),transparent)]" />
         <div className="relative flex items-center gap-4">
@@ -119,25 +155,28 @@ export function PremiumSection() {
           </div>
         </Collapse>
       </section>
-      <Panel title={t("What premium has")} bodyClassName="grid grid-cols-2 gap-x-px gap-y-px bg-hex-line">
-        {list.map((f) => {
-          const has = isOpen(s, f.id);
-          return (
-            <Item key={f.id} id={f.id} flush>
-              <button type="button" onClick={() => open(f)} className="group flex h-full w-full items-start gap-3 bg-hex-panel px-4 py-3 text-left transition-colors duration-150 hover:bg-hex-raised">
-                <span className={`mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center ${has ? "text-gold-2" : "text-grey-2"}`}>{has ? <Check size={15} strokeWidth={2.6} /> : <Lock size={13} />}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] text-gold-1">{t(f.label)}</span>
-                  <span className="block text-[12px] leading-[16px] text-grey-faint">{"detail" in f && t(f.detail)}</span>
-                </span>
-                <ChevronRight size={14} className="mt-[2px] shrink-0 text-grey-2 transition-colors duration-150 group-hover:text-gold-2" />
-              </button>
-            </Item>
-          );
-        })}
-        {/* An odd one out leaves no hole in the grid. */}
-        {list.length % 2 === 1 && <span className="bg-hex-panel" />}
-      </Panel>
+      <Group title={t("What premium has")} note={t("A click opens where each is set up.")}>
+        <div className="grid grid-cols-2 gap-[10px]">
+          {list.map((f) => {
+            const has = isOpen(s, f.id);
+            return (
+              <Item key={f.id} id={f.id} flush>
+                <button type="button" onClick={() => open(f)} className="group flex h-[66px] w-full items-center gap-[13px] border border-hex-line bg-hex-panel/80 px-[14px] text-left outline-none transition-colors duration-150 hover:border-gold-4 focus-visible:border-gold-2">
+                  <Mark icon={ICONS[f.id] ?? Gem} on={has} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-[7px] text-[13px] leading-[17px] text-gold-1">
+                      <span className="truncate">{t(f.label)}</span>
+                      {has ? <Check size={13} strokeWidth={2.6} className="shrink-0 text-gold-2" /> : <Lock size={12} className="shrink-0 text-grey-2" />}
+                    </span>
+                    <span className="mt-[2px] line-clamp-2 text-[12px] leading-[15px] text-grey-muted">{"detail" in f && t(f.detail)}</span>
+                  </span>
+                  <ChevronRight size={15} className="shrink-0 text-grey-2 transition-colors duration-150 group-hover:text-gold-2" />
+                </button>
+              </Item>
+            );
+          })}
+        </div>
+      </Group>
       <ConfirmDialog
         open={removing}
         title={t("Remove the code?")}
@@ -150,6 +189,6 @@ export function PremiumSection() {
       >
         {t("Premium features close on this computer. The same code can be entered again.")}
       </ConfirmDialog>
-    </Page>
+    </div>
   );
 }

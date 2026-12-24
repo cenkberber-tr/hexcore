@@ -321,13 +321,13 @@ function StatusEditor({
               <button
                 key={a.id}
                 type="button"
-                className="lol-card flex items-center justify-between gap-2 px-3 py-2.5 text-left"
+                className="lol-card flex items-center justify-between gap-1.5 px-2.5 py-2.5 text-left"
                 data-selected={selected}
                 onClick={() => onAvailabilityChange(a.id)}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${a.color} ${selected ? a.glow : ""}`} />
-                  <span className={`truncate text-[13px] ${selected ? "font-medium text-gold-1" : "text-grey-1"}`}>{t(a.label)}</span>
+                  <span className={`truncate text-[12.5px] ${selected ? "font-medium text-gold-1" : "text-grey-1"}`}>{t(a.label)}</span>
                 </span>
                 {selected && <Check size={13} className="shrink-0 text-gold-2" />}
               </button>

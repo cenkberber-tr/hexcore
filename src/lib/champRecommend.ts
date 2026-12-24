@@ -386,8 +386,8 @@ const isAd = (c: DDChampion) =>
   c.tags.includes("Marksman") ||
   c.tags.includes("Fighter") ||
   (c.tags.includes("Assassin") && c.info.attack >= c.info.magic);
-const isFrontline = (c: DDChampion) => c.tags.includes("Tank") || c.info.defense >= 7;
-const isSquishy = (c: DDChampion) =>
+export const isFrontline = (c: DDChampion) => c.tags.includes("Tank") || c.info.defense >= 7;
+export const isSquishy = (c: DDChampion) =>
   !isFrontline(c) && (c.tags.includes("Marksman") || c.tags.includes("Mage") || c.tags.includes("Assassin"));
 
 export function analyzeTeam(allyIds: number[], ddById: Map<number, DDChampion>): TeamAnalysis {

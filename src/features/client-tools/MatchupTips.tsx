@@ -121,12 +121,15 @@ export function MatchupTips({
   enemyIds,
   laneOpponentId,
   lane,
+  focus,
 }: {
   myChampionId: number;
   enemyIds: number[];
   /** The enemy most likely in your lane: it comes first and gets this patch's matchup. */
   laneOpponentId?: number;
   lane?: Lane | null;
+  /** The enemy shown first when it opens. */
+  focus?: number;
 }) {
   const lang = useLang();
   const uniqueEnemies = useMemo(() => {
@@ -150,7 +153,7 @@ export function MatchupTips({
     return list;
   }, [uniqueEnemies, details, myChampionId, laneOpponentId]);
 
-  const [selectedKey, setSelectedKey] = useState("");
+  const [selectedKey, setSelectedKey] = useState(focus ? `enemy-${focus}` : "");
   const activeKey = tabs.some((x) => x.key === selectedKey) ? selectedKey : (tabs[0]?.key ?? "");
   const active = tabs.find((x) => x.key === activeKey);
   if (!active) return null;

@@ -37,6 +37,8 @@ import {
 import type { MatchGame, RankedQueue } from "@/lib/types";
 import { formatPercent } from "@/lib/statNames";
 import { localeTag, t, tk, useLang } from "@/i18n";
+import { accentHex } from "@/lib/themes";
+import { useShownTheme } from "@/stores/theme";
 
 const COLLAPSED_CHAMP_LIMIT = 7;
 /** One champion row: 48 px plus its 1 px divider. */
@@ -1209,11 +1211,11 @@ function ChampionRow({
           <button type="button" onClick={() => openChampion(c.championId)} className="block max-w-full truncate text-left text-[13px] font-semibold text-gold-1 hover:underline">
             {name}
           </button>
-          <div className="mt-0.5 text-[11px] tabular-nums text-grey-faint">
+          <div className="mt-0.5 whitespace-nowrap text-[11px] tabular-nums text-grey-faint">
             <span className="text-[#7fe39a]">{c.avgKills.toFixed(1)}</span>
-            {" / "}
+            <span className="mx-[2px]">/</span>
             <span className="text-loss">{c.avgDeaths.toFixed(1)}</span>
-            {" / "}
+            <span className="mx-[2px]">/</span>
             <span className="text-gold-2">{c.avgAssists.toFixed(1)}</span>
           </div>
         </div>
@@ -1514,8 +1516,8 @@ function BasicStatsAndRolesPanel({
 
       {recentForm.length > 0 && (
         <div className="mt-auto flex flex-col gap-1.5 border-t border-hex-line pt-3">
-          <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-client">
-            <span className="text-grey-faint">{t("Recent games at a glance")}</span>
+          <div className="flex items-center justify-between gap-2 whitespace-nowrap text-[10px] uppercase tracking-client">
+            <span className="text-grey-faint">{t("Recent games")}</span>
             <span className="flex items-center gap-2 tabular-nums text-grey-2">
               <span>{t("{w}W {l}L", { w: formWins, l: recentForm.length - formWins })}</span>
               {streak >= 2 && (
@@ -2463,7 +2465,7 @@ function RankHistoryChart({
           )}
           <Select
             size="xs"
-            className="w-[152px] shrink-0"
+            className="w-[136px] shrink-0"
             value={effectiveSelected}
             onChange={handleSelectChange}
             aria-label={t("Rank history")}
@@ -2719,7 +2721,7 @@ function RankHistoryChart({
                             textAnchor={anchor}
                             fontSize={9.5}
                             fontWeight={isFocused || p.isCurrent ? 600 : 400}
-                            fill={isFocused ? "#f0e6d2" : p.isCurrent ? "#c8aa6e" : "#8a857b"}
+                            fill={isFocused ? "rgb(var(--gold-1))" : p.isCurrent ? "rgb(var(--gold-2))" : "#8a857b"}
                           >
                             {p.xLabel}
                           </text>
@@ -2849,9 +2851,10 @@ function ChartBody({ fill, children }: { fill: boolean; children: ReactNode }) {
   return <AutoHeight>{children}</AutoHeight>;
 }
 
-const MODE_META: Record<QueueFilterId, { color: string; icon: LucideIcon; blurbKey?: string }> = {
-  all: { color: "#c8aa6e", icon: Layers },
-  solo: { color: "#c8aa6e", icon: User },
+/** No colour: the theme's own. */
+const MODE_META: Record<QueueFilterId, { color?: string; icon: LucideIcon; blurbKey?: string }> = {
+  all: { icon: Layers },
+  solo: { icon: User },
   flex: { color: "#5caeff", icon: Users },
   normal: { color: "#4ec990", icon: Swords, blurbKey: tk("Unranked Summoner's Rift games: Draft, Blind, Quickplay and Swiftplay.") },
   aram: { color: "#8c7bff", icon: Mountain, blurbKey: tk("All Random, All Mid: one lane on the Howling Abyss.") },
@@ -2880,14 +2883,15 @@ function ModeOverview({
   openingMatchId?: number | null;
 }) {
   const reduceMotion = useReduceMotion();
-  const meta = MODE_META[data.mode];
+  const accent = accentHex(useShownTheme());
+  const meta = { ...MODE_META[data.mode], color: MODE_META[data.mode].color ?? accent };
   const Icon = meta.icon;
   const label = t(QUEUE_FILTER_TABS.find((q) => q.id === data.mode)?.labelKey ?? "All queues");
   const total = data.counts.get("all") ?? 0;
   const mine = data.games.length;
   const share = total > 0 ? (mine / total) * 100 : 0;
   const segments = QUEUE_FILTER_TABS.filter((q) => q.id !== "all")
-    .map((q) => ({ id: q.id, n: data.counts.get(q.id) ?? 0, color: MODE_META[q.id].color }))
+    .map((q) => ({ id: q.id, n: data.counts.get(q.id) ?? 0, color: MODE_META[q.id].color ?? accent }))
     .filter((s) => s.n > 0);
 
   const lastPlayed = useMemo(() => {

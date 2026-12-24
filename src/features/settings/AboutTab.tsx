@@ -9,6 +9,7 @@ import { isTauri } from "@/lib/lcu";
 import { DEVELOPER_WORD, useDeveloper } from "@/stores/developer";
 import { notify } from "@/stores/notifications";
 import { useVersionNotes } from "@/stores/versionNotes";
+import { openDebug } from "@/shell/DebugDialog";
 import { t } from "@/i18n";
 import { Item } from "./parts";
 
@@ -56,20 +57,25 @@ export function AboutPanels() {
           </div>
           <Collapse open={asking || developer.on}>
             {developer.on ? (
-              <Toggle
-                label={t("Developer tools")}
-                detail={t("The bug icon in the top left corner opens sample screens. They never send anything to the client.")}
-                checked
-                onChange={() => {
-                  developer.set(false);
-                  setAsking(false);
-                }}
-              />
+              <div className="space-y-2">
+                <Toggle
+                  label={t("Developer tools")}
+                  detail={t("Sample screens for development, from the button below. They never send anything to the client.")}
+                  checked
+                  onChange={() => {
+                    developer.set(false);
+                    setAsking(false);
+                  }}
+                />
+                <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={openDebug}>
+                  {t("Open the Debug window")}
+                </button>
+              </div>
             ) : (
               <CodeBox
                 onRight={() => {
                   developer.set(true);
-                  notify.success(t("Developer tools are on"), t("Open them with the bug icon in the top left corner."));
+                  notify.success(t("Developer tools are on"), t("Open the Debug window from here."));
                 }}
               />
             )}

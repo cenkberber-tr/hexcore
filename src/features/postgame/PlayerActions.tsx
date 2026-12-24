@@ -237,6 +237,7 @@ export function PlayerActions({ at, onClose, onLeave, onBlocked }: { at: Actions
       <ConfirmDialog
         open={blockFor !== null}
         title={blockFor ? t("Block {name}?", { name: riotId(blockFor) }) : ""}
+        name={blockFor ? riotId(blockFor) : undefined}
         confirmLabel={t("Block")}
         danger
         busy={busy}
@@ -258,6 +259,7 @@ export function PlayerActions({ at, onClose, onLeave, onBlocked }: { at: Actions
       <ConfirmDialog
         open={removeFor !== null}
         title={removeFor ? t("Remove {name}?", { name: riotId(removeFor.player) }) : ""}
+        name={removeFor ? riotId(removeFor.player) : undefined}
         confirmLabel={t("Remove Friend")}
         danger
         busy={busy}

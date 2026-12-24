@@ -4,6 +4,7 @@
 //
 // Motion: the rings fill and the cards rise one after another.
 
+import { ArtBack } from "@/components/ArtBack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { animate, motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
@@ -83,9 +84,9 @@ function Arc({ ring }: { ring: Ring }) {
 function Plate({ children }: { children: ReactNode }) {
   return (
     <span
-      className="absolute bottom-[-5px] left-1/2 flex h-[18px] w-[40px] -translate-x-1/2 items-center justify-center bg-[length:100%_100%] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-gold-soft"
-      style={{ backgroundImage: `url(${PG}/generic-progression-plate.png)` }}
+      className="absolute bottom-[-5px] left-1/2 isolate flex h-[18px] w-[40px] -translate-x-1/2 items-center justify-center font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-gold-soft"
     >
+      <ArtBack src={`${PG}/generic-progression-plate.png`} className="bg-[length:100%_100%]" />
       {children}
     </span>
   );

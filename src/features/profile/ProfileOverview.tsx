@@ -357,24 +357,24 @@ function LevelPlate({ level, percent, xp, total }: { level: number; percent: num
   return (
     <div className="group/xp absolute inset-x-0 flex flex-col items-center" style={{ top: 165 - PAGE_TOP }}>
       <div
-        className="flex h-[20px] min-w-[48px] items-center bg-[length:100%_100%] bg-center bg-no-repeat"
-        style={{ backgroundImage: `url(${PROFILES}/xp-radial-bg.png)` }}
+        className="relative flex h-[20px] min-w-[48px] items-center"
       >
-        <svg width="13" height="13" className="ml-[7px] rotate-90" aria-hidden>
+        <span aria-hidden className="absolute inset-0 bg-[length:100%_100%] bg-center bg-no-repeat" style={{ backgroundImage: `url(${PROFILES}/xp-radial-bg.png)` }} />
+        <svg width="13" height="13" className="relative ml-[7px] rotate-90" aria-hidden>
           <circle r={r} cx={6.5} cy={6.5} fill="transparent" stroke="#1e2328" strokeWidth="2" />
           <circle
             r={r}
             cx={6.5}
             cy={6.5}
             fill="transparent"
-            stroke="#0a96aa"
+            stroke="rgb(var(--teal-3))"
             strokeWidth="2"
             strokeDasharray={`${c} ${c}`}
             strokeDashoffset={c * (1 - percent / 100)}
             className="transition-[stroke-dashoffset] duration-300"
           />
         </svg>
-        <span className="ml-[2px] mr-[5px] flex min-w-[20px] justify-center font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#a09b8c]">{level}</span>
+        <span className="relative ml-[2px] mr-[5px] flex min-w-[20px] justify-center font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#a09b8c]">{level}</span>
       </div>
       <span className="pointer-events-none absolute top-[25px] hidden w-full justify-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c] group-hover/xp:flex">
         {t("{a} / {b} XP", { a: formatNumber(xp), b: formatNumber(total) })}

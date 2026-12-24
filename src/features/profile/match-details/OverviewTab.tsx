@@ -21,7 +21,7 @@ import { durationText, MH } from "./parts";
 const BLUE = "#4788b6";
 const RED = "#e62142";
 const OWN = "#fabe0a";
-const EVEN = "#cdbe91";
+const EVEN = "rgb(var(--gold-soft))";
 const COLOR: Record<Side, string> = { mine: BLUE, theirs: RED };
 /** The client's art is numbered by team: the shown player's is always drawn as 100, the blue one. */
 const TEAM: Record<Side, 100 | 200> = { mine: 100, theirs: 200 };

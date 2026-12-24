@@ -33,7 +33,7 @@ const STATES = { connected: tk("Connected"), connecting: tk("Connecting…"), di
 const STATE_COLOR = { connected: "text-[#3cb44b]", connecting: "text-gold-soft", disconnected: "text-[#a09b8c]" };
 
 /** The microphone button of the bottom bars. A green dot says you are in the channel. */
-export function VoiceButton() {
+export function VoiceButton({ tall }: { tall?: boolean } = {}) {
   const open = useVoiceStore((s) => s.open);
   const connected = useConnection((s) => s.status.state === "connected");
   const voice = useVoice();
@@ -43,6 +43,7 @@ export function VoiceButton() {
   }, [away]);
   return (
     <BarButton
+      tall={tall}
       label={t("Voice chat")}
       sound="none"
       active={open}
@@ -184,7 +185,7 @@ function Row({ icon, name, note, speaking, energy, children }: { icon?: number; 
     <div className="flex h-[54px] items-center gap-[9px]">
       <span
         className="h-[32px] w-[32px] shrink-0 rounded-full transition-shadow duration-150"
-        style={{ boxShadow: speaking ? `0 0 0 1px #4bb44b, 0 0 ${haloBlur(energy)}px 1px #36d987` : "0 0 0 1px #785a28, 0 0 0px 0px #36d987" }}
+        style={{ boxShadow: speaking ? `0 0 0 1px #4bb44b, 0 0 ${haloBlur(energy)}px 1px #36d987` : "0 0 0 1px rgb(var(--gold-4)), 0 0 0px 0px #36d987" }}
       >
         <GameImage src={icon ? profileIconUrl(icon) : null} alt="" className="h-full w-full rounded-full bg-hex-black" />
       </span>

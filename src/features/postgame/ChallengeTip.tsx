@@ -70,7 +70,7 @@ export function ChallengeTip({ challenge: c, mine, me }: { challenge: GameChalle
         {c.description && <p className="mt-[10px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{stripTags(c.description)}</p>}
         {!me && !c.isApex && c.nextThreshold > 0 && (
           <div className="relative mt-[10px] h-[19px] border border-[#3c3c41] bg-[#1e282d]">
-            <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),#0a96aa_58%,#b2d9db)]" style={{ width: `${levelShare(c) * 100}%` }} />
+            <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),rgb(var(--teal-3))_58%,rgb(var(--cool-pale)))]" style={{ width: `${levelShare(c) * 100}%` }} />
             <span className="absolute inset-0 flex items-center justify-center text-[12px] font-semibold tabular-nums text-gold-1">
               {formatNumber(c.currentValue)}/{formatNumber(c.nextThreshold)}
             </span>

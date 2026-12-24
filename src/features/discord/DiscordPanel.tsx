@@ -1,9 +1,8 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { english } from "@/components/EnglishWords";
-import { ExternalLink } from "lucide-react";
-import { Panel, Toggle } from "@/components/ui";
+import { ExternalLink, Medal, Radio } from "lucide-react";
 import { useDiscordStatus } from "@/hooks/useDiscordPresence";
 import { Item } from "@/features/settings/parts";
+import { Box, Option } from "@/features/panel/ui";
 import { useSettings } from "@/stores/settings";
 import { DEFAULT_DISCORD_CLIENT_ID, discordClientId } from "@/lib/discord";
 import { useDiscordApp } from "./useDiscordApp";
@@ -26,16 +25,18 @@ export function DiscordPanel() {
   const app = useDiscordApp(discordClientId(s.discordClientId));
   const custom = !!s.discordClientId.trim();
   return (
-    <Panel title={t("Discord Presence")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-      <Item id="discord" flush><Toggle
+    <Box>
+      <Item id="discord" flush><Option
+        icon={Radio}
         label={t("Show your client status on Discord")}
         detail={t("Your Discord profile shows lobby, queue and champion select, and in game your skin, KDA, CS and the match clock. Discord's desktop app must be open.")}
         checked={s.discordRpc}
         onChange={(v) => s.set("discordRpc", v)}
       /></Item>
-      <div className="py-3">
-        <span className="block text-[13px] text-gold-1">{t("Discord application ID (optional)")}</span>
-        <span className="block text-[12px] text-grey-faint">
+      <Option icon={Medal} label={t("Show my rank")} detail={t("Adds the rank emblem of the queue you're in (Solo/Duo otherwise).")} checked={s.discordShowRank} onChange={(v) => s.set("discordShowRank", v)} />
+      <div className="px-[16px] py-[12px]">
+        <span className="block text-[14px] leading-[18px] text-gold-1">{t("Discord application ID (optional)")}</span>
+        <span className="mt-[2px] block text-[12px] leading-[17px] text-grey-muted">
           {t("Leave it empty to show \"Playing League of Legends\". To show another name, create an application in the Discord Developer Portal and paste its Application ID here.")}
         </span>
         <div className="mt-2 flex gap-2">
@@ -47,8 +48,8 @@ export function DiscordPanel() {
             onChange={(e) => s.set("discordClientId", e.target.value.replace(/\D/g, "").slice(0, 24))}
           />
           {/* Same height as the field next to it. */}
-          <button className="lol-btn-ghost h-9 shrink-0 !py-0" onClick={() => void openUrl(PORTAL).catch(() => undefined)}>
-            <ExternalLink size={12} /> {english(t("Developer Portal"))}
+          <button className="lol-btn-ghost h-9 w-9 shrink-0 justify-center !p-0" title={t("Open the Discord Developer Portal")} aria-label={t("Open the Discord Developer Portal")} onClick={() => void openUrl(PORTAL).catch(() => undefined)}>
+            <ExternalLink size={14} />
           </button>
         </div>
         {app !== undefined && (
@@ -70,7 +71,6 @@ export function DiscordPanel() {
           </div>
         )}
       </div>
-      <Toggle label={t("Show my rank")} detail={t("Adds the rank emblem of the queue you're in (Solo/Duo otherwise).")} checked={s.discordShowRank} onChange={(v) => s.set("discordShowRank", v)} />
-    </Panel>
+    </Box>
   );
 }

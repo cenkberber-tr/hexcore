@@ -395,13 +395,7 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Balance pill, top right, as in the client. */}
-        <div className="mb-3 flex justify-end">
-          <span className="flex items-center gap-1.5 rounded-full border border-[#3c3c41] bg-hex-black/80 px-3 py-1 text-[15px] font-bold text-gold-1" title={t("Mythic Essence")}>
-            {mythicIcon && <GameImage src={mythicIcon} alt="" className="h-4 w-4 object-contain" />}
-            {formatNumber(balance)}
-          </span>
-        </div>
+        {/* The balance is in the sub-tab row (LootWallet), as on the other Loot pages. */}
         <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto pr-2">
           {!shoppeQ.data ? (
             <div className="flex h-60 items-center justify-center">

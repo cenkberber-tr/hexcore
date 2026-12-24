@@ -150,7 +150,7 @@ export default function ChampionsPage() {
 
       <Panel bodyClassName="p-0">
         <div className="flex flex-wrap items-center gap-3 border-b border-hex-line p-3">
-          <div className="relative w-64">
+          <div className="relative min-w-[180px] flex-1">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
             <input
               className="lol-input pl-9"
@@ -200,8 +200,14 @@ export default function ChampionsPage() {
               { value: "hard", label: t("High difficulty") },
             ]}
           />
-          <button className={onlyFavs ? "lol-btn px-3 text-[11px]" : "lol-btn-ghost px-3 text-[11px]"} onClick={() => setOnlyFavs((v) => !v)}>
-            <Star size={12} fill={onlyFavs ? "currentColor" : "none"} /> {t("Favorites ({n})", { n: favs.length + favSkins.length })}
+          <button
+            className={onlyFavs ? "lol-btn px-3 text-[11px]" : "lol-btn-ghost px-3 text-[11px]"}
+            aria-pressed={onlyFavs}
+            title={t("Favorites ({n})", { n: favs.length + favSkins.length })}
+            aria-label={t("Favorites ({n})", { n: favs.length + favSkins.length })}
+            onClick={() => setOnlyFavs((v) => !v)}
+          >
+            <Star size={14} fill={onlyFavs ? "currentColor" : "none"} /> {favs.length + favSkins.length}
           </button>
         </div>
 

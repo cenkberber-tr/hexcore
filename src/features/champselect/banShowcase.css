@@ -32,7 +32,7 @@ html.reduce-motion .ban-showcase.revealing {
   line-height: 28px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #f0e6d2;
+  color: rgb(var(--gold-1));
 }
 .ban-showcase .waiting {
   top: 302px;

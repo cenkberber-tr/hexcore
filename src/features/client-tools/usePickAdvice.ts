@@ -268,8 +268,9 @@ export function usePickAdvice({ session, queueId, gameMode, mapId }: PickAdviceI
     () => (session ? allActions(session).find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && !a.completed) : undefined),
     [session],
   );
-  // LCU only allows hovering during PLANNING or when your own pick action is actively in progress.
-  const canHover = !!myPickAction && (session?.timer?.phase === "PLANNING" || myPickAction.isInProgress);
+  // As in the client: until your pick is made you can show a champion at any time but your own ban.
+  const banning = useMemo(() => !!session && allActions(session).some((a) => a.actorCellId === session.localPlayerCellId && a.type === "ban" && a.isInProgress && !a.completed), [session]);
+  const canHover = !!myPickAction && !banning && (session?.timer?.phase === "PLANNING" || session?.timer?.phase === "BAN_PICK");
   const canLock = !!myPickAction && myPickAction.isInProgress && !myPickAction.completed;
   const activeHoveredId = myPickAction?.championId || myChampionId || 0;
 
@@ -324,6 +325,8 @@ export function usePickAdvice({ session, queueId, gameMode, mapId }: PickAdviceI
     offered,
     enemyIds,
     enemyLanes,
+    allMeta,
+    counters,
     hasPatchData: !!allMeta,
     intelLoading: intelLoading > 0,
     /** Anything the suggestions are made of is still on its way. */

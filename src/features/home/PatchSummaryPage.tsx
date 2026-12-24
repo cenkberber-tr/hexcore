@@ -80,7 +80,7 @@ function Head({ entry, doc, list, onPick }: { entry: PatchEntry; doc: PatchDoc |
           <Select size="sm" className="w-[96px]" aria-label={t("Patch")} value={entry.path} onChange={onPick} options={list.slice(0, PATCHES).map((p) => ({ value: p.path, label: p.patch }))} />
           <button
             type="button"
-            className="lol-btn h-[28px] px-[14px] text-[11px]"
+            className="lol-btn h-[32px] px-[14px] text-[11px]"
             onClick={() => {
               setSessionValue("patchnotes.tab", "read");
               setSessionValue("patchnotes.path", entry.path);
@@ -166,7 +166,7 @@ function Mine({ doc }: { doc: PatchDoc }) {
         {top.length === 0 ? (
           <Quiet>{t("Play a few games and your champions show here.")}</Quiet>
         ) : (
-          <div className="flex flex-wrap gap-x-[10px] gap-y-[12px]">
+          <div className="flex flex-wrap gap-x-[9px] gap-y-[12px]">
             {top.map((id) => {
               const verdict = touched.get(id);
               const name = champions.get(id)?.name ?? "";

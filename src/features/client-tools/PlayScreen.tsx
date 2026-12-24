@@ -8,6 +8,7 @@
 // Queue grouping comes from each queue's gameSelectCategory / gameSelectModeGroup /
 // gameSelectPriority (/lol-game-queues/v1/queues, patch 16.23). Position picks:
 // PUT /lol-lobby/v2/lobby/members/localMember/position-preferences.
+import { ArtBack } from "@/components/ArtBack";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { english } from "@/components/EnglishWords";
@@ -2276,9 +2277,10 @@ function LobbyBanner({
               <span
                 key={i}
                 title={tok?.name}
-                className="flex items-center justify-center bg-contain bg-no-repeat"
-                style={{ width: at.tokens.ring, height: at.tokens.ring, backgroundImage: `url(${TOKEN_RING})` }}
+                className="relative isolate flex items-center justify-center"
+                style={{ width: at.tokens.ring, height: at.tokens.ring }}
               >
+                <ArtBack src={TOKEN_RING} className="bg-contain" />
                 {tok?.icon && (
                   <span style={{ width: at.tokens.icon, height: at.tokens.icon }}>
                     <GameImage src={tok.icon} alt={tok.name} className="h-full w-full object-contain" />

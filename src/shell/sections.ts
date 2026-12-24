@@ -6,7 +6,7 @@
 import { tk } from "@/i18n";
 import type { PageId } from "@/stores/navigation";
 
-export type SectionId = "play" | "home" | "tools" | "missions" | "profile" | "collection" | "loot" | "store" | "yourshop";
+export type SectionId = "play" | "home" | "tools" | "profile" | "collection" | "loot" | "store" | "yourshop";
 
 export interface Section {
   label: string;
@@ -33,7 +33,6 @@ export const SECTIONS: Record<SectionId, Section> = {
       { id: "patch-notes", label: tk("Patch Notes") },
     ],
   },
-  missions: { label: tk("Missions"), pages: [{ id: "missions", label: tk("Missions") }] },
   tools: {
     label: tk("Tools"),
     pages: [

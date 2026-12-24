@@ -164,7 +164,7 @@ export function SkinViewer({
                 </button>
               )}
             </div>
-            <div className="ml-[35px] min-h-0 w-[320px] flex-1 border-t border-[#9b7d23]/50">
+            <div className="ml-[35px] min-h-0 w-[320px] flex-1 border-t border-[rgb(var(--line-1)/0.5)]">
               <AnimatePresence initial={false} mode="wait">
                 <motion.div key={shown?.id ?? id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="flex h-full flex-col gap-[22px] pt-[22px]">
                   {story && <p className={`w-full whitespace-pre-line pr-[12px] text-[12px] leading-[20px] tracking-[0.025em] text-[#a09b8c] [scrollbar-gutter:stable] ${features.length ? "max-h-[160px]" : "max-h-[390px]"} overflow-y-auto`}>{story}</p>}

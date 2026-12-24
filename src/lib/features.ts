@@ -5,7 +5,7 @@ import { tk } from "@/i18n";
 
 export type Tier = "free" | "premium" | "off";
 
-export type PanelSection = "premium" | "look" | "automation" | "champselect" | "social" | "accounts" | "backup" | "admin";
+export type PanelSection = "overview" | "premium" | "look" | "automation" | "champselect" | "social" | "accounts" | "backup" | "admin";
 
 export interface Feature {
   id: string;

@@ -2,7 +2,7 @@
 // calls it makes (hover, lock in, spells, skin, bench). The live screen sends them to the
 // client; the dev app's sample session (useSampleChampSelect) plays a draft locally, so the
 // ban and planning phases can be worked on without a real draft.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { allActions } from "@/lib/champSelectLogic";
 import { lcu } from "@/lib/lcu";
@@ -63,6 +63,9 @@ export function useDraftView(session: ChampSelectSession) {
     const myBan = actions.find((a) => a.actorCellId === local && a.type === "ban" && a.isInProgress && !a.completed);
     const myPick = actions.find((a) => a.actorCellId === local && a.type === "pick" && !a.completed);
     const turn: Turn = planning ? (myPick ? "intent" : null) : myBan ? "ban" : myPick?.isInProgress ? "pick" : null;
+    // As in the client: whenever you aren't banning or picking and your pick is still to come, you
+    // can show (or change) the champion you want, also while the others are banning.
+    const intending = !!myPick && !myPick.isInProgress && !myBan && (planning || phase === "BAN_PICK");
     const myCells = new Set(session.myTeam.map((p) => p.cellId));
     const banned = actions.filter((a) => a.type === "ban" && a.completed && a.championId > 0);
     const allyBans = session.bans?.myTeamBans?.length ? session.bans.myTeamBans : banned.filter((a) => myCells.has(a.actorCellId)).map((a) => a.championId);
@@ -92,7 +95,7 @@ export function useDraftView(session: ChampSelectSession) {
     const allyBanSlots = slotsOf(true, allyBans);
     const enemyBanSlots = slotsOf(false, enemyBans);
     const simultaneousBans = !!session.actions?.some((set) => set.filter((a) => a.type === "ban").length > 1);
-    return { allAct, bansOpen, bansRevealed, allyBanSlots, enemyBanSlots, simultaneousBans, actions, phase, planning, me, acting, myBan, myPick, turn, allyBans, enemyBans, taken, allyIntents, firstPickMine, hasBans, locked };
+    return { intending, allAct, bansOpen, bansRevealed, allyBanSlots, enemyBanSlots, simultaneousBans, actions, phase, planning, me, acting, myBan, myPick, turn, allyBans, enemyBans, taken, allyIntents, firstPickMine, hasBans, locked };
   }, [session]);
 }
 export type DraftView = ReturnType<typeof useDraftView>;
@@ -117,7 +120,8 @@ export function phaseMessage(v: DraftView, session: ChampSelectSession, nameOf: 
   if (v.turn === "ban") return { text: tk("Ban a champion!"), mine: true };
   if (v.turn === "pick" || v.turn === "intent") return { text: tk("Pick your champion!"), mine: true };
   const other = [...v.acting.entries()][0];
-  if (other) {
+  // Everyone else banning at once is nobody's turn in particular.
+  if (other && !(v.bansOpen && v.acting.size > 1)) {
     const ally = session.myTeam.find((p) => p.cellId === other[0]);
     if (!ally) return { text: tk("Enemy team is picking..."), mine: false };
     return { text: other[1] === "ban" ? tk("{name} is banning") : tk("{name} is picking"), vars: { name: nameOf(ally) }, mine: false };
@@ -140,30 +144,59 @@ export function phaseTimeLeft(timer: ChampSelectSession["timer"], now: number, a
 /** Whole seconds shown: rounded down, as in the client ("10" while 10.0 to 10.9 s are left). */
 export const shownSeconds = (ms: number) => Math.floor(ms / 1000);
 
-/** Seconds left in the phase, ticking, and how far through it is (0..1). */
-export function useClock(timer: ChampSelectSession["timer"]): { left: number | null; done: number } {
-  const [now, setNow] = useState(() => Date.now());
+/** What the draft's clock shows: whole seconds left (null without a timer) and how far through the phase it is (0..1). */
+export interface ClockState {
+  left: number | null;
+  done: number;
+}
+/** The one clock of the draft. Only what shows it redraws as it runs (useClockValue), not the whole screen. */
+export interface DraftClock {
+  get(): ClockState;
+  subscribe(fn: () => void): () => void;
+}
+
+export function useDraftClock(timer: ChampSelectSession["timer"]): DraftClock {
+  const [clock] = useState(() => {
+    let state: ClockState = { left: null, done: 0 };
+    const fns = new Set<() => void>();
+    return {
+      get: () => state,
+      subscribe(fn: () => void) {
+        fns.add(fn);
+        return () => void fns.delete(fn);
+      },
+      set(next: ClockState) {
+        if (next.left === state.left && next.done === state.done) return;
+        state = next;
+        fns.forEach((fn) => fn());
+      },
+    };
+  });
   const arrival = useRef<{ key: string; at: number }>({ key: "", at: 0 });
-  const key = `${timer?.phase}:${timer?.internalNowInEpochMs}:${timer?.adjustedTimeLeftInPhase}`;
+  const key = `${timer?.phase}:${timer?.internalNowInEpochMs}:${timer?.adjustedTimeLeftInPhase}:${timer?.totalTimeInPhase}`;
   if (arrival.current.key !== key) arrival.current = { key, at: Date.now() };
   const timerRef = useRef(timer);
   timerRef.current = timer;
-  useEffect(() => {
+  // Before the paint: a new phase never shows the last one's number for a frame.
+  useLayoutEffect(() => {
     // Every quarter second for the bar, and right when the number changes.
     let id = 0;
     const tick = () => {
-      const at = Date.now();
-      setNow(at);
-      const ms = phaseTimeLeft(timerRef.current, at, arrival.current.at);
+      const total = timerRef.current?.totalTimeInPhase ?? 0;
+      if (!timerRef.current || total <= 0) return clock.set({ left: null, done: 0 });
+      const ms = phaseTimeLeft(timerRef.current, Date.now(), arrival.current.at);
+      clock.set({ left: shownSeconds(ms), done: Math.min(1, 1 - ms / total) });
       id = window.setTimeout(tick, ms > 0 ? Math.min(250, (ms % 1000) + 2) : 250);
     };
     tick();
     return () => window.clearTimeout(id);
-  }, [key]);
-  const total = timer?.totalTimeInPhase ?? 0;
-  if (!timer || total <= 0) return { left: null, done: 0 };
-  const ms = phaseTimeLeft(timer, Math.max(now, arrival.current.at), arrival.current.at);
-  return { left: shownSeconds(ms), done: Math.min(1, 1 - ms / total) };
+  }, [key, clock]);
+  return clock;
+}
+
+/** Part of the clock; the caller redraws only when that part changes. */
+export function useClockValue<T extends string | number | boolean | null>(clock: DraftClock, of: (s: ClockState) => T): T {
+  return useSyncExternalStore(clock.subscribe, () => of(clock.get()));
 }
 
 /**
@@ -276,7 +309,7 @@ export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSel
   // After your ban the others take a moment.
   useEffect(() => {
     if (stage !== "BAN" || !mine.banDone) return;
-    const id = window.setTimeout(() => go("REVEAL"), 2500);
+    const id = window.setTimeout(() => go("REVEAL"), 4000);
     return () => window.clearTimeout(id);
   }, [stage, mine.banDone]);
   const session = useMemo(() => sampleSession(stage, mine, since), [stage, mine, since]);
@@ -284,7 +317,7 @@ export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSel
     async hover(a, id) {
       if (stage === "PLANNING") setMine((m) => ({ ...m, intent: id, pick: id }));
       else if (a.type === "ban") setMine((m) => ({ ...m, ban: id }));
-      else setMine((m) => ({ ...m, pick: id }));
+      else setMine((m) => ({ ...m, pick: id, intent: stage === "PICK" ? m.intent : id }));
     },
     async lock(a, id) {
       if (a.type === "ban") {

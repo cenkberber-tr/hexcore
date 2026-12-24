@@ -17,7 +17,7 @@ interface ChampionInfo {
   spells?: { spellKey: string; name: string; abilityIconPath?: string }[];
 }
 
-const ROLES: Record<string, string> = {
+export const ROLES: Record<string, string> = {
   assassin: tk("Assassin"),
   fighter: tk("Fighter"),
   mage: tk("Mage"),

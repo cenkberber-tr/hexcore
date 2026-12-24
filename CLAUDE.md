@@ -30,18 +30,23 @@ anything, ask where the real client puts it. The maintainer sends client screens
 - Quitting (the X, the tray's Quit) closes Hexcore only, as Rose does: the client stays open, Hexcore
   plays its way off the client's own screens (`src/shell/ClientTransition.tsx`), and the Pengu
   plugin lays Hexcore over them again when it starts. The plugin reloads them only after a crash.
+- Missions are the client's Objectives window (`features/missions/ObjectivesDialog.tsx`), opened from the bottom bar, not a page.
 - Keys: F5 (reload the UI) is the only shortcut for now. Development-only actions (samples of
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
-  (`src/shell/DebugDialog.tsx`, the dev app's bug button in the top left corner), never on a key.
+  (`src/shell/DebugDialog.tsx`, opened from Hexcore Panel › Admin, or Settings › Client and data for the
+  code-word developer path; there is no floating button), never on a key.
 - Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
   `openSettings()` from the gear and "?" buttons), not a page. They hold the client's settings and how
   Hexcore itself runs; everything else of its own is in the **Hexcore Panel** (`src/features/panel/`, page
-  `panel` under Tools, opened with `openPanel(section, settingId)`).
+  `panel` under Tools, opened with `openPanel(section, settingId)`); its sections are in `nav.ts`, and their
+  groups and rows are made of `panel/ui.tsx`.
 - Premium: which features there are and which are premium is one table, `src/lib/features.ts`. Ask with
   `useFeature(id)` / `hasFeature(id)` and show a closed one with `PremiumOnly`. Never sell what leans on
   Riot's rules. Codes: `src-tauri/src/premium.rs`; the private key (`scripts/premium-key.mjs`) never enters the repo.
 - Colours: use the Tailwind tones (`gold-*`, `teal-*`, `hex-*`) or `rgb(var(--gold-2))`, never their hex codes:
-  themes move the variables (`src/lib/themes.ts`, `src/index.css`).
+  themes move the variables (`src/lib/themes.ts`, `src/index.css`). The client's interface pictures are coloured by a
+  filter (`src/lib/themeArt.ts`) that finds them by itself; one with content on top goes in `ArtBack`, one the filter
+  misses gets the class `theme-art`, one that must keep its colours `own-art`.
 
 ## Motion
 
@@ -129,7 +134,8 @@ not from an agent's shell: that one can see a private AppData and registry.
    "client" in English, never "League" or "LoL" ("İstemciyi aç", "The client is closed"); proper
    names (League of Legends, League of Graphs) stay.
 4. **i18n keys** are double-quoted string literals inside `t("…")` / `tk("…")` (the checker only finds
-   those). `tk()` for module-level constants, `t()` at render time. New text needs a `tr.json` entry.
+   those). `tk()` for module-level constants, `t()` at render time. New text needs a `tr.json` entry. One English
+   text with two translations: `t("Objectives##window")`, the part after `##` is never shown.
 5. **PUUIDs differ per provider** (LCU/SGP vs OP.GG vs U.GG, plus synthetic `ext:name#tag`). Resolve
    with `resolveOpggPuuid()` before `opgg_v3_*`; match players with `findMyParticipantInDetail()`;
    match games across sources with `sameExternalMatch()` (OP.GG uses hashed ids and end times).
@@ -142,7 +148,8 @@ not from an agent's shell: that one can see a private AppData and registry.
    button, e.g. ARAM: Mayhem), the client is closed gracefully with `/process-control/v1/process/quit`
    (it signs out, which ends champion select) and reopened. Never kill the processes for it: without
    the sign-out the game starts and the player joins late or AFK.
-9. **Heavy pages**: SGP pages are trimmed in Rust to the fields the app reads; season progress is
+9. **Heavy pages**: long lists draw a row when it comes near (`useNear`); a clock redraws only what
+   shows it, never a whole screen; pages kept behind the open one must not redraw. SGP pages are trimmed in Rust to the fields the app reads; season progress is
    throttled; the match list is memoized and needs stable props (`useStableCallback`,
    `useStableList` in `PlayerLookupPage.tsx`).
 10. **Portaled dropdowns** that close on window scroll must ignore scrolls inside themselves.
@@ -169,3 +176,7 @@ not from an agent's shell: that one can see a private AppData and registry.
     Content that arrives late must not change the box's size or place either.
     Check a new menu with `node scripts/check-settle.mjs`: it compares the last moment of the
     entrance with the resting picture and lists every box that moved.
+16. **The client's browser is Chromium 108**, much older than the one we test in. What is inside a
+    `<button>` isn't stretched there: give a button's halves and backgrounds their own height, never
+    rely on `items-stretch`. Newer CSS and JS (`color-mix`, `text-wrap`, unprefixed `mask` alone,
+    `toSorted`, `Object.groupBy`) doesn't exist there either.

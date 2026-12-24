@@ -45,23 +45,89 @@ is the current state and what comes next; everything below it is the record of e
   bench dance only with a team of friends. No mass messages to the friends list. Never premium or for other users.
 - Seen in practice and in the sample drafts. **Not tried on real people** (never do it as a test): sending, invites, the bench with the real server.
 
+#### Debug entry and premium/admin hardening (2026-12-24)
+
+- The floating bug button in the top-left corner is gone (`DebugButton` removed from `TopNav`). The Debug window opens from
+  Hexcore Panel › Admin (admin only) and, for the code-word developer path, from Settings › Client and data (`openDebug`).
+- `stores/premium.ts` no longer trusts persisted `admin`/`license`: `partialize` keeps only the admin's own scratch
+  (`viewAs`, `tiers`, `issued`), and `merge` forces `admin:false`/`license:null` on load, so the Rust check (`refresh`,
+  `src-tauri/src/premium.rs`) is the only source of truth. A hand-edited `hexcore.premium` can no longer open premium, the
+  Admin section or the trolls. Checked in the browser: a forged store stays locked (admin false), a genuine admin (as refresh
+  sets it) still unlocks everything and opens the Admin section and the Debug window. The code signature itself (Ed25519
+  `verify_strict`) is unforgeable and expired codes can't be extended; read, not re-proven here.
+
 #### Hexcore Panel, premium and admin (2026-12-23)
 
-- **Panel** (`features/panel/`, page `panel`, replaces pages `automation` and `discord`): Premium, Look, Automation, Champion select,
-  Social, Accounts, Backup and, on the maintainer's computer, Admin. Settings › Hexcore keeps General and Client and data; its search
+- **Panel** (`features/panel/`, page `panel`, replaces pages `automation` and `discord`): Overview, Look, Automation, Champion select,
+  Social, Accounts, Backup, Premium and, on the maintainer's computer, Admin (`nav.ts`). Redesigned 2026-12-24: it opens on Overview (what is on,
+  eight quick switches, themes), each menu entry says how it stands, Automation runs down in the order things happen (`Step`). Its look
+  comes from `panel/ui.tsx` (Group, Card, Option, Line, Way, Choice): new settings there use these, not `Panel` in `Panel`. Settings › Hexcore keeps General and Client and data; its search
   also finds the panel's settings (`PLACES` in `settingsIndex.ts`). Settings' About pages are gone, at the maintainer's wish.
 - **Premium**: table and rules in `lib/features.ts`, state in `stores/premium.ts`, codes in `src-tauri/src/premium.rs`. Admin is on
   where the private key is. Admin's tiers and "seen as" are local; a release goes by the table. Closed since 0.1.1: 4K splash,
   automatic item set, automatic chat message.
-- **Themes**: `lib/themes.ts` moves the CSS variables to the theme's hue at the same visible brightness. Client artwork keeps its gold.
+- **Themes**: `lib/themes.ts` moves the CSS variables to the theme's hue at the same visible brightness. The client's interface pictures (frames,
+  buttons, icons) follow through one SVG filter (`lib/themeArt.ts`, 2026-12-24): gold becomes the accent, blue-green the second colour, greys, reds and
+  greens stay. It finds them by address (`rcp-fe-lol-…`); `OWN_COLOURS` there lists what keeps its gold (RP, ranks, mastery, honor, rarities, artwork).
+  Looked over in five themes in Chrome, not yet in the client's browser.
 - **Automation profiles / lane lists**: pure rules in `lib/automationRules.ts`; the engine reads settings through `openAutomation` and
   `forLane`. `usePersonalEngine` (app only) switches profiles by mode, then account, then the one chosen by hand.
 - **App to client**: what the engine changes in a saved store by itself must be followed by `shareStore(key)` (`lib/clientBridge.ts`), or the
   UI inside the client keeps the old one and writes it back.
 - **Own opening**: `shell/splash/OpeningVideo.tsx`; one that can't start within 2.5 s gives way to Hexcore's opening.
 - Seen with the real client: codes, locked look, themes, profile switch by lobby, comparison, week, whole-profile layout and back.
-  **Not seen:** lane lists in a real draft, an account's theme on a real switch, saving/restoring a backup through the file dialog, the own
-  opening inside the client's window.
+- Tried for real on 2026-12-24 (XLR8 to Hiraeth, inside the client): theme and automation profile change with the account, a backup is saved and
+  restored through the file window, the own opening plays, skips with a click and gives way to the UI. **Not seen:** lane lists in a real draft.
+
+#### The client's own backgrounds, off everywhere (2026-12-24)
+
+- With "The client's own backgrounds" off, champion select (champion splash and the dimmed lane map; the opening with the lanes still plays), the end of
+  game's Progression, honor voting, celebrations, The Sanctum's results, the party and invite panels and Objectives' side show Hexcore's background or a
+  plain one too, and so do the LoL tab's event pages (`HomeBackdrop`; the eye button still opens a skin's splash). All go through `ClientBackground` / `useClientBackgrounds`. Kept on purpose: the skin you are choosing, banners, the ready check's dial.
+
+#### Champion select: runes for the draft, chromas, grid (2026-12-24)
+
+- **Runes for the draft** (`lib/runeScenarios.ts`, pure, tested; fetched in `lib/runes.ts`): up to three OP.GG pages, "Meta", "Against X" (or "If you face
+  X", the matchup that usually goes worst, while yours isn't known; window only) and "For both teams". The last one weighs the pages really played by
+  tanks, soft targets, burst, poke and crowd control, then changes single runes for a neighbour of the same row (`RULES`) and says why; a changed page
+  shows no win rate. Matchup pages need 30 games (OP.GG gives "100% of 1 game" for rare pairings). Same runes twice = one card with both names.
+- Auto runes take the marked one (teams, else counter, else meta) and follow every champion that shows; nothing is written when the page has them already.
+- Tried with OP.GG's real answers in the sample draft. **Not seen:** auto runes following a real draft.
+- The rune cards' light covered "The client's picks" and took its clicks; decorations over controls need `pointer-events-none`.
+- **Compared with the client's own screens** (2026-12-24, seen side by side with Hexcore's layer hidden, and from its code):
+  - Skins: the one in view always stands in the middle (`lib/skinTiles.ts`; not `lib/skinCarousel.ts`, which is the Collection viewer's), dots are buttons.
+  - Rune editor: the client's parts (ring, grey runes on their own dark disc at half strength, line, nodes, keystone brackets) in `RuneInventory.tsx`.
+  - Sounds: each spell its own (`playSpellSound`), spell box, wards, skins, chromas, runes. **Not heard yet**: check inside the client.
+- With "Set the best runes by itself" on, runes, cards and the page list are locked until it is turned off (maintainer's wish).
+- **Speed** (2026-12-24, measured in the client and with two production builds side by side):
+  - Match rows are drawn when they come near (`hooks/useNear.ts`, `MatchRow`): Profile Analysis opens with about 40 % less script and a third of the elements.
+  - The draft has one clock (`useDraftClock`); only what shows it redraws (`useClockValue`). Never read it in `ChampSelectScreen` itself.
+  - Kept pages no longer redraw on every page change (`PageView` is memoized, `drawPage` never changes), and inside the client the memory limit counts the pages only (`pagesMemoryMb`). Before, the hidden own window alone was over 1 GB, so nothing was ever kept.
+  - The own window, hidden while Hexcore shows inside the client, asks WebView2 for its low memory level (`window::save_memory`, back to normal in `tray::show_main_window`). In the dev app its page held 889 MB after a morning's work; freshly started and attached, 149 MB. Not looked at yet: the window coming back after the client closes.
+  - Left: slow client answers (Your Shop, Store, Sanctum, Challenges) could show the last one first; the start-up file is 1.8 MB (translations, lobby screens).
+- **Enemy picks** (`EnemyCard.tsx`, `lib/enemyIntel.ts`): hover card (tier in the guessed lane, your record, who beats it, your best picks, cooldowns), a click opens the assistant's Matchup page on it. A win rate under 3 games has no colour.
+- **Team summaries** (`TeamSummary` in `EnemyCard.tsx`, `standsOut` in `lib/enemyIntel.ts`): under both columns; yours counts what teammates only show, too. The chat keeps its last two lines while put away and opens over yours (`CHAT_LOG` in `BottomBar.tsx`). Seen in the samples and with a made-up live draft, not yet in a real one.
+- **Showing a champion outside your turn** (`intending` in `model.ts`): the client's own rule, any time your pick is open and you aren't banning. During the others' bans its small button swaps the bans for the grid. Not yet seen in a real draft.
+- **Friends over the draft**: `SocialPanel draft` is its own compact list (search always open, offline friends folded, no folder tools).
+- Every page, settings page and most windows were looked over at 1280×720 (2026-12-24) in Chrome, not in the client's browser: that one is Chromium 108 (CLAUDE.md, invariant 16).
+- The tools drawer is now the Draft Assistant (`ToolsDrawer.tsx`), a window of the rune window's size with its pages on the left.
+- Chroma button and list have the client's ring, double-lined frame and arrow (`ChromaPicker.tsx`, from champ-select's and uikit's CSS).
+- Grid: tiles glide between places in sight, others fade in (`useTilesGlide`); invites open in 0.1 s.
+
+#### Objectives, the client's missions window (2026-12-24)
+
+- Missions is no page any more: the bottom bar opens `features/missions/ObjectivesDialog.tsx` (`stores/objectives.ts`), in the client's size
+  (959×554) and places: categories with their groups on the left, the head (`ObjectivesHead.tsx`: pass, fame, Hall of Legends, new player), a card per
+  mission (`ObjectiveCard.tsx`). Logic with tests: `lib/objectives.ts` (categories, counting, icons, head) and `lib/missions.ts` (state, rewards).
+- Categories come from `/lol-objectives/v1/objectives/lol`, each mission's state from `/lol-missions/v1/missions`. A mission is Classic by its
+  `display.locations`, not its text (26.24's Weekly Venture is worded "Classic …" but is LoL's). Missions without a place go under "Other missions".
+- Written to the client: a reward taken (`PUT …/player/{id}`), new missions seen when the window closes (`PUT …/player`), "Show completed"
+  (`LCUPreferences/objectives`, shared with the client). Several reward groups open `RewardChoice`; the client silently takes the first.
+- The pass head doesn't open the pass: the plugin can only hide Hexcore, not bring up a page of the client.
+- Tried with the real data and made-up missions, every write caught in the page: **claiming, marking as seen and the saved choice were never
+  sent to a real account.** Hall of Legends, a new player's head, the error and between-seasons screens were not seen.
+- One English text with two translations: `t("Objectives##window")` (`src/i18n/index.ts`).
+- Settings › Hexcore › Client and data has one button, Attach or Detach; the switch that only hid the view is gone.
 
 #### Fixes from the maintainer's tests (2026-12-23)
 
@@ -720,7 +786,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
       last season's rank in its own column. TFT and Double Up left out.
 - [x] Top bar: drop the Missions and Profile icon tabs (profile = the player card, missions = the
       bottom bar button).
-- [x] F5 is the only key shortcut for now; every development action (samples, reload, reset window) is in the dev app's Debug window (bug button, top left corner).
+- [x] F5 is the only key shortcut for now; every development action (samples, reload, reset window) is in the dev app's Debug window (opened from Hexcore Panel › Admin, or Settings › Client and data, top left corner).
 - [x] Player card: hovering the status line opens the status menu (client), not "View profile".
 - [x] Overview: the gap by the social column was the reserved scrollbar strip; full-bleed pages
       (`FULL_BLEED` in `App.tsx`: profile pages, loot, home event pages) no longer reserve it.

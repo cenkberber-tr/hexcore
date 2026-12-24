@@ -126,7 +126,7 @@ export function ArrowFooter({
   const state: ButtonState = off ? "disabled" : down ? "click" : hover ? "hover" : "default";
   const closeState: ButtonState = closeDisabled ? "disabled" : closeDown ? "click" : closeHover ? "hover" : "default";
   const magic: Magic = reduceMotion || off ? null : burst ? "click" : hover ? "hover" : null;
-  const textColor = off ? "text-[#5c5b57]" : down ? "text-teal-4" : hover ? "text-gold-1" : "text-[#a3c7c7]";
+  const textColor = off ? "text-[#5c5b57]" : down ? "text-teal-4" : hover ? "text-gold-1" : "text-[rgb(var(--cool-text))]";
 
   return (
     <div className="relative flex h-[34px] min-w-[199px]">

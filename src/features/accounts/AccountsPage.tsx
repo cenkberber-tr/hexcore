@@ -1568,6 +1568,7 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
       <ConfirmDialog
         open={!!confirm}
         title={confirm?.kind === "login" ? t("Sign in to {name}?", { name: confirm ? displayName(confirm.account) : "" }) : t("Remove {name}?", { name: confirm ? displayName(confirm.account) : "" })}
+        name={confirm ? displayName(confirm.account) : undefined}
         confirmLabel={confirm?.kind === "remove" ? t("Remove") : t("Sign in")}
         danger={confirm?.kind === "remove"}
         busy={removing}

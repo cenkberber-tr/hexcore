@@ -8,16 +8,19 @@ import { RoundChampionIcon } from "@/components/league";
 import { GameImage } from "@/components/ui";
 import { EASE } from "@/components/motion";
 import { lcuAssetUrl } from "@/lib/assets";
+import { recordTone } from "@/lib/enemyIntel";
 import { formatPercent } from "@/lib/statNames";
-import type { Lane } from "@/lib/laneMeta";
+import { HoverTip } from "@/components/HoverTip";
+import { Swords } from "lucide-react";
 import type { ChampSelectPlayer, ChampionSummary } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
 import { t, tk } from "@/i18n";
 import { CS_ART } from "./art";
-import { clockRow, type DraftView } from "./model";
+import { clockRow, useClockValue, type DraftClock, type DraftView } from "./model";
 import type { Mutes } from "./mutes";
 import { reportLabel, type Reports } from "./reports";
 import { SpellTip, type SpellInfo } from "./SpellTip";
+import { EnemyCard, TONE, type EnemyIntel } from "./EnemyCard";
 
 const LANE: Record<string, string> = { top: tk("Top"), jungle: tk("Jungle"), middle: tk("Mid"), bottom: tk("Bot"), utility: tk("Support") };
 export const laneName = (pos?: string) => (pos && LANE[pos.toLowerCase()] ? t(LANE[pos.toLowerCase()]!) : "");
@@ -28,7 +31,7 @@ export const ROW_H = 80;
 interface Common {
   view: DraftView;
   champs: Map<number, ChampionSummary> | null;
-  left: number | null;
+  clock: DraftClock;
 }
 
 export function AllyColumn({
@@ -50,7 +53,7 @@ export function AllyColumn({
   /** Something at the end of a teammate's row (the swap button). */
   extra?: (p: ChampSelectPlayer) => React.ReactNode;
 }) {
-  const clock = clockRow(players.map((p) => p.cellId), local, c.view);
+  const clockAt = clockRow(players.map((p) => p.cellId), local, c.view);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   return (
     <div className="absolute left-0 w-[304px]" style={{ top: ROW_TOP }}>
@@ -116,47 +119,83 @@ export function AllyColumn({
               )}
             </div>
             {extra?.(p) && <div className="mr-[12px] shrink-0">{extra(p)}</div>}
-            {clock !== null && Math.abs(i - clock) < 1 && <ClockSpace />}
+            {clockAt !== null && Math.abs(i - clockAt) < 1 && <ClockSpace />}
           </Row>
         );
       })}
-      <Clock row={clock} left={c.left} />
+      <Clock row={clockAt} clock={c.clock} />
       <ContextMenu at={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }
 
-export function EnemyColumn({ players, laneGuess, vsYou, ...c }: Common & { players: ChampSelectPlayer[]; laneGuess: (id: number) => Lane | null | undefined; vsYou: (id: number) => { games: number; winRate: number } | undefined }) {
-  const clock = c.view.turn === "intent" ? null : clockRow(players.map((p) => p.cellId), -1, c.view);
+export function EnemyColumn({
+  players,
+  intelOf,
+  record,
+  laneOpponentId,
+  myChampionId,
+  onOpen,
+  ...c
+}: Common & {
+  players: ChampSelectPlayer[];
+  intelOf: (id: number) => EnemyIntel;
+  /** Your games against a champion, in the period the pick advisor is set to. */
+  record: (id: number) => { games: number; wins: number; losses: number; winRate: number } | undefined;
+  /** The enemy most likely in your lane. */
+  laneOpponentId?: number;
+  myChampionId: number;
+  /** How to play against this one. */
+  onOpen: (id: number) => void;
+}) {
+  const clockAt = c.view.turn === "intent" ? null : clockRow(players.map((p) => p.cellId), -1, c.view);
   return (
     <div className="absolute right-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
         const champ = p.championId ? c.champs?.get(p.championId)?.name : undefined;
         const acting = c.view.acting.get(p.cellId);
-        const lane = p.championId ? laneGuess(p.championId) : undefined;
-        const vs = p.championId ? vsYou(p.championId) : undefined;
+        const intel = p.championId ? intelOf(p.championId) : undefined;
+        const lane = intel?.lane;
+        const vs = p.championId ? record(p.championId) : undefined;
+        const facing = !!p.championId && p.championId === laneOpponentId;
         return (
           <Row key={p.cellId} index={i} acting={!!acting} side="right">
             {/* Your team's row mirrored: from the right edge, the portrait, the name, then the clock. */}
-            <Portrait id={p.championId} enemy />
-            <div className="mr-[11px] min-w-0 text-right leading-none">
-              <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{champ ?? (acting === "ban" ? t("Banning...") : acting ? t("Picking...") : "")}</div>
-              <div className="mt-[3px] truncate text-[12px] leading-[14px] tracking-[0.025em] text-[#a09b8c]">
-                {/* The client hides enemy lanes: Hexcore's guess. */}
-                {lane ? <span title={t("The client hides enemy lanes; this is where the champion is usually played")}>{laneName(lane)}</span> : t("Opponent {n}", { n: i + 1 })}
+            <HoverTip
+              side="left"
+              delay={250}
+              className="group/enemy relative flex h-[62px] min-w-0 flex-1 flex-row-reverse items-center"
+              tip={champ && intel && <EnemyCard id={p.championId} name={champ} intel={intel} myChampionId={myChampionId} myChampionName={c.champs?.get(myChampionId)?.name} laneName={laneName(lane ?? "")} />}
+            >
+              <Portrait id={p.championId} enemy />
+              <div className="mr-[11px] min-w-[88px] text-right leading-none">
+                <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{champ ?? (acting === "ban" ? t("Banning...") : acting ? t("Picking...") : "")}</div>
+                <div className={`mt-[3px] flex items-center justify-end gap-[5px] text-[12px] leading-[14px] tracking-[0.025em] ${facing ? "text-gold-2" : "text-[#a09b8c]"}`}>
+                  {facing && <Swords size={12} aria-label={t("Your lane opponent")} className="shrink-0" />}
+                  {/* The client hides enemy lanes: Hexcore's guess. */}
+                  <span className="truncate">{lane ? laneName(lane) : t("Opponent {n}", { n: i + 1 })}</span>
+                </div>
               </div>
-            </div>
-            {vs && vs.games > 0 && (
-              <span className={`mr-[12px] shrink-0 text-[13px] font-bold tabular-nums leading-none ${vs.winRate >= 50 ? "text-[#0acbe6]" : "text-[#e84057]"}`} title={t("Your win rate in your games against this champion")}>
-                {formatPercent(Math.round(vs.winRate))}
-              </span>
-            )}
-            <span className="flex-1" />
-            {clock !== null && Math.abs(i - clock) < 1 && <ClockSpace />}
+              {vs && vs.games > 0 && (
+                <span className="mr-[12px] shrink-0 border-r border-[#3c3c41] pr-[11px] text-right tabular-nums leading-none">
+                  <span className={`block text-[14px] font-bold leading-[18px] ${TONE[recordTone(vs.games, vs.winRate)]}`}>{formatPercent(Math.round(vs.winRate))}</span>
+                  <span className="mt-[3px] block text-[11px] leading-[14px] text-[#a09b8c]">{t("{w}W {l}L", { w: vs.wins, l: vs.losses })}</span>
+                </span>
+              )}
+              {champ && (
+                <button
+                  type="button"
+                  aria-label={t("How to play against {name}", { name: champ })}
+                  onClick={() => onOpen(p.championId)}
+                  className="absolute inset-y-[-6px] left-0 right-[-20px] bg-gradient-to-l from-gold-1/10 to-transparent opacity-0 outline-none transition-opacity duration-150 hover:opacity-100 focus-visible:opacity-100"
+                />
+              )}
+            </HoverTip>
+            {clockAt !== null && Math.abs(i - clockAt) < 1 && <ClockSpace />}
           </Row>
         );
       })}
-      <Clock row={clock} left={c.left} mirrored />
+      <Clock row={clockAt} clock={c.clock} mirrored />
     </div>
   );
 }
@@ -259,7 +298,8 @@ function Portrait({ id, faded, enemy, muted, className = "" }: { id: number; fad
 const ClockSpace = () => <span aria-hidden className="w-[72px] shrink-0" />;
 
 /** The team's clock: at the player acting, or between the two who are. */
-function Clock({ row, left, mirrored }: { row: number | null; left: number | null; mirrored?: boolean }) {
+function Clock({ row, clock, mirrored }: { row: number | null; clock: DraftClock; mirrored?: boolean }) {
+  const left = useClockValue(clock, (c) => c.left);
   return (
     <AnimatePresence initial={false}>
       {row !== null && left !== null && (

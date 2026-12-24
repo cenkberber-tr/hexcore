@@ -94,7 +94,7 @@ export function useMemberMenu(lobby: Lobby) {
   const node = (
     <>
       <ContextMenu at={at} onClose={() => setAt(null)} />
-      <ConfirmDialog open={!!blocking} title={t("Block {name}?", { name: last.current })} confirmLabel={t("Block")} danger busy={busy} onCancel={() => setBlocking(null)} onConfirm={() => void block()}>
+      <ConfirmDialog open={!!blocking} title={t("Block {name}?", { name: last.current })} name={last.current} confirmLabel={t("Block")} danger busy={busy} onCancel={() => setBlocking(null)} onConfirm={() => void block()}>
         <p className="text-[13px] text-grey-1">{t("They can't message you or invite you.")}</p>
       </ConfirmDialog>
     </>

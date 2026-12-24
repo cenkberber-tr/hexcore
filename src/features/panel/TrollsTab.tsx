@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { usePageActive } from "@/components/PageActive";
 import { Collapse } from "@/components/motion";
-import { Panel, Select } from "@/components/ui";
+import { Select } from "@/components/ui";
 import { Page } from "@/features/settings/parts";
+import { Card } from "./ui";
 import { useClock } from "@/hooks/useClock";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { penaltyClock } from "@/lib/lobbyRules";
@@ -57,7 +58,7 @@ export function TrollsTab() {
         <p>{t("Real messages and invites go to your friend. Riot can count them as spam and restrict your chat or account: you use them at your own risk. A prank ends by itself when your friend writes \"stop\" or \"enough\".")}</p>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_260px] items-stretch gap-4">
-        <Panel title={t("Prank a friend")} bodyClassName="flex flex-col gap-3 p-4">
+        <Card title={t("Prank a friend")} bodyClassName="flex flex-col gap-3 p-4">
           <Select
             aria-label={t("Friend")}
             placeholder={friends.length ? t("Choose a friend") : t("No friends in the list")}
@@ -102,8 +103,8 @@ export function TrollsTab() {
             </button>
             <span className="min-w-0 flex-1 truncate pl-1 text-[12px] tabular-nums text-grey-faint">{run ? (run.total ? `${run.done}/${run.total}` : "") : why}</span>
           </div>
-        </Panel>
-        <Panel title={t("What it sends")} bodyClassName="relative">
+        </Card>
+        <Card title={t("What it sends")} bodyClassName="relative">
           <div className="absolute inset-0 flex flex-col gap-1.5 overflow-y-auto p-3 [scrollbar-gutter:stable]">
             {lines.length === 0 && <p className="m-auto max-w-[190px] text-center text-[12px] leading-[17px] text-grey-faint">{t("Try it first: the messages show here and go to nobody.")}</p>}
             {lines.map((line, i) => (
@@ -112,7 +113,7 @@ export function TrollsTab() {
               </span>
             ))}
           </div>
-        </Panel>
+        </Card>
       </div>
       <p className="text-[12px] leading-[17px] text-grey-faint">
         {t("Bench dance and Undecided are in champion select: Hexcore's tools on the right, under Automation. One friend at a time, {m} messages or {i} invites at most, then two minutes of rest for that friend.", { m: LIMITS.messages, i: LIMITS.invites })}

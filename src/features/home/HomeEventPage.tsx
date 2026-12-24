@@ -420,7 +420,7 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
                   exit={{ opacity: 0 }}
                   transition={slide}
                 >
-                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-[#1e2328] group-hover:border-[#3c3c41]" : on ? "border-[#b08d45]" : "border-[#8a6b32] group-hover:border-gold-3"}`}>
+                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-[#1e2328] group-hover:border-[#3c3c41]" : on ? "border-[rgb(var(--edge-on))]" : "border-[rgb(var(--edge-off))] group-hover:border-gold-3"}`}>
                     <GameImage src={s.picture ?? skinFullSplashUrl(s.id)} alt="" className="h-full w-full object-cover" />
                     {owned.has(s.id) && !on && <span className="absolute inset-0 bg-black/50" />}
                   </span>

@@ -5,6 +5,7 @@
 // As in the client, choices show on the banner at once and are saved when the window closes (the X,
 // Escape or a click outside). Ours besides: "Undo changes", emptying a token slot (its x, or a
 // right click), search and orders that remember nothing half-done, and a way to Profile Studio.
+import { ArtBack } from "@/components/ArtBack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
@@ -314,9 +315,9 @@ function Slots({ tokens, byId, slot, size, onSlot, onClear }: { tokens: Tokens; 
               }}
               aria-pressed={chosen}
               aria-label={c ? c.name : t("Empty slot")}
-              className={`flex h-full w-full items-center justify-center rounded-full bg-contain bg-no-repeat transition-shadow duration-200 ${chosen && size === 46 ? "shadow-[0_0_34px_rgb(var(--gold-2))]" : ""}`}
-              style={{ backgroundImage: `url(${art(chosen ? "challenges-shared/next-token-border.svg" : "challenges-shared/icon_background.png")})` }}
+              className={`relative isolate flex h-full w-full items-center justify-center rounded-full transition-shadow duration-200 ${chosen && size === 46 ? "shadow-[0_0_34px_rgb(var(--gold-2))]" : ""}`}
             >
+              <ArtBack src={art(chosen ? "challenges-shared/next-token-border.svg" : "challenges-shared/icon_background.png")} className="theme-art bg-contain" />
               {picture && <GameImage key={picture} src={picture} alt="" className={size === 46 ? "h-[40px] w-[40px] object-contain" : "h-[28px] w-[28px] object-contain"} />}
             </button>
             {c && (

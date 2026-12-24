@@ -1,15 +1,15 @@
 // The page column. Normally only the open page is mounted. With Settings › Caching mode on,
 // pages you leave stay mounted but hidden: their data, open views and scroll place are there
-// when you come back. While the app's memory (its process and the WebView2 processes under
-// it) is over the chosen limit, the page left longest ago is let go, one every few seconds.
+// when you come back. While the memory they are counted by (lib/appMemory, pagesMemoryMb)
+// is over the chosen limit, the page left longest ago is let go, one every few seconds.
 // Lobby and Champion Select are live screens that move you between pages: never kept.
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageActiveContext } from "@/components/PageActive";
 import { GateContext, useGate } from "@/components/ready";
 import { Spinner } from "@/components/ui";
-import { appMemoryMb } from "@/lib/appMemory";
+import { pagesMemoryMb } from "@/lib/appMemory";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
 
@@ -49,7 +49,7 @@ export function PageCache({ render }: { render: (id: PageId) => ReactNode }) {
     let timer = 0;
     let stopped = false;
     const check = async () => {
-      const mb = await appMemoryMb().catch(() => 0);
+      const mb = await pagesMemoryMb().catch(() => 0);
       if (stopped) return;
       const over = mb > limitMb;
       if (over) setKept((k) => {
@@ -75,7 +75,8 @@ export function PageCache({ render }: { render: (id: PageId) => ReactNode }) {
   );
 }
 
-function PageView({ id, visible, render }: { id: PageId; visible: boolean; render: (id: PageId) => ReactNode }) {
+/** Memoized: going from one page to another used to redraw every page kept behind them. */
+const PageView = memo(function PageView({ id, visible, render }: { id: PageId; visible: boolean; render: (id: PageId) => ReactNode }) {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const box = useRef<HTMLElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -122,7 +123,7 @@ function PageView({ id, visible, render }: { id: PageId; visible: boolean; rende
       </main>
     </PageActiveContext.Provider>
   );
-}
+});
 
 /** The longest a page stays unseen for its first answers, in ms. */
 const PAGE_LIMIT = 700;

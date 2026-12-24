@@ -14,6 +14,12 @@ export function useAccountTheme(): string | undefined {
   return useFeature("accountSettings") ? own : undefined;
 }
 
+/** The general theme as the pickers mark it: without the feature it is the original, whatever is saved. */
+export function useGeneralTheme(): string {
+  const general = useSettings((s) => s.theme);
+  return useFeature("themes") ? general : DEFAULT_THEME;
+}
+
 export function useShownTheme(): string {
   const open = useFeature("themes");
   const general = useSettings((s) => s.theme);

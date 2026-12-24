@@ -69,7 +69,7 @@ function ChatLink({ url }: { url: string }) {
   }
   return (
     <>
-      <button type="button" title={url} onClick={() => void click()} className="break-all text-left text-teal-3 underline transition-colors duration-150 hover:text-[#0acbe6]">
+      <button type="button" title={url} onClick={() => void click()} className="break-all text-left text-teal-3 underline transition-colors duration-150 hover:text-[rgb(var(--cool-lit))]">
         {url}
       </button>
       <ConfirmDialog
@@ -301,7 +301,7 @@ function Composer({ id }: { id: string }) {
     }
   }
   return (
-    <div className="relative shrink-0 p-[1px]">
+    <div data-chat-box className="relative shrink-0 p-[1px]">
       <ChatInput
         ref={input}
         value={text}

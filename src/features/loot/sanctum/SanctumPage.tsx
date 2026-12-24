@@ -68,6 +68,7 @@ function Backdrop({ banner, shift }: { banner: SanctumBanner; shift: { x: number
 
 function RollButton({ count, busy, disabled, onClick }: { count: number; busy: boolean; disabled: boolean; onClick: () => void }) {
   return (
+    // The halves have their own height: the client's browser doesn't stretch what is in a button.
     <button
       type="button"
       data-sound="none"
@@ -76,11 +77,11 @@ function RollButton({ count, busy, disabled, onClick }: { count: number; busy: b
       onClick={onClick}
       className="group relative flex h-[32px] rounded-full bg-[linear-gradient(rgb(var(--gold-2)),rgb(var(--gold-5)))] p-px font-display text-[12px] font-bold uppercase leading-[16px] tracking-[2px] text-gold-soft transition-[filter] duration-200 enabled:hover:text-gold-1 enabled:hover:brightness-125 enabled:active:brightness-75 disabled:cursor-default"
     >
-      <span className="flex items-center gap-[4px] rounded-l-full bg-[linear-gradient(#372918,#251a0c)] pl-[11px] pr-[8px] text-[14px] tracking-[1px]">
+      <span className="flex h-[30px] items-center gap-[4px] rounded-l-full bg-[linear-gradient(rgb(var(--pill-1)),rgb(var(--pill-2)))] pl-[11px] pr-[8px] text-[14px] tracking-[1px]">
         <img src={SPARK_ICON} alt="" className="h-[14px] w-[14px]" />
         {count}
       </span>
-      <span className="flex items-center rounded-r-full bg-[linear-gradient(#4f391f,#382f24)] pl-[8px] pr-[13px]">
+      <span className="flex h-[30px] items-center rounded-r-full bg-[linear-gradient(rgb(var(--pill-3)),rgb(var(--pill-4)))] pl-[8px] pr-[13px]">
         <span className={busy ? "opacity-0" : ""}>
           {clientText("sanctum_summon_purchase") || `${t("Summon")} x`}
           {count}
@@ -200,7 +201,7 @@ function Sanctum() {
       <nav className="absolute left-0 top-[43px] w-[95px]" aria-label={t("The Sanctum")}>
         {groups.map((g, k) => (
           <div key={g[0]!.id}>
-            {k > 0 && <span aria-hidden className="mb-[18px] mt-[12px] block h-px w-full bg-[linear-gradient(90deg,#c99c3d,transparent)]" />}
+            {k > 0 && <span aria-hidden className="mb-[18px] mt-[12px] block h-px w-full bg-[linear-gradient(90deg,rgb(var(--line-2)),transparent)]" />}
             <Counter banner={g[0]!} />
             {g.map((b) => (
               <button

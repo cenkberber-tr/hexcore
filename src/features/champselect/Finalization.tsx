@@ -9,7 +9,9 @@ import { GameImage } from "@/components/ui";
 import { EASE } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
+import { carouselOffsets, carouselStep, tilePlace, wrapAt } from "@/lib/skinTiles";
 import { errorMessage } from "@/lib/format";
+import { playSound, type SoundName } from "@/lib/sounds";
 import { useGameData } from "@/lib/gameData";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -50,36 +52,29 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
   const chosenAt = Math.max(0, skins.findIndex((s) => s.id === selectedSkinId || s.childSkins?.some((c) => c.id === selectedSkinId) || (selectedSkinId === 0 && s.isBase) || (selectedSkinId === championId * 1000 && s.isBase)));
   // As in the client, the carousel browses every skin, owned or not: the one in the middle is
   // shown big; picking happens only for owned ones. It follows the chosen skin when that changes.
-  const [viewAt, setViewAt] = useState(chosenAt);
+  // `pos` counts on past the ends (the carousel goes round), so a tile keeps its name while it moves.
+  const [pos, setPos] = useState(chosenAt);
   const [follow, setFollow] = useState({ chosenAt, n });
   if (follow.chosenAt !== chosenAt || follow.n !== n) {
     setFollow({ chosenAt, n });
-    setViewAt(chosenAt);
+    setPos(follow.n === n && n ? pos + carouselStep(wrapAt(pos, n), chosenAt, n) : chosenAt);
   }
-  const at = n ? ((viewAt % n) + n) % n : 0;
+  const at = wrapAt(pos, n);
   const viewed = skins[at];
   const splashId = viewed?.id ?? championId * 1000;
-  // The direction of the last move, so the tiles slide the right way.
-  const [dir, setDir] = useState<1 | -1>(1);
 
-  const show = (i: number) => {
-    if (!n) return;
-    const next = ((i % n) + n) % n;
-    setViewAt(next);
-    const s = skins[next];
-    if (s?.unlocked && s.id !== skins[chosenAt]?.id) {
-      pickSkin(s.id);
-    }
-  };
   const pickSkin = (id: number) => void calls.selection({ selectedSkinId: id }).catch((e) => notify.error(t("Could not change the skin"), errorMessage(e)));
-  const step = (d: 1 | -1) => {
-    setDir(d);
-    show(at + d);
+  const show = (i: number, sound?: SoundName) => {
+    const next = wrapAt(i, n);
+    if (!n || next === at) return;
+    const by = carouselStep(at, next, n);
+    setPos(pos + by);
+    playSound(by > 0 ? "skinForward" : "skinBack");
+    if (sound) playSound(sound);
+    const s = skins[next];
+    if (s?.unlocked && s.id !== skins[chosenAt]?.id) pickSkin(s.id);
   };
-  // Five tiles round the one in the middle; with more than five skins the ends wrap round.
-  const wrap = n > 5;
-  const offsets = wrap ? [-2, -1, 0, 1, 2] : skins.map((_, i) => i - at);
-  const tiles = offsets.map((o) => ({ o, i: wrap ? (((at + o) % n) + n) % n : at + o }));
+  const tiles = carouselOffsets(at, n).map((o) => ({ o, v: pos + o, i: wrapAt(pos + o, n) }));
 
   return (
     <>
@@ -110,58 +105,55 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
         </motion.div>
       </AnimatePresence>
       {n > 1 && (
-        <div className="absolute inset-x-0 top-[492px] flex justify-center gap-[7px]">
+        <div data-sound="none" className="absolute inset-x-0 top-[488px] flex justify-center">
           {skins.map((s, i) => (
-            <span key={s.id} className={`block h-[6px] w-[6px] rounded-full border transition-colors duration-200 ${i === at ? "border-gold-2 bg-gold-2" : "border-gold-4 bg-transparent"}`} />
+            <button key={s.id} type="button" title={s.name} aria-label={s.name} aria-current={i === at || undefined} onClick={() => show(i, "skinDot")} className="group/dot flex h-[14px] w-[13px] items-center justify-center">
+              <span className={`block h-[6px] w-[6px] rounded-full border transition-colors duration-200 ${i === at ? "border-gold-2 bg-gold-2" : "border-gold-4 bg-transparent group-hover/dot:border-gold-1 group-hover/dot:bg-gold-1/60"}`} />
+            </button>
           ))}
         </div>
       )}
       {n > 0 && (
-        <div className="absolute inset-x-0 top-[512px] flex items-center justify-center gap-[14px]">
-          <button type="button" onClick={() => step(-1)} disabled={n < 2} aria-label={t("Previous")} className="text-gold-2 transition-colors hover:text-gold-1 disabled:opacity-30">
+        <div data-sound="none" className="absolute inset-x-0 top-[512px] flex items-center justify-center gap-[14px]">
+          <button type="button" onClick={() => show(n === 2 ? 0 : at - 1)} disabled={n < 2 || (n === 2 && at === 0)} aria-label={t("Previous")} className="text-gold-2 transition-[color,opacity] hover:text-gold-1 disabled:opacity-30">
             <ChevronLeft size={26} strokeWidth={1.5} />
           </button>
-          <div className="relative flex h-[64px] items-center gap-[14px] overflow-hidden">
-            <AnimatePresence initial={false} mode="popLayout" custom={dir}>
-              {tiles.map(({ o, i }) => {
+          {/* The skin you look at always stands in the middle, however few there are. */}
+          <div className="relative h-[64px] w-[460px]">
+            <AnimatePresence initial={false}>
+              {tiles.map(({ o, v, i }) => {
                 const s = skins[i]!;
                 const center = o === 0;
-                const chosen = i === chosenAt;
+                const place = tilePlace(o);
+                const side = Math.sign(o) * 40;
                 return (
                   <motion.button
-                    // Keyed by skin: a tile leaving one end slides out and the next slides in.
-                    key={s.id}
-                    layout
-                    custom={dir}
-                    initial={{ opacity: 0, x: dir * 40 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: dir * -40 }}
+                    key={v}
+                    initial={{ ...place, left: place.left + side, opacity: 0 }}
+                    animate={{ ...place, opacity: 1 }}
+                    exit={{ opacity: 0 }}
                     type="button"
                     title={s.unlocked ? s.name : `${s.name} · ${t("Not owned")}`}
-                    onClick={() => {
-                      setDir(o < 0 ? -1 : 1);
-                      show(i);
-                    }}
+                    onClick={() => show(i, "skinTile")}
+                    onMouseEnter={() => !center && playSound("gridHover")}
                     transition={{ duration: 0.22, ease: EASE }}
-                    className={`relative shrink-0 border ${center ? "h-[64px] w-[116px]" : "h-[50px] w-[72px]"} ${
-                      center && s.unlocked ? "border-gold-2" : chosen ? "border-gold-2" : "border-[#3c3c41]"
-                    }`}
+                    className={`absolute border transition-[border-color,filter] duration-150 ${center ? "z-[1] cursor-default" : "hover:brightness-125"} ${(center && s.unlocked) || i === chosenAt ? "border-gold-2" : "border-[#3c3c41] hover:border-gold-2"}`}
                   >
                     <span className="absolute inset-0 overflow-hidden">
                       <GameImage
                         src={s.tilePath ? lcuAssetUrl(s.tilePath) : skinSplashUrl(s.id)}
                         alt=""
-                        className={`h-full w-full object-cover transition-[filter] duration-200 ${s.unlocked ? "" : center ? "brightness-[0.35]" : "brightness-50 grayscale-[0.4]"}`}
+                        className={`h-full w-full object-cover transition-[filter] duration-200 ${s.unlocked ? "" : center ? "brightness-[0.35]" : "brightness-50 grayscale-[0.5]"}`}
                       />
                     </span>
-                    {/* Not owned: a lock on the tile's lower edge; in the middle, a big one over it. */}
+                    {/* Not owned: the client's lock on the tile's lower edge; in the middle, a big one over it. */}
                     {!s.unlocked &&
                       (center ? (
                         <span className="absolute left-1/2 top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 rotate-45 items-center justify-center border border-gold-2 bg-hex-black/60">
                           <Lock size={14} className="-rotate-45 text-gold-2" />
                         </span>
                       ) : (
-                        <Lock size={12} className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 text-gold-2 [filter:drop-shadow(0_0_2px_rgb(var(--hex-black)))]" />
+                        <img src={CS_ART.skinLockSmall} alt="" className="pointer-events-none absolute -bottom-[15px] left-1/2 h-[30px] w-[30px] -translate-x-1/2" />
                       ))}
                   </motion.button>
                 );
@@ -174,7 +166,7 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
               <ChromaPicker key={viewed.id} skin={viewed} ground={ground} selected={selectedSkinId} onPick={pickSkin} />
             </div>
           )}
-          <button type="button" onClick={() => step(1)} disabled={n < 2} aria-label={t("Next")} className="text-gold-2 transition-colors hover:text-gold-1 disabled:opacity-30">
+          <button type="button" onClick={() => show(n === 2 ? 1 : at + 1)} disabled={n < 2 || (n === 2 && at === 1)} aria-label={t("Next")} className="text-gold-2 transition-[color,opacity] hover:text-gold-1 disabled:opacity-30">
             <ChevronRight size={26} strokeWidth={1.5} />
           </button>
         </div>

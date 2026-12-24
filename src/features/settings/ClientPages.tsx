@@ -460,7 +460,7 @@ export function BlockListPage() {
           </div>
         )}
       </FadeSwitch>
-      <ConfirmDialog open={asking !== null} title={t("Block {name}?", { name: last })} confirmLabel={t("Block")} danger busy={busy} onCancel={() => setAsking(null)} onConfirm={() => asking && void block(asking)}>
+      <ConfirmDialog open={asking !== null} title={t("Block {name}?", { name: last })} name={last} confirmLabel={t("Block")} danger busy={busy} onCancel={() => setAsking(null)} onConfirm={() => asking && void block(asking)}>
         {t("They leave your friends list and can't message you, add you or invite you.")}
       </ConfirmDialog>
     </div>

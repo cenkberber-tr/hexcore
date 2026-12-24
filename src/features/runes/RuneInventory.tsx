@@ -398,8 +398,8 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
             {s.key && <PathGlyph id={page.subStyleId} size={18} small className="opacity-80" />}
           </span>
           {page.current && (
-            <span className="ml-auto mr-[10px] flex items-center gap-[5px] text-[10px] uppercase tracking-[0.1em] text-[#0acbe6]" title={t("This page is the active one")}>
-              <span className="h-[6px] w-[6px] rounded-full bg-[#0acbe6] shadow-[0_0_6px_#0acbe6]" />
+            <span className="ml-auto mr-[10px] flex items-center gap-[5px] text-[10px] uppercase tracking-[0.1em] text-[rgb(var(--cool-lit))]" title={t("This page is the active one")}>
+              <span className="h-[6px] w-[6px] rounded-full bg-[rgb(var(--cool-lit))] shadow-[0_0_6px_rgb(var(--cool-lit))]" />
               {t("Active")}
             </span>
           )}
@@ -410,6 +410,9 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
 }
 
 // ——— The editor ————————————————————————————————————————————————————————————————
+
+/** Only a round box's edge, `px` wide. */
+const ringMask = (px: number) => `radial-gradient(closest-side, transparent calc(100% - ${px + 0.5}px), #000 calc(100% - ${px}px))`;
 
 /** Positions in the editor (from the client at 1280 x 720, relative to the page column below the top bar). */
 const P_X = 58; // primary path's line
@@ -432,6 +435,8 @@ interface InWindow {
   /** A new page starts from this one's runes. */
   seed?: RunePage;
   newName: string;
+  /** Runes are set by themselves: the page only shows. */
+  locked?: boolean;
   /** Saves a new page when there is no free slot for it. */
   create?: (draft: Draft) => Promise<void>;
 }
@@ -477,6 +482,8 @@ export function RuneEditor({
   // Load the page when switching pages (not on every refetch).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setDraft(fresh()), [pageId]);
+  const cup = useId();
+  const locked = inWindow?.locked ?? false;
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -584,52 +591,91 @@ export function RuneEditor({
     const desc = stripTags((detailed ? perk.longDesc || perk.shortDesc : perk.shortDesc) ?? "").trim();
     return desc ? `${perk.name}\n${desc}` : perk.name;
   };
-  const rune = (id: number, x: number, y: number, size: number, on: boolean, onPick: () => void, color: string, kind: "keystone" | "rune" | "shard") => {
+  // The parts below are the client's own components (perks: perk-icon-button, selected-style-icon-button,
+  // style-icon-button, progress-bar, progress-icon-button), sizes and light included.
+  const down = (c: { light: string; dark: string }) => `linear-gradient(180deg, ${c.light}, ${c.dark})`;
+  const rune = (id: number, x: number, y: number, size: number, on: boolean, onPick: () => void, color: { light: string; dark: string }, kind: "keystone" | "rune" | "shard") => {
     const perk = perks.get(id);
     return (
       <button
         key={`${kind}-${y}-${id}`}
         type="button"
-        onClick={onPick}
-        title={tip(perk)}
-        className={`absolute rounded-full transition-[filter,opacity,box-shadow,transform] duration-200 hover:scale-105 ${
-          on ? "" : kind === "keystone" ? "opacity-60 grayscale hover:opacity-100 hover:grayscale-0" : "opacity-50 grayscale hover:opacity-90 hover:grayscale-0"
-        }`}
-        style={{
-          left: x - size / 2,
-          top: y - size / 2,
-          width: size,
-          height: size,
-          boxShadow: on && kind !== "keystone" ? `0 0 0 2px ${color}, 0 0 10px ${color}80` : undefined,
+        data-sound="none"
+        aria-pressed={on}
+        aria-disabled={locked}
+        onClick={() => {
+          if (locked || on) return;
+          playSound("runePick");
+          onPick();
         }}
+        onMouseEnter={() => locked || playSound("runeHover")}
+        title={tip(perk)}
+        className={`group/rune absolute rounded-full bg-[#1e2328] ${locked ? "cursor-default" : ""}`}
+        style={{ left: x - size / 2, top: y - size / 2, width: size, height: size }}
       >
-        <GameImage src={perk ? lcuAssetUrl(perk.iconPath) : null} alt={perk?.name ?? ""} className={`h-full w-full ${kind === "keystone" ? "" : "rounded-full"}`} />
-        {on && kind === "keystone" && <span aria-hidden className="absolute inset-[-3px] rounded-full border-2" style={{ borderColor: color, boxShadow: `0 0 12px ${color}` }} />}
+        {/* Not chosen: grey at half strength on its own dark disc, so it reads over any picture. */}
+        <span className={`absolute inset-0 transition-[opacity,filter] duration-150 ${on ? "" : `opacity-50 grayscale ${locked ? "" : "group-hover/rune:opacity-100 group-hover/rune:grayscale-0"}`}`}>
+          <span aria-hidden className="absolute inset-0 rounded-full" style={{ background: down(color), WebkitMask: ringMask(2), mask: ringMask(2) }} />
+          {kind === "keystone" ? (
+            <GameImage src={perk ? lcuAssetUrl(perk.iconPath) : null} alt={perk?.name ?? ""} className="pointer-events-none absolute left-[-37.5%] top-[-37.5%] h-[175%] w-[175%] max-w-none" />
+          ) : (
+            <>
+              <GameImage src={perk ? lcuAssetUrl(perk.iconPath) : null} alt={perk?.name ?? ""} className="absolute inset-[2px] h-[calc(100%-4px)] w-[calc(100%-4px)] rounded-full object-cover" />
+              <span aria-hidden className="absolute inset-0 rounded-full shadow-[inset_0_0_7px_2px_rgba(0,0,0,.85),0_0_1px_#000]" style={{ clipPath: "circle(calc(50% - 2px))" }} />
+            </>
+          )}
+        </span>
+        <span aria-hidden className={`pointer-events-none absolute inset-[-7px] scale-110 rounded-full opacity-0 transition-[opacity,transform] duration-150 ${locked ? "" : "group-hover/rune:scale-100 group-hover/rune:opacity-50"}`} style={{ background: down(color), WebkitMask: ringMask(3), mask: ringMask(3) }} />
       </button>
     );
   };
 
+  /** The path's line: a soft band with a brighter core, glowing in its colour. */
   const line = (x: number, top: number, bottom: number, color: { light: string; dark: string }) => (
-    <span aria-hidden className="absolute w-[4px] rounded-full transition-[background] duration-300" style={{ left: x - 2, top, height: bottom - top, background: `linear-gradient(180deg, ${color.light}, ${color.dark})`, opacity: 0.55 }} />
+    <span aria-hidden className="absolute w-[10px] rounded-full border-x border-black/40 transition-[background] duration-300" style={{ left: x - 5, top, height: bottom - top, background: `linear-gradient(180deg, ${color.light}38, ${color.dark}38)` }}>
+      <span className="absolute inset-y-0 left-[2px] right-[2px]" style={{ background: `linear-gradient(180deg, ${color.light}b0, ${color.dark}80)`, filter: `drop-shadow(0 0 5px ${color.light}90)` }} />
+    </span>
   );
-  const node = (x: number, y: number, color: { light: string }) => (
-    <span aria-hidden className="absolute h-[14px] w-[14px] rounded-full border-2 bg-hex-black transition-colors duration-300" style={{ left: x - 7, top: y - 7, borderColor: color.light }}>
-      <span className="absolute inset-[2px] rounded-full" style={{ background: color.light }} />
+  const node = (x: number, y: number, color: { light: string; dark: string }, size = 18) => (
+    <span aria-hidden className="absolute rounded-full transition-[background] duration-300" style={{ left: x - size / 2, top: y - size / 2, width: size, height: size, padding: 2, background: down(color), boxShadow: "0 0 3px #000" }}>
+      <span className="flex h-full w-full items-center justify-center rounded-full bg-[#1e2328]">
+        <span className="rounded-full" style={{ width: size > 20 ? 10 : 8, height: size > 20 ? 10 : 8, background: `linear-gradient(180deg, #fff, ${color.light})`, filter: `drop-shadow(0 0 3px ${color.light})` }} />
+      </span>
     </span>
   );
   const divider = (x1: number, x2: number, y: number) => (
-    <span aria-hidden className="absolute h-px bg-[rgb(var(--gold-tip))]" style={{ left: x1, top: y, width: x2 - x1 }}>
-      <span className="absolute left-0 top-[-2px] h-[5px] w-[5px] -translate-x-1/2 rotate-45 border border-[rgb(var(--gold-tip))] bg-hex-black" />
-      <span className="absolute right-0 top-[-2px] h-[5px] w-[5px] translate-x-1/2 rotate-45 border border-[rgb(var(--gold-tip))] bg-hex-black" />
+    <span aria-hidden className="absolute h-px bg-gold-4/70" style={{ left: x1, top: y, width: x2 - x1 }}>
+      <span className="absolute left-0 top-[-2px] h-[5px] w-[5px] -translate-x-full rotate-45 border border-gold-4" />
+      <span className="absolute right-0 top-[-2px] h-[5px] w-[5px] translate-x-full rotate-45 border border-gold-4" />
     </span>
   );
+  /** The keystones' frame: the client's bracketed line, above and turned over below. */
+  const bracket = (y: number, flip: boolean) => {
+    const mask = `url(${ART}/primary-perk-selector/keystone-border.svg) 0 0 / 286px 9px no-repeat`;
+    return <span aria-hidden className="absolute left-[25px] h-[9px] w-[286px]" style={{ top: y, transform: flip ? "scaleY(-1)" : undefined, background: `linear-gradient(90deg, transparent, ${pc.dark} 50%, transparent)`, WebkitMask: mask, mask }} />;
+  };
+  /** The chosen path: its sign in three arcs that fade out, and the cup its line hangs from. */
   const ring = (id: number, x: number) => {
     const c = styleOf(id);
     return (
-      <span aria-hidden className="absolute flex h-[60px] w-[60px] items-center justify-center rounded-full" style={{ left: x - 30, top: RING_Y - 30, background: `linear-gradient(180deg, ${c.light}, ${c.dark})`, padding: 2 }}>
-        <span className="flex h-full w-full items-center justify-center rounded-full bg-hex-black/90">
-          <PathGlyph id={id} size={30} />
+      <span aria-hidden className="absolute h-[64px] w-[64px]" style={{ left: x - 32, top: RING_Y - 32 }}>
+        {[0, 120, 240].map((turn) => (
+          <span key={turn} className="absolute inset-0 rounded-full" style={{ transform: `rotate(${turn}deg) translateY(6%)`, background: `linear-gradient(180deg, ${c.light}, transparent 70%)`, WebkitMask: ringMask(2), mask: ringMask(2) }} />
+        ))}
+        <span className="absolute inset-0 flex items-center justify-center">
+          <PathGlyph id={id} size={35} />
         </span>
+        <svg className="absolute left-[-10px] top-[52px]" width="84" height="26" viewBox="0 0 84 26" fill="none">
+          <defs>
+            <linearGradient id={`${cup}-${id}`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor={c.light} stopOpacity="0" />
+              <stop offset="0.5" stopColor={c.light} />
+              <stop offset="1" stopColor={c.light} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M6 2 A44 44 0 0 0 78 2" stroke={`url(#${cup}-${id})`} strokeWidth="2.5" />
+          <path d="M36 17 H48 L42 25 Z" fill={c.light} />
+        </svg>
       </span>
     );
   };
@@ -641,14 +687,22 @@ export function RuneEditor({
         <button
           key={id}
           type="button"
-          onClick={() => onPick(id)}
+          data-sound="none"
+          aria-disabled={locked}
+          onClick={() => {
+            if (locked || on) return;
+            playSound("runePath");
+            onPick(id);
+          }}
+          onMouseEnter={() => locked || playSound("runeHover")}
           title={name}
           aria-label={name}
           aria-pressed={on}
-          className={`absolute flex items-center justify-center rounded-full transition-[opacity,transform] duration-200 ${on ? "" : "opacity-70 hover:scale-110 hover:opacity-100"}`}
-          style={{ left: xs[i]! - 20, top: RING_Y - 20, width: 40, height: 40, boxShadow: on ? `inset 0 0 0 2px ${styleOf(id).dark}` : undefined }}
+          className={`absolute flex h-[45px] w-[45px] items-center justify-center rounded-full transition-opacity duration-150 ${on ? "opacity-80" : "opacity-60"} ${locked ? "cursor-default" : "hover:opacity-100"}`}
+          style={{ left: xs[i]! - 22.5, top: RING_Y - 22.5 }}
         >
-          <PathGlyph id={id} size={on ? 26 : 24} />
+          <PathGlyph id={id} size={24} />
+          <span aria-hidden className={`absolute inset-0 rounded-full transition-[opacity,transform] duration-150 ${on ? "" : "scale-[1.15] opacity-0"}`} style={{ background: "linear-gradient(180deg, rgb(var(--gold-4)), rgb(var(--gold-2)) 50%, rgb(var(--gold-4)))", WebkitMask: ringMask(2), mask: ringMask(2) }} />
         </button>
       );
     });
@@ -688,17 +742,18 @@ export function RuneEditor({
               )}
             </motion.div>
           </AnimatePresence>
-          <div className="absolute inset-y-0 left-0 w-[700px] bg-[linear-gradient(90deg,rgb(var(--hex-black)/0.55),rgb(var(--hex-black)/0.25)_70%,transparent)]" />
+          <div className="absolute inset-y-0 left-0 w-[700px] bg-[linear-gradient(90deg,rgb(var(--hex-black)/0.35),rgb(var(--hex-black)/0.2)_70%,transparent)]" />
         </div>
 
         {/* Header (.perks-body-content: 32 from the top, 35 in). */}
         <div className={`absolute top-[38px] flex h-[30px] items-center ${inWindow ? "left-[150px]" : "left-[35px]"}`}>
           <button
             type="button"
+            disabled={locked}
             onClick={() => setRenaming(true)}
             title={t("Rename")}
             aria-label={t("Rename")}
-            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors hover:border-gold-1"
+            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors enabled:hover:border-gold-1 disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
           >
             <Pencil size={13} />
           </button>
@@ -720,7 +775,7 @@ export function RuneEditor({
                 className="lol-input h-[30px] w-full border-gold-4 bg-hex-black/80 font-display text-[16px] font-bold tracking-[0.05em]"
               />
             ) : (
-              <button type="button" onClick={() => setMenu(!menu)} className="flex h-[30px] max-w-full items-center gap-[8px] text-left" aria-haspopup="listbox" aria-expanded={menu}>
+              <button type="button" disabled={locked} onClick={() => setMenu(!menu)} className="flex h-[30px] max-w-full items-center gap-[8px] text-left" aria-haspopup="listbox" aria-expanded={menu}>
                 <span className="truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{draft.name || t("New rune page")}</span>
                 <span className="flex shrink-0 flex-col text-gold-soft">
                   <ChevronUp size={10} strokeWidth={3} className="-mb-[2px]" />
@@ -732,12 +787,12 @@ export function RuneEditor({
               {menu && <PageMenu pages={pages} current={pageId} onPick={(id) => (setMenu(false), leave({ kind: "switch", id }))} onClose={() => setMenu(false)} />}
             </AnimatePresence>
           </div>
-          <button type="button" className="lol-btn ml-[10px] h-[30px] w-[88px] justify-center normal-case tracking-[0.05em]" disabled={!dirty || saving || busy} onClick={() => void save()}>
+          <button type="button" className="lol-btn ml-[10px] h-[30px] w-[88px] justify-center normal-case tracking-[0.05em]" disabled={!dirty || saving || busy || locked} onClick={() => void save()}>
             {saving ? <Spinner size={14} /> : t("Save")}
           </button>
           <button
             type="button"
-            disabled={!canAdd}
+            disabled={!canAdd || locked}
             onClick={() => leave({ kind: "switch", id: "new" })}
             title={canAdd ? t("New rune page") : t("All your rune page slots are in use.")}
             aria-label={t("New rune page")}
@@ -747,7 +802,7 @@ export function RuneEditor({
           </button>
           <button
             type="button"
-            disabled={!page?.isDeletable || busy}
+            disabled={!page?.isDeletable || busy || locked}
             onClick={() => page && onDelete(page)}
             title={t("Delete page")}
             aria-label={t("Delete page")}
@@ -768,7 +823,7 @@ export function RuneEditor({
               }
               title={t("Make active")}
               aria-label={t("Make active")}
-              className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-teal-2/70 bg-[#1e2328]/80 text-[#0acbe6] transition-colors hover:border-[#0acbe6]"
+              className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-teal-2/70 bg-[#1e2328]/80 text-[rgb(var(--cool-lit))] transition-colors hover:border-[rgb(var(--cool-lit))]"
             >
               <Check size={14} />
             </button>
@@ -792,16 +847,16 @@ export function RuneEditor({
         {line(P_X, RING_Y + 32, ROW_Y[2]!, pc)}
         {ring(draft.primaryStyleId, P_X)}
         {picker(ORDER.filter((id) => byId.has(id)), [132, 172, 211, 250, 290], draft.primaryStyleId, pickPrimary)}
-        <span className="absolute left-[100px] top-[186px] w-[230px] text-center font-display text-[10px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{t("Keystones")}</span>
-        {divider(100, 330, 207)}
-        {divider(111, 311, 309)}
+        <span className="absolute left-[113px] top-[184px] font-display text-[10px] font-bold uppercase tracking-[0.15em] transition-colors duration-300" style={{ color: pc.dark }}>{t("Keystones")}</span>
+        {bracket(199, false)}
+        {bracket(306, true)}
         {divider(111, 311, 398)}
         {divider(111, 311, 486)}
         {[KEY_Y, ...ROW_Y].map((y) => (
-          <span key={y}>{node(P_X, y, pc)}</span>
+          <span key={y}>{node(P_X, y, pc, y === KEY_Y ? 24 : 18)}</span>
         ))}
-        {p.keystones.map((id, i) => rune(id, KEY_X[i] ?? KEY_X[0]! + i * 49, KEY_Y, 48, sel[0] === id, () => set(0, id), pc.dark, "keystone"))}
-        {p.rows.map((row, ri) => row.map((id, i) => rune(id, ROW_X[i] ?? ROW_X[0]! + i * 65, ROW_Y[ri]!, 38, sel[ri + 1] === id, () => set(ri + 1, id), pc.dark, "rune")))}
+        {p.keystones.map((id, i) => rune(id, KEY_X[i] ?? KEY_X[0]! + i * 49, KEY_Y, 38, sel[0] === id, () => set(0, id), pc, "keystone"))}
+        {p.rows.map((row, ri) => row.map((id, i) => rune(id, ROW_X[i] ?? ROW_X[0]! + i * 65, ROW_Y[ri]!, 38, sel[ri + 1] === id, () => set(ri + 1, id), pc, "rune")))}
 
         {/* Secondary path, then the shards */}
         {line(S_X, RING_Y + 32, 354, sc)}
@@ -819,8 +874,8 @@ export function RuneEditor({
         {SHARD_Y.map((y) => (
           <span key={y}>{node(S_X, y, SHARD)}</span>
         ))}
-        {s.rows.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SUB_Y[ri]!, 36, sel[4] === id || sel[5] === id, () => pickSub(id), sc.dark, "rune")))}
-        {p.shards.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SHARD_Y[ri]!, 28, sel[ri + 6] === id, () => set(ri + 6, id), SHARD.dark, "shard")))}
+        {s.rows.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SUB_Y[ri]!, 38, sel[4] === id || sel[5] === id, () => pickSub(id), sc, "rune")))}
+        {p.shards.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SHARD_Y[ri]!, 28, sel[ri + 6] === id, () => set(ri + 6, id), SHARD, "shard")))}
 
         <label className={`absolute flex ${inWindow ? "right-[33px] top-[588px] h-[32px]" : "left-[35px] top-[598px]"} cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-[#a09b8c]`}>
           <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
@@ -883,7 +938,7 @@ function PageMenu({ pages, current, onPick, onClose }: { pages: RunePage[]; curr
         >
           <PathGlyph id={p.primaryStyleId} size={14} small />
           <span className="truncate">{p.name}</span>
-          {p.current && <span className="ml-auto h-[6px] w-[6px] shrink-0 rounded-full bg-[#0acbe6]" />}
+          {p.current && <span className="ml-auto h-[6px] w-[6px] shrink-0 rounded-full bg-[rgb(var(--cool-lit))]" />}
         </button>
       ))}
     </motion.div>

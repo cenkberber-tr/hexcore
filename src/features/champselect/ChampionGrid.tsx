@@ -2,7 +2,7 @@
 // and the Ban / Lock In button under it. Hexcore adds its suggestions: "Recommended" sorts by
 // the pick advisor (for your team, the enemy team and your lane), and in a ban the champions
 // you struggle against and your ban list come first, each marked on its tile.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Search } from "lucide-react";
@@ -26,7 +26,7 @@ import type { GridChampions } from "./gridChampions";
 import { nextTile, startsSearch } from "./gridKeys";
 import "./banShowcase.css";
 import { useHeldOrder, type OrderSource } from "./heldOrder";
-import type { ChampSelectCalls, DraftView } from "./model";
+import { useClockValue, type ChampSelectCalls, type DraftClock, type DraftView } from "./model";
 import { laneName } from "./TeamColumn";
 
 type Sort = "name" | "mastery" | "recommended" | "favorite";
@@ -69,7 +69,7 @@ export function ChampionGrid({
   picks,
   bans,
   offered,
-  left,
+  clock,
   grid,
   records,
   conflictOf,
@@ -84,8 +84,8 @@ export function ChampionGrid({
   bans: OrderSource<Suggestion>;
   /** Modes that offer a few champions (subset picks): only these. */
   offered: number[] | null;
-  /** Seconds left: the button's light breathes in the last ten. */
-  left: number | null;
+  /** The button's light breathes in its last ten seconds. */
+  clock: DraftClock;
   grid: GridChampions;
   /** Your season with each champion. */
   records: Map<number, ChampionRecord>;
@@ -94,7 +94,8 @@ export function ChampionGrid({
 }) {
   const banning = view.turn === "ban";
   const action = banning ? view.myBan : view.myPick;
-  const canAct = view.turn !== null && !!action;
+  const lastTen = useClockValue(clock, (c) => c.left !== null && c.left <= 10);
+  const canAct = (view.turn !== null || view.intending) && !!action;
   const { data: pickable } = useLcuQuery<number[]>(sample ? null : "/lol-champ-select/v1/pickable-champion-ids", { refetchOn: ["/lol-champ-select/v1/pickable-champion-ids"] });
   const { data: bannable } = useLcuQuery<number[]>(sample || !banning ? null : "/lol-champ-select/v1/bannable-champion-ids", { refetchOn: ["/lol-champ-select/v1/bannable-champion-ids"] });
   const { data: mastery } = useLcuQuery<({ championId: number } & Mastery)[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
@@ -155,15 +156,9 @@ export function ChampionGrid({
   // The suggestions marked on their tiles: the first few still available.
   const marked = useMemo(() => new Set(suggestions.filter((s) => !unavailable(s.championId)).slice(0, banning ? 6 : 5).map((s) => s.championId)), [suggestions, view, banning]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A new order fades in rather than jumping into place.
+  // Another lane, order or search: champions glide to their new places and new ones fade in.
   const gridRef = useRef<HTMLDivElement>(null);
-  const order = suggestions.map((s) => s.championId).join(",");
-  const ordered = useRef(order);
-  useLayoutEffect(() => {
-    if (ordered.current === order) return;
-    ordered.current = order;
-    if (sort === "recommended" && !reduceMotion) gridRef.current?.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
-  }, [order, sort, reduceMotion]);
+  useTilesGlide(gridRef, useMemo(() => list.map((c) => c.id).join(), [list]), !reduceMotion);
 
   async function hover(id: number) {
     if (!canAct || !action || busy || unavailable(id)) return;
@@ -203,7 +198,7 @@ export function ChampionGrid({
     }
   }
 
-  const lockable = canAct && view.turn !== "intent" && selected > 0 && !unavailable(selected) && !conflict?.blocked;
+  const lockable = canAct && (view.turn === "ban" || view.turn === "pick") && selected > 0 && !unavailable(selected) && !conflict?.blocked;
 
   // One card for the whole grid, over the champion the pointer rests on.
   const [card, setCard] = useState<{ id: number; anchor: HTMLElement } | null>(null);
@@ -331,11 +326,12 @@ export function ChampionGrid({
       >
         <div ref={gridRef} className="grid grid-cols-[repeat(6,67px)] gap-x-[35px] gap-y-[13px] pb-[12px] pl-[10px] pt-[6px]">
           {!banning && !offered && (
-            <Tile name={t("Random")} img={CS_ART.random} disabled={!canAct} selected={false} banning={false} onClick={() => void random()} />
+            <Tile id={0} name={t("Random")} img={CS_ART.random} disabled={!canAct} selected={false} banning={false} onClick={() => void random()} />
           )}
           {list.map((c) => (
             <Tile
               key={c.id}
+              id={c.id}
               name={c.name}
               img={championIconUrl(c.id)}
               disabled={unavailable(c.id)}
@@ -396,7 +392,7 @@ export function ChampionGrid({
           >
             {/* The client's linework round the button, and its light: red for a ban, blue for a pick. */}
             <span aria-hidden className="absolute inset-0" style={{ background: `url(${CS_ART.buttonLines}) 50% -240px no-repeat` }} />
-            <span aria-hidden className={`action-glow absolute inset-0 ${left !== null && left <= 10 ? "pulse" : ""}`} style={{ background: `url(${CS_ART.buttonGlow}) 50% ${banning ? -120 : 0}px no-repeat` }} />
+            <span aria-hidden className={`action-glow absolute inset-0 ${lastTen ? "pulse" : ""}`} style={{ background: `url(${CS_ART.buttonGlow}) 50% ${banning ? -120 : 0}px no-repeat` }} />
             {/* The reason sits on a frame over it: a disabled button hears no pointer. */}
             {conflict?.blocked && <span className="pointer-events-auto absolute left-[311px] top-[5px] z-10 h-[42px] w-[178px]" title={`${t("Can't Ban Champion")}\n${t("Your teammate has signaled that they want to play this champion.")}`} />}
             <button
@@ -430,6 +426,39 @@ export function ChampionGrid({
   );
 }
 
+/**
+ * Tiles move from where they were on screen to where they are now. Only between places in sight: one
+ * that comes from outside fades in where it stands, so nothing reaches past the box (no scrollbar
+ * that comes and goes).
+ */
+function useTilesGlide(grid: RefObject<HTMLDivElement | null>, order: string, on: boolean) {
+  const places = useRef(new Map<string, { x: number; y: number }>());
+  const last = useRef(order);
+  useLayoutEffect(() => {
+    const box = grid.current?.parentElement;
+    if (!box) return;
+    const read = () => new Map([...box.querySelectorAll<HTMLElement>("[data-tile]")].map((el) => [el.dataset.tile!, { el, x: el.offsetLeft, y: el.offsetTop - box.scrollTop }]));
+    const now = read();
+    const inSight = (y: number) => y > -60 && y < box.clientHeight - 30;
+    if (on && last.current !== order && places.current.size > 0) {
+      for (const [id, { el, x, y }] of now) {
+        if (!inSight(y)) continue;
+        const was = places.current.get(id);
+        const timing = { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+        if (was && inSight(was.y)) {
+          if (was.x !== x || was.y !== y) el.animate([{ transform: `translate(${was.x - x}px, ${was.y - y}px)` }, { transform: "none" }], timing);
+        } else el.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "none" }], timing);
+      }
+    }
+    last.current = order;
+    places.current = now;
+    // Where they stand after scrolling is where the next move starts.
+    const onScroll = () => (places.current = read());
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => box.removeEventListener("scroll", onScroll);
+  }, [grid, order, on]);
+}
+
 const maskOf = (l: Lane) => {
   const mask = `url(${CS_ART.position(LANE_SVG[l])}) center / contain no-repeat`;
   return { mask, WebkitMask: mask };
@@ -459,7 +488,7 @@ function LoadMark({ loading }: { loading: boolean }) {
           transition={{ duration: 0.2, ease: EASE }}
           className="absolute left-[934px] top-[97px] z-10 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-hex-black/80"
         >
-          {loading ? <Spinner size={14} /> : <Check size={14} className="text-[#0acbe6]" />}
+          {loading ? <Spinner size={14} /> : <Check size={14} className="text-[rgb(var(--cool-lit))]" />}
         </motion.span>
       )}
     </AnimatePresence>
@@ -467,6 +496,7 @@ function LoadMark({ loading }: { loading: boolean }) {
 }
 
 function Tile({
+  id,
   name,
   img,
   disabled,
@@ -480,6 +510,7 @@ function Tile({
   onMenu,
   onClick,
 }: {
+  id: number;
   name: string;
   img: string;
   disabled: boolean;
@@ -499,7 +530,7 @@ function Tile({
   return (
     <button
       type="button"
-      data-tile
+      data-tile={id}
       // Not `disabled`: a champion you can't choose still shows its card and takes the arrows.
       aria-disabled={disabled}
       onClick={() => !disabled && onClick()}

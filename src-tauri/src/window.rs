@@ -274,6 +274,23 @@ fn private_memory(pid: u32) -> Option<u64> {
     }
 }
 
+/// While Hexcore shows inside the client its own window is hidden with nothing drawn in it, yet its
+/// WebView2 holds on to all it used. `on` asks it to give back what it can; what still runs there
+/// (automation, the tray) goes on. Older WebView2 versions don't know the call: nothing changes.
+pub fn save_memory<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, on: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL};
+    use windows_core::Interface;
+    let _ = window.with_webview(move |view| {
+        let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+        // SAFETY: COM calls on the webview's own thread, on objects Tauri keeps alive during them.
+        let done = unsafe { view.controller().CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_19>()).and_then(|v| v.SetMemoryUsageTargetLevel(level)) };
+        match done {
+            Ok(()) => log::info!("own window's memory target: {}", if on { "low" } else { "normal" }),
+            Err(e) => log::info!("own window's memory target can't be set: {e}"),
+        }
+    });
+}
+
 /// Settings › Caching mode: the memory Hexcore uses, in MB. The app's own process and the
 /// WebView2 processes under it (browser, renderer and GPU processes hold the pages), as Task
 /// Manager adds them up for the app. Only WebView2: the client opened by Quick Sign-in is a

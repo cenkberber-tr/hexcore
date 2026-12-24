@@ -1,6 +1,7 @@
 // The client's metered crafter: upgrades, forging and every recipe that takes several materials.
 // A ring fills with how much of them you have; the button at its foot crafts, once or as many
 // times as you chose. The shelf under it shows each part, how many it takes and what you have.
+import { ArtBack } from "@/components/ArtBack";
 import { useEffect, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
@@ -224,7 +225,7 @@ function Part({ fill, n, part, choice, onClear }: { fill: SlotFill; n: number; p
   const need = fill.quantity * n;
   const enough = fill.lootId !== null && fill.have >= need;
   const face = part ? (
-    <span className={`absolute inset-0 border-2 bg-hex-black p-[2px] transition-colors ${enough ? "border-[#0a96aa]" : "border-gold-4"} ${choice ? "group-hover:border-teal-1" : ""}`}>
+    <span className={`absolute inset-0 border-2 bg-hex-black p-[2px] transition-colors ${enough ? "border-teal-3" : "border-gold-4"} ${choice ? "group-hover:border-teal-1" : ""}`}>
       <GameImage src={part.art} alt={part.name} className={`h-full w-full object-contain ${enough ? "" : "opacity-60"}`} />
     </span>
   ) : (
@@ -233,7 +234,8 @@ function Part({ fill, n, part, choice, onClear }: { fill: SlotFill; n: number; p
   const title = part ? (choice ? `${part.name} · ${t("Click to take it out")}` : part.name) : fill.candidates.length ? t("Choose one from the list") : t("You have none of these");
   return (
     <span className="mx-[7px] flex w-[69px] flex-col items-center gap-[4px]" title={title}>
-      <button type="button" disabled={!choice || !part} onClick={onClear} aria-label={title} className="group relative h-[69px] w-[69px] bg-[length:69px_69px]" style={{ backgroundImage: `url(${FLEX}/socket_champ_shard.png)` }}>
+      <button type="button" disabled={!choice || !part} onClick={onClear} aria-label={title} className="group relative isolate h-[69px] w-[69px]">
+        <ArtBack src={`${FLEX}/socket_champ_shard.png`} className="bg-[length:69px_69px]" />
         {face}
       </button>
       <span className="whitespace-nowrap text-[12px] font-bold tabular-nums text-gold-1">

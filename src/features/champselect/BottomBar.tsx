@@ -1,6 +1,8 @@
 // The client's bottom bar: champion select chat on the left; in the middle the rune buttons,
 // the rune page, the two summoner spells; on the right Quit (Hexcore's dodge where the client
 // has no Quit button), then Hexcore's own buttons: its tools and the way back to the app.
+import { useAutomation } from "@/stores/automation";
+import { playSound, playSpellSound } from "@/lib/sounds";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { DoorOpen, PenLine, Send, Sparkles, Users } from "lucide-react";
@@ -20,7 +22,7 @@ import { notify } from "@/stores/notifications";
 import { useChat } from "@/stores/chat";
 import { withNotices, type ChatNotice, type MessageSender, type Mutes } from "./mutes";
 import { ChatWindow, useUnreadCount } from "@/shell/ChatWindow";
-import { SOCIAL_W } from "@/shell/metrics";
+import { DRAFT_FRIENDS_W } from "@/shell/metrics";
 import { BarButton, SocialPanel } from "@/shell/SocialPanel";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { localeTag, t } from "@/i18n";
@@ -45,6 +47,8 @@ export function BottomBar({
   gameMode,
   mapId,
   laneOpponentId,
+  allies,
+  enemies,
   calls,
   sample,
   quitLabel,
@@ -63,6 +67,9 @@ export function BottomBar({
   gameMode?: string;
   mapId?: number;
   laneOpponentId?: number;
+  /** Champions of both teams seen so far, for the runes. */
+  allies: number[];
+  enemies: number[];
   calls: ChampSelectCalls;
   sample: boolean;
   quitLabel: string;
@@ -98,24 +105,24 @@ export function BottomBar({
   }, [friendsOpen]);
   return (
     <>
-      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={notices} pick={(c) => c.type === "championSelect"} className="absolute left-[24px] top-[540px] h-[152px] w-[316px] justify-end" />
+      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={notices} pick={(c) => c.type === "championSelect"} log={CHAT_LOG} className="pointer-events-none absolute bottom-[28px] left-[24px] z-10 w-[320px] [&>label]:pointer-events-auto" />
       <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
-      {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} calls={calls} sample={sample} ready={ready} planning={planning} />}
-      <span aria-hidden className="absolute left-[890px] top-[683px] h-px w-[60px] bg-[#3c3c41]" />
-      <button type="button" onClick={onQuit} className="lol-btn absolute left-[970px] top-[664px] h-[37px] w-[124px] justify-center">
-        {quitLabel === t("Quit") ? null : <DoorOpen size={13} />}
-        {quitLabel}
-      </button>
+      {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} allies={allies} enemies={enemies} calls={calls} sample={sample} ready={ready} planning={planning} />}
+      <span aria-hidden className="absolute left-[886px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
       {/* The client's corner: chat, voice and the friends list (so you can talk to friends during
-          the draft), with Hexcore's tools first. */}
-      <div className="absolute right-[22px] top-[666px] flex h-[32px] items-center gap-[2px]">
-        <BarButton label={t("Hexcore tools")} active={toolsOpen} onClick={onTools} count={0}>
+          the draft), with Hexcore's tools first. As high as the rest of the bar. */}
+      <div className="absolute right-[22px] top-[664px] flex h-[37px] items-center gap-[2px]">
+        <button type="button" onClick={onQuit} className="lol-btn mr-[8px] h-[37px] w-[124px] justify-center">
+          {quitLabel === t("Quit") ? null : <DoorOpen size={13} />}
+          {quitLabel}
+        </button>
+        <BarButton tall label={t("Hexcore tools")} active={toolsOpen} onClick={onTools} count={0}>
           <Sparkles size={15} />
         </BarButton>
-        <BarButton label={t("Chat")} active={chatOpen} onClick={() => useChat.getState().toggle()} count={unread} sprite="chat_button" />
-        <VoiceButton />
+        <BarButton tall label={t("Chat")} active={chatOpen} onClick={() => useChat.getState().toggle()} count={unread} sprite="chat_button" />
+        <VoiceButton tall />
         <span ref={friendsButton}>
-          <BarButton label={t("Friends")} active={friendsOpen} onClick={() => setFriendsOpen((o) => !o)} count={0}>
+          <BarButton tall label={t("Friends")} active={friendsOpen} onClick={() => setFriendsOpen((o) => !o)} count={0}>
             <Users size={15} />
           </BarButton>
         </span>
@@ -129,13 +136,13 @@ export function BottomBar({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: EASE }}
-            className="absolute bottom-[62px] right-[22px] top-[70px] flex overflow-hidden border border-gold-4 bg-hex-black/[0.97] shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
+            className="absolute bottom-[64px] right-[22px] z-20 flex max-h-[580px] overflow-hidden border border-gold-4 bg-hex-black shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
           >
             <SocialPanel draft />
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="pointer-events-none absolute bottom-[62px] top-0 w-[548px] [&>*]:pointer-events-auto" style={{ right: friendsOpen ? 22 + SOCIAL_W + 10 : 22 }}>
+      <div className="pointer-events-none absolute bottom-[64px] top-0 z-20 w-[548px] [&>*]:pointer-events-auto" style={{ right: friendsOpen ? 22 + DRAFT_FRIENDS_W + 10 : 22 }}>
         <ChatWindow />
         <VoicePanel />
       </div>
@@ -143,8 +150,11 @@ export function BottomBar({
   );
 }
 
+/** The draft chat: its last two lines while put away, so your team's summary shows above them; open, over it. */
+const CHAT_LOG = { rest: 38, open: 153, lines: 2 };
+
 /** Rune buttons, the rune page, and the summoner spells (each opens the spell list above it). */
-function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, calls, sample, ready, planning }: { me: ChampSelectPlayer; ready: boolean; planning: boolean; championId: number; queueId?: number; gameMode?: string; mapId?: number; laneOpponentId?: number; calls: ChampSelectCalls; sample: boolean }) {
+function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, allies, enemies, calls, sample, ready, planning }: { me: ChampSelectPlayer; ready: boolean; planning: boolean; championId: number; queueId?: number; gameMode?: string; mapId?: number; laneOpponentId?: number; allies: number[]; enemies: number[]; calls: ChampSelectCalls; sample: boolean }) {
   const spells = useSpellIcons();
   const hasRunes = modeHasRunes(queueId, gameMode, mapId);
   const { data: pages, refetch } = useLcuQuery<RunePage[]>(hasRunes ? "/lol-perks/v1/pages" : null, { refetchOn: ["/lol-perks/v1/pages", "/lol-perks/v1/currentpage"] });
@@ -159,6 +169,8 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
     setRuneTab(tab);
     setRunes(tab);
   };
+  // Runes set by themselves aren't changed by hand (the rune window says so and turns it off).
+  const autoRunes = useAutomation((x) => x.autoRunes);
   const mode = (gameMode || "CLASSIC").toUpperCase();
   const choices = useMemo(() => spells.all.filter((s) => s.id > 0 && s.name && s.gameModes.includes(mode)).sort((a, b) => a.name.localeCompare(b.name, localeTag())), [spells.all, mode]);
   const s1 = me.spell1Id ?? 0;
@@ -177,6 +189,7 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
   }
   const pick = (which: 1 | 2, id: number) => {
     setSlot(null);
+    if (id !== (which === 1 ? s1 : s2)) playSpellSound(id);
     const other = which === 1 ? s2 : s1;
     // The spell already in the other slot swaps places, as in the client.
     const next = which === 1 ? { spell1Id: id, spell2Id: other === id ? s1 : s2 } : { spell1Id: other === id ? s2 : s1, spell2Id: id };
@@ -202,7 +215,7 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
             onTab={openRunes}
             onClose={() => setRunes(null)}
             championId={championId}
-            target={{ position: me.assignedPosition?.toUpperCase() ?? "", mapId: mapId ?? 11, opponentId: laneOpponentId }}
+            target={{ position: me.assignedPosition?.toUpperCase() ?? "", mapId: mapId ?? 11, opponentId: laneOpponentId, allies, enemies }}
             pages={pages ?? []}
             current={current}
             refetch={() => {
@@ -223,6 +236,7 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
           <Select
             className="absolute left-[484px] top-[664px] w-[192px]"
             buttonClassName="!h-[37px]"
+            disabled={autoRunes}
             value={current ? String(current.id) : ""}
             placeholder={sample ? t("Rune page") : undefined}
             onChange={(v) => {
@@ -240,7 +254,7 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
           />
         </>
       )}
-      <div ref={box} className={`absolute top-[664px] flex gap-[10px] ${hasRunes ? "left-[688px]" : "left-[594px]"}`}>
+      <div ref={box} data-sound="none" className={`absolute top-[664px] flex gap-[10px] ${hasRunes ? "left-[688px]" : "left-[594px]"}`}>
         {([1, 2] as const).map((n) => {
           const id = n === 1 ? s1 : s2;
           const sp = spells.byId.get(id);
@@ -250,7 +264,12 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, cal
               type="button"
               data-spell-slot={n}
               aria-label={sp?.name ?? t("Choose a spell")}
-              onClick={() => setSlot(slot === n ? null : n)}
+              onMouseEnter={() => playSound("gridHover")}
+              onClick={() => {
+                // The open box only moves to the other slot, silently, as in the client.
+                if (slot === null) playSound("spellsOpen");
+                setSlot(slot === n ? null : n);
+              }}
               className={`relative h-[37px] w-[37px] overflow-hidden border transition-colors duration-200 ${slot === n ? "border-gold-1" : "border-gold-4 hover:border-gold-2"}`}
             >
               {sp?.iconPath && <GameImage src={lcuAssetUrl(sp.iconPath)} alt="" className="h-full w-full" />}
@@ -378,7 +397,7 @@ export function RoomChat({
    * The log's height at rest and while the chat is in use. With it, the log grows upward on a
    * click or Enter and shows the room's history, as the end-of-game chat does in the client.
    */
-  log?: { rest: number; open: number };
+  log?: { rest: number; open: number; /** Messages still shown while it is put away. */ lines?: number };
 }) {
   const { me, path, messages, text, setText, sending, send, quiet } = useRoomChat({ sample, pick });
   const [focused, setFocused] = useState(false);
@@ -387,8 +406,10 @@ export function RoomChat({
   // can keep drawing its lines as they were.
   const wrap = open || !log;
   const written = messages.filter((m) => (m.type === "groupchat" || m.type === "chat") && !hides?.(m));
-  // A log put away shows only the app's own lines, as the client's does ("Click or Enter to view").
-  const lines = log && !open ? [] : withNotices(written, notices).slice(log ? -60 : -7);
+  // A log put away shows only the app's own lines, as the client's does ("Click or Enter to view"),
+  // unless it keeps a few.
+  const shown = !log ? 7 : open ? 60 : (log.lines ?? 0);
+  const lines = shown ? withNotices(written, notices).slice(-shown) : [];
   // The log runs bottom up (flex-col-reverse): scrollTop 0 is the newest line, at any height.
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -410,12 +431,12 @@ export function RoomChat({
         onMouseDown={(e) => open && e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}
         className={`flex flex-col-reverse pb-[6px] text-[12px] leading-[16px] outline-none ${wrap ? "select-text [&>div>div]:whitespace-pre-wrap [&>div>div]:break-words" : "[&>div>div]:truncate"} ${
           log
-            ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-gold-5 bg-hex-black/[0.97] px-[8px] backdrop-blur-[2px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
+            ? `transition-[height,background-color,border-color] duration-200 ease-out ${open ? "pointer-events-auto overflow-y-auto border border-b-0 border-gold-5 bg-hex-black px-[8px] pt-[6px] [scrollbar-gutter:stable]" : "overflow-hidden border border-transparent"}`
             : "h-[118px] overflow-hidden"
         }`}
         style={
           log
-            ? { height: open ? log.open : log.rest, WebkitMaskImage: open ? undefined : "linear-gradient(180deg,transparent 0,#000 35%)" }
+            ? { height: open ? log.open : log.rest, WebkitMaskImage: open || log.lines ? undefined : "linear-gradient(180deg,transparent 0,#000 35%)" }
             : { WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 35%)" }
         }
       >
@@ -442,7 +463,7 @@ export function RoomChat({
         </AnimatePresence>
         </div>
       </div>
-      <label className={`relative flex min-h-[34px] shrink-0 items-center border bg-hex-black/85 px-[10px] ${lead ? "border-gold-4 focus-within:border-gold-2" : "border-gold-5 focus-within:border-gold-4"}`}>
+      <label data-chat-box className={`relative flex min-h-[34px] shrink-0 items-center border bg-hex-black/85 px-[10px] ${lead ? "border-gold-4 focus-within:border-gold-2" : "border-gold-5 focus-within:border-gold-4"}`}>
         {lead?.(open)}
         <span className="relative flex min-w-0 flex-1 items-center">
           {prompt && !text && (
@@ -465,12 +486,19 @@ export function RoomChat({
             pad="px-[3px] py-[7px]"
           />
         </span>
-        <EmojiButton input={input} value={text} onText={setText} disabled={!path && !(sample && log)} className="-mr-[4px]" />
-        {text.trim() && (
-          <button type="button" onClick={() => void send()} aria-label={t("Send")} className="text-gold-2 hover:text-gold-1">
-            {sending ? <Spinner size={11} /> : <Send size={13} />}
-          </button>
-        )}
+        <EmojiButton input={input} value={text} onText={setText} disabled={!path && !(sample && log)} />
+        {/* Always there, dimmed with nothing to send: the emoji button beside it never moves. A box put
+            away behind a prompt (the end-of-game chat) keeps its width for the prompt. */}
+        {(!prompt || focused || !!text) && <button
+          type="button"
+          onClick={() => void send()}
+          disabled={!text.trim() || !path}
+          title={t("Send")}
+          aria-label={t("Send")}
+          className="-mr-[4px] ml-[6px] flex h-[24px] w-[24px] shrink-0 items-center justify-center text-gold-2 transition-[color,opacity] duration-150 enabled:hover:text-gold-1 disabled:opacity-30"
+        >
+          {sending ? <Spinner size={12} /> : <Send size={15} />}
+        </button>}
       </label>
     </div>
   );

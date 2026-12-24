@@ -80,7 +80,7 @@ function Header({ level, reduced }: { level: number; reduced: boolean }) {
       <div className="mb-[5px] flex min-w-0 flex-1 items-end">
         <div className="shrink-0">
           <div className="mb-[5px] whitespace-nowrap text-[12px] uppercase leading-[16px] tracking-[0.1em] text-gold-2">{t("Behavior Standing")}</div>
-          <h2 className="client-caps h-[28px] whitespace-nowrap font-display text-[24px] font-bold leading-[28px] tracking-[0.05em]">{level > 0 && t("Honor {level}", { level })}</h2>
+          <h2 className="client-caps h-[28px] whitespace-nowrap font-display text-[20px] font-bold leading-[28px] tracking-[0.03em]">{level > 0 && t("Honor {level}", { level })}</h2>
         </div>
         <div className="ml-auto mr-[45px] flex shrink-0 flex-col items-end gap-[6px]">
           {reduced && (

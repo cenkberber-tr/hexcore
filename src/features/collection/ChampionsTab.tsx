@@ -1,6 +1,7 @@
 // Collection › Champions, as the client shows them: tall cards with the champion's loading art, the
 // mastery crest and level, the name below; grouped by position, role or ownership and sorted by
 // mastery, the season, Eternals or the last game.
+import { ArtBack } from "@/components/ArtBack";
 import { useMemo } from "react";
 import { Search } from "lucide-react";
 import { HoverTip } from "@/components/HoverTip";
@@ -255,9 +256,10 @@ export function LockButton({ size, label, className = "", onClick }: { size: num
         e.stopPropagation();
         onClick();
       }}
-      className={`group/lock absolute z-10 bg-contain bg-center bg-no-repeat ${className}`}
-      style={{ width: size, height: size, backgroundImage: `url(${IMAGES}/purchase/icon-lock.png)` }}
+      className={`group/lock absolute isolate z-10 ${className}`}
+      style={{ width: size, height: size }}
     >
+      <ArtBack src={`${IMAGES}/purchase/icon-lock.png`} className="bg-contain bg-center" />
       <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover/lock:opacity-100" style={{ backgroundImage: `url(${IMAGES}/purchase/icon-lock-hover.png)` }} />
     </button>
   );

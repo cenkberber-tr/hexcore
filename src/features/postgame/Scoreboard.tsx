@@ -6,6 +6,7 @@
 //
 // Motion: rows fade in one after another; a column's numbers fade and its bars slide to the new stat.
 
+import { ArtBack } from "@/components/ArtBack";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Slot, matchQueueToShopId, openItemInCatalog, useLookup } from "@/components/Loadout";
@@ -183,12 +184,14 @@ function Runes({ player }: { player: PostPlayer }) {
   return (
     <span className="relative ml-[16px] block h-[30px] w-[40px] shrink-0">
       {key && (
-        <span className="absolute left-0 top-0 flex h-[30px] w-[30px] items-center justify-center bg-contain" style={{ backgroundImage: `url(${PG}/scoreboard-icon-frame.svg)` }} title={[key.name, stripTags(key.shortDesc ?? "")].filter(Boolean).join("\n")}>
+        <span className="absolute left-0 top-0 isolate flex h-[30px] w-[30px] items-center justify-center" title={[key.name, stripTags(key.shortDesc ?? "")].filter(Boolean).join("\n")}>
+          <ArtBack src={`${PG}/scoreboard-icon-frame.svg`} className="bg-contain" />
           <GameImage src={lcuAssetUrl(key.iconPath)} alt={key.name} className="h-[28px] w-[28px]" />
         </span>
       )}
       {sub && (
-        <span className="absolute bottom-0 right-0 flex h-[20px] w-[20px] items-center justify-center bg-contain" style={{ backgroundImage: `url(${PG}/scoreboard-icon-frame-small.svg)` }} title={sub.name}>
+        <span className="absolute bottom-0 right-0 isolate flex h-[20px] w-[20px] items-center justify-center" title={sub.name}>
+          <ArtBack src={`${PG}/scoreboard-icon-frame-small.svg`} className="bg-contain" />
           <GameImage src={lcuAssetUrl(sub.iconPath)} alt={sub.name} className="h-[12px] w-[12px]" />
         </span>
       )}

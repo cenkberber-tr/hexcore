@@ -171,7 +171,7 @@ export function Drop({
 /** A web address, opened in the browser. */
 export function WebLink({ url, children }: { url: string; children: ReactNode }) {
   return (
-    <button type="button" title={url} onClick={() => void openUrl(url).catch(() => undefined)} className="flex h-[20px] items-center gap-[5px] text-[12px] text-[#0596aa] transition-colors duration-150 hover:text-teal-1">
+    <button type="button" title={url} onClick={() => void openUrl(url).catch(() => undefined)} className="flex h-[20px] items-center gap-[5px] text-[12px] text-teal-3 transition-colors duration-150 hover:text-teal-1">
       {children}
       <ExternalLink size={11} />
     </button>

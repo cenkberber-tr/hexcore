@@ -3,6 +3,7 @@
 // A page with a video (a skin's music video) plays it muted and looped over its
 // still, as the client does; with Reduce motion only the still shows.
 import { AnimatePresence, motion } from "framer-motion";
+import { useClientBackgrounds } from "@/components/layout/ClientBackground";
 import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
 import { TOP_H } from "@/shell/metrics";
 import { useHomeBackdrop } from "@/stores/homeBackdrop";
@@ -10,9 +11,13 @@ import { useHomeBackdrop } from "@/stores/homeBackdrop";
 const SKIN_MASK = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/activity-center/ac-skin-template/skin-template-splash-mask.png";
 
 export function HomeBackdrop() {
-  const url = useHomeBackdrop((s) => s.url);
   const video = useHomeBackdrop((s) => s.video);
   const kind = useHomeBackdrop((s) => s.kind);
+  const picture = useHomeBackdrop((s) => s.url);
+  // Hexcore's background stands here too unless the client's own are wanted. A skin's splash opened
+  // with the page's eye button was asked for, so it still shows.
+  const wanted = useClientBackgrounds();
+  const url = wanted || kind === "preview" ? picture : null;
   const reduceMotion = useReduceMotion();
   const fade = useTransition(DURATION.morph);
   return (

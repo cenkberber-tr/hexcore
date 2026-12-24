@@ -3,6 +3,7 @@
 // slots, 206×288 ally cards (teal-gold border) above 162×228 opponent cards (crimson-grey border),
 // and the round Next button with countdown below.
 
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
@@ -336,21 +337,23 @@ export default function HonorScreen({
       </div>
 
       {/* Ceremony background: the video plays once and stays on its last frame, as in the client. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        {!reduceMotion && !videoFailed ? (
-          <video
-            src={HONOR_ASSETS.bgVideo}
-            poster={HONOR_ASSETS.bgStatic}
-            autoPlay
-            muted
-            playsInline
-            onError={() => setVideoFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <img src={HONOR_ASSETS.bgStatic} alt="" className="h-full w-full object-cover" draggable={false} />
-        )}
-      </div>
+      <ClientBackground covering>
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          {!reduceMotion && !videoFailed ? (
+            <video
+              src={HONOR_ASSETS.bgVideo}
+              poster={HONOR_ASSETS.bgStatic}
+              autoPlay
+              muted
+              playsInline
+              onError={() => setVideoFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <img src={HONOR_ASSETS.bgStatic} alt="" className="h-full w-full object-cover" draggable={false} />
+          )}
+        </div>
+      </ClientBackground>
 
       {/* Loaded ahead, so the first vote's celebration starts at once. */}
       {!reduceMotion && <video src={HONOR_ASSETS.celebrationVideo} preload="auto" muted className="hidden" />}
@@ -442,7 +445,7 @@ export default function HonorScreen({
       </div>
 
       {sample && (
-        <div className="pointer-events-none absolute bottom-[12px] left-1/2 z-20 -translate-x-1/2 text-[11px] text-[#7a766e]">
+        <div className="pointer-events-none absolute bottom-[12px] left-[20px] z-20 text-[11px] text-[#7a766e]">
           {t("Sample honor voting")}
         </div>
       )}

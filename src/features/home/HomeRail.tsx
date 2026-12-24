@@ -82,7 +82,7 @@ export function HomeRail() {
             active={page === "home-event" && i === shown}
             onClick={() => open(i.navigationItemID)}
             // The client's icons are cream-coloured pictures (another site's, so they can't be used as a mask).
-            icon={i.icon?.url ? <img src={i.icon.url} alt="" draggable={false} className="h-[17px] w-[17px] object-contain opacity-85 transition-opacity duration-150 group-hover:opacity-100" /> : null}
+            icon={i.icon?.url ? <img src={i.icon.url} alt="" draggable={false} className="theme-art h-[17px] w-[17px] object-contain opacity-85 transition-opacity duration-150 group-hover:opacity-100" /> : null}
             picture={i.background?.url}
             label={i.title}
             ending={isEnding(i.endsAt)}

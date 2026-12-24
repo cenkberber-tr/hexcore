@@ -257,9 +257,9 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                 }
                 className="flex w-[18px] flex-col items-center"
               >
-                <span className="relative block h-[90px] w-[8px]" style={{ background: `url(${MH}/vertmeter-container.png) 0 0 / 100% 100% no-repeat` }}>
+                <span className="theme-art relative block h-[90px] w-[8px]" style={{ background: `url(${MH}/vertmeter-container.png) 0 0 / 100% 100% no-repeat` }}>
                   <motion.span
-                    className="absolute bottom-[2px] left-[2px] w-[4px] bg-bottom bg-no-repeat"
+                    className="own-art absolute bottom-[2px] left-[2px] w-[4px] bg-bottom bg-no-repeat"
                     style={{ backgroundImage: `url(${MH}/vertmeter-fill.png)`, backgroundSize: "4px 86px" }}
                     initial={{ height: 0 }}
                     animate={{ height: (86 * share) / 100 }}

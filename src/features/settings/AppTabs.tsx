@@ -1,5 +1,5 @@
-// Settings › Hexcore: the parts of General (language, starting, motion, window), of Client and data
-// (attaching, caching, what is kept here) and of the panel's Look. A line under a setting only where its name doesn't say it
+// Settings › Hexcore: the parts of General (language, starting, motion, window) and of Client and data
+// (attaching, caching, what is kept here). A line under a setting only where its name doesn't say it
 // all. Which parts make a page: HexcorePages.tsx.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -7,11 +7,9 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { FolderOpen, Trash2 } from "lucide-react";
 import { Panel, Select, Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
-import { PremiumOnly } from "@/components/Premium";
-import { useFeature } from "@/stores/premium";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
-import { appMemoryMb } from "@/lib/appMemory";
+import { pagesMemoryMb } from "@/lib/appMemory";
 import { cacheSize, clearCache } from "@/lib/ddragon";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
@@ -24,7 +22,6 @@ import { usePastNamesArchive } from "@/stores/pastNamesArchive";
 import { CACHE_LIMITS, SAVED_PROFILES, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 import { Item, Row, Rows } from "./parts";
-import { PageBackgroundPanel } from "./PageBackgroundPanel";
 
 const LANGUAGES: { id: LanguagePref; label: string }[] = [
   { id: "auto", label: tk("System default") },
@@ -72,42 +69,6 @@ export function StartPanels() {
           />
         </Item>
       </Rows>
-    </>
-  );
-}
-
-/** Hexcore Panel › Look, but for the theme and the opening. */
-export function LookPanels() {
-  const s = useSettings();
-  const hd = useFeature("hdSplash");
-  return (
-    <>
-    <Rows title={t("Animation and pictures")}>
-      <Item id="backgroundVideo">
-        <Toggle
-          label={t("Animated background")}
-          detail={t("Off while Reduce motion is on.")}
-          checked={s.backgroundVideo}
-          onChange={(v) => s.set("backgroundVideo", v)}
-        />
-      </Item>
-      <Item id="clientBackgrounds">
-        <Toggle
-          label={t("The client's own backgrounds")}
-          detail={t("Loot, The Sanctum, Challenges, match details and the game screens show the client's background instead of Hexcore's.")}
-          checked={s.clientBackgrounds}
-          onChange={(v) => s.set("clientBackgrounds", v)}
-        />
-      </Item>
-      <Item id="hdSplash">
-        <PremiumOnly id="hdSplash">
-          <Toggle label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash && hd} onChange={(v) => s.set("hdSplash", v)} />
-        </PremiumOnly>
-      </Item>
-    </Rows>
-    <Item id="pageBackground" flush>
-      <PageBackgroundPanel />
-    </Item>
     </>
   );
 }
@@ -174,7 +135,7 @@ function WindowSizeRow() {
   );
 }
 
-/** Hexcore inside the client (Pengu Loader and our plugin), and the way out. */
+/** Hexcore inside the client (Pengu Loader and our plugin): one button, in or out. */
 export function ClientIntegrationPanel() {
   const [state, setState] = useState<ClientIntegration | null>(null);
   const [busy, setBusy] = useState(false);
@@ -189,16 +150,8 @@ export function ClientIntegrationPanel() {
   }, []);
 
   if (!state) return null;
-
-  async function setView(on: boolean) {
-    setState((s) => s && { ...s, view: on });
-    try {
-      await invoke("client_view_set", { on });
-    } catch (e) {
-      setState((s) => s && { ...s, view: !on });
-      notify.error(errorMessage(e));
-    }
-  }
+  // Earlier versions could hide the view and stay attached: attaching again brings it back.
+  const inside = isAttached(state) && state.view;
 
   async function run(action: () => Promise<boolean>) {
     setBusy(true);
@@ -210,30 +163,29 @@ export function ClientIntegrationPanel() {
   return (
     <Item id="attach" flush>
     <Panel title={t("Hexcore in the client")} bodyClassName="divide-y divide-hex-line px-5 py-1">
-      {isAttached(state) ? (
-        <>
-          <Toggle
-            label={t("Show Hexcore inside the client")}
-            detail={t("Hexcore's screens open over the client's own, in its window. Off, Hexcore uses its own window again.")}
-            checked={state.view}
-            onChange={(v) => void setView(v)}
-          />
-          {/* Detaches at once: no dialog of ours, only Windows' own approval. */}
-          <Row
-            title={t("Detach Hexcore from the client")}
-            detail={
-              state.own
-                ? t("Hexcore goes back to its own window and the client is as it was before. Windows asks for administrator approval.")
-                : t("Hexcore goes back to its own window. This turns Pengu Loader off, so other Pengu plugins stop loading too. Windows asks for administrator approval.")
-            }
-          >
-            <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(detachFromClient)}>
-              {t("Detach")}
-            </button>
-          </Row>
-        </>
+      {/* Does it at once: no dialog of ours, only Windows' own approval. */}
+      {inside ? (
+        <Row
+          title={t("Detach Hexcore from the client")}
+          detail={
+            state.own
+              ? t("Hexcore goes back to its own window and the client is as it was before. Windows asks for administrator approval.")
+              : t("Hexcore goes back to its own window. This turns Pengu Loader off, so other Pengu plugins stop loading too. Windows asks for administrator approval.")
+          }
+        >
+          <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(detachFromClient)}>
+            {t("Detach")}
+          </button>
+        </Row>
       ) : (
-        <Row title={t("Attach Hexcore to the client")} detail={t("The client's window reloads and Hexcore opens in it; this window closes. Windows asks for administrator approval.")}>
+        <Row
+          title={t("Attach Hexcore to the client")}
+          detail={
+            state.loader
+              ? t("Hexcore opens in the client's window; this window closes.")
+              : t("The client's window reloads and Hexcore opens in it; this window closes. Windows asks for administrator approval.")
+          }
+        >
           <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(attachToClient)}>
             {t("Attach")}
           </button>
@@ -254,7 +206,7 @@ export function CachePanel() {
   useEffect(() => {
     if (!isTauri()) return;
     let stopped = false;
-    const read = () => void appMemoryMb().then((mb) => !stopped && setUsedMb(mb)).catch(() => undefined);
+    const read = () => void pagesMemoryMb().then((mb) => !stopped && setUsedMb(mb)).catch(() => undefined);
     read();
     const timer = window.setInterval(read, 3000);
     return () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Panel } from "@/components/ui";
+import { Group } from "@/features/panel/ui";
 import { useDiscordStatus } from "@/hooks/useDiscordPresence";
 import { discordClientId } from "@/lib/discord";
 import { useSettings } from "@/stores/settings";
@@ -70,12 +70,15 @@ function Preview() {
 /** The settings and how it looks on Discord, side by side. */
 export function DiscordParts() {
   return (
-      <div className="grid grid-cols-2 items-start gap-4">
+    <Group title={t("Discord Presence")}>
+      <div className="grid grid-cols-[minmax(0,1fr)_268px] items-start gap-[14px]">
         <DiscordPanel />
-        <Panel title={t("Preview")} bodyClassName="p-4">
+        <div className="border border-hex-line bg-hex-panel/80 p-[14px]">
+          <div className="mb-[10px] text-[12px] leading-[16px] text-grey-muted">{t("How it looks on Discord")}</div>
           <Preview />
-          <p className="mt-3 text-[11px] text-grey-faint">{t("The first line is your Discord application's name. Discord may take a few seconds to update.")}</p>
-        </Panel>
+          <p className="mt-[10px] text-[11px] leading-[15px] text-grey-muted">{t("The first line is your Discord application's name. Discord may take a few seconds to update.")}</p>
+        </div>
       </div>
+    </Group>
   );
 }

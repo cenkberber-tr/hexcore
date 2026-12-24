@@ -1,6 +1,7 @@
 // A roll's ceremony over the whole window: the client's clip for the best tier in it, the banner's
 // own reward by itself when it came, then a card for everything. The client's card frames aren't
 // on CommunityDragon, so these are Hexcore's, in the tiers' colours.
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
@@ -100,7 +101,10 @@ export function RollResults({ banner, cards, many, onClose }: { banner: SanctumB
 
   return createPortal(
     <DialogBackdrop duration={DURATION.modal} className="items-center justify-center bg-hex-black">
-      <div role="dialog" aria-modal="true" aria-label={clientText("banner_drop_rates")} className="absolute inset-0 overflow-hidden bg-cover bg-center" style={{ backgroundImage: `url(${STATIC_ART}/images/backgrounds/roll-vignette-background.jpg)` }}>
+      <div role="dialog" aria-modal="true" aria-label={clientText("banner_drop_rates")} className="absolute inset-0 overflow-hidden">
+        <ClientBackground covering>
+          <span aria-hidden className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${STATIC_ART}/images/backgrounds/roll-vignette-background.jpg)` }} />
+        </ClientBackground>
         {phase === "intro" && clip && (
           <div className="absolute inset-0 bg-black">
             <span className="absolute inset-0 flex items-center justify-center">

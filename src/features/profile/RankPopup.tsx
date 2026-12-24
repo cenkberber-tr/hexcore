@@ -50,7 +50,7 @@ function notes(e: Queue | undefined, mine: boolean): { text: string; color: stri
     // Other players' losses come as 0.
     ...(isRanked(e.tier) && games > 0 && (mine || e.losses > 0) ? [{ text: t("{n}% win rate", { n: Math.round((100 * e.wins) / games) }), color: "#a09b8c" }] : []),
     ...(shield > 0 ? [{ text: t("Demotion shield expiring"), color: shield > 1 ? "#ff2345" : "rgb(var(--gold-3))" }] : []),
-    ...(mine && isRanked(e.tier) && decay !== undefined && decay >= 0 ? [{ text: decay === 0 ? t("LP decays at the next update") : t("LP decays in {n} days", { n: decay }), color: decay <= 3 ? "#ff2345" : "#c89b3c" }] : []),
+    ...(mine && isRanked(e.tier) && decay !== undefined && decay >= 0 ? [{ text: decay === 0 ? t("LP decays at the next update") : t("LP decays in {n} days", { n: decay }), color: decay <= 3 ? "#ff2345" : "rgb(var(--gold-3))" }] : []),
   ];
 }
 

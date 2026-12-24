@@ -216,7 +216,7 @@ export default function InGameScreen({
       {!reduceMotion && mode === "in-progress" && (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-[-5px] animate-pulse rounded-full border border-[#0acbe6]/25"
+          className="pointer-events-none absolute inset-[-5px] animate-pulse rounded-full border border-[rgb(var(--cool-lit)/0.25)]"
         />
       )}
       {mapIconUrl ? (

@@ -18,7 +18,7 @@ Hexcore'un ekranı boş kalırsa yaklaşık 40 saniye bekle: ekran kartı olmada
 
 Ayarlar sağ üstteki çarktan açılır. Üstteki bölümler (İstemci, Oyun İçi) istemcinin kendi ayarlarıdır ve istemcide de değişir. Sol alttaki **Hexcore** başlığında Hexcore'un çalışmasıyla ilgili iki sayfa vardır:
 - **Genel:** dil ("Sistem varsayılanı" Windows dilini izler), Windows ile başlatma, kapatınca tepsiye küçültme, hareketi azaltma ve (Hexcore kendi penceresindeyken) pencere boyutu.
-- **İstemci ve veriler:** Hexcore'u istemcinin içinde gösterme, istemciden ayırma, önbellek modu, Profil Analizi'nde açtığın son kaç profilin saklanacağı, saklanan verileri temizleme (hazır ayarlar ve ayarlar silinmez), veri ve günlük klasörleri, güncellemeler.
+- **İstemci ve veriler:** Hexcore'u istemciye bağlama veya istemciden ayırma (tek düğme), önbellek modu, Profil Analizi'nde açtığın son kaç profilin saklanacağı, saklanan verileri temizleme (hazır ayarlar ve ayarlar silinmez), veri ve günlük klasörleri, güncellemeler.
 
 Hexcore'a ait diğer her şey **Hexcore Paneli**'ndedir (aşağıda). Aradığını bulmak için **Ayarlarda ara** kutusuna yaz: sonuca tıklayınca panelde de olsa o ayara gider.
 
@@ -33,20 +33,21 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 - Sağdaki simge sekmeleri: **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Zanaatkârlık, Sunak, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel**.
 - **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Maç Geçmişi, Dereceli, Önemli Anlar ve Özelleştir.
 - **Davranış Durumu** paneli, kartındaki takdir simgesinden veya profilindeki Takdir bölümünden açılır: takdir seviyen, aktif cezaların ve ödüllerin. Üstteki beş işaretin üzerine gelince her seviyenin ne getirdiğini görürsün.
-- Sağ sütunda arkadaşlar ve sohbet; altta görevler, sesli sohbet, Discord ve sürüm.
+- Sağ sütunda arkadaşlar ve sohbet; altta görevler (istemcinin Hedefler penceresi), sesli sohbet, Discord ve sürüm.
 - Sağ üstteki hesap düğmesi **Hesaplar** penceresini, çark **Ayarlar**'ı açar.
 
 Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Maç Geçmişi Profil › Maç Geçmişi; Profil Analizi Araçlar altında).
 
 ### Hexcore Paneli (Araçlar)
 
-- **Premium:** premium kodunu buraya girersin. Kod internete bağlanmadan bu bilgisayarda doğrulanır. Sayfa, premium'da neler olduğunu ve hangilerinin açık olduğunu gösterir.
+- **Genel Bakış:** panel burada açılır. Otomasyon, Discord ve Premium'un durumu, en çok kullanılan sekiz anahtar ve temalar. Soldaki menüde her bölümün altında şu anki durumu yazar.
 - **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, açılış sesleri ve açılışta oynayacak kendi videon.
 - **Otomasyon:** otomatik seçenekler, otomasyon profilleri, koridora göre listeler ve zamanlayıcılar. Bir profile mod seçersen o modda lobi kurulunca kendiliğinden o profile geçilir.
 - **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma, gizli takım arkadaşları.
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
 - **Hesaplar:** her hesabın kendi teması ve otomasyon profili.
 - **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler, kodlar ve sohbetler dosyaya girmez.
+- **Premium:** premium kodunu buraya girersin. Kod internete bağlanmadan bu bilgisayarda doğrulanır. Sayfa, premium'da neler olduğunu ve hangilerinin açık olduğunu gösterir.
 
 ### Eşya setleri (Koleksiyon › Eşyalar)
 Oyun içi mağazada görünen özel eşya setlerin, istemcideki ekranla aynı düzende.
@@ -118,7 +119,7 @@ Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür. **Şampiyon seç
 ### Rün Sayfaları
 Rün sayfalarını gör, düzenle, yeni sayfa oluştur, sil ve etkin sayfayı değiştir. Bir rünün ne yaptığını görmek için üzerine gel. Yeni sayfa yalnızca boş rün sayfası yuvan varsa oluşturulabilir.
 
-**Otomatik rünler** (Hexcore Paneli › Otomasyon, varsayılan kapalı): şampiyonunu kilitledikten sonra bu yamanın en iyi rünlerini, bulunamazsa istemcinin önerdiklerini boş yuva gerektirmeyen geçici "Hexcore" sayfasına yazar. Kendi sayfalarının üzerine asla yazmaz.
+**Otomatik rünler** (Hexcore Paneli › Otomasyon, varsayılan kapalı): şampiyonuna, koridor rakibine ve iki takımın seçimlerine en uygun rünleri, bulunamazsa istemcinin önerdiklerini boş yuva gerektirmeyen geçici "Hexcore" sayfasına yazar. Kendi sayfalarının üzerine asla yazmaz. Yeni şampiyonlar göründükçe rünler güncellenir; kendin bir sayfa seçersen ona dokunmaz. Rün penceresindeki "Bu seçim için" sekmesi en fazla üç sayfa gösterir (meta, rakibine karşı, iki takıma göre) ve nedenini yazar.
 
 ### Arkadaşlar
 Gruplar, arama, filtreler (çevrimiçi, oynuyor, tümü, çevrimdışı), derece ve oynadığı şampiyon.

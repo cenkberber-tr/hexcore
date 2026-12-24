@@ -1,40 +1,50 @@
-// Hexcore Panel › Look: the theme, the opening, and the pictures behind the pages.
+// Hexcore Panel › Look: the theme, what stands behind the pages, the opening, and which pictures move.
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Pipette, Play } from "lucide-react";
+import { Expand, ImageIcon, Pipette, Play, Volume2, Wind } from "lucide-react";
 import { ColourField } from "@/components/ColourField";
 import { Collapse } from "@/components/motion";
 import { PremiumOnly } from "@/components/Premium";
-import { Panel, Toggle } from "@/components/ui";
-import { LookPanels } from "@/features/settings/AppTabs";
-import { OwnMediaTiles, Tile } from "@/features/settings/PageBackgroundPanel";
-import { Item, Page } from "@/features/settings/parts";
+import { OwnMediaTiles, PageBackgroundPanel, Tile } from "@/features/settings/PageBackgroundPanel";
+import { Item } from "@/features/settings/parts";
 import { THEMES, themeOf, themeVars, TONES, toRgb } from "@/lib/themes";
 import { useOwnMedia } from "@/lib/ownMedia";
 import { OpeningVideo } from "@/shell/splash/OpeningVideo";
 import { notify } from "@/stores/notifications";
+import { useFeature } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
-import { useAccountTheme, useThemeTry } from "@/stores/theme";
+import { useAccountTheme, useGeneralTheme, useThemeTry } from "@/stores/theme";
 import { t } from "@/i18n";
+import { Box, Group, Option } from "./ui";
 
-/** A small picture of the theme: its background, its light and its gold. */
-export function ThemeSwatch({ choice }: { choice: string }) {
+/** A small picture of the theme: its background, its light and its gold. `lines`: the page drawn on it. */
+export function ThemeSwatch({ choice, lines = true }: { choice: string; lines?: boolean }) {
   const vars = themeVars(choice);
   const tone = (name: keyof typeof TONES.gold | keyof typeof TONES.glow) => `rgb(${vars[name] ?? toRgb({ ...TONES.gold, ...TONES.glow }[name]).join(" ")})`;
   return (
     <span aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(70% 90% at 80% 110%, ${tone("teal-4")}, transparent), ${tone("hex-black")}` }}>
-      <span className="absolute left-[10%] right-[10%] top-[24%] h-[3px]" style={{ background: tone("gold-2") }} />
-      <span className="absolute left-[10%] top-[42%] h-[3px] w-[44%]" style={{ background: tone("gold-1") }} />
-      <span className="absolute left-[10%] top-[56%] h-[3px] w-[30%]" style={{ background: tone("gold-4") }} />
-      <span className="absolute bottom-[14%] right-[10%] h-[22%] w-[26%] border" style={{ background: tone("hex-raised"), borderColor: tone("gold-3") }} />
+      {lines && (
+        <>
+          <span className="absolute left-[10%] right-[10%] top-[24%] h-[3px]" style={{ background: tone("gold-2") }} />
+          <span className="absolute left-[10%] top-[42%] h-[3px] w-[44%]" style={{ background: tone("gold-1") }} />
+          <span className="absolute left-[10%] top-[56%] h-[3px] w-[30%]" style={{ background: tone("gold-4") }} />
+          <span className="absolute bottom-[14%] right-[10%] h-[22%] w-[26%] border" style={{ background: tone("hex-raised"), borderColor: tone("gold-3") }} />
+        </>
+      )}
     </span>
   );
 }
 
-function ThemePanel() {
-  const theme = useSettings((s) => s.theme);
-  const set = useSettings((s) => s.set);
+/** Said under the themes while the signed-in account's own one hides what is chosen there. */
+export function AccountThemeNote() {
   const account = useAccountTheme();
+  if (!account) return null;
+  return <p className="pt-[12px] text-[12px] leading-[17px] text-gold-3">{t("The account you are signed in to has a theme of its own ({name}), which shows instead. Change it under Accounts.", { name: t(themeOf(account).name) })}</p>;
+}
+
+function ThemePanel() {
+  const theme = useGeneralTheme();
+  const set = useSettings((s) => s.set);
   const own = themeOf(theme).id.startsWith("#");
   const [picking, setPicking] = useState(own);
   const choose = (id: string) => {
@@ -44,7 +54,7 @@ function ThemePanel() {
   return (
     <Item id="theme" flush>
       <PremiumOnly id="themes">
-        <Panel title={t("Theme")} bodyClassName="px-5 py-4">
+        <Group title={t("Theme")} note={t("Every page, menu, frame and icon takes the theme's colours, and so does the smoke. RP, ranks, mastery, honor and rarities keep their own.")}>
           <div className="grid grid-cols-4 gap-[12px]">
             {THEMES.map((x) => (
               <Tile key={x.id} name={t(x.name)} selected={!picking && themeOf(theme).id === x.id} onClick={() => choose(x.id)}>
@@ -68,9 +78,8 @@ function ThemePanel() {
               />
             </div>
           </Collapse>
-          {account && <p className="pt-[12px] text-[12px] leading-[17px] text-gold-3">{t("The account you are signed in to has a theme of its own ({name}), which shows instead. Change it under Accounts.", { name: t(themeOf(account).name) })}</p>}
-          <p className="pt-[12px] text-[12px] leading-[17px] text-grey-faint">{t("Every page, menu and the smoke take the theme's colours. The client's own pictures and frames stay as they are.")}</p>
-        </Panel>
+          <AccountThemeNote />
+        </Group>
       </PremiumOnly>
     </Item>
   );
@@ -81,36 +90,36 @@ function OpeningPanel() {
   const own = useOwnMedia((m) => m.items.find((i) => i.id === s.openingVideo));
   const [shown, setShown] = useState(false);
   return (
-    <Panel title={t("Opening")} bodyClassName="divide-y divide-hex-line py-1">
-      <Item id="openingSound">
-        <Toggle label={t("Opening sounds")} detail={t("Also the sound of your own video.")} checked={s.openingSound} onChange={(v) => s.set("openingSound", v)} />
-      </Item>
-      <Item id="openingVideo">
+    <Group title={t("Opening")} note={t("Plays up to 30 seconds when Hexcore opens; a click skips it. With Reduce motion Hexcore opens without either.")}>
+      <Item id="openingVideo" flush>
         <PremiumOnly id="openingVideo">
-          <div className="py-4">
-            <div className="mb-[12px] flex h-[30px] items-center justify-between gap-4">
-              <span className="text-[13px] text-gold-1">{t("Your own opening")}</span>
-              <button type="button" disabled={!own} className={`lol-btn-ghost lol-btn-sm transition-opacity duration-150 ${own ? "" : "opacity-0"}`} onClick={() => setShown(true)}>
+          <OwnMediaTiles
+            only="video"
+            chosen={s.openingVideo}
+            onChoose={(id) => s.set("openingVideo", id)}
+            builtIn={{
+              name: t("Hexcore's opening"),
+              picture: (
+                <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(60%_60%_at_50%_45%,#06264d_0%,#021327_45%,rgb(var(--hex-black))_100%)]">
+                  <span className="font-display text-[13px] font-bold uppercase tracking-[0.3em] text-gold-1">Hexcore</span>
+                </span>
+              ),
+            }}
+          />
+          <Collapse open={!!own}>
+            <div className="pt-[10px]">
+              <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => setShown(true)}>
                 <Play size={12} /> {t("Watch it")}
               </button>
             </div>
-            <OwnMediaTiles
-              only="video"
-              chosen={s.openingVideo}
-              onChoose={(id) => s.set("openingVideo", id)}
-              builtIn={{
-                name: t("Hexcore's opening"),
-                picture: (
-                  <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(60%_60%_at_50%_45%,#06264d_0%,#021327_45%,rgb(var(--hex-black))_100%)]">
-                    <span className="font-display text-[13px] font-bold uppercase tracking-[0.3em] text-gold-1">Hexcore</span>
-                  </span>
-                ),
-              }}
-            />
-            <p className="pt-[12px] text-[12px] leading-[17px] text-grey-faint">{t("Plays up to 30 seconds when Hexcore opens; a click skips it. With Reduce motion Hexcore opens without either.")}</p>
-          </div>
+          </Collapse>
         </PremiumOnly>
       </Item>
+      <Box className="mt-[12px]">
+        <Item id="openingSound" flush>
+          <Option icon={Volume2} label={t("Opening sounds")} detail={t("Also the sound of your own video.")} checked={s.openingSound} onChange={(v) => s.set("openingSound", v)} />
+        </Item>
+      </Box>
       {shown &&
         own &&
         createPortal(
@@ -126,16 +135,47 @@ function OpeningPanel() {
           </div>,
           document.body,
         )}
-    </Panel>
+    </Group>
+  );
+}
+
+function Pictures() {
+  const s = useSettings();
+  const hd = useFeature("hdSplash");
+  return (
+    <Group title={t("Animation and pictures")}>
+      <Box>
+        <Item id="backgroundVideo" flush>
+          <Option icon={Wind} label={t("Animated background")} detail={t("Off while Reduce motion is on.")} checked={s.backgroundVideo} onChange={(v) => s.set("backgroundVideo", v)} />
+        </Item>
+        <Item id="clientBackgrounds" flush>
+          <Option
+            icon={ImageIcon}
+            label={t("The client's own backgrounds")}
+            detail={t("Event pages, champion select, Loot, The Sanctum, Challenges, match details, the game, honor and celebration screens and the social panel show the client's background. Off, Hexcore's stands everywhere.")}
+            checked={s.clientBackgrounds}
+            onChange={(v) => s.set("clientBackgrounds", v)}
+          />
+        </Item>
+        <Item id="hdSplash" flush>
+          <PremiumOnly id="hdSplash">
+            <Option icon={Expand} label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash && hd} onChange={(v) => s.set("hdSplash", v)} />
+          </PremiumOnly>
+        </Item>
+      </Box>
+    </Group>
   );
 }
 
 export function LookSection() {
   return (
-    <Page>
+    <div className="flex flex-col gap-[22px]">
       <ThemePanel />
-      <LookPanels />
+      <Item id="pageBackground" flush>
+        <PageBackgroundPanel />
+      </Item>
+      <Pictures />
       <OpeningPanel />
-    </Page>
+    </div>
   );
 }

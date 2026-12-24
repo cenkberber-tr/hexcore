@@ -40,6 +40,16 @@ export function Row({ title, detail, children }: { title: string; detail?: React
   );
 }
 
+/** Puts a row in the middle of the box it scrolls in (a taller one: its top), and moves nothing around that box. */
+function showRow(row: Element) {
+  let box = row.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!box) return;
+  const r = row.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  box.scrollTop += r.top - b.top - Math.max(0, (b.height - r.height) / 2);
+}
+
 /** A setting chosen in the search: its row comes into view and lights up briefly. */
 export function useFound(page: RefObject<HTMLElement>, found: { id: string } | null) {
   useEffect(() => {
@@ -54,7 +64,7 @@ export function useFound(page: RefObject<HTMLElement>, found: { id: string } | n
         if (++tries < 20) timer = window.setTimeout(look, 50);
         return;
       }
-      row.scrollIntoView({ block: "nearest" });
+      showRow(row);
       row.classList.add("setting-found");
       timer = window.setTimeout(() => row?.classList.remove("setting-found"), 2000);
     };

@@ -6,9 +6,10 @@
 // It opens on Progression, where there is any, and goes on to the scoreboard by itself after two
 // minutes unless a tab is chosen; the line under the button counts them.
 
+import { ArtBack } from "@/components/ArtBack";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ClientBackground } from "@/components/layout/ClientBackground";
+import { ClientBackground, useClientBackgrounds } from "@/components/layout/ClientBackground";
 import { XButton } from "@/components/XButton";
 import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useQueueName } from "@/components/league";
@@ -72,7 +73,8 @@ const STAY_MS = 120_000;
 /** The client's line under the button: the time left on Progression. */
 function StayMeter() {
   return (
-    <span aria-hidden className="absolute bottom-[8px] left-[458px] block h-[3px] w-[140px] bg-[length:100%_100%]" style={{ backgroundImage: `url(${PG}/countdown_meter_bg.svg)` }}>
+    <span aria-hidden className="absolute bottom-[8px] left-[458px] isolate block h-[3px] w-[140px]">
+      <ArtBack src={`${PG}/countdown_meter_bg.svg`} className="bg-[length:100%_100%]" />
       <motion.span className="block h-full w-full bg-[length:100%_100%]" style={{ backgroundImage: `url(${PG}/countdown_meter.svg)` }} initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: STAY_MS / 1000, ease: "linear" }} />
     </span>
   );
@@ -212,18 +214,19 @@ export default function PostGameScreen({
   const splash = (self?.splash && lcuAssetUrl(self.splash)) || (self ? skinSplashUrl(self.championId * 1000) : null);
   const mapArt = place.mapArt ? lcuAssetUrl(place.mapArt.startsWith("/") ? place.mapArt : `/${place.mapArt}`) : null;
   const onProgress = tab === "progression" && !details;
+  const clientArt = useClientBackgrounds();
 
   return (
     <div className="relative h-full w-full overflow-clip bg-hex-black">
       {/* The map's picture behind the scoreboard, as wide as the window; your champion's on Progression. */}
-      {mapArt && (
-        <ClientBackground covering>
+      <ClientBackground covering>
+        {mapArt && (
           <span aria-hidden className={`absolute left-0 top-0 h-[720px] w-[1280px] bg-cover bg-center transition-opacity duration-500 ${onProgress ? "opacity-0" : "opacity-100"}`} style={{ backgroundImage: `url("${mapArt}")` }} />
-        </ClientBackground>
-      )}
-      <span aria-hidden className={`absolute inset-0 bg-[linear-gradient(180deg,rgb(var(--hex-black)),#01121d)] transition-opacity duration-500 ${onProgress ? "opacity-100" : "opacity-0"}`} />
+        )}
+      </ClientBackground>
+      <span aria-hidden className={`absolute inset-0 bg-[linear-gradient(180deg,rgb(var(--hex-black)),#01121d)] transition-opacity duration-500 ${onProgress && clientArt ? "opacity-100" : "opacity-0"}`} />
       <AnimatePresence>
-        {onProgress && splash && (
+        {onProgress && splash && clientArt && (
           <motion.div key="splash" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="absolute inset-0 overflow-hidden" style={{ WebkitMask: `url(${PG}/postgame-mask.png) 0 0 / 1056px 720px no-repeat` }}>
             <motion.img src={splash} alt="" initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={{ duration: 1, ease: EASE }} className="absolute left-[240px] top-0 h-[585px] w-[1040px] max-w-none object-cover" />
           </motion.div>

@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type Transition } from "framer-motion";
-import { TriangleAlert, Users, X } from "lucide-react";
+import { MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
 import { ConfirmDialog, GameImage } from "@/components/ui";
 import { Collapse, DURATION, useTransition } from "@/components/motion";
 import { RemoveAllFriendsDialog, statusText } from "./friends";
@@ -23,9 +23,11 @@ import { challengeArtUrl, profileIconUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu } from "@/lib/lcu";
 import { notify } from "@/stores/notifications";
+import { newMissions, type Mission } from "@/lib/missions";
 import type { Friend, FriendGroup, Lobby } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
+import { useObjectives } from "@/stores/objectives";
 import { openPanel, usePanel } from "@/stores/panel";
 import { playSound } from "@/lib/sounds";
 import { openChatWith, useChat } from "@/stores/chat";
@@ -39,7 +41,7 @@ import { usePlayerHover } from "./PlayerHover";
 import { t } from "@/i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
-import { SOCIAL_W } from "./metrics";
+import { DRAFT_FRIENDS_W, SOCIAL_W } from "./metrics";
 import { PartyStatusCard } from "./PartyStatusCard";
 import { QueueTimerCard } from "./QueueTimerCard";
 import { ReceivedInvites } from "./ReceivedInvites";
@@ -76,9 +78,14 @@ interface Folder {
   group?: FriendGroup;
   friends: Friend[];
   online: number;
+  /** In place of "online/total". */
+  count?: number;
 }
 
-function useFolders(filter: string): { folders: Folder[] | undefined; refetch: () => void } {
+/** The folder of offline friends in the list over champion select. */
+const OFFLINE_FOLDER = -3;
+
+function useFolders(filter: string, draft = false): { folders: Folder[] | undefined; refetch: () => void } {
   const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
   const groupsQ = useLcuQuery<FriendGroup[]>("/lol-chat/v1/friend-groups", { refetchOn: ["/lol-chat/v1/friend-groups", "/lol-chat/v1/friends"] });
   const groups = groupsQ.data;
@@ -101,8 +108,15 @@ function useFolders(filter: string): { folders: Folder[] | undefined; refetch: (
     const known = new Set(folders.map((f) => f.id));
     const loose = sorted.filter((f) => !known.has(folderOf(f)));
     if (loose.length) folders.push({ id: -2, name: t("General"), friends: loose, online: loose.filter((f) => presenceOf(f) !== "offline").length });
+    if (draft) {
+      // Over the draft only who you can write to matters: offline friends wait in a folder of their own.
+      const off = (f: Friend) => presenceOf(f) === "offline";
+      const live = folders.map((f) => ({ ...f, count: f.online, friends: f.friends.filter((x) => !off(x)) })).filter((f) => f.friends.length > 0);
+      const offline = sorted.filter(off);
+      return offline.length ? [...live, { id: OFFLINE_FOLDER, name: t("Offline"), friends: offline, online: 0, count: offline.length }] : live;
+    }
     return folders.filter((f) => f.friends.length > 0 || !q);
-  }, [friends, groups, filter, alphabetical]);
+  }, [friends, groups, filter, alphabetical, draft]);
   return { folders, refetch: groupsQ.refetch };
 }
 
@@ -143,7 +157,7 @@ function Count({ n, className = "" }: { n: number; className?: string }) {
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.6 }}
           transition={pop}
-          className={`flex h-[16px] min-w-[20px] items-center justify-center rounded-[2px] bg-[#e5ba4f] px-[4px] text-[11px] font-bold leading-none text-[#1e2328] ${className}`}
+          className={`flex h-[16px] min-w-[20px] items-center justify-center rounded-[2px] bg-[rgb(var(--badge))] px-[4px] text-[11px] font-bold leading-none text-[#1e2328] ${className}`}
         >
           {n > 99 ? "99+" : n}
         </motion.span>
@@ -277,6 +291,8 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
         </div>
       </div>
       <Count n={unread} className="shrink-0" />
+      {/* No lobby can be joined from the draft: there the row says what a click does. */}
+      {lock.join && !unread && !offline && <MessageSquare size={15} aria-hidden className="mr-[4px] shrink-0 text-gold-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />}
       {joinable && (
         <span
           role="button"
@@ -330,7 +346,7 @@ function FolderView({
           <path d="M1 2.5h8L5 8z" fill="currentColor" />
         </svg>
         <span className="truncate">
-          {folder.name} ({folder.online}/{folder.friends.length})
+          {folder.name} ({folder.count ?? `${folder.online}/${folder.friends.length}`})
         </span>
       </button>
       <Collapse open={open}>
@@ -340,12 +356,6 @@ function FolderView({
       </Collapse>
     </div>
   );
-}
-
-interface MissionLite {
-  isNew?: boolean;
-  status?: string;
-  display?: { locations?: string[] } | null;
 }
 
 /** The game patch as the client writes it: "16.24.8469498+branch…" → "26.24". */
@@ -363,6 +373,7 @@ export function BarButton({
   count,
   sprite,
   sound,
+  tall,
   children,
 }: {
   label: string;
@@ -377,9 +388,12 @@ export function BarButton({
   sprite?: string;
   /** Its press sound, when not the social column's (lib/interfaceSounds). */
   sound?: string;
+  /** 44 x 37, as high as champion select's bottom bar. */
+  tall?: boolean;
   children?: ReactNode;
 }) {
-  const base = active ? 96 : 0;
+  const frame = tall ? 37 : 32;
+  const base = active ? frame * 3 : 0;
   return (
     <button
       type="button"
@@ -388,22 +402,27 @@ export function BarButton({
       disabled={disabled}
       title={disabled ? (disabledTitle ?? t("{page} · Needs the client", { page: label })) : label}
       aria-label={label}
-      style={
+      className={`group/bar relative flex ${tall ? "h-[37px] w-[44px]" : "h-[32px] w-[38px]"} items-center justify-center transition-[color,border-color,opacity] duration-150 disabled:opacity-50 ${
         sprite
-          ? ({
-              backgroundImage: `url(${sprite.startsWith("https:") ? sprite : `${SOCIAL_ART}/${sprite}.png`})`,
-              "--y": `${-base}px`,
-              "--y-hover": `${-base - 32}px`,
-              "--y-down": `${-base - 64}px`,
-            } as CSSProperties)
-          : undefined
-      }
-      className={`relative flex h-[32px] w-[38px] items-center justify-center transition-[color,border-color,opacity] duration-150 disabled:opacity-50 ${
-        sprite
-          ? "bg-[length:38px_auto] bg-no-repeat [background-position:0_var(--y)] enabled:hover:[background-position:0_var(--y-hover)] enabled:active:[background-position:0_var(--y-down)]"
+          ? ""
           : `border bg-[#1e2328] enabled:hover:border-gold-2 enabled:hover:text-gold-1 ${active ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft"}`
       }`}
     >
+      {/* The picture alone, under the count: the theme colours it (lib/themeArt.ts). */}
+      {sprite && (
+        <span
+          aria-hidden
+          style={
+            {
+              backgroundImage: `url(${sprite.startsWith("https:") ? sprite : `${SOCIAL_ART}/${sprite}.png`})`,
+              "--y": `${-base}px`,
+              "--y-hover": `${-base - frame}px`,
+              "--y-down": `${-base - frame * 2}px`,
+            } as CSSProperties
+          }
+          className={`absolute inset-0 ${tall ? "bg-[length:44px_222px]" : "bg-[length:38px_auto]"} bg-no-repeat [background-position:0_var(--y)] group-enabled/bar:group-hover/bar:[background-position:0_var(--y-hover)] group-enabled/bar:group-active/bar:[background-position:0_var(--y-down)]`}
+        />
+      )}
       {children}
       <Count n={count} className="absolute -top-[13px] left-1/2 -translate-x-1/2" />
     </button>
@@ -425,23 +444,23 @@ function BottomBar() {
   useEffect(() => {
     if (isTauri()) void getVersion().then(setVersion);
   }, []);
-  const go = useNav((s) => s.go);
   const page = useNav((s) => s.page);
   const panelSection = usePanel((s) => s.section);
   const connected = useConnection((s) => s.status.state === "connected");
   const unread = useUnreadCount();
   const chatOpen = useChat((s) => s.open);
   const { data: patch } = useLcuQuery<string>("/lol-patch/v1/game-version", { retry: false });
-  // The client counts new missions that have a place to be shown.
-  const { data: missions } = useLcuQuery<MissionLite[]>("/lol-missions/v1/missions", { refetchOn: ["/lol-missions/v1/missions"], retry: false });
-  const newMissions = (missions ?? []).filter((m) => m.isNew && m.status !== "DUMMY" && (m.display?.locations?.length ?? 0) > 0).length;
+  // The new ones the Objectives window shows; it marks them as seen when it closes.
+  const objectivesOpen = useObjectives((s) => s.open);
+  const { data: missions } = useLcuQuery<Mission[]>("/lol-missions/v1/missions", { refetchOn: ["/lol-missions/v1/missions"], retry: false });
+  const fresh = newMissions(missions, Date.now()).length;
   // The chat window opens even with no conversation yet: it lists the client's chats.
   const toggleChat = () => useChat.getState().toggle();
   const shownPatch = patchLabel(patch);
   return (
     <div className="flex h-[42px] shrink-0 items-center gap-[4px] px-[2px] pb-[3px] pt-[7px]">
       <BarButton label={t("Chat")} sound="none" active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
-      <BarButton label={t("Missions")} active={page === "missions"} disabled={!connected} onClick={() => go("missions")} count={newMissions} sprite="mission_tracker_button" />
+      <BarButton label={t("Objectives##window")} active={objectivesOpen} disabled={!connected} onClick={() => useObjectives.getState().show()} count={fresh} sprite="mission_tracker_button" />
       <VoiceButton />
       <BarButton label={t("Discord Presence")} active={page === "panel" && panelSection === "social"} onClick={() => openPanel("social")} count={0}>
         <DiscordMark />
@@ -695,7 +714,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
   const incomingRequests = (useFriendRequests().data ?? []).filter((r) => r.direction === "in").length;
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState("");
-  const { folders, refetch } = useFolders(filter);
+  const { folders, refetch } = useFolders(filter, draft);
   const unread = useUnreadByFriend();
   const [newFolder, setNewFolder] = useState(false);
   // A folder's right-click menu, and the folder being renamed or deleted.
@@ -717,7 +736,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       setDeletingBusy(false);
     }
   }
-  const [closed, setClosed] = useState<Set<number>>(() => new Set());
+  const [closed, setClosed] = useState<Set<number>>(() => new Set(draft ? [OFFLINE_FOLDER] : []));
   const toggle = (id: number) =>
     setClosed((s) => {
       const n = new Set(s);
@@ -735,13 +754,13 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
 
   return (
     <PartyLockContext.Provider value={lock}>
-    <aside data-sound="social" className="social-panel flex shrink-0 flex-col border-l border-[#141c22]" style={{ width: SOCIAL_W }}>
+    <aside data-sound="social" className={`social-panel flex shrink-0 flex-col ${draft ? "" : "border-l border-[#141c22]"}`} style={{ width: draft ? DRAFT_FRIENDS_W : SOCIAL_W }}>
       {!draft && <PartyStatusCard />}
       {!draft && <QueueTimerCard />}
       <ReceivedInvites />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">
         <AnimatePresence mode="wait" initial={false}>
-          {searching ? (
+          {searching && !draft ? (
             <motion.div key="search" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={swap} className="flex flex-1 items-center gap-1">
               <input
                 autoFocus
@@ -757,16 +776,18 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
             </motion.div>
           ) : (
             <motion.div key="title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-1 items-center justify-between">
-              <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{t("Social")}</span>
+              <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{draft ? t("Friends") : t("Social")}</span>
               <div className="flex">
                 <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
                   <SocialMask name="add_person_mask" />
                   {/* Requests waiting for an answer; whole inside the bar, clear of the card above it. */}
                   <Count n={connected ? incomingRequests : 0} className="pointer-events-none absolute -right-[4px] -top-[1px] !h-[13px] !min-w-[14px] !text-[10px]" />
                 </button>
-                <button type="button" className={btn} onClick={() => setNewFolder(true)} title={t("Add folder")} aria-label={t("Add folder")} disabled={!connected}>
-                  <SocialMask name="add_folder_mask" />
-                </button>
+                {!draft && (
+                  <button type="button" className={btn} onClick={() => setNewFolder(true)} title={t("Add folder")} aria-label={t("Add folder")} disabled={!connected}>
+                    <SocialMask name="add_folder_mask" />
+                  </button>
+                )}
                 <button
                   ref={sortBtn}
                   type="button"
@@ -779,14 +800,23 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
                 >
                   <SocialMask name="sort_mask" />
                 </button>
-                <button type="button" className={btn} onClick={() => setSearching(true)} title={t("Search friends")} aria-label={t("Search friends")} disabled={!connected}>
-                  <SocialMask name="search_mask" />
-                </button>
+                {!draft && (
+                  <button type="button" className={btn} onClick={() => setSearching(true)} title={t("Search friends")} aria-label={t("Search friends")} disabled={!connected}>
+                    <SocialMask name="search_mask" />
+                  </button>
+                )}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+      {/* Over the draft the search is always open: a name is found without another click. */}
+      {draft && (
+        <label className="mx-[10px] mb-[8px] mt-[2px] flex h-[28px] shrink-0 items-center gap-[7px] border border-[#3c3c41] bg-hex-black px-[8px] text-[#a09b8c] transition-colors duration-150 focus-within:border-gold-3">
+          <Search size={13} className="shrink-0" />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Search friends")} aria-label={t("Search friends")} className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-[#7c776b]" />
+        </label>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-1">
         <AnimatePresence mode="wait" initial={false}>
           {!connected ? (
@@ -807,8 +837,11 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
             </motion.div>
           ) : (
             <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap}>
+              {draft && folders && !folders.some((f) => f.id !== OFFLINE_FOLDER) && (
+                <p className="px-[12px] pb-[12px] pt-[4px] text-[12px] leading-[16px] text-[#a09b8c]">{filter.trim() ? (folders.length ? t("Only offline friends match") : t("Nothing found")) : t("No friends are online right now.")}</p>
+              )}
               {folders?.map((f) => (
-                <FolderView key={f.id} folder={f} open={!closed.has(f.id)} onToggle={() => toggle(f.id)} onMenu={setMenu} onFolderMenu={(group, x, y) => setFolderMenu({ group, x, y })} unread={unread} />
+                <FolderView key={f.id} folder={f} open={!closed.has(f.id) || (draft && !!filter.trim())} onToggle={() => toggle(f.id)} onMenu={setMenu} onFolderMenu={(group, x, y) => setFolderMenu({ group, x, y })} unread={unread} />
               ))}
             </motion.div>
           )}

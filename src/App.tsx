@@ -44,6 +44,7 @@ import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
 import { useAccountLink } from "@/hooks/useAccountLink";
 import { usePersonalEngine } from "@/hooks/usePersonalEngine";
 import { applyTheme } from "@/lib/themes";
+import { applyArtFilter } from "@/lib/themeArt";
 import { useShownTheme } from "@/stores/theme";
 import { PageCache } from "@/shell/PageCache";
 import { ClientTransition } from "@/shell/ClientTransition";
@@ -63,6 +64,7 @@ import { useTrayShortcuts } from "@/hooks/useTrayShortcuts";
 import { useLang } from "@/i18n";
 import PatchSummaryPage from "@/features/home/PatchSummaryPage";
 import { HonorPanel } from "@/features/honor/HonorPanel";
+import { ObjectivesDialog } from "@/features/missions/ObjectivesDialog";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { AccountsDialog } from "@/features/accounts/AccountsDialog";
 import { HomeRail } from "@/features/home/HomeRail";
@@ -126,7 +128,6 @@ const RunesPage = page(() => import("@/features/runes/RunesPage"));
 const StorePage = page(() => import("@/features/collection/StorePage"));
 const YourShopPage = page(() => import("@/features/collection/YourShop"));
 const PanelPage = page(() => import("@/features/panel/PanelPage"));
-const MissionsPage = page(() => import("@/features/missions/MissionsPage"));
 const ItemSetsPage = page(() => import("@/features/item-sets/ItemSetsPage"));
 const ItemsPage = page(() => import("@/features/items/ItemsPage"));
 const ScenarioPage = page(() => import("@/features/scenario/ScenarioPage"));
@@ -179,8 +180,6 @@ function Page({ id }: { id: PageId }) {
       return <YourShopPage />;
     case "panel":
       return <PanelPage />;
-    case "missions":
-      return <MissionsPage />;
     case "items":
       return <ItemSetsPage />;
     case "item-info":
@@ -192,6 +191,9 @@ function Page({ id }: { id: PageId }) {
 
   }
 }
+
+/** One function for good: PageCache redraws a kept page only when something of its own changes. */
+const drawPage = (id: PageId) => <Page id={id} />;
 
 /**
  * What only the Hexcore app itself runs: automation, chat icon, snapshots, Discord, alerts and
@@ -264,7 +266,10 @@ export default function App() {
   // Before paint, so not one frame animates after Reduce motion is turned on.
   useLayoutEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
   const theme = useShownTheme();
-  useLayoutEffect(() => applyTheme(theme), [theme]);
+  useLayoutEffect(() => {
+    applyTheme(theme);
+    applyArtFilter(theme);
+  }, [theme]);
   // Settings › Always on top, also after Restore defaults (Rust applies it at launch too).
   const alwaysOnTop = useSettings((s) => s.alwaysOnTop);
   useEffect(() => {
@@ -361,14 +366,14 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden" style={{ paddingTop: TOP_H }}>
             {/* The smoke (or the player's own picture) runs behind the sub-tab bar too: the bar itself is see-through. */}
-            <PageBackground covered={covered} />
+            <PageBackground covered={covered || champSelectShown} />
             <PageBackdropSlot />
             {home && <HomeBackdrop />}
             <SubNav />
             <div className="relative flex min-h-0 flex-1">
               {home && <HomeRail />}
               <div className="relative min-h-0 flex-1">
-              <PageCache render={(id) => <Page id={id} />} />
+              <PageCache render={drawPage} />
               </div>
             </div>
             <PageCoverSlot />
@@ -394,6 +399,7 @@ export default function App() {
         <PlayerHoverLayer />
         <DebugDialog />
         <TrollCard />
+        <ObjectivesDialog />
         <SettingsDialog />
         <HonorPanel />
         <AccountsDialog />

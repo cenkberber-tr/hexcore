@@ -112,7 +112,7 @@ function CartButton() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.4, opacity: 0 }}
               transition={pop}
-              className="flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#e5ba4f] px-[4px] font-body text-[10.5px] font-bold text-[#1e2328]"
+              className="flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[rgb(var(--badge))] px-[4px] font-body text-[10.5px] font-bold text-[#1e2328]"
             >
               {units}
             </motion.span>

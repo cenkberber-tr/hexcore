@@ -130,7 +130,7 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
             <Tier
               title={text("banner_tier_b")}
               odds={table.b.odds}
-              colour="#f0e6d2"
+              colour="rgb(var(--gold-1))"
               owned={share(table.b.main)}
               notes={[
                 text("banner_drop_rates_tier_b_desc", { odds: percentText(table.b.odds) }),

@@ -113,7 +113,7 @@ function Crystal({ summary, next }: { summary?: ChallengeSummary; next: number }
         <span className="absolute inset-0 bg-contain bg-no-repeat" style={{ backgroundImage: `url(${art("crystal-radial-fill.png")})` }} />
         {/* 350° around, from just left of the bottom. Empty until the client answers, then it fills. */}
         <motion.span
-          className="absolute inset-0 bg-contain bg-no-repeat"
+          className="theme-art absolute inset-0 bg-contain bg-no-repeat"
           initial={{ "--ring": "0deg" } as Record<string, string>}
           animate={{ "--ring": `${share * 350}deg` } as Record<string, string>}
           transition={grow}
@@ -195,7 +195,7 @@ function Closest({ list, onPick }: { list: CollectionChallenge[]; onPick: (c: Co
               <button type="button" onClick={() => onPick(c)} aria-label={text(c).name} className="group relative block h-[34px] w-[34px] pb-[4px]">
                 <GameImage src={picture ? lcuAssetUrl(picture) : null} alt="" className={`h-[30px] w-full object-contain group-hover:brightness-125 ${c.currentLevel === "NONE" ? "opacity-40" : ""}`} />
                 <span aria-hidden className="absolute inset-x-[3px] bottom-0 h-[2px] bg-[#1e282d]">
-                  <span className="block h-full bg-[#0a96aa]" style={{ width: `${towardNext(c) * 100}%` }} />
+                  <span className="block h-full bg-teal-3" style={{ width: `${towardNext(c) * 100}%` }} />
                 </span>
               </button>
             </HoverTip>

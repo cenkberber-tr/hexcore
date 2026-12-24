@@ -218,7 +218,7 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
       window.removeEventListener("resize", again);
     };
   }, [layers, watch]);
-  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute left-0 top-[-9px]" />;
+  return <canvas ref={ref} aria-hidden className="theme-art pointer-events-none absolute left-0 top-[-9px]" />;
 }
 
 /** The thin frame's left end: half a hexagon around the emblem, in the client's frame colours. */

@@ -3,7 +3,8 @@
 // lock in, your splash and skins) in the middle, chat and loadout along the bottom. Hexcore's
 // suggestions sit in the grid and its tools in a drawer; the corner's chat and friends buttons
 // open the chat window and friends list over the draft, as in the client.
-import { useEffect, useMemo, useState } from "react";
+import { ClientBackground, useClientBackgrounds } from "@/components/layout/ClientBackground";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Dices, Hourglass } from "lucide-react";
 import { GameImage, Spinner } from "@/components/ui";
@@ -13,7 +14,7 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl, skinSplashUrl } from "@/lib/assets";
 import { banThreats, championRecords } from "@/lib/banSuggest";
 import { bringForwardSoon } from "@/lib/bringForward";
-import { banConflict } from "@/lib/champSelectLogic";
+import { allyChampions, banConflict } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { normalizeLane } from "@/lib/laneMeta";
 import { loadPlayerSeasonDetails, peekSeasonDetails, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
@@ -22,7 +23,6 @@ import type { ChampSelectPlayer, ChampSelectSession, CurrentSummoner, GameflowSe
 import { useAutomation } from "@/stores/automation";
 import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
-import { useSessionState } from "@/stores/sessionState";
 import { t } from "@/i18n";
 import { WindowControls } from "@/shell/ShellParts";
 import { DodgeDialog } from "../client-tools/DodgeDialog";
@@ -41,12 +41,14 @@ import { useBenchQueue } from "./benchQueue";
 import { useDraftPort } from "./DraftTrolls";
 import { CardSelect } from "./CardSelect";
 import { playSound } from "@/lib/sounds";
-import { liveCalls, MAYHEM_CARDS, phaseMessage, phaseTimeLeft, tickSound, useClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
+import { liveCalls, MAYHEM_CARDS, phaseMessage, phaseTimeLeft, tickSound, useDraftClock, useDraftView, useSampleChampSelect, useSampleDraft, useSampleMayhem, type ChampSelectCalls } from "./model";
 import { PositionMap, usePositionIntro } from "./PositionIntro";
 import { OPEN_STATES, useSwaps } from "./swaps";
 import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
 import { samePlayer, senderIds, useMutes } from "./mutes";
 import { AllyColumn, EnemyColumn, laneName } from "./TeamColumn";
+import { TeamSummary, type EnemyIntel } from "./EnemyCard";
+import { setSessionValue } from "@/stores/sessionState";
 import { ToolsDrawer } from "./ToolsDrawer";
 
 /** The live draft from the client. */
@@ -84,14 +86,22 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const champs = useChampions();
   const names = useSummoners(session.myTeam.map((p) => p.summonerId ?? 0));
   const nameOf = (p: ChampSelectPlayer) => p.gameName || (p.summonerId ? names.get(p.summonerId)?.gameName : undefined) || "";
-  const { left, done } = useClock(session.timer);
+  const clock = useDraftClock(session.timer);
   // With the number, not at the client's own moment: it looks at its clock three times a second,
   // so its tick came up to a third of a second after the number (the plugin skips that one).
+  const ticking = useRef({ phase: view.phase, turn: view.turn, few: false });
+  ticking.current = { phase: view.phase, turn: view.turn, few: !!session.allowSubsetChampionPicks };
   useEffect(() => {
-    const tick = left === null ? null : tickSound(left, view.phase, view.turn, !!session.allowSubsetChampionPicks);
-    if (tick) playSound(tick);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left]);
+    let last = clock.get().left;
+    return clock.subscribe(() => {
+      const { left } = clock.get();
+      if (left === last) return;
+      last = left;
+      const { phase, turn, few } = ticking.current;
+      const tick = left === null ? null : tickSound(left, phase, turn, few);
+      if (tick) playSound(tick);
+    });
+  }, [clock]);
   const spells = useSpellIcons();
   const mutes = useMutes(session.localPlayerCellId, sample);
   const reports = useReports(session, queueId, mutes, sample);
@@ -101,7 +111,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const { data: summoner } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   const records = useMemo(() => championRecords(advice.snapshot.details, [summoner?.puuid, advice.snapshot.opggPuuid]), [advice.snapshot, summoner?.puuid]);
   const banSuggestions = useBanSuggestions(session, view.turn === "ban");
-  const [drawer, setDrawer] = useSessionState<boolean>("champselect.drawerOpen", false);
+  const [drawer, setDrawer] = useState(false);
+  /** The enemy the assistant's Matchup page opens on (from a click on its row). */
+  const [against, setAgainst] = useState(0);
   const [dodge, setDodge] = useState(false);
   // The client comes to the front when your turn starts; Hexcore comes back over it.
   useEffect(() => {
@@ -113,6 +125,12 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const myLane = normalizeLane(me?.assignedPosition);
   const intro = usePositionIntro(!!me?.assignedPosition, view.phase, phaseTimeLeft(session.timer, Date.now(), Date.now()), session.timer?.totalTimeInPhase ?? 0);
   const laneOpponentId = myLane ? advice.enemyIds.find((id) => advice.enemyLanes.get(id) === myLane) : undefined;
+  const allyIds = useMemo(() => session.myTeam.map((p) => p.championId || p.championPickIntent || 0).filter((id) => id > 0), [session.myTeam]);
+  const enemyIds = useMemo(() => session.theirTeam.map((p) => p.championId).filter((id) => id > 0), [session.theirTeam]);
+  const intelOf = (id: number): EnemyIntel => {
+    const lane = advice.enemyLanes.get(id) ?? null;
+    return { lane, meta: lane ? advice.allMeta?.get(lane)?.get(id) : undefined, counters: advice.counters.get(id), you: advice.analysis?.enemyBreakdowns.find((e) => e.enemyId === id) };
+  };
   const buildMode: "ranked" | "aram" | null = advice.isRift ? "ranked" : advice.modeFilter === "aram" || advice.modeFilter === "mayhem" ? "aram" : null;
 
   const pickSuggestions: Suggestion[] = useMemo(() => {
@@ -136,9 +154,16 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const swaps = useSwaps({ sample, phase: view.phase, local: session.localPlayerCellId, cells: session.myTeam.map((p) => p.cellId) });
   const swapOpen = !!swaps.ongoing && OPEN_STATES.has(swaps.ongoing.swap.state);
 
-  const msg = phaseMessage(view, session, nameOf);
+  // The client hides teammates' names in ranked drafts: their lane stands in.
+  const msg = phaseMessage(view, session, (p) => nameOf(p) || p.playerAlias || laneName(p.assignedPosition) || t("Teammate"));
   // Between your ban and the first pick: the bans themselves, in the grid's place.
-  const showcase = !view.turn && view.phase === "BAN_PICK" && (view.bansOpen || view.bansRevealed);
+  // As in the client, a small button puts the champion grid in their place, so you can show the
+  // champion you want while the others ban; the reveal of the bans closes it again.
+  const [gridAsked, setGridAsked] = useState(false);
+  const waitingBans = !view.turn && view.phase === "BAN_PICK" && view.bansOpen && !view.bansRevealed;
+  useEffect(() => setGridAsked(false), [waitingBans]);
+  const canToggleGrid = waitingBans && view.intending;
+  const showcase = !view.turn && view.phase === "BAN_PICK" && (view.bansOpen || view.bansRevealed) && !(canToggleGrid && gridAsked);
   const tone: "blue" | "red" = view.turn === "ban" || showcase ? "red" : "blue";
   const final = view.locked || view.phase === "FINALIZATION" || view.phase === "GAME_STARTING" || (session.benchEnabled && myChamp > 0);
   // ARAM: Mayhem deals cards instead of the grid while your pick is open.
@@ -155,18 +180,22 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
     else nav.go("lobby");
   };
 
+  const clientArt = useClientBackgrounds();
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-hex-black text-[#a09b8c]">
       {/* The map with everyone's lane: the draft's opening, then dimmed until a champion is on. */}
-      <PositionMap team={session.myTeam} local={session.localPlayerCellId} intro={intro} shown={intro.playing || (bgChamp === 0 && !final && (view.planning || view.phase === "BAN_PICK"))} />
-      {/* The background: the champion you're on, dimmed; red light over everything in a ban. */}
-      <AnimatePresence initial={false}>
-        {bgChamp > 0 && !intro.playing && (
-          <motion.div key={bgSkin} initial={{ opacity: 0 }} animate={{ opacity: final ? 0.35 : 0.28 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="pointer-events-none absolute inset-0">
-            <GameImage src={skinSplashUrl(bgSkin)} alt="" className={`h-full w-full object-cover ${final ? "scale-105 blur-[6px]" : ""}`} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <PositionMap team={session.myTeam} local={session.localPlayerCellId} intro={intro} shown={intro.playing || (clientArt && bgChamp === 0 && !final && (view.planning || view.phase === "BAN_PICK"))} />
+      {/* The background: the champion you're on, dimmed (or Hexcore's); red light over everything in a ban. */}
+      <ClientBackground covering>
+        <AnimatePresence initial={false}>
+          {bgChamp > 0 && !intro.playing && (
+            <motion.div key={bgSkin} initial={{ opacity: 0 }} animate={{ opacity: final ? 0.35 : 0.28 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="pointer-events-none absolute inset-0">
+              <GameImage src={skinSplashUrl(bgSkin)} alt="" className={`h-full w-full object-cover ${final ? "scale-105 blur-[6px]" : ""}`} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </ClientBackground>
       <motion.div aria-hidden initial={false} animate={{ opacity: tone === "red" ? 0.2 : 0 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 bg-cover mix-blend-screen" style={{ backgroundImage: `url(${CS_ART.banGlow})` }} />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgb(var(--hex-black)/.85)_100%)]" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[100px] bg-cover" style={{ backgroundImage: `url(${CS_ART.topDarken})` }} />
@@ -183,8 +212,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
       <Header
         message={t(msg.text, msg.vars)}
         mine={msg.mine}
-        left={left}
-        done={done}
+        clock={clock}
         tone={tone}
         champs={champs}
         allyBans={view.allyBanSlots}
@@ -204,7 +232,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         reports={reports}
         view={view}
         champs={champs}
-        left={left}
+        clock={clock}
         extra={(p) => {
           const options = swapOptionsFor(swaps, p.cellId, session.localPlayerCellId);
           const name = nameOf(p) || (p.championId ? (champs?.get(p.championId)?.name ?? "") : "");
@@ -217,14 +245,23 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         players={session.theirTeam}
         view={view}
         champs={champs}
-        left={left}
-        laneGuess={(id) => advice.enemyLanes.get(id)}
-        vsYou={(id) => {
-          const eb = advice.analysis?.enemyBreakdowns.find((e) => e.enemyId === id);
-          const s = eb ? (advice.period === "30d" ? eb.last30 : eb.season) : undefined;
-          return s ? { games: s.games, winRate: s.winRate } : undefined;
+        clock={clock}
+        laneOpponentId={laneOpponentId}
+        myChampionId={myChamp}
+        intelOf={intelOf}
+        record={(id) => {
+          const you = intelOf(id).you;
+          return advice.period === "30d" ? you?.last30 : you?.season;
+        }}
+        onOpen={(id) => {
+          setAgainst(id);
+          setSessionValue("champselect.drawerTab", "matchup");
+          setDrawer(true);
         }}
       />
+      <TeamSummary side="enemy" ids={enemyIds} />
+      {/* Yours counts what you and your teammates only show so far, too. */}
+      <TeamSummary side="ally" ids={allyIds} />
 
       {session.benchEnabled && <Bench session={session} calls={calls} champs={champs} />}
 
@@ -246,12 +283,38 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
           </motion.div>
         ) : (
           <motion.div key="grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
-            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} left={left} grid={grid} records={records}
+            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} clock={clock} grid={grid} records={records}
               conflictOf={(id) => {
                 const c = banConflict(session, id);
                 return c && { who: c.who, blocked: c.blocked, name: nameOf(c.player) || c.player.playerAlias || (laneName(c.player.assignedPosition) ? t("Your teammate ({lane})", { lane: laneName(c.player.assignedPosition) }) : t("A teammate")) };
               }}
             />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {canToggleGrid && !intro.playing && (
+          <motion.div key="toggle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }} className="absolute left-[444px] top-[600px] flex w-[392px] flex-col items-center">
+            <button
+              type="button"
+              data-sound="none"
+              aria-expanded={gridAsked}
+              onClick={() => {
+                playSound(gridAsked ? "gridClose" : "gridOpen");
+                setGridAsked(!gridAsked);
+              }}
+              className="group flex flex-col items-center text-gold-soft outline-none transition-colors duration-150 hover:text-gold-1 focus-visible:text-gold-1"
+            >
+              <span className="flex items-center gap-[4px]">
+                <span aria-hidden className="h-[7px] w-[171px] -scale-x-100 bg-no-repeat" style={{ backgroundImage: `url(${CS_ART.gridToggleBracket})` }} />
+                <span className="flex h-[20px] w-[50px] items-center justify-center border border-gold-4 bg-[#1e2328] transition-colors duration-150 group-hover:border-gold-2 group-focus-visible:border-gold-2">
+                  <img src={CS_ART.gridToggle} alt="" className={`h-[6px] w-[8px] transition-transform duration-200 ${gridAsked ? "rotate-180" : ""}`} />
+                </span>
+                <span aria-hidden className="h-[7px] w-[171px] bg-no-repeat" style={{ backgroundImage: `url(${CS_ART.gridToggleBracket})` }} />
+              </span>
+              <span className="mt-[5px] text-[12px] leading-[15px]">{gridAsked ? t("Show the bans") : t("Show the champion you want")}</span>
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -263,12 +326,17 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         gameMode={gameMode}
         mapId={mapId}
         laneOpponentId={laneOpponentId}
+        allies={[...allyChampions(session)]}
+        enemies={enemyIds}
         calls={calls}
         sample={sample}
         quitLabel={quitLabel}
         onQuit={() => (sample ? leave() : setDodge(true))}
         toolsOpen={drawer}
-        onTools={() => setDrawer(!drawer)}
+        onTools={() => {
+          setAgainst(0);
+          setDrawer(!drawer);
+        }}
         senderName={(m) => {
           const p = session.myTeam.find((x) => samePlayer(x, senderIds(m)));
           return p ? nameOf(p) || p.playerAlias || "" : "";
@@ -289,6 +357,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         lockedChampionId={me?.championId ?? 0}
         myLane={myLane}
         laneOpponentId={laneOpponentId}
+        against={against}
         buildMode={buildMode}
         mapId={mapId}
         sample={sample}

@@ -217,6 +217,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
       <ConfirmDialog
         open={noteFor !== null}
         title={noteFor ? t("Note for {name}", { name: riotId(noteFor) }) : ""}
+        name={noteFor ? riotId(noteFor) : undefined}
         confirmLabel={t("Save")}
         busy={busy}
         onCancel={() => setNoteFor(null)}
@@ -233,6 +234,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
       <ConfirmDialog
         open={removeFor !== null}
         title={removeFor ? t("Remove {name}?", { name: riotId(removeFor) }) : ""}
+        name={removeFor ? riotId(removeFor) : undefined}
         confirmLabel={block ? t("Remove and block") : t("Remove")}
         danger
         busy={busy}

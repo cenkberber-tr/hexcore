@@ -1,5 +1,6 @@
 // What plays between the banners: the mastery crest changing, the challenge crystal with its five
 // categories, the honor emblem. Positions, files and times (seconds) are the client's.
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { EASE } from "@/components/motion";
@@ -97,7 +98,9 @@ export function ChallengeScene({ c, still }: { c: ChallengeUp; still: boolean })
   const fade = (delay: number, duration = 0.4) => (still ? { duration: 0 } : { delay, duration, ease: EASE });
   return (
     <>
-      <motion.img initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade(2)} src={`${art}/vgn_crs_bg_squarebg.png`} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
+      <ClientBackground>
+        <motion.img initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade(2)} src={`${art}/vgn_crs_bg_squarebg.png`} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
+      </ClientBackground>
       <div className="absolute inset-0 flex items-center justify-center">
         <motion.img
           initial={{ opacity: 0, rotate: 0 }}

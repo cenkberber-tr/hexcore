@@ -244,9 +244,9 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
           disabled={responded || busy}
           onClick={() => void reply(true)}
           onMouseEnter={() => !responded && !busy && playSound("acceptHover")}
-          className="group relative flex h-[70px] w-[212px] items-start justify-center bg-contain bg-center bg-no-repeat pt-[20px] text-center font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[#a3c7c7] enabled:hover:text-teal-1 disabled:cursor-default disabled:text-[#5c5b57]"
-          style={{ backgroundImage: `url(${responded ? ART.acceptDisabled : ART.accept})` }}
+          className="group relative flex h-[70px] w-[212px] items-start justify-center pt-[20px] text-center font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[rgb(var(--cool-text))] enabled:hover:text-teal-1 disabled:cursor-default disabled:text-[#5c5b57]"
         >
+          <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${responded ? ART.acceptDisabled : ART.accept})` }} />
           {!responded && <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url(${ART.acceptHover})` }} />}
           <span className="relative">{t("Accept!")}</span>
         </button>

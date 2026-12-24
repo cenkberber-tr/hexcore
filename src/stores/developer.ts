@@ -1,5 +1,5 @@
-// The developer tools (the Debug window behind the bug icon in the top left corner): always there
-// in the dev app, and in a release once its code word is given in Settings › Client and data. Samples only:
+// The developer tools (the Debug window, opened from Hexcore Panel › Admin or Settings › Client and data):
+// always there in the dev app, and in a release once its code word is given in Settings. Samples only:
 // nothing in them reaches the client.
 import { create } from "zustand";
 import { persist } from "@/stores/persist";

@@ -3,6 +3,7 @@
 // map, a pip for each place, the queue's name) and, while searching, the queue
 // timer with the estimate and an X that stops the search. A click opens the lobby.
 
+import { useClientBackgrounds } from "@/components/layout/ClientBackground";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Collapse, useReduceMotion } from "@/components/motion";
@@ -85,6 +86,7 @@ export function PartyStatusCard() {
   const queueName = lobby ? (queueNames?.get(lobby.gameConfig.queueId)?.description ?? "") : "";
   // Blue while closed or searching, green while open (the client's two background loops).
   const green = open && !searching;
+  const clientArt = useClientBackgrounds();
   const video = green ? `${PARTIES}/party-status-bg-loop.webm` : `${PARTIES}/social-panel-bg-loop.webm`;
 
   return (
@@ -97,7 +99,7 @@ export function PartyStatusCard() {
           onKeyDown={(e) => e.key === "Enter" && go("lobby")}
           className={`relative h-[88px] cursor-pointer overflow-hidden border-b border-[#1e2328] transition-colors duration-300 ${green ? "bg-[#143c14]" : "bg-[#0d2641]"}`}
         >
-          {!reduceMotion && <video key={video} src={video} autoPlay loop muted playsInline className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-90" />}
+          {!reduceMotion && clientArt && <video key={video} src={video} autoPlay loop muted playsInline className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-90" />}
           <div className="relative flex h-[30px] items-center pl-[12px] pr-[6px]">
             {searching ? (
               <>
@@ -145,7 +147,7 @@ export function PartyStatusCard() {
                     />
                   ))}
                 </div>
-                <div className="truncate text-[12px] leading-[16px] text-[#a09b8c]">{queueName}</div>
+                <div title={queueName} className="truncate text-[12px] leading-[16px] text-[#a09b8c]">{queueName}</div>
               </div>
             )}
           </div>

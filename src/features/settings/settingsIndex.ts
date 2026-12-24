@@ -153,7 +153,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "notifyPhase", section: "social", label: tk("On lobby, queue, champion select and game start"), words: tk("notify queue") },
   { id: "hideAccount", section: "social", label: tk("Hide account info"), words: tk("stream blur") },
   { id: "discord", section: "social", label: tk("Show your client status on Discord"), words: tk("presence rank") },
-  { id: "attach", section: "data", label: tk("Hexcore in the client"), words: tk("attach detach Pengu plugin") },
+  { id: "attach", section: "data", label: tk("Hexcore in the client"), words: tk("attach detach show inside Pengu plugin") },
   { id: "cacheMode", section: "data", label: tk("Caching mode"), words: tk("memory RAM speed performance") },
   { id: "savedProfiles", section: "data", label: tk("Profiles kept"), words: tk("Profile Analysis players cache storage") },
   { id: "storedData", section: "data", label: tk("Stored game data"), words: tk("clear delete storage cache matches") },

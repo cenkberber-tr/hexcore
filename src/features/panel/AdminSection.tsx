@@ -5,8 +5,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { Bug, Copy, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { FadeSwitch } from "@/components/motion";
 import { PremiumMark } from "@/components/Premium";
-import { ConfirmDialog, Panel, Select, Stat, Tabs, Toggle } from "@/components/ui";
+import { ConfirmDialog, Select, Stat, Tabs, Toggle } from "@/components/ui";
 import { Page } from "@/features/settings/parts";
+import { Card } from "./ui";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { appMemoryMb } from "@/lib/appMemory";
 import { featureOf, FEATURES, tierOf, type Tier } from "@/lib/features";
@@ -60,7 +61,7 @@ function Codes() {
   }
   return (
     <Page>
-      <Panel title={t("New code")} bodyClassName="px-5 py-4">
+      <Card title={t("New code")} bodyClassName="px-5 py-4">
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -75,8 +76,8 @@ function Codes() {
           </button>
         </form>
         <p className="pt-3 text-[12px] leading-[17px] text-grey-faint">{t("The name shows to whoever uses the code. A code can't be taken back and works on any computer, so prefer short ones.")}</p>
-      </Panel>
-      <Panel title={t("Codes made here ({n})", { n: issued.length })} bodyClassName="divide-y divide-hex-line">
+      </Card>
+      <Card title={t("Codes made here ({n})", { n: issued.length })} bodyClassName="divide-y divide-hex-line">
         {issued.length === 0 && <p className="px-5 py-6 text-center text-[12px] text-grey-faint">{t("No codes yet.")}</p>}
         {issued.map((i) => (
           <div key={i.code} className={`flex items-center gap-3 px-5 py-2.5 transition-colors duration-300 ${i.code === fresh ? "bg-gold-6/40" : ""}`}>
@@ -93,7 +94,7 @@ function Codes() {
             </button>
           </div>
         ))}
-      </Panel>
+      </Card>
       <ConfirmDialog
         open={!!dropping}
         title={t("Take this code off the list?")}
@@ -124,15 +125,15 @@ function Features() {
   const changed = FEATURES.filter((f) => s.tiers[f.id]).length;
   return (
     <Page>
-      <Panel title={t("Seen as")} bodyClassName="px-5 py-1">
+      <Card title={t("Seen as")} bodyClassName="px-5 py-1">
         <Toggle
           label={t("Someone with premium")}
           detail={t("Off, Hexcore looks and works here as it does for someone without a code.")}
           checked={s.viewAs === "premium"}
           onChange={(on) => s.setViewAs(on ? "premium" : "free")}
         />
-      </Panel>
-      <Panel
+      </Card>
+      <Card
         title={t("Features")}
         actions={
           <button type="button" className={`flex items-center gap-1.5 text-[12px] text-grey-muted transition-[color,opacity] duration-150 hover:text-gold-1 ${changed ? "" : "pointer-events-none opacity-0"}`} onClick={s.resetTiers}>
@@ -166,7 +167,7 @@ function Features() {
             </div>
           );
         })}
-      </Panel>
+      </Card>
     </Page>
   );
 }
@@ -200,7 +201,7 @@ function Diagnostics() {
   }, [log, problems]);
   return (
     <Page>
-      <Panel
+      <Card
         title={t("Connections")}
         actions={
           <button type="button" className="text-grey-2 transition-colors hover:text-gold-1" onClick={() => void read()} title={t("Refresh")} aria-label={t("Refresh")}>
@@ -221,8 +222,8 @@ function Diagnostics() {
             <Bug size={12} /> {t("Debug")}
           </button>
         </div>
-      </Panel>
-      <Panel
+      </Card>
+      <Card
         title={t("Log")}
         actions={
           <div className="flex items-center gap-4">
@@ -243,7 +244,7 @@ function Diagnostics() {
             </div>
           ))}
         </div>
-      </Panel>
+      </Card>
     </Page>
   );
 }

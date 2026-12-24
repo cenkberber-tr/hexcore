@@ -22,7 +22,7 @@ import { loadItems } from "@/lib/items";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { normalizeLane } from "@/lib/laneMeta";
 import { baseChampionId } from "@/lib/champions";
-import { actionsToHandle, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
+import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
 import { forLane, openAutomation } from "@/lib/automationRules";
 import { useAutomation } from "@/stores/automation";
@@ -94,7 +94,7 @@ export function useAutomationEngine() {
       }
     }
 
-    async function applyAutoRunes(session: ChampSelectSession, key: string, championId: number, locked: boolean, position: string | undefined, opponentId: number | undefined) {
+    async function applyAutoRunes(session: ChampSelectSession, key: string, championId: number, locked: boolean, position: string | undefined, opponentId: number | undefined, teams: { allies: number[]; enemies: number[] }) {
       runesPendingFor = null;
       if (!settings().autoRunes) return;
       // Still the champion and opponent this was for?
@@ -114,14 +114,15 @@ export function useAutomationEngine() {
         if (current && current.id !== lastRunes.pageId && current.name !== APP_RUNE_PAGE) return;
       }
       try {
-        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, opponentId });
+        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, opponentId, ...teams });
         runesWroteIn = gameKey;
+        if (!res.wrote) return;
         // A toast when it matters (locked in, or set against the opponent), not for every hover.
         if (locked || res.opponentId) {
           const champ = await nameOf(championId);
           notify.success(
-            res.opponentId ? t("Runes set against your lane opponent") : t("Recommended runes applied"),
-            res.opponentId ? `${champ} · ${t("against {name}", { name: await nameOf(res.opponentId) })}` : champ,
+            res.scenario?.kinds.includes("teams") ? t("Runes set for both teams") : res.opponentId && !res.scenario?.likely ? t("Runes set against your lane opponent") : t("Recommended runes applied"),
+            res.opponentId && !res.scenario?.likely && !res.scenario?.kinds.includes("teams") ? `${champ} · ${t("against {name}", { name: await nameOf(res.opponentId) })}` : champ,
           );
         }
       } catch (err) {
@@ -264,12 +265,14 @@ export function useAutomationEngine() {
           const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
           const { id: championId, locked } = myChampion(session);
           const opponentId = championId ? await laneOpponent(session, me?.assignedPosition) : undefined;
-          const key = championId ? `${gameKey}:${championId}:${opponentId ?? 0}` : null;
+          // Every champion that shows on either side can change what suits the draft.
+          const teams = { allies: [...allyChampions(session)].sort(), enemies: session.theirTeam.map((p) => p.championId).filter((id) => id > 0).sort() };
+          const key = championId ? `${gameKey}:${championId}:${opponentId ?? 0}:${teams.enemies.join(",")}:${teams.allies.join(",")}` : null;
           if (championId && key !== runesDoneFor && key !== runesPendingFor) {
             clearTimeout(runesTimer);
             runesPendingFor = key;
             runesTimer = setTimeout(
-              () => void applyAutoRunes(session, key!, championId, locked, me?.assignedPosition, opponentId),
+              () => void applyAutoRunes(session, key!, championId, locked, me?.assignedPosition, opponentId, teams),
               // Bench cards can be swapped through quickly.
               locked ? (session.benchEnabled ? 500 : 0) : 900,
             );
@@ -481,6 +484,7 @@ export function useAutomationEngine() {
           runesPendingFor = null;
           runesWroteIn = null;
           lastRunes.byHand = null;
+          lastRunes.perkIds = null;
           clearTimeout(runesTimer);
           itemSetDoneFor = null;
           dodgedFor = null;

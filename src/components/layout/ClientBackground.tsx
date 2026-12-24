@@ -1,7 +1,9 @@
-// The client's own background pictures and videos (Loot, The Sanctum, Challenges, match details).
+// The client's own background pictures and videos: Loot, The Sanctum, Challenges, match details, the LoL
+// tab's event pages, champion select, the game, honor and celebration screens, the social column's party and invites. Every new
+// one goes through here (or asks useClientBackgrounds).
 // Hexcore's background stands behind every page instead unless the player asks for the client's
 // (Hexcore Panel › Look). Pictures that belong to something aren't meant: a profile's
-// background, an event's page, a banner, a champion.
+// background, a banner, the skin you are choosing.
 import type { ReactNode } from "react";
 import { useSettings } from "@/stores/settings";
 import { PageBackground } from "./PageBackground";

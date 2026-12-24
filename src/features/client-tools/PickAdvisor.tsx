@@ -4,7 +4,7 @@
 // why. The data comes from usePickAdvice, shared with the top picks and the enemy team panel.
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Award, ChevronDown, Info, Lock, RefreshCw, Swords, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Award, ChevronDown, Info, RefreshCw, Swords, ThumbsDown, ThumbsUp } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
 import { Collapse, EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
 import { Panel, Select, Spinner } from "@/components/ui";
@@ -43,7 +43,7 @@ function fitTone(fit: number): { text: string; border: string; bg: string } {
 }
 
 const PARTS: { key: keyof ScoreParts; labelKey: string; color: string }[] = [
-  { key: "personal", labelKey: tk("Your individual performance"), color: "#c8aa6e" },
+  { key: "personal", labelKey: tk("Your individual performance"), color: "rgb(var(--gold-2))" },
   { key: "performance", labelKey: tk("Performance"), color: "#e8a849" },
   { key: "matchup", labelKey: tk("Matchup"), color: "#e2524d" },
   { key: "team", labelKey: tk("Team fit"), color: "#39a8e8" },
@@ -66,7 +66,7 @@ function FitBadge({ fit, size = "md" }: { fit: number; size?: "md" | "lg" }) {
 }
 
 /** Select (hover) or Lock in, as the draft allows. */
-export function PickButton({ advice, championId }: { advice: PickAdvice; championId: number }) {
+export function PickButton({ advice, championId, className = "" }: { advice: PickAdvice; championId: number; className?: string }) {
   if (!advice.canActOnPick(championId)) return null;
   const busy = advice.hoveringId !== null || advice.lockingId !== null;
   if (advice.canLock && advice.activeHoveredId === championId) {
@@ -75,7 +75,7 @@ export function PickButton({ advice, championId }: { advice: PickAdvice; champio
         type="button"
         disabled={busy}
         title={t("Lock in")}
-        className="lol-btn lol-btn-sm shrink-0"
+        className={`lol-btn lol-btn-sm shrink-0 !px-[10px] ${className}`}
         onClick={(e) => {
           e.stopPropagation();
           void advice.lockIn(championId);
@@ -84,9 +84,7 @@ export function PickButton({ advice, championId }: { advice: PickAdvice; champio
         {advice.lockingId === championId ? (
           <Spinner size={11} />
         ) : (
-          <>
-            <Lock size={11} /> {t("Lock in")}
-          </>
+          t("Lock in")
         )}
       </button>
     );
@@ -95,8 +93,8 @@ export function PickButton({ advice, championId }: { advice: PickAdvice; champio
     <button
       type="button"
       disabled={!advice.canHover || busy}
-      title={advice.canHover ? t("Select this champion") : t("Available during planning or your pick turn")}
-      className="lol-btn-ghost lol-btn-sm shrink-0"
+      title={advice.canHover ? t("Select this champion") : t("Not while you are banning")}
+      className={`lol-btn-ghost lol-btn-sm shrink-0 ${className}`}
       onClick={(e) => {
         e.stopPropagation();
         void advice.selectOrHover(championId);
@@ -163,21 +161,22 @@ export function TopPicks({ advice }: { advice: PickAdvice }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
               transition={{ duration: 0.22, ease: EASE }}
-              className={`lol-panel flex items-center gap-3 px-3 py-2.5 ${kind === "best" ? "border-gold-4/70" : ""}`}
+              className={`lol-panel flex flex-col gap-2.5 p-3 ${kind === "best" ? "border-gold-4/70" : ""}`}
             >
-              <ChampionIcon id={rec.championId} size={40} />
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="truncate text-[9.5px] font-semibold uppercase tracking-client text-gold-3">{t(HIGHLIGHT_LABEL[kind])}</div>
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <span className="truncate text-[13.5px] font-semibold text-gold-1">{rec.name}</span>
-                  {rec.isMeta && <MetaBadge />}
+              <div className="flex items-center gap-3">
+                <ChampionIcon id={rec.championId} size={40} />
+                <div className="min-w-0 flex-1 leading-tight">
+                  <div className="truncate text-[9.5px] font-semibold uppercase tracking-client text-gold-3">{t(HIGHLIGHT_LABEL[kind])}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="truncate text-[13.5px] font-semibold text-gold-1">{rec.name}</span>
+                    {rec.isMeta && <MetaBadge />}
+                  </div>
                 </div>
-                {rec.reason && <div className="mt-0.5 truncate text-[11px] text-grey-muted">{t(rec.reason.text, rec.reason.vars)}</div>}
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
                 <FitBadge fit={rec.fit} />
-                <PickButton advice={advice} championId={rec.championId} />
               </div>
+              {rec.reason && <div className="text-[11.5px] leading-[16px] text-grey-muted">{t(rec.reason.text, rec.reason.vars)}</div>}
+              {/* Under the text, as wide as the card: "Lock in" is long in some languages. */}
+              <PickButton advice={advice} championId={rec.championId} className="w-full justify-center" />
             </motion.div>
           ))}
         </AnimatePresence>
@@ -235,10 +234,10 @@ function DraftSummary({ advice }: { advice: PickAdvice }) {
 }
 
 /**
- * Columns of the list: the champion, the fit and the pick button (wide enough for "Lock in" with the
+ * Columns of the list: the champion, your record with it, the fit and the pick button (wide enough for "Lock in" with the
  * chevron). The parts and your stats are in the row's details.
  */
-const ROW_GRID = "grid-cols-[minmax(0,1fr)_40px_144px]";
+const ROW_GRID = "grid-cols-[minmax(0,1fr)_82px_36px_126px]";
 
 function RecommendationRow({ advice, rec, expanded, onToggle }: { advice: PickAdvice; rec: ChampionRecommendation; expanded: boolean; onToggle: () => void }) {
   return (
@@ -268,9 +267,12 @@ function RecommendationRow({ advice, rec, expanded, onToggle }: { advice: PickAd
               )}
               {rec.isMeta && <MetaBadge />}
             </div>
-            {rec.reason && <div className="mt-0.5 truncate text-[11px] text-grey-muted">{t(rec.reason.text, rec.reason.vars)}</div>}
+            {rec.reason && <div className="mt-0.5 line-clamp-2 text-[11px] text-grey-muted">{t(rec.reason.text, rec.reason.vars)}</div>}
           </div>
         </div>
+        <span className="text-[11.5px]">
+          <Record b={advice.period === "30d" ? rec.overall.last30 : rec.overall.season} short />
+        </span>
         <FitBadge fit={rec.fit} />
         <div className="flex items-center justify-end gap-1">
           <PickButton advice={advice} championId={rec.championId} />
@@ -436,7 +438,7 @@ const MODE_OPTIONS: { value: RecommendModeFilter; labelKey: string }[] = [
   { value: "arena", labelKey: tk("Arena") },
 ];
 
-/** The whole ranked list, in champion select's tools drawer. */
+/** The whole ranked list, in champion select's assistant window. */
 export function PickAdvisor({ advice }: { advice: PickAdvice }) {
   const { analysis, snapshot, period } = advice;
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -542,6 +544,7 @@ export function PickAdvisor({ advice }: { advice: PickAdvice }) {
                   className={`grid items-center gap-3 border-b border-hex-line bg-hex-black/25 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-grey-faint px-3 ${ROW_GRID}`}
                 >
                   <span>{t("Champion")}</span>
+                  <span>{t("Your record")}</span>
                   <span title={t("Fit score: how good a pick this is for you here (0–100)")}>{t("Fit")}</span>
                   <span />
                 </div>

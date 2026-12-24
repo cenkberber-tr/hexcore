@@ -530,7 +530,7 @@ function Loot() {
                 aria-label={t("Multi-Disenchant")}
                 title={t("Multi-Disenchant")}
                 onClick={openMass}
-                className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[#0acbe6]" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
+                className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
               >
                 <svg width="20" height="20" viewBox="0 0 19 20" fill="currentColor" aria-hidden>
                   <path fillRule="evenodd" clipRule="evenodd" d={BOLT} />

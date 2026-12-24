@@ -4,7 +4,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { Smoke } from "@/components/layout/BackgroundSmoke";
 import { Collapse } from "@/components/motion";
-import { Panel, Spinner } from "@/components/ui";
+import { Spinner } from "@/components/ui";
+import { Group } from "@/features/panel/ui";
 import { t } from "@/i18n";
 import { isTauri } from "@/lib/lcu";
 import { ownStillUrl, useOwnMedia } from "@/lib/ownMedia";
@@ -62,7 +63,7 @@ export function PageBackgroundPanel() {
   const set = useSettings((s) => s.set);
   const own = useOwnMedia((s) => s.items.some((m) => m.id === chosen));
   return (
-    <Panel title={t("Background behind the pages")} bodyClassName="px-5 py-4">
+    <Group title={t("Background behind the pages")} note={t("Photos and videos you add here also play on the sign-in screen. Pictures that belong to something, such as a profile or an event, stay.")}>
       <OwnMediaTiles
         chosen={chosen}
         onChoose={(id) => set("pageBackground", id)}
@@ -85,8 +86,7 @@ export function PageBackgroundPanel() {
           <span className="w-[36px] text-right text-[12px] tabular-nums text-grey-1">{t("{n}%", { n: dim })}</span>
         </div>
       </Collapse>
-      <p className="pt-[12px] text-[12px] leading-[17px] text-grey-faint">{t("Photos and videos you add here also play on the sign-in screen. Pictures that belong to something, such as a profile or an event, stay.")}</p>
-    </Panel>
+    </Group>
   );
 }
 

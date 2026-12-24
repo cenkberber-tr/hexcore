@@ -114,7 +114,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
         </div>
       </div>
       <span aria-hidden className={`pointer-events-none absolute inset-0 shadow-[inset_0_15px_15px_-8px_rgba(0,0,0,.75)] transition-opacity duration-200 ${focused ? "opacity-100" : "opacity-0"}`} />
-      <div className="relative mt-px shrink-0">
+      <div data-chat-box className="relative mt-px shrink-0">
         <ChatInput
           ref={input}
           value={text}

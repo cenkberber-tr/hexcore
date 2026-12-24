@@ -5,6 +5,7 @@ import { Pop } from "@/components/motion";
 import { GameImage } from "@/components/ui";
 import { lcuAssetUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
+import { playSound } from "@/lib/sounds";
 import { t } from "@/i18n";
 import type { SpellInfo } from "./SpellTip";
 
@@ -35,7 +36,7 @@ export function SpellPicker({ slot, spells, current, onPick }: { slot: 1 | 2 | n
               type="button"
               aria-label={s.name}
               aria-pressed={s.id === current}
-              onMouseEnter={() => setHovered(s.id)}
+              onMouseEnter={() => (playSound("gridHover"), setHovered(s.id))}
               onMouseLeave={() => setHovered(null)}
               onFocus={() => setHovered(s.id)}
               onBlur={() => setHovered(null)}

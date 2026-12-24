@@ -1,9 +1,9 @@
 // Hexcore Panel › Automation › Timers: start the queue after a while, or set up a lobby (mode, lanes) and
 // start its queue. One runs at a time; its countdown is on every page (shell/QueueTimerCard.tsx).
 import { useMemo, type ReactNode } from "react";
-import { Timer } from "lucide-react";
 import { Collapse } from "@/components/motion";
-import { Checkbox, Panel, Select } from "@/components/ui";
+import { Checkbox, Select } from "@/components/ui";
+import { Card } from "../panel/ui";
 import { useClock } from "@/hooks/useClock";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -143,13 +143,8 @@ export function QueueTimers() {
   const lanesOk = !queue?.showPositionSelector || first === "FILL" || second !== "UNSELECTED";
   const startsQueue = s.run ? s.run.plan.kind === "queue" || s.run.plan.start : true;
   return (
-    <Panel
-      title={
-        <span className="flex items-center gap-2">
-          <Timer size={14} className="text-gold-3" />
-          {t("Timers")}
-        </span>
-      }
+    <Card
+      title={t("Timers")}
       bodyClassName=""
     >
       <div className="grid grid-cols-2 divide-x divide-hex-line">
@@ -194,6 +189,6 @@ export function QueueTimers() {
         {t("A timer is cancelled if champion select or a game starts, or the client or Hexcore closes.")}
         {!autoAccept && startsQueue && <> {t("Auto-accept is off: you accept the match yourself.")}</>}
       </p>
-    </Panel>
+    </Card>
   );
 }

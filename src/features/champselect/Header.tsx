@@ -7,14 +7,13 @@ import { championIconUrl } from "@/lib/assets";
 import type { ChampionSummary } from "@/lib/types";
 import { t } from "@/i18n";
 import { CS_ART } from "./art";
-import { BAN_STEP_MS, type BanSlot } from "./model";
+import { BAN_STEP_MS, useClockValue, type BanSlot, type DraftClock } from "./model";
 import "./banShowcase.css";
 
 export function Header({
   message,
   mine,
-  left,
-  done,
+  clock,
   tone,
   champs,
   allyBans,
@@ -26,9 +25,7 @@ export function Header({
 }: {
   message: string;
   mine: boolean;
-  left: number | null;
-  /** How far through the phase (0..1): the bars burn down from the outside in. */
-  done: number;
+  clock: DraftClock;
   tone: "blue" | "red";
   champs: Map<number, ChampionSummary> | null;
   allyBans: BanSlot[];
@@ -41,7 +38,7 @@ export function Header({
   /** Modes with a bench (ARAM): the bench takes the title's place and the timer sits under it. */
   benchTop?: boolean;
 }) {
-  const bar = tone === "red" ? "from-[#5c0b18] via-[#be1e37] to-[#e84057]" : "from-teal-5 via-[#0596aa] to-[#0acbe6]";
+  const bar = tone === "red" ? "from-[#5c0b18] via-[#be1e37] to-[#e84057]" : "from-teal-5 via-teal-3 to-[rgb(var(--cool-lit))]";
   return (
     <>
       {/* The gold metalwork under the title. */}
@@ -70,9 +67,9 @@ export function Header({
         </AnimatePresence>
         )}
         <div className="mt-[2px] flex h-[42px] w-[578px] items-center">
-          <Burn done={done} className={bar} side="left" />
-          <span className="w-[88px] text-center font-display text-[40px] font-bold leading-[42px] tracking-[0.05em] text-gold-1 tabular-nums [text-shadow:0_0_5px_rgb(var(--hex-black)/.8)]">{left ?? ""}</span>
-          <Burn done={done} className={bar} side="right" />
+          <Burn clock={clock} className={bar} side="left" />
+          <span className="w-[88px] text-center font-display text-[40px] font-bold leading-[42px] tracking-[0.05em] text-gold-1 tabular-nums [text-shadow:0_0_5px_rgb(var(--hex-black)/.8)]"><SecondsLeft clock={clock} /></span>
+          <Burn clock={clock} className={bar} side="right" />
         </div>
       </div>
 
@@ -86,8 +83,11 @@ export function Header({
   );
 }
 
-/** One of the timer's bars: it burns from the outer end toward the timer. */
-function Burn({ done, className, side }: { done: number; className: string; side: "left" | "right" }) {
+const SecondsLeft = ({ clock }: { clock: DraftClock }) => <>{useClockValue(clock, (c) => c.left) ?? ""}</>;
+
+/** One of the timer's bars, by how far through the phase it is: it burns from the outer end toward the timer. */
+function Burn({ clock, className, side }: { clock: DraftClock; className: string; side: "left" | "right" }) {
+  const done = useClockValue(clock, (c) => c.done);
   return (
     <span className="relative h-[5px] flex-1 overflow-hidden bg-hex-black/60">
       {/* Each bar is full at the timer and empties toward it from the outer end. */}

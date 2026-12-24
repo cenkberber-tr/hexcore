@@ -1,6 +1,7 @@
 // Settings › Client › Voice chat, as the client lays it out: joining, the microphone with its test
 // and level ring, and how it opens (by voice or by a key). Everything is saved in the client's
 // own voice preferences, which it applies at once.
+import { ArtBack } from "@/components/ArtBack";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Mic } from "lucide-react";
 import { ConfirmDialog, Select } from "@/components/ui";
@@ -210,9 +211,9 @@ function KeyTile({ label, icon, saved, onClick }: { label: string; icon: string;
         type="button"
         onClick={onClick}
         aria-label={`${label}: ${key ? [key.held, key.key].filter(Boolean).join(" + ") : t("Not set")}`}
-        className="flex h-[100px] w-[60px] flex-col items-center bg-no-repeat text-gold-1 [background-position:-180px_0] hover:[background-position:-240px_0] active:text-gold-5 active:[background-position:-120px_0]"
-        style={{ backgroundImage: `url(${SETTINGS_ART}/hotkey-background.png)` }}
+        className="group/key relative isolate flex h-[100px] w-[60px] flex-col items-center text-gold-1 active:text-gold-5"
       >
+        <ArtBack src={`${SETTINGS_ART}/hotkey-background.png`} className="theme-art [background-position:-180px_0] group-hover/key:[background-position:-240px_0] group-active/key:[background-position:-120px_0]" />
         <span className="h-[24px] w-[50px] truncate text-center text-[11px] leading-[24px]">{key?.held}</span>
         <span className={`flex h-[50px] w-[56px] items-center justify-center overflow-hidden uppercase ${!key ? "text-[12px]" : key.key.length > 3 ? "text-[13px]" : key.key.length > 1 ? "text-[20px]" : "text-[30px]"}`}>{key?.key ?? t("Set")}</span>
         <span className="flex h-[24px] items-center">

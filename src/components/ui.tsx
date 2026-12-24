@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePageActive } from "./PageActive";
-import { english } from "@/components/EnglishWords";
+import { english, withEnglishName } from "@/components/EnglishWords";
 import { Modal } from "@/components/Modal";
 import { motion, PresenceContext } from "framer-motion";
 import { AlertTriangle, Check, ChevronDown, Info, Lock } from "lucide-react";
@@ -169,6 +169,26 @@ export function GameImage({ src, alt, className = "", fallback }: { src: string 
 /* ---------------------------------------------------------------- */
 
 /** On/off switch. `compact`: a single line (label, then the switch) for toolbars and footers. */
+/** The switch alone, for a row of its own (its words in a <label> around it). */
+export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative h-5 w-10 shrink-0 border transition-colors ${checked ? "border-gold-3 bg-gold-5" : "border-grey-3 bg-hex-black"}`}
+    >
+      {/* The square sits 3px in from every edge it touches, each measured from its own edge, so
+          it stays even at every window zoom (fixed offsets drifted a pixel when rounded). */}
+      <span
+        className={`absolute bottom-[3px] top-[3px] aspect-square transition-[left,transform,background-color] duration-200 ${checked ? "bg-gold-2" : "bg-grey-2"}`}
+        style={{ left: checked ? "calc(100% - 3px)" : "3px", transform: checked ? "translateX(-100%)" : "none" }}
+      />
+    </button>
+  );
+}
+
 export function Toggle({
   checked,
   onChange,
@@ -188,20 +208,7 @@ export function Toggle({
         <span className={`block ${compact ? "text-[12px] text-grey-1" : "text-[13px] text-gold-1"}`}>{label}</span>
         {detail && <span className="block text-[12px] text-grey-faint">{detail}</span>}
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative h-5 w-10 shrink-0 border transition-colors ${checked ? "border-gold-3 bg-gold-5" : "border-grey-3 bg-hex-black"}`}
-      >
-        {/* The square sits 3px in from every edge it touches, each measured from its own edge, so
-            it stays even at every window zoom (fixed offsets drifted a pixel when rounded). */}
-        <span
-          className={`absolute bottom-[3px] top-[3px] aspect-square transition-[left,transform,background-color] duration-200 ${checked ? "bg-gold-2" : "bg-grey-2"}`}
-          style={{ left: checked ? "calc(100% - 3px)" : "3px", transform: checked ? "translateX(-100%)" : "none" }}
-        />
-      </button>
+      <Switch checked={checked} onChange={onChange} />
     </label>
   );
 }
@@ -222,7 +229,7 @@ export function Checkbox({
   disabled?: boolean;
 }) {
   return (
-    <label className={`flex select-none gap-2.5 text-[12px] text-grey-muted transition-opacity duration-150 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"} ${alignTop ? "items-start" : "items-center"}`}>
+    <label className={`flex select-none gap-2.5 text-left text-[12px] text-grey-muted transition-opacity duration-150 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"} ${alignTop ? "items-start" : "items-center"}`}>
       <span className={`relative flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${alignTop ? "mt-0.5" : ""} ${checked ? "border-gold-2 bg-gold-5/80 text-gold-1" : "border-grey-3 bg-hex-black hover:border-gold-4"}`}>
         <input
           type="checkbox"
@@ -291,6 +298,7 @@ export function useEscape(onEscape: () => void, active = true) {
 export function ConfirmDialog({
   open,
   title,
+  name,
   children,
   confirmLabel = t("Confirm"),
   cancelLabel,
@@ -303,6 +311,8 @@ export function ConfirmDialog({
 }: {
   open: boolean;
   title: string;
+  /** A player's or champion's name in the title: written with an English I in capitals. */
+  name?: string;
   children: ReactNode;
   confirmLabel?: string;
   /** Instead of "Cancel", e.g. "Not now" for a question that can be answered later. */
@@ -319,7 +329,7 @@ export function ConfirmDialog({
   return (
     <Modal open={open} onClose={onCancel} dismissible={!busy} label={title} className={`${wide ? "w-[580px]" : "w-[440px]"} max-w-[calc(100vw-32px)]`}>
       <div className="px-6 pb-5 pt-6 text-center">
-        <h3 className="lol-title text-[18px]">{english(title)}</h3>
+        <h3 className="lol-title text-[18px]">{name ? withEnglishName(title, name) : english(title)}</h3>
         <div className="lol-divider mx-auto my-4 w-40" />
         <div className="text-[13px] leading-relaxed text-grey-muted">{children}</div>
       </div>

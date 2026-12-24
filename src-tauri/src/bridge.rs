@@ -121,6 +121,7 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                                 UI_FRAMES.fetch_add(1, Ordering::SeqCst);
                                 if let Some(w) = app.get_webview_window("main") {
                                     let _ = w.hide();
+                                    crate::window::save_memory(&w, true);
                                 }
                                 let _ = app.emit_to("main", "bridge://in-client", true);
                             }

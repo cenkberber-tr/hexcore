@@ -6,9 +6,10 @@
 // at the same moment and plays its own.
 //
 // Motion: the banners part in 0.4 s and close again; with Reduce motion on, still pictures at once.
+import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { useDialogEscape, useDialogFocus } from "@/components/Modal";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { useChampions } from "@/hooks/useGameData";
@@ -64,11 +65,14 @@ function Vignette({ c, onClose }: { c: Shown; onClose: () => void }) {
   useDialogEscape(id, true, onClose);
   useDialogFocus(true, ref);
   const [open, setOpen] = useState(reduce);
+  // Closed before it opened: nothing may join it while it leaves, or its exit never ends and no
+  // celebration after it comes up.
+  const isPresent = useIsPresent();
   useEffect(() => {
-    if (open) return;
+    if (open || !isPresent) return;
     const timer = window.setTimeout(() => setOpen(true), OPEN_MS);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, isPresent]);
 
   const title = c.kind === "mastery" ? t("Champion Mastery") : c.kind === "challenge" ? t("Promoted to {rank}", { rank: tierName(c.level) }) : c.title;
   const subtitle = c.kind === "mastery" ? (champions?.get(c.championId)?.name ?? "") : c.kind === "challenge" ? t("Challenges") : c.body;
@@ -99,8 +103,12 @@ function Vignette({ c, onClose }: { c: Shown; onClose: () => void }) {
     >
       {/* Drawn for 1280 x 720, the size the window is scaled to. */}
       {open && (
-        <motion.div {...contents} className={STAGE}>
-          <Backdrop c={c} still={reduce} />
+        <motion.div {...contents} className="absolute inset-0">
+          <ClientBackground covering>
+            <div className={STAGE}>
+              <Backdrop c={c} still={reduce} />
+            </div>
+          </ClientBackground>
         </motion.div>
       )}
       <motion.div {...banner} className="absolute inset-x-0 top-0 bg-black/50">

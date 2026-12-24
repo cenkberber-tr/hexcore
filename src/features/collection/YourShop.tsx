@@ -6,6 +6,7 @@
 // while the client says the shop is open (/lol-yourshop/v1/status). In the dev app the
 // greyed icon still opens sample offers so the page can be worked on; they reveal
 // locally and can't be bought.
+import { ArtBack } from "@/components/ArtBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
@@ -143,7 +144,8 @@ export function YourShop() {
   return (
     <div className="relative mx-auto flex min-h-[593px] max-w-[1000px] flex-col items-center pb-[4px] -mt-[3px]">
       {/* The client's header: the title over its gold rule. */}
-      <div className="h-[40px] w-full bg-bottom bg-no-repeat text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1" style={{ backgroundImage: `url(${ART.rule})` }}>
+      <div className="relative isolate h-[40px] w-full text-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">
+        <ArtBack src={ART.rule} className="bg-bottom" />
         {t("YOUR SHOP")}
       </div>
       {shop.sample && <div className="mt-[6px] text-[11px] text-grey-2">{t("Sample offers (dev app only): the client's Your Shop is closed.")}</div>}
@@ -260,8 +262,8 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
             <img src={bundle ? ART.frontBundle : ART.front} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
             {bundle && <RoundChampionIcon id={offer.championId} size={50} ring={2} className="absolute left-[calc(50%-25px)] top-[160px]" />}
             {legacy && (
-              <span className="absolute right-0 top-0 h-[35px] w-[35px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${ART.corner})` }} title={t("Legacy content")}>
-                <span className="absolute right-0 top-0 h-[25px] w-[25px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${ART.legacy})` }} />
+              <span className="theme-art absolute right-0 top-0 h-[35px] w-[35px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${ART.corner})` }} title={t("Legacy content")}>
+                <span className="own-art absolute right-0 top-0 h-[25px] w-[25px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${ART.legacy})` }} />
               </span>
             )}
             {gem && <img src={gem} alt="" draggable={false} className="absolute bottom-0 left-0 h-[16px] w-full object-contain" />}

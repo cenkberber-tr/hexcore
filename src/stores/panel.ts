@@ -11,7 +11,7 @@ interface PanelStore {
 }
 
 export const usePanel = create<PanelStore>((set) => ({
-  section: "premium",
+  section: "overview",
   found: null,
   setSection: (section) => set({ section, found: null }),
 }));

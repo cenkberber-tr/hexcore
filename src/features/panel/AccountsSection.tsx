@@ -1,48 +1,23 @@
 // Hexcore Panel › Accounts: what each saved account brings with it when it signs in.
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { SummonerIcon } from "@/components/league";
 import { PremiumOnly } from "@/components/Premium";
-import { EmptyState, Panel, Select } from "@/components/ui";
-import { Item, Page } from "@/features/settings/parts";
-import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { accounts as saved, type SavedAccount } from "@/lib/accounts";
+import { EmptyState, Select } from "@/components/ui";
+import { Item } from "@/features/settings/parts";
 import { STANDARD } from "@/lib/automationRules";
-import { isTauri } from "@/lib/lcu";
 import { THEMES, themeOf } from "@/lib/themes";
-import type { CurrentSummoner } from "@/lib/types";
 import { useAccountSettings } from "@/stores/accountSettings";
 import { useAutomationProfiles } from "@/stores/automationProfiles";
 import { useFeature } from "@/stores/premium";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
+import { useAccountRows } from "./accountsList";
 import { ThemeSwatch } from "./LookSection";
 
 const GENERAL = "";
 
-interface Row {
-  puuid: string;
-  name: string;
-  icon: number | null;
-}
-
-function useAccounts(): Row[] {
-  const [list, setList] = useState<SavedAccount[]>([]);
-  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { keep: true, refetchOn: ["/lol-summoner/v1/current-summoner"] });
-  useEffect(() => {
-    if (!isTauri()) return;
-    const read = () => void saved.list().then(setList).catch(() => undefined);
-    read();
-    window.addEventListener("accounts-changed", read);
-    return () => window.removeEventListener("accounts-changed", read);
-  }, []);
-  const rows = list.filter((a) => a.puuid).map((a) => ({ puuid: a.puuid, name: a.label || `${a.gameName}#${a.tagLine}`, icon: a.snapshot?.profileIconId ?? null }));
-  // Signed in to one that isn't saved: it can have its own too.
-  if (me?.puuid && !rows.some((r) => r.puuid === me.puuid)) rows.unshift({ puuid: me.puuid, name: `${me.gameName}#${me.tagLine}`, icon: me.profileIconId });
-  return rows;
-}
-
 export function AccountsSection() {
-  const rows = useAccounts();
+  const rows = useAccountRows();
   const { accounts, current, set } = useAccountSettings();
   const profiles = useAutomationProfiles((s) => s.profiles);
   const hidden = useSettings((s) => s.hideAccountInfo);
@@ -51,32 +26,38 @@ export function AccountsSection() {
   const profilesOpen = useFeature("automationProfiles");
   const own = [...new Set(Object.values(accounts).flatMap((a) => (a.theme?.startsWith("#") ? [a.theme] : [])).concat(general.startsWith("#") ? [general] : []))];
   return (
-    <Page>
-      <Item id="accountSettings" flush>
-        <PremiumOnly id="accountSettings">
-          <Panel title={t("Settings for each account")} bodyClassName="">
-            <p className="border-b border-hex-line px-5 py-3 text-[12px] leading-[17px] text-grey-faint">{t("When you sign in to an account, its theme and automation profile come with it. A mode with its own automation profile goes before the account's.")}</p>
-            {rows.length === 0 ? (
-              <div className="py-10">
-                <EmptyState title={t("No accounts yet")} detail={t("Accounts you save or sign in to show here.")} />
-              </div>
-            ) : (
-              <div className="divide-y divide-hex-line">
-                {rows.map((r) => {
-                  const mine = accounts[r.puuid] ?? {};
-                  return (
-                    <div key={r.puuid} className="flex items-center gap-4 px-5 py-3">
-                      <SummonerIcon id={r.icon ?? 29} size={36} />
+    <Item id="accountSettings" flush>
+      <p className="mb-[14px] text-[13px] leading-[19px] text-grey-muted">{t("When you sign in to an account, its theme and automation profile come with it. A mode with its own automation profile goes before the account's.")}</p>
+      <PremiumOnly id="accountSettings">
+        {rows.length === 0 ? (
+          <div className="border border-hex-line bg-hex-panel/80 py-[48px]">
+            <EmptyState title={t("No accounts yet")} detail={t("Accounts you save or sign in to show here.")} />
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-[14px]">
+            {rows.map((r) => {
+              const mine = accounts[r.puuid] ?? {};
+              const last = r.puuid === current;
+              return (
+                <article key={r.puuid} className={`min-w-0 border bg-hex-panel/80 transition-colors duration-200 ${last ? "border-gold-4" : "border-hex-line"}`}>
+                  {/* The account's own colours over its head, as Hexcore will look with it. */}
+                  <div className="relative h-[72px] overflow-hidden border-b border-hex-line">
+                    <span aria-hidden className="absolute inset-0 opacity-80">
+                      <ThemeSwatch choice={mine.theme ?? general} lines={false} />
+                    </span>
+                    <div className="absolute inset-0 flex items-center gap-[12px] px-[14px]">
+                      <SummonerIcon id={r.icon ?? 29} size={44} />
                       <div className="min-w-0 flex-1">
-                        <div className={`truncate text-[13px] text-gold-1 ${hidden ? "blur-[5px]" : ""}`}>{r.name}</div>
-                        <div className="text-[12px] text-grey-faint">{r.puuid === current ? t("Signed in last") : " "}</div>
+                        <div className={`truncate font-display text-[16px] font-bold leading-[20px] text-gold-1 ${hidden ? "blur-[5px]" : ""}`}>{r.name}</div>
+                        <div className="mt-[2px] h-[16px] text-[12px] leading-[16px] text-[#a09b8c]">{last ? t("Signed in last") : ""}</div>
                       </div>
-                      <span className="relative h-[28px] w-[44px] shrink-0 overflow-hidden border border-hex-line">
-                        <ThemeSwatch choice={mine.theme ?? general} />
-                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-[8px] p-[14px]">
+                    <Field label={t("Theme")}>
                       <Select
                         size="sm"
-                        className="w-[168px]"
+                        className="w-full"
                         aria-label={t("Theme")}
                         disabled={!themesOpen}
                         value={mine.theme ?? GENERAL}
@@ -87,23 +68,32 @@ export function AccountsSection() {
                           ...own.map((c) => ({ value: c, label: `${t(themeOf(c).name)} (${c})` })),
                         ]}
                       />
+                    </Field>
+                    <Field label={t("Automation")}>
                       <Select
                         size="sm"
-                        className="w-[168px]"
+                        className="w-full"
                         aria-label={t("Automation profile")}
                         disabled={!profilesOpen}
                         value={mine.automation && profiles.some((p) => p.id === mine.automation) ? mine.automation : GENERAL}
                         onChange={(v) => set(r.puuid, { automation: v || undefined })}
                         options={[{ value: GENERAL, label: t("Automation as it is") }, ...profiles.map((p) => ({ value: p.id, label: p.id === STANDARD ? t("Standard") : p.name }))]}
                       />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Panel>
-        </PremiumOnly>
-      </Item>
-    </Page>
+                    </Field>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </PremiumOnly>
+    </Item>
   );
 }
+
+const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-[10px]">
+    <span className="truncate text-[12px] text-grey-muted">{label}</span>
+    {children}
+  </div>
+);

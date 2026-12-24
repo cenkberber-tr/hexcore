@@ -1,6 +1,7 @@
 // Whether premium is on here, and the maintainer's admin choices. The code itself is kept and checked by the
-// app (src-tauri/src/premium.rs); what it answered last is kept so the start doesn't wait for it, and asked
-// again at every start. The rules are in lib/features.ts.
+// app (src-tauri/src/premium.rs): whether this is the maintainer's computer and which code is in come from it
+// at every start (refresh), never from localStorage, so an edited store can't unlock anything. The rules are
+// in lib/features.ts.
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { persist } from "@/stores/persist";
@@ -68,7 +69,16 @@ export const usePremium = create<PremiumStore>()(
       },
       forget: (code) => set((s) => ({ issued: s.issued.filter((i) => i.code !== code) })),
     }),
-    { name: "hexcore.premium", version: 1 },
+    {
+      name: "hexcore.premium",
+      version: 1,
+      // Whether this is the maintainer's computer (admin), and which code is in (license), are the
+      // Rust side's to say each start (refresh, src-tauri/src/premium.rs). They are never read back
+      // from localStorage, which a user can edit: only the admin's own working state is kept, and a
+      // tampered store can no longer open premium, the Admin section or the trolls.
+      partialize: (s) => ({ viewAs: s.viewAs, tiers: s.tiers, issued: s.issued }),
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<PremiumStore>), admin: false, license: null }),
+    },
   ),
 );
 

@@ -43,6 +43,7 @@ import { formatNumber } from "@/lib/format";
 import { AutoHeight, Collapse, FadeSwitch, Reveal, useReduceMotion } from "@/components/motion";
 import { useSessionState } from "@/stores/sessionState";
 import { useIsConnected } from "@/stores/connection";
+import { useNear } from "@/hooks/useNear";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { replayEligible, type ReplayConfiguration } from "@/lib/replays";
 import { regionOf } from "@/lib/riotIdSuggest";
@@ -1571,6 +1572,224 @@ function scrollMatchIntoView(gameId: number, reduceMotion: boolean) {
   }, 320);
 }
 
+/** Rows drawn with the list; the others when they come near (hooks/useNear). */
+const FIRST_ROWS = 8;
+/** What a row not drawn yet takes: about what most take once they are. */
+const ROW_H = 150;
+
+const BADGE_TONE: Record<TagTone, string> = {
+  good: "border-[#7fe39a]/45 bg-[#7fe39a]/10 text-[#7fe39a]",
+  warn: "border-[#f3a15a]/45 bg-[#f3a15a]/10 text-[#f3a15a]",
+  bad: "border-loss/45 bg-loss/10 text-loss",
+  info: "border-win/45 bg-win/10 text-win",
+};
+
+interface RowProps {
+  g: MatchGame;
+  first: boolean;
+  delay: number;
+  expanded: boolean;
+  onToggle: (gameId: number) => void;
+  /** The match's details once loaded: a row redraws when its own arrive, not when any do. */
+  detail: MatchDetail | null;
+  focusPuuid?: string;
+  queue: string;
+  champion: string;
+  /** Set where the match has a replay to watch. */
+  replay: ReplayConfiguration | null;
+  reduceMotion: boolean;
+  onDetailLoaded: () => void;
+}
+
+/** A row's place in the list. A season can list hundreds: its content waits until it is near. */
+const MatchRow = memo(function MatchRow(props: RowProps) {
+  const [box, near] = useNear<HTMLDivElement>(props.first || props.expanded);
+  return near ? <MatchRowContent {...props} /> : <div ref={box} id={`match-${props.g.gameId}`} className="scroll-mt-4 border-b border-hex-line last:border-b-0" style={{ height: ROW_H }} />;
+});
+
+function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, queue, champion, replay, reduceMotion, onDetailLoaded }: RowProps) {
+  const p = g.participants[0]!;
+  const s = p.stats;
+  const remake = isRemake(g);
+  const insights = computeGameInsights(g, detail, focusPuuid);
+  const hasItems = !!(s.item0 || s.item1 || s.item2 || s.item3 || s.item4 || s.item5 || s.item6);
+  const blueTeam = detail ? detail.participants.filter((x) => x.teamId === 100).slice(0, 5) : [];
+  const redTeam = detail ? detail.participants.filter((x) => x.teamId === 200).slice(0, 5) : [];
+  const identMap = detail ? new Map(detail.participantIdentities.map((x) => [x.participantId, x.player])) : null;
+
+  return (
+    <div
+      id={`match-${g.gameId}`}
+      className="scroll-mt-4 border-b border-hex-line last:border-b-0"
+      // Rows off screen skip layout and paint until scrolled near: a season can list hundreds.
+      style={expanded ? undefined : { contentVisibility: "auto", containIntrinsicSize: "auto 150px" }}
+    >
+      <Reveal delay={delay}>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onToggle(g.gameId)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggle(g.gameId);
+          }
+        }}
+        className={`cursor-pointer border-l-[3px] px-4 py-2.5 text-left transition-colors hover:bg-hex-raised/50 ${
+          remake ? "border-l-grey-2" : s.win ? "border-l-win" : "border-l-loss"
+        } ${expanded ? "bg-hex-raised/40" : ""}`}
+      >
+        {/* Top meta bar (Result · Mode · Duration · Time ago · Date) */}
+        <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className={`font-display text-[12px] font-bold uppercase tracking-client ${remake ? "text-grey-1" : s.win ? "text-win" : "text-loss"}`}>
+              {remake ? t("Remake") : s.win ? t("Victory") : t("Defeat")}
+            </span>
+            <span className="text-grey-3">·</span>
+            <span className="text-grey-1">{queue}</span>
+            <span className="text-grey-3">·</span>
+            <span className="text-grey-faint">{duration(g.gameDuration)}</span>
+            {g.gameCreation > 0 && (
+              <>
+                <span className="text-grey-3">·</span>
+                <span className="text-grey-faint">{timeAgo(g.gameCreation)}</span>
+                <span className="text-grey-3">·</span>
+                <span className="text-grey-faint">
+                  {new Intl.DateTimeFormat(localeTag(), { dateStyle: "medium", timeStyle: "short" }).format(
+                    new Date(g.gameCreation),
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {replay && <ReplayButton game={g} config={replay} />}
+            <ChevronDown size={14} className={`shrink-0 text-grey-2 ${reduceMotion ? "" : "transition-transform duration-200"} ${expanded ? "rotate-180" : ""}`} />
+          </div>
+        </div>
+        {/* Main body: Left showcase (Tier 1: Champ + Stats, Tier 2: Items + Badges) | Right: 5v5 Rosters */}
+        <div className="flex items-center gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+            {/* Tier 1: Champion, Spells/Runes & Core Stats */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="relative h-14 w-14 shrink-0 self-start">
+                  {/* The champion opens its card in Champion Info (the row itself expands the match). */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openChampion(p.championId);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    title={t("{name}: open in Champion Info", { name: champion })}
+                    className="block transition-[filter] hover:brightness-125"
+                  >
+                    <ChampionIcon id={p.championId} size={56} />
+                  </button>
+                  {s.champLevel > 0 && (
+                    <span className="absolute -bottom-1 -right-1 min-w-[18px] bg-hex-black px-1 text-center text-[10px] leading-[16px] text-gold-2 ring-1 ring-hex-line">
+                      {s.champLevel}
+                    </span>
+                  )}
+                </div>
+                <SpellsRunes stats={s} spell1Id={p.spell1Id} spell2Id={p.spell2Id} size={26} />
+              </div>
+              <div className="min-w-[92px] shrink-0">
+                <div className="whitespace-nowrap text-[15px] font-bold tabular-nums text-gold-1">
+                  {s.kills} / <span className="text-loss">{s.deaths}</span> / {s.assists}
+                </div>
+                <div className="text-[11.5px] tabular-nums text-grey-faint">{kda(s.kills, s.deaths, s.assists)} KDA</div>
+              </div>
+              <div className="min-w-[66px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums text-grey-1">
+                <div>{cs(s)} CS</div>
+                <div className="text-[11px] text-grey-faint">{t("{n}/min", { n: (cs(s) / Math.max(1, g.gameDuration / 60)).toFixed(1) })}</div>
+              </div>
+              <div className="min-w-[58px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums">
+                {insights.killParticipation !== null ? (
+                  <>
+                    <div className="font-semibold text-gold-1">{formatPercent(insights.killParticipation)}</div>
+                    <div className="text-[10.5px] text-grey-faint">{t("Kills P.")}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-grey-muted">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
+                    <div className="text-[11px] text-grey-faint">{t("{n} vision", { n: s.visionScore })}</div>
+                  </>
+                )}
+              </div>
+              {insights.killParticipation !== null && (s.totalDamageDealtToChampions > 0 || s.goldEarned > 0) && (
+                <div className="hidden min-w-[68px] shrink-0 whitespace-nowrap text-[12px] tabular-nums 2xl:block">
+                  <div className="text-grey-1">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
+                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: `${(s.goldEarned / 1000).toFixed(1)}k` })}</div>
+                </div>
+              )}
+            </div>
+            {/* Tier 2: Larger Items & Per-Match Badges */}
+            {(hasItems || insights.badges.length > 0) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                {hasItems && (
+                  <div className="shrink-0">
+                    <Items stats={s} size={28} shopId={matchQueueToShopId(g.queueId, g.gameMode)} />
+                  </div>
+                )}
+                {insights.badges.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {insights.badges.map((b) => (
+                      <span key={b.id} className={`border px-2 py-0.5 text-[10.5px] font-medium leading-none ${BADGE_TONE[b.tone]}`}>
+                        {t(b.labelKey, b.params)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          {detail && blueTeam.length > 0 && redTeam.length > 0 && identMap && (
+            <div
+              className="hidden shrink-0 grid-cols-[minmax(0,132px)_minmax(0,132px)] gap-x-2 gap-y-0.5 border-l border-hex-line/70 pl-3 text-[11px] xl:grid 2xl:grid-cols-[minmax(0,144px)_minmax(0,144px)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {[blueTeam, redTeam].map((team, ti) => (
+                <div key={ti} className="flex min-w-0 flex-col gap-0.5">
+                  {team.map((tp) => {
+                    const who = identMap.get(tp.participantId);
+                    const isMe = !!focusPuuid && who?.puuid === focusPuuid;
+                    return (
+                      <div key={tp.participantId} className="flex min-w-0 items-center gap-1.5">
+                        <ChampionIcon id={tp.championId} size={18} />
+                        <PlayerName
+                          gameName={who?.gameName}
+                          tagLine={who?.tagLine}
+                          puuid={who?.puuid}
+                          className={`min-w-0 truncate leading-tight hover:text-gold-1 ${isMe ? "font-semibold text-gold-1" : "text-grey-faint"}`}
+                        >
+                          {who?.gameName || "—"}
+                        </PlayerName>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <Collapse open={expanded}>
+        <AutoHeight>
+          <GameDetailView
+            gameId={g.gameId}
+            focusPuuid={focusPuuid}
+            expanded={expanded}
+            onDetailLoaded={onDetailLoaded}
+          />
+        </AutoHeight>
+      </Collapse>
+      </Reveal>
+    </div>
+  );
+}
+
 function MatchListView({
   games,
   loading,
@@ -1647,6 +1866,11 @@ function MatchListView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navOpen]);
   const open = navOpen ?? (restored.current ? null : lastOpen);
+
+  // Stable, so a row redraws only for what is its own.
+  const openNow = useRef({ open, setOpen });
+  openNow.current = { open, setOpen };
+  const toggle = useCallback((gameId: number) => openNow.current.setOpen(openNow.current.open === gameId ? null : gameId), []);
 
   // Opened from another page: expand that match and scroll it into view.
   const focusGameId = useNav((s) => s.focusGameId);
@@ -1790,13 +2014,6 @@ function MatchListView({
   }, [needsOlder, fromDay, loading, loadingMore]);
   const dayFmt = useMemo(() => new Intl.DateTimeFormat(localeTag(), { day: "numeric", month: "short", year: "numeric" }), []);
 
-  const BADGE_TONE: Record<TagTone, string> = {
-    good: "border-[#7fe39a]/45 bg-[#7fe39a]/10 text-[#7fe39a]",
-    warn: "border-[#f3a15a]/45 bg-[#f3a15a]/10 text-[#f3a15a]",
-    bad: "border-loss/45 bg-loss/10 text-loss",
-    info: "border-win/45 bg-win/10 text-win",
-  };
-
   const activeSources: ServiceSource[] =
     sources && sources.length > 0
       ? sources
@@ -1918,200 +2135,23 @@ function MatchListView({
       {!error && !loading && filtered.length === 0 && <div className="p-6 text-center text-[12px] text-grey-faint">{t("No matches.")}</div>}
 
       <FadeSwitch id={`${games.length > 0 ? "ready" : "empty"}:${queueFilter}:${queue}:${String(champ)}:${result}:${withPlayer}`}>
-      {filtered.map((g, idx) => {
-        const p = g.participants[0]!;
-        const s = p.stats;
-        const remake = isRemake(g);
-        const expanded = open === g.gameId;
-        const detail = getCachedMatchDetail(g.gameId);
-        const insights = computeGameInsights(g, detail, focusPuuid);
-        const hasItems = !!(s.item0 || s.item1 || s.item2 || s.item3 || s.item4 || s.item5 || s.item6);
-        const blueTeam = detail ? detail.participants.filter((x) => x.teamId === 100).slice(0, 5) : [];
-        const redTeam = detail ? detail.participants.filter((x) => x.teamId === 200).slice(0, 5) : [];
-        const identMap = detail ? new Map(detail.participantIdentities.map((x) => [x.participantId, x.player])) : null;
-
-        return (
-          <div
-            key={g.gameId}
-            id={`match-${g.gameId}`}
-            className="scroll-mt-4 border-b border-hex-line last:border-b-0"
-            // Rows off screen skip layout and paint until scrolled near: a season can list hundreds.
-            style={expanded ? undefined : { contentVisibility: "auto", containIntrinsicSize: "auto 150px" }}
-          >
-            <Reveal delay={idx < 8 ? idx * 0.02 : 0}>
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setOpen(expanded ? null : g.gameId)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setOpen(expanded ? null : g.gameId);
-                }
-              }}
-              className={`cursor-pointer border-l-[3px] px-4 py-2.5 text-left transition-colors hover:bg-hex-raised/50 ${
-                remake ? "border-l-grey-2" : s.win ? "border-l-win" : "border-l-loss"
-              } ${expanded ? "bg-hex-raised/40" : ""}`}
-            >
-              {/* Top meta bar (Result · Mode · Duration · Time ago · Date) */}
-              <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  <span className={`font-display text-[12px] font-bold uppercase tracking-client ${remake ? "text-grey-1" : s.win ? "text-win" : "text-loss"}`}>
-                    {remake ? t("Remake") : s.win ? t("Victory") : t("Defeat")}
-                  </span>
-                  <span className="text-grey-3">·</span>
-                  <span className="text-grey-1">{queueLabel(g.queueId, g.gameMode, g.gameType)}</span>
-                  <span className="text-grey-3">·</span>
-                  <span className="text-grey-faint">{duration(g.gameDuration)}</span>
-                  {g.gameCreation > 0 && (
-                    <>
-                      <span className="text-grey-3">·</span>
-                      <span className="text-grey-faint">{timeAgo(g.gameCreation)}</span>
-                      <span className="text-grey-3">·</span>
-                      <span className="text-grey-faint">
-                        {new Intl.DateTimeFormat(localeTag(), { dateStyle: "medium", timeStyle: "short" }).format(
-                          new Date(g.gameCreation),
-                        )}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {replaysOn &&
-                    regionOf(g.platformId) === clientRegion!.region.toUpperCase() &&
-                    replayEligible(g, replayConfig!.gameVersion) && <ReplayButton game={g} config={replayConfig!} />}
-                  <ChevronDown size={14} className={`shrink-0 text-grey-2 ${reduceMotion ? "" : "transition-transform duration-200"} ${expanded ? "rotate-180" : ""}`} />
-                </div>
-              </div>
-
-              {/* Main body: Left showcase (Tier 1: Champ + Stats, Tier 2: Items + Badges) | Right: 5v5 Rosters */}
-              <div className="flex items-center gap-4">
-                <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                  {/* Tier 1: Champion, Spells/Runes & Core Stats */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
-                    <div className="flex shrink-0 items-center gap-2">
-                      <div className="relative h-14 w-14 shrink-0 self-start">
-                        {/* The champion opens its card in Champion Info (the row itself expands the match). */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openChampion(p.championId);
-                          }}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          title={t("{name}: open in Champion Info", { name: champs?.get(p.championId)?.name ?? "" })}
-                          className="block transition-[filter] hover:brightness-125"
-                        >
-                          <ChampionIcon id={p.championId} size={56} />
-                        </button>
-                        {s.champLevel > 0 && (
-                          <span className="absolute -bottom-1 -right-1 min-w-[18px] bg-hex-black px-1 text-center text-[10px] leading-[16px] text-gold-2 ring-1 ring-hex-line">
-                            {s.champLevel}
-                          </span>
-                        )}
-                      </div>
-                      <SpellsRunes stats={s} spell1Id={p.spell1Id} spell2Id={p.spell2Id} size={26} />
-                    </div>
-
-                    <div className="min-w-[92px] shrink-0">
-                      <div className="whitespace-nowrap text-[15px] font-bold tabular-nums text-gold-1">
-                        {s.kills} / <span className="text-loss">{s.deaths}</span> / {s.assists}
-                      </div>
-                      <div className="text-[11.5px] tabular-nums text-grey-faint">{kda(s.kills, s.deaths, s.assists)} KDA</div>
-                    </div>
-
-                    <div className="min-w-[66px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums text-grey-1">
-                      <div>{cs(s)} CS</div>
-                      <div className="text-[11px] text-grey-faint">{t("{n}/min", { n: (cs(s) / Math.max(1, g.gameDuration / 60)).toFixed(1) })}</div>
-                    </div>
-
-                    <div className="min-w-[58px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums">
-                      {insights.killParticipation !== null ? (
-                        <>
-                          <div className="font-semibold text-gold-1">{formatPercent(insights.killParticipation)}</div>
-                          <div className="text-[10.5px] text-grey-faint">{t("Kills P.")}</div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="text-grey-muted">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
-                          <div className="text-[11px] text-grey-faint">{t("{n} vision", { n: s.visionScore })}</div>
-                        </>
-                      )}
-                    </div>
-
-                    {insights.killParticipation !== null && (s.totalDamageDealtToChampions > 0 || s.goldEarned > 0) && (
-                      <div className="hidden min-w-[68px] shrink-0 whitespace-nowrap text-[12px] tabular-nums 2xl:block">
-                        <div className="text-grey-1">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
-                        <div className="text-[11px] text-gold-3">{t("{n} gold", { n: `${(s.goldEarned / 1000).toFixed(1)}k` })}</div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Tier 2: Larger Items & Per-Match Badges */}
-                  {(hasItems || insights.badges.length > 0) && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      {hasItems && (
-                        <div className="shrink-0">
-                          <Items stats={s} size={28} shopId={matchQueueToShopId(g.queueId, g.gameMode)} />
-                        </div>
-                      )}
-                      {insights.badges.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {insights.badges.map((b) => (
-                            <span key={b.id} className={`border px-2 py-0.5 text-[10.5px] font-medium leading-none ${BADGE_TONE[b.tone]}`}>
-                              {t(b.labelKey, b.params)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {detail && blueTeam.length > 0 && redTeam.length > 0 && identMap && (
-                  <div
-                    className="hidden shrink-0 grid-cols-[minmax(0,132px)_minmax(0,132px)] gap-x-2 gap-y-0.5 border-l border-hex-line/70 pl-3 text-[11px] xl:grid 2xl:grid-cols-[minmax(0,144px)_minmax(0,144px)]"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {[blueTeam, redTeam].map((team, ti) => (
-                      <div key={ti} className="flex min-w-0 flex-col gap-0.5">
-                        {team.map((tp) => {
-                          const who = identMap.get(tp.participantId);
-                          const isMe = !!focusPuuid && who?.puuid === focusPuuid;
-                          return (
-                            <div key={tp.participantId} className="flex min-w-0 items-center gap-1.5">
-                              <ChampionIcon id={tp.championId} size={18} />
-                              <PlayerName
-                                gameName={who?.gameName}
-                                tagLine={who?.tagLine}
-                                puuid={who?.puuid}
-                                className={`min-w-0 truncate leading-tight hover:text-gold-1 ${isMe ? "font-semibold text-gold-1" : "text-grey-faint"}`}
-                              >
-                                {who?.gameName || "—"}
-                              </PlayerName>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-            <Collapse open={expanded}>
-              <AutoHeight>
-                <GameDetailView
-                  gameId={g.gameId}
-                  focusPuuid={focusPuuid}
-                  expanded={expanded}
-                  onDetailLoaded={bumpDetailRev}
-                />
-              </AutoHeight>
-            </Collapse>
-            </Reveal>
-          </div>
-        );
-      })}
+      {filtered.map((g, idx) => (
+        <MatchRow
+          key={g.gameId}
+          g={g}
+          first={idx < FIRST_ROWS}
+          delay={idx < 8 ? idx * 0.02 : 0}
+          expanded={open === g.gameId}
+          onToggle={toggle}
+          detail={getCachedMatchDetail(g.gameId)}
+          focusPuuid={focusPuuid}
+          queue={queueLabel(g.queueId, g.gameMode, g.gameType)}
+          champion={champs?.get(g.participants[0]!.championId)?.name ?? ""}
+          replay={replaysOn && regionOf(g.platformId) === clientRegion!.region.toUpperCase() && replayEligible(g, replayConfig!.gameVersion) ? replayConfig! : null}
+          reduceMotion={reduceMotion}
+          onDetailLoaded={bumpDetailRev}
+        />
+      ))}
       </FadeSwitch>
       {hasMore && onLoadMore && !windowComplete && (
         <div className="flex flex-wrap items-center justify-center gap-2 border-t border-hex-line p-3">

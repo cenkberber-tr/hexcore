@@ -43,7 +43,7 @@ function Ladder({ c }: { c: CollectionChallenge }) {
   return (
     <div className="relative flex h-[96px] flex-col items-center bg-cover" style={{ backgroundImage: `url(${art("background-leaderboard.png")})` }}>
       <div className="relative mt-[35px] h-[8px] w-[calc(100%-50px)] border border-black/50 bg-[#3c3c41]">
-        <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),#0a96aa_81.77%,#0a96aa)]" style={{ width: `${share * 100}%` }} />
+        <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),rgb(var(--teal-3))_81.77%,rgb(var(--teal-3)))]" style={{ width: `${share * 100}%` }} />
         <span className="absolute -left-[8px] -top-[8px] flex flex-col items-start">
           <LevelIcon level={c.currentLevel} size={24} />
           <span className="mt-[5px] text-gold-1">{compact(c.currentThreshold)}</span>

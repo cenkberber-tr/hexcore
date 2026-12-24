@@ -157,7 +157,7 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
                   onClick={() => s.setChosen(key)}
                   onDoubleClick={() => void s.join(g, isFull(g))}
                   className={`flex h-[32px] w-full items-center border-l-4 text-left text-[14px] transition-colors duration-150 ${
-                    on ? "border-gold-2 bg-gradient-to-r from-[#3790d4]/30 to-[#0a96aa]/10 text-gold-1" : "border-transparent text-[#a09b8c] hover:border-gold-4 hover:bg-[#1e2328]/60 hover:text-gold-1"
+                    on ? "border-gold-2 bg-gradient-to-r from-[rgb(var(--cool-lit)/0.25)] to-teal-3/10 text-gold-1" : "border-transparent text-[#a09b8c] hover:border-gold-4 hover:bg-[#1e2328]/60 hover:text-gold-1"
                   }`}
                 >
                   <span className="flex w-[40px] shrink-0 justify-center">{g.hasPassword && <Lock size={14} aria-label={t("Has a password")} />}</span>

@@ -4,9 +4,14 @@
 //
 // A page's selectedPerkIds has 9 entries:
 //   [keystone, primary row 1, row 2, row 3, secondary A, secondary B, shard 1, shard 2, shard 3]
-import { bestFirst, fetchBuild } from "./champBuild";
-import { normalizeLane } from "./laneMeta";
+import { fetchChampionBuild, fetchMatchupBuild } from "./champBuild";
+import { getChampions, resolveContext } from "./ddragon";
+import { fetchCounters } from "./draftMeta";
+import { loadGameData } from "./gameData";
+import { normalizeLane, type Lane } from "./laneMeta";
+import { buildScenarios, readTeams, type Scenario } from "./runeScenarios";
 import { lcu } from "./lcu";
+import { currentLang } from "@/i18n";
 
 export interface RunePage {
   id: number;
@@ -107,6 +112,8 @@ export interface RuneOption {
   winRate?: number;
   /** OP.GG: the lane opponent the page is for. */
   opponentId?: number;
+  /** OP.GG: what the page is for in this draft, and why (lib/runeScenarios.ts). */
+  scenario?: Pick<Scenario, "kinds" | "reasons" | "likely" | "best">;
   /** The client: what its keystone is for, what the page is built for, and the spells to take. */
   descriptor?: string;
   attribute?: string;
@@ -117,6 +124,11 @@ export interface RuneTarget {
   position: string;
   mapId: number;
   opponentId?: number;
+  /** Champions seen so far, for the scenario of both teams. */
+  allies?: number[];
+  enemies?: number[];
+  /** Also be ready for the opponent that usually goes worst, while yours isn't known (one more question to OP.GG). */
+  prepare?: boolean;
 }
 
 /** How long OP.GG may take before the client's own recommendation is used instead (ms). */
@@ -128,18 +140,40 @@ const within = <T,>(work: Promise<T>, ms: number): Promise<T> =>
     work.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 
-/** OP.GG's pages for the champion, best first: against the lane opponent when known, in ARAM modes ARAM's. */
+/** Whether two runes stand in the same row of a path (or of the shards). */
+async function rowsOf(): Promise<(a: number, b: number) => boolean> {
+  const { styles } = await loadGameData<{ styles: PerkStyle[] }>("perkstyles.json", currentLang());
+  const rows = styles.flatMap((s) => s.slots.map((x) => x.perks));
+  return (a, b) => rows.some((r) => r.includes(a) && r.includes(b));
+}
+
+/** The opponent that usually beats this champion most in the lane, among those met often enough. */
+async function hardestOpponent(championId: number, lane: Lane): Promise<number | undefined> {
+  const { beatenBy } = await fetchCounters(championId, lane);
+  const games = beatenBy.reduce((s, m) => s + m.games, 0);
+  return beatenBy.filter((m) => m.games >= games * 0.05).sort((a, b) => b.winRate - a.winRate)[0]?.championId;
+}
+
+/** OP.GG's pages for this draft: this patch's best, against the lane opponent, and for both teams (ARAM: without a lane). */
 async function opggOptions(championId: number, target: RuneTarget): Promise<RuneOption[]> {
   const mode = target.mapId === 12 ? "aram" : target.mapId === 11 ? "ranked" : null;
   if (!mode) return [];
-  const build = await fetchBuild(championId, { lane: normalizeLane(target.position), opponentId: target.opponentId, mode });
-  return bestFirst(build.runes).map((o) => ({
-    source: "opgg",
-    ...o.value,
-    play: o.play,
-    winRate: o.play > 0 ? o.win / o.play : undefined,
-    opponentId: build.matchup?.opponentId,
-  }));
+  const lane = mode === "ranked" ? normalizeLane(target.position) : null;
+  const matchup = async () => {
+    if (!lane) return undefined;
+    const opponentId = target.opponentId ?? (target.prepare ? await hardestOpponent(championId, lane) : undefined);
+    if (!opponentId) return undefined;
+    const { runes } = await fetchMatchupBuild(championId, opponentId, lane);
+    return { opponentId, likely: !target.opponentId, runes };
+  };
+  const [general, against, champions, sameRow] = await Promise.all([
+    fetchChampionBuild(championId, lane, mode).then((b) => b.runes, () => []),
+    matchup().catch(() => undefined),
+    resolveContext(undefined, undefined).then(getChampions).catch(() => []),
+    rowsOf().catch(() => () => false),
+  ]);
+  const traits = readTeams(target.enemies ?? [], target.allies ?? [], new Map(champions.map((c) => [Number(c.key), c])));
+  return buildScenarios({ general, matchup: against, traits, sameRow }).map(({ kinds, reasons, likely, best, ...page }) => ({ source: "opgg", ...page, scenario: { kinds, reasons, likely, best } }));
 }
 
 /** The client's own recommended pages. Without a lane on Summoner's Rift, those of the champion's usual one, as the client does. */
@@ -153,14 +187,14 @@ async function clientOptions(championId: number, target: RuneTarget): Promise<Ru
   return recs.map((r) => ({ source: "client", primaryStyleId: r.primaryPerkStyleId, subStyleId: r.secondaryPerkStyleId, perkIds: r.perks.map((p) => p.id), descriptor: r.keystone?.recommendationDescriptor, attribute: r.primaryRecommendationAttribute, spellIds: r.summonerSpellIds }));
 }
 
-/** Every page to choose from: OP.GG's best three, then the client's, none twice within one of them. Either source may be missing. */
+/** Every page to choose from: OP.GG's for this draft (three at most), then the client's, none twice within one of them. Either source may be missing. */
 export async function runeOptions(championId: number, target: RuneTarget): Promise<RuneOption[]> {
   const [opgg, client] = await Promise.all([
     within(opggOptions(championId, target), OPGG_PATIENCE * 2).catch(() => [] as RuneOption[]),
     clientOptions(championId, target).catch(() => [] as RuneOption[]),
   ]);
   const seen = new Set<string>();
-  return [...opgg.slice(0, 3), ...client].filter((o) => {
+  return [...opgg, ...client].filter((o) => {
     const key = `${o.source}:${o.perkIds.join()}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -169,19 +203,23 @@ export async function runeOptions(championId: number, target: RuneTarget): Promi
 }
 
 /** The runes written last: the page they are on, and whether they were picked by hand (auto runes then leave that champion alone). */
-export const lastRunes: { pageId: number | null; byHand: number | null } = { pageId: null, byHand: null };
+export const lastRunes: { pageId: number | null; byHand: number | null; perkIds: string | null } = { pageId: null, byHand: null, perkIds: null };
 
 /**
- * The best runes for a champion this patch, put on: OP.GG's page picked often enough with the best
- * win rate (see pickBest). If OP.GG has nothing, is slow, or in Arena, the client's recommendation.
+ * The best runes for a champion in this draft, put on: the scenario Hexcore would take (both teams,
+ * else the lane opponent, else this patch's best). If OP.GG has nothing, is slow, or in Arena, the
+ * client's recommendation. `wrote` is false when the page in use has these runes already.
  */
-export async function applyBestRunes(championId: number, target: RuneTarget): Promise<RuneOption> {
+export async function applyBestRunes(championId: number, target: RuneTarget): Promise<RuneOption & { wrote: boolean }> {
   // OP.GG being unavailable is no reason to go without runes.
-  const best = (await within(opggOptions(championId, target), OPGG_PATIENCE).catch(() => [] as RuneOption[]))[0];
+  const options = await within(opggOptions(championId, target), OPGG_PATIENCE).catch(() => [] as RuneOption[]);
+  const best = options.find((o) => o.scenario?.best) ?? options[0];
   const option = best ?? (await clientOptions(championId, target))[0];
   if (!option) throw new Error("no recommendation");
+  const now = lastRunes.pageId === null ? null : await lcu.get<RunePage>("/lol-perks/v1/currentpage").catch(() => null);
+  if (now && now.id === lastRunes.pageId && lastRunes.perkIds === option.perkIds.join() && now.selectedPerkIds?.join() === lastRunes.perkIds) return { ...option, wrote: false };
   await writeRunes(option, championId);
-  return option;
+  return { ...option, wrote: true };
 }
 
 /** Whether the client says this page, with these runes, is the one in use (it may take a moment to). */
@@ -229,6 +267,7 @@ export async function writeRunes(runes: Pick<RuneOption, "primaryStyleId" | "sub
       await setCurrentPage(id);
       if (await inUse(id, runes.perkIds)) {
         lastRunes.pageId = id;
+        lastRunes.perkIds = runes.perkIds.join();
         return id;
       }
     } catch (e) {

@@ -172,7 +172,7 @@ function Row({ player, index, minions, withAugments, augments, banned, mapId, on
         ))}
       </span>
       <span className={`absolute left-[45px] top-[9px] w-[24px] text-center ${STAT} ${color}`}>{player.level || ""}</span>
-      <span title={champs?.get(player.championId)?.name} className="absolute left-[74px] top-[2px] h-[32px] w-[32px] rounded-full p-[2px]" style={{ background: player.local ? "#fabe0a" : "linear-gradient(0deg,rgb(var(--gold-dim)),#a9852d 23%,#b88d35 93%,rgb(var(--gold-2)))" }}>
+      <span title={champs?.get(player.championId)?.name} className="absolute left-[74px] top-[2px] h-[32px] w-[32px] rounded-full p-[2px]" style={{ background: player.local ? "#fabe0a" : "linear-gradient(0deg,rgb(var(--gold-dim)),rgb(var(--ring-1)) 23%,rgb(var(--ring-2)) 93%,rgb(var(--gold-2)))" }}>
         <RoundChampionIcon id={player.championId} size={28} ring={0} />
       </span>
       <span className={`absolute left-[114px] w-[130px] truncate text-[12px] leading-[16px] tracking-[0.025em] ${player.local ? "text-[#fabe0a]" : "text-[#a09b8c]"}`} style={{ top: banned ? 4 : 10 }} title={player.tag ? `${name}#${player.tag}` : name}>

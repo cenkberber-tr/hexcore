@@ -661,7 +661,7 @@ export function ChampionDetail({
             <div className="flex flex-wrap gap-2">
               {me?.puuid && (
                 <button className="lol-btn-ghost lol-btn-sm" onClick={() => openMyMatchesWith(me.puuid, Number(champ.key))}>
-                  <History size={12} /> {withEnglishName(t("My matches with {name}", { name: champ.name }), champ.name)}
+                  <History size={12} /> <span>{withEnglishName(t("My matches with {name}", { name: champ.name }), champ.name)}</span>
                 </button>
               )}
               <button className="lol-btn-ghost lol-btn-sm" onClick={() => openPatchNotesFor(champ.name)}>

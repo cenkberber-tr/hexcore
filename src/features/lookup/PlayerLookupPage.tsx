@@ -2339,7 +2339,7 @@ function TeamOverview({
                       </span>
                     ) : card.mainRoleLabelKey ? (
                       <span className="inline-flex items-center gap-1">
-                        <span className="h-2 w-2 shrink-0" style={{ backgroundColor: card.mainRoleColor || "#c8aa6e" }} />
+                        <span className="h-2 w-2 shrink-0" style={{ backgroundColor: card.mainRoleColor || "rgb(var(--gold-2))" }} />
                         <span>{t(card.mainRoleLabelKey)}</span>
                       </span>
                     ) : (

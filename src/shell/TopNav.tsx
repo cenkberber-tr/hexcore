@@ -37,7 +37,6 @@ import { errorMessage, formatNumber } from "@/lib/format";
 import { notify } from "@/stores/notifications";
 import { partyOf, useActivity, type CardPlayer } from "./PlayerHoverCard";
 import { usePlayerHover } from "./PlayerHover";
-import { DebugButton } from "./DebugDialog";
 import { FRAME_MASK, HexEnd, HexFrame } from "./PlayHex";
 import { ServiceStatus } from "@/features/status/ServiceStatus";
 
@@ -192,7 +191,7 @@ function PlayButton() {
           <span
             key={name}
             aria-hidden
-            className="pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-opacity duration-500 ease-in-out"
+            className="theme-art pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-opacity duration-500 ease-in-out"
             style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, maskImage: FRAME_MASK, opacity: (name === "play-button-frame-disabled") === grey ? 1 : 0 }}
           />
         ))}
@@ -392,7 +391,7 @@ function LevelIcon({ me }: { me: CurrentSummoner }) {
       <div className="absolute inset-0 rounded-full bg-[rgb(var(--gold-ring))]" />
       <div
         className="absolute inset-[1.5px] rounded-full transition-[background] duration-500"
-        style={{ background: `conic-gradient(from 180deg, #0596aa ${pct * 3.6}deg, rgb(var(--teal-5)) 0)` }}
+        style={{ background: `conic-gradient(from 180deg, rgb(var(--teal-3)) ${pct * 3.6}deg, rgb(var(--teal-5)) 0)` }}
       />
       <div className="absolute inset-[4.7px] rounded-full bg-[rgb(var(--gold-ring))]" />
       <div className="absolute inset-[6.2px] rounded-full bg-hex-black p-[2.4px]">
@@ -505,7 +504,8 @@ function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined
                 setOpen(false);
                 void put({ statusMessage: message.trim() });
               }}
-              placeholder={t("Status message (Enter to save)")}
+              placeholder={t("Status message")}
+              title={t("Status message (Enter to save)")}
               className="lol-input mx-[8px] mb-[4px] h-[28px] w-[calc(100%-16px)] px-2 text-[12px]"
             />
           </motion.div>
@@ -662,7 +662,7 @@ export function TopNav() {
       </div>
       <div {...drag} className="flex-1" />
       <div className="flex items-stretch">
-        {/* No Missions or Profile tabs: the player card opens the profile, the bottom bar the missions. */}
+        {/* No Missions or Profile tabs: the player card opens the profile, the bottom bar the Objectives window. */}
         <YourShopTab />
         <IconDivider />
         <IconTab id="collection" icon="nav-icon-collections.svg" />
@@ -676,7 +676,6 @@ export function TopNav() {
       </div>
       </div>
       <PlayerCard />
-      <DebugButton />
     </header>
   );
 }

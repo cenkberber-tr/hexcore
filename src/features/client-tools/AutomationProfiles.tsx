@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Collapse } from "@/components/motion";
 import { PremiumOnly } from "@/components/Premium";
-import { ConfirmDialog, Panel } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui";
 import { MODE_KINDS, MODE_LABEL, STANDARD } from "@/lib/automationRules";
 import { useAutomationProfiles } from "@/stores/automationProfiles";
 import { useFeature } from "@/stores/premium";
+import { Card } from "../panel/ui";
 import { t } from "@/i18n";
 
 const MOST = 8;
@@ -42,7 +43,7 @@ export function AutomationProfiles() {
   const nameOf = (p: typeof active) => (p.id === STANDARD ? t("Standard") : p.name);
   return (
     <PremiumOnly id="automationProfiles">
-      <Panel title={t("Profiles")} bodyClassName="px-4 py-3">
+      <Card title={t("Profiles")} bodyClassName="px-[16px] py-[14px]">
         <div className="flex min-h-[32px] flex-wrap items-center gap-2">
           {s.profiles.map((p) => {
             const on = p.id === active.id;
@@ -128,7 +129,7 @@ export function AutomationProfiles() {
         <Collapse open={s.profiles.length === 1 && naming !== "new"}>
           <p className="pt-2 text-[12px] leading-[17px] text-grey-faint">{t("A profile keeps its own version of everything below. A new one starts as a copy of what is set now.")}</p>
         </Collapse>
-      </Panel>
+      </Card>
       <ConfirmDialog
         open={removing}
         title={t("Delete this profile?")}
