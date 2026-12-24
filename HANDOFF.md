@@ -1,11 +1,50 @@
-# HANDOFF — where Hexcore stands (2026-12-24)
+# HANDOFF — where Hexcore stands (2026-12-25)
 
-Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "Start here"
-is the current state and what comes next; everything below it is the record of earlier work.
+Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "At a glance" is the
+whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work.
+
+## At a glance
+
+**What it is:** a light companion laid over the League client in its own layout, through Pengu Loader, with its own window for
+signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
+
+**Versions and git**
+- Published: **0.2.0** (2026-12-24). In work: **0.3.0**, complete but **not released**; the version is already 0.3.0 in the three files.
+- `main` and `0.3.0` stand together and are pushed. The work is in three commits (`5a18067` every feature free, `79e2094` honor cards, `2a354c8` live game panel). `0.2.0` holds nothing more.
+- GitHub's README already says all of Hexcore is free, while the download is still 0.2.0 with premium until 0.3.0 goes out.
+
+**New in 0.3.0**
+| What | State |
+|---|---|
+| No premium, codes or admin; everything open to everyone | Done, looked at in the browser |
+| Trolls as a panel section for everyone, with the old limits | Done, tried in practice mode only (nothing is sent) |
+| Live game panel on the game screen (there on alt-tab), and in Profile Analysis for any player | Done, seen with a real OP.GG game and made-up players; not with an own game |
+| Honor cards always with the champion in the middle | Done, the cause is inferred, not caught in a real vote |
+| Diagnostics (connections, log) as a tab of the Debug window | Done |
+
+**Last checks** (2026-12-25, on what is committed): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 719 UI tests, 30 Rust tests, 4685 translation keys with
+none missing or unused.
+
+**To see in a real game, then fix what the maintainer reports**
+1. The live game panel filling after alt-tab, above all in ARAM: Mayhem and Arena.
+2. "Queued together" on the right players.
+3. Honor cards: no champion cut in half (ask for the champion and the skin if one is).
+Older untried things are named in each section below ("not seen", "to try").
+
+**Before 0.3.0 is released** (only at the maintainer's word)
+1. The three checks above.
+2. A new `docs/images/panel.webp`: the README's picture still shows Premium.
+3. Try the built UI under its own page rules (see "Before a release, try the built UI" below), then `pnpm release` and a draft on GitHub.
+
+**Ideas offered, nothing decided:** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
+skin by itself on lock-in (favorite or random), through the client's own skin selection.
+
+**Rose:** the maintainer asked for its integration again on 2026-12-25. Claude declined, the groundwork and a prompt for it included (reason under 0.2.0); the
+maintainer sees it differently. Nothing of it was built.
 
 ## Start here
 
-### 0.3.0 (in work, started 2026-12-24, branch `0.3.0`)
+### 0.3.0 (finished 2026-12-25, not released; branches `0.3.0` and `main`)
 - **No premium and no admin any more** (the maintainer's decision: Hexcore is a wholly free project, everyone can use every feature). Gone:
   `lib/features.ts`, `stores/premium.ts`, `components/Premium.tsx`, the panel's Premium and Admin sections, `premium.rs`, `premium.pub`,
   `scripts/premium-key.mjs` and the `ed25519-dalek` crate. Settings are read directly now; one saved as on while it was closed in 0.2.0 counts again.
@@ -21,8 +60,6 @@ is the current state and what comes next; everything below it is the record of e
   the session's fields (written from what is known of the client's API), party numbers, ARAM: Mayhem and Arena.
 - **Honor cards** (`centeredSplashUrl` in `lib/assets.ts`): the maintainer saw champions cut in half. The card drew whatever splash path the client named; the whole (uncentered)
   splashes look just like that in it, the centred ones never do, so the centred one of the same skin is now always taken. Not reproduced with a real ballot: ask if it is gone.
-- **Rose** was asked for again (2026-12-25) and declined again, for the reason below.
-- Next: nothing agreed yet; ask the maintainer.
 
 ### 0.2.0 (2026-12-21 to 2026-12-24, published)
 - **Runes without a free slot** (`writeRunes` in `lib/runes.ts`): like the client's recommender, a `POST /lol-perks/v1/pages`
@@ -284,7 +321,7 @@ Order agreed: the banner picker and the client's customization first (they belon
 The maintainer moved to another Claude account. That account starts with no memory of earlier
 sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read both first.
 
-- **Git:** work is on `main`; `git status` and `origin/main` show what is not committed or pushed
+- **Git** (as of 2026-12-20; see "At a glance" for now): work was on `main`; `git status` and `origin/main` show what is not committed or pushed
   (last work: Profile › Challenges, the new emblem and the sign-in videos, 2026-12-20). Commit and push only when the maintainer asks.
 - **Last checks** (2026-12-20, with that work): `pnpm typecheck` clean, `pnpm test` 443/443 in
   74 files, `pnpm i18n:check` 3543 keys with none missing or unused, `pnpm build` and `cargo check` clean.
@@ -387,7 +424,7 @@ sessions, so everything needed to go on is in `CLAUDE.md` and this file. Read bo
   level gained. Offered, not chosen: a Report player button beside mute in champion select.
 - **Friends list as in the client** (2026-12-20): online before in game, open lobbies first, "Riot
   Mobile", and your own status line shows your lobby or game.
-- The **Debug window** (the bug button at the top left of the dev app) has samples for most of
+- The **Debug window** (Settings › Client and data) has samples for most of
   the new screens (celebrations, service status, voice, notices, Match Found …). They send nothing
   to the client.
 
@@ -509,7 +546,8 @@ two (honor sound, lobby members) they have not reported on yet.
 
 ### Git and releases
 - **0.2.0** went out on 2026-12-24, built from branch `0.2.0`, which `main` was moved up to.
-- All work is on **`main`**, pushed to `origin`. The `lobby-leftovers` branch was merged and is gone.
+- Each version is worked on in a branch of its name (`0.3.0` now), and `main` is moved up to it when the maintainer asks. The `lobby-leftovers`
+  branch was merged and is gone.
 - **Fresh start (2026-12-20):** the maintainer restarted the repo and the versions as a beta at
   **0.1.0**; earlier releases and history are gone from GitHub. Updates go on from here with the same
   signing key and address. A PC with an older, higher-numbered Hexcore needs one manual install.
