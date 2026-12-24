@@ -75,8 +75,8 @@ function reportDisplay() {
   requestAnimationFrame(() => requestAnimationFrame(() => window.clearTimeout(timer)));
 }
 
-void usePremium.getState().refresh();
-void loadSettings().finally(() => {
+// Premium is known before the first picture: the theme and the player's own opening go by it.
+void Promise.allSettled([usePremium.getState().refresh(), loadSettings()]).then(() => {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <App />

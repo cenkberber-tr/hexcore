@@ -50,11 +50,16 @@ is the current state and what comes next; everything below it is the record of e
 - The floating bug button in the top-left corner is gone (`DebugButton` removed from `TopNav`). The Debug window opens from
   Hexcore Panel › Admin (admin only) and, for the code-word developer path, from Settings › Client and data (`openDebug`).
 - `stores/premium.ts` no longer trusts persisted `admin`/`license`: `partialize` keeps only the admin's own scratch
-  (`viewAs`, `tiers`, `issued`), and `merge` forces `admin:false`/`license:null` on load, so the Rust check (`refresh`,
+  (`viewAs`, `tiers`, `issued`), and `merge` never takes either from storage (it keeps what Rust said: the store is read again each time the
+  UI inside the client saves it), so the Rust check (`refresh`,
   `src-tauri/src/premium.rs`) is the only source of truth. A hand-edited `hexcore.premium` can no longer open premium, the
   Admin section or the trolls. Checked in the browser: a forged store stays locked (admin false), a genuine admin (as refresh
   sets it) still unlocks everything and opens the Admin section and the Debug window. The code signature itself (Ed25519
   `verify_strict`) is unforgeable and expired codes can't be extended; read, not re-proven here.
+
+- **The bridge's door** (`origin_allowed` in `bridge.rs`): the whole address of a page is compared. Before, any page on this computer
+  (`http://localhost:3000`) could call Hexcore's commands. Allowed: the client's page, `http://127.0.0.1:47311` and, in development only,
+  `http://localhost:1420`. Tried against the running app, and with the client: the plugin and the UI in its frame still connect.
 
 #### Hexcore Panel, premium and admin (2026-12-23)
 
@@ -69,7 +74,7 @@ is the current state and what comes next; everything below it is the record of e
 - **Themes**: `lib/themes.ts` moves the CSS variables to the theme's hue at the same visible brightness. The client's interface pictures (frames,
   buttons, icons) follow through one SVG filter (`lib/themeArt.ts`, 2026-12-24): gold becomes the accent, blue-green the second colour, greys, reds and
   greens stay. It finds them by address (`rcp-fe-lol-…`); `OWN_COLOURS` there lists what keeps its gold (RP, ranks, mastery, honor, rarities, artwork).
-  Looked over in five themes in Chrome, not yet in the client's browser.
+  Looked over in five themes in Chrome; in the client's own browser the start page was seen in Silver.
 - **Automation profiles / lane lists**: pure rules in `lib/automationRules.ts`; the engine reads settings through `openAutomation` and
   `forLane`. `usePersonalEngine` (app only) switches profiles by mode, then account, then the one chosen by hand.
 - **App to client**: what the engine changes in a saved store by itself must be followed by `shareStore(key)` (`lib/clientBridge.ts`), or the

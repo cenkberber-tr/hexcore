@@ -2,7 +2,8 @@
 //! inside the client (through Pengu Loader) connects to. Messages are JSON text both ways:
 //! what the plugin sends is emitted to the webview as `bridge://message`, and the webview sends
 //! to every connected plugin with `bridge_send`. Only loopback connections are served, and only
-//! from the client's own page (its origin is https://127.0.0.1:<port>) or no origin at all.
+//! from the client's own page (its origin is https://127.0.0.1:<port>), Hexcore's UI in its frame, or no
+//! origin at all (not a web page: browsers always say where a page is from).
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use crate::error::{AppError, AppResult};
@@ -67,20 +68,22 @@ pub async fn run(app: AppHandle) {
     }
 }
 
-fn origin_allowed(origin: Option<&str>) -> bool {
-    match origin {
-        None => true,
-        // The client's page, and Hexcore's UI in its frame (the dev server in development).
-        Some(o) => {
-            o.starts_with("https://127.0.0.1:") || o.starts_with("http://127.0.0.1:") || o.starts_with("https://riot:") || o.starts_with("http://localhost:")
-        }
+/// Whether a page from this address may talk to Hexcore. The whole address counts: any other page on
+/// this computer (another program's http://localhost:3000) must not be able to call Hexcore's commands.
+fn origin_allowed(origin: Option<&str>, dev: bool) -> bool {
+    let Some(o) = origin else { return true };
+    // Hexcore's UI in the client's frame: served by `run_ui`, or by the dev server in development.
+    if o.strip_prefix("http://127.0.0.1:") == Some(UI_PORT.to_string().as_str()) || (dev && o == "http://localhost:1420") {
+        return true;
     }
+    // The client's page, on a port of its own every time.
+    ["https://127.0.0.1:", "https://riot:"].iter().any(|host| o.strip_prefix(host).is_some_and(|port| port.parse::<u16>().is_ok()))
 }
 
 async fn serve(app: AppHandle, stream: TcpStream) {
     let check = |req: &Request, res: Response| -> Result<Response, ErrorResponse> {
         let origin = req.headers().get("origin").and_then(|v| v.to_str().ok());
-        if origin_allowed(origin) {
+        if origin_allowed(origin, tauri::is_dev()) {
             Ok(res)
         } else {
             let mut r = ErrorResponse::new(None);
@@ -432,7 +435,23 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
 
 #[cfg(test)]
 mod tests {
-    use super::byte_range;
+    use super::{byte_range, origin_allowed};
+
+    #[test]
+    fn only_the_client_and_our_own_page_come_in() {
+        for good in [None, Some("https://127.0.0.1:50279"), Some("https://riot:50279"), Some("http://127.0.0.1:47311")] {
+            assert!(origin_allowed(good, false), "{good:?}");
+        }
+        for bad in [
+            "https://evil.example", "null", "", "http://localhost:3000", "http://127.0.0.1:8080", "http://localhost:47311.evil.example",
+            "http://127.0.0.1:47311.evil.example", "https://127.0.0.1:50279.evil.example", "https://127.0.0.1", "https://riot:", "http://localhost:14200",
+        ] {
+            assert!(!origin_allowed(Some(bad), false) && !origin_allowed(Some(bad), true), "{bad}");
+        }
+        // The dev server's page only in development.
+        assert!(origin_allowed(Some("http://localhost:1420"), true));
+        assert!(!origin_allowed(Some("http://localhost:1420"), false));
+    }
 
     #[test]
     fn ranges() {

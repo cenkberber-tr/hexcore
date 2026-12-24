@@ -75,9 +75,11 @@ export const usePremium = create<PremiumStore>()(
       // Whether this is the maintainer's computer (admin), and which code is in (license), are the
       // Rust side's to say each start (refresh, src-tauri/src/premium.rs). They are never read back
       // from localStorage, which a user can edit: only the admin's own working state is kept, and a
-      // tampered store can no longer open premium, the Admin section or the trolls.
+      // tampered store can no longer open premium, the Admin section or the trolls. What Rust said
+      // stays as it is: the store is read again whenever the UI inside the client saves it
+      // (lib/clientBridge.ts), and that must not close a valid code in the app, which runs the automation.
       partialize: (s) => ({ viewAs: s.viewAs, tiers: s.tiers, issued: s.issued }),
-      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<PremiumStore>), admin: false, license: null }),
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<PremiumStore>), admin: current.admin, license: current.license }),
     },
   ),
 );
