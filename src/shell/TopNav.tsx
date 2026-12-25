@@ -349,7 +349,7 @@ function WalletAmounts() {
       animate={{ opacity: show ? 1 : 0.45 }}
       transition={{ duration: DURATION.fade }}
       className={`flex w-[116px] flex-col gap-[6px] font-display text-[14px] font-bold text-gold-1 ${show ? "" : "pointer-events-none"}`}
-      title={show ? undefined : t("Needs the client")}
+      title={show ? "" : t("Needs the client")}
     >
       <div className="flex h-[26px] items-center rounded-full border border-gold-5 bg-hex-black pl-2 pr-[3px]" title={t("Riot Points")}>
         <img src={`${STATIC}/images/icon-rp-24.png`} alt="" className="h-[15px] w-[15px]" draggable={false} />

@@ -80,11 +80,25 @@ export function openPatchNotesFor(name: string): void {
   useNav.getState().go("patch-notes");
 }
 
-/** Your own match history in Profile Analysis, filtered to one champion. */
-export function openMyMatchesWith(puuid: string, championKey: number): void {
-  setSessionValue(`matches.${puuid}.champ`, championKey);
-  setSessionValue(`matches.${puuid}.queue`, "all");
-  useNav.getState().go("player-lookup");
+interface Named {
+  puuid: string;
+  gameName: string;
+  tagLine: string;
+}
+
+/** A player in Profile Analysis; Back returns to where it was opened. */
+export function openInAnalysis(p: Named): void {
+  useNav.getState().go("player-lookup", { lookupRiotId: `${p.gameName}#${p.tagLine}`, lookupPuuid: p.puuid });
+}
+
+/**
+ * Your own match history in Profile Analysis, filtered to one champion and scrolled into view. You
+ * are named, as the page otherwise stays on the player it had open.
+ */
+export function openMyMatchesWith(me: Named, championKey: number): void {
+  // Nothing set there earlier may hide these matches.
+  for (const [key, value] of Object.entries({ champ: championKey, queue: "all", result: "all", with: "all", from: null, open: null, show: Date.now() })) setSessionValue(`matches.${me.puuid}.${key}`, value);
+  openInAnalysis(me);
 }
 
 /** The Scenario builder with this champion (its Data Dragon id, e.g. "MissFortune"). */

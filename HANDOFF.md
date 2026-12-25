@@ -73,6 +73,10 @@ is changed only when the maintainer asks for that very change; and Claude does n
     without a word. The notes at the top of `rose.rs` and `RoseSection.tsx` still speak of custom mods only.
   - Rose hooks its own Pengu in as it starts, which threw Hexcore out of the client. `pengu::watch` puts the plugin into the new one and `followClientPengu`
     restarts the client's window if Hexcore isn't back, never during a game. After Rose closed, the hook was once found gone: then attach again in Settings.
+- **Profile › Overview** has a button under the name that opens the player in Profile Analysis (`openInAnalysis` in `lib/links.ts`, also in the friend list's right-click menu); the token slots stand 26px lower than the client's for it.
+- **Sign out** beside Quit (`QuitDialog.tsx`, `accounts_sign_out` in `accounts.rs`): League quits through its own API, the Riot Client signs out and closes, and
+  Hexcore's window comes back with the sign-in screen. An account saved with only its session (no password) has the session dropped here, not ended at Riot, so the saved
+  copy keeps working. Refused in champion select and games. **Not tried with a real account yet.**
 - **The Hexcore Panel is called Hexcore Settings** ("Hexcore Ayarları") in the UI since 2026-12-25; the code keeps `panel`, older notes here and in the changelog the old name.
 - **View Abilities** (`champselect/AbilityPreviews.tsx`): sizes and behaviour from the client's own script (16.24); films from `lol.dyn.riotcdn.net`. The client's
   A key for it was left out (F5 is the only shortcut).
@@ -117,8 +121,9 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 - Pranks on friends (only for the admin in 0.2.0): `lib/trolls.ts` (scripts over `Hands`, limits, tested on a made-up client), `stores/trolls.ts` (runs one at
   a time in the UI it was started in; practice sends nothing), `features/panel/TrollsSection.tsx`, `champselect/DraftTrolls.tsx`, `shell/TrollCard.tsx` (Stop, Escape).
-- The limits are the agreement with the maintainer: one friend, 20 messages or 10 invites, two minutes' rest, over when the friend writes "dur"/"yeter",
+- The limits are the agreement with the maintainer: one friend, 20 messages or 10 invites, over when the friend writes "dur"/"yeter" and none on them for the rest of that day (since 0.3.0, instead of two minutes' rest; one written after the prank counts too),
   bench dance only with a team of friends. No mass messages to the friends list.
+- The player sets their own limits (`TUNING`, `tuned` in `lib/trolls.ts`; at least 0.25 s between messages, 0.5 s between invites, whose lobby takes about 1.1 s more); never past `LIMITS`, checked again in the scripts, tested.
 - Seen in practice and in the sample drafts. **Not tried on real people** (never do it as a test): sending, invites, the bench with the real server.
 
 #### The bridge (2026-12-24)

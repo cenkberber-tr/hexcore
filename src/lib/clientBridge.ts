@@ -186,6 +186,9 @@ function serveClientUi(m: BridgeMessage): boolean {
   }
   const call = invoke(cmd, args);
   if (cmd === "accounts_login" && typeof args.id === "string" && args.launchLeague !== false) followSignIn(args.id, call);
+  // Signed out from inside the client: once the client is closed only this window can tell of a failure.
+  if (cmd === "accounts_sign_out")
+    call.catch((e: unknown) => useConnection.getState().status.state !== "connected" && notify.error(t("Could not sign out"), explainAccountError(e)));
   call.then(
     (value) => reply(from, { type: "result", id, ok: true, value }),
     (error: unknown) => reply(from, { type: "result", id, ok: false, error }),

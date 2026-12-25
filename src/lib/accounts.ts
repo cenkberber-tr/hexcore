@@ -74,6 +74,8 @@ export const accounts = {
     invoke<SavedAccount>("accounts_save_current", { identity }),
   switchTo: (id: string) => invoke<void>("accounts_switch", { id }),
   signInNew: () => invoke<void>("accounts_sign_in_new"),
+  /** Closes the client and signs out of the Riot Client; Hexcore's sign-in screen comes by itself. */
+  signOut: () => invoke<void>("accounts_sign_out"),
   remove: (id: string) => invoke<void>("accounts_remove", { id }),
   setLabel: (id: string, label: string) => invoke<void>("accounts_set_label", { id, label }),
   setSnapshot: (puuid: string, snapshot: AccountSnapshot) => invoke<boolean>("accounts_set_snapshot", { puuid, snapshot }),

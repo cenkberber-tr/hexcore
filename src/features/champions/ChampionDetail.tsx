@@ -657,8 +657,8 @@ export function ChampionDetail({
             {skinNum > 0 && skinName && <div className="mb-3 text-[12px] text-gold-2">{skinName}</div>}
             {/* Into the rest of the app: your games with this champion, and what the latest patch did to it. */}
             <div className="flex flex-wrap gap-2">
-              {me?.puuid && (
-                <button className="lol-btn-ghost lol-btn-sm" onClick={() => openMyMatchesWith(me.puuid, Number(champ.key))}>
+              {me?.puuid && me.gameName && (
+                <button className="lol-btn-ghost lol-btn-sm" onClick={() => openMyMatchesWith(me, Number(champ.key))}>
                   <History size={12} /> <span>{withEnglishName(t("My matches with {name}", { name: champ.name }), champ.name)}</span>
                 </button>
               )}

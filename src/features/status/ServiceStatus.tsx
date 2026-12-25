@@ -148,7 +148,7 @@ export function ServiceStatus() {
             onClick={() => change(!open)}
             aria-expanded={open}
             aria-label={t("Service status")}
-            title={open ? undefined : t("Service status")}
+            title={open ? "" : t("Service status")}
             className="group relative ml-[-10px] h-[32px] w-[32px] shrink-0"
           >
             <TickerArt color={color} pressed={open} />

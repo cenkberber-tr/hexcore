@@ -208,7 +208,7 @@ export function RuneInventory() {
             type="button"
             className="lol-btn h-[29px] w-[125px] justify-center normal-case tracking-[0.05em]"
             disabled={!canAdd}
-            title={canAdd ? undefined : t("All your rune page slots are in use.")}
+            title={canAdd ? "" : t("All your rune page slots are in use.")}
             onClick={() => setOpen("new")}
           >
             {t("Create New")}

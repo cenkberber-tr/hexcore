@@ -125,6 +125,7 @@ export const useOwnMedia = create<OwnMediaStore>()((set, get) => {
     return ready;
   };
   let loading: Promise<void> | null = null;
+  let removedAt = 0;
   return {
     items: [],
     loaded: false,
@@ -162,6 +163,9 @@ export const useOwnMedia = create<OwnMediaStore>()((set, get) => {
       }
     },
     remove: async (id) => {
+      // One click removes, and the next one moves into its place: a double click must not take that too.
+      if (Date.now() - removedAt < 600) return;
+      removedAt = Date.now();
       try {
         await invoke("own_media_remove", { id });
         set((s) => ({ items: s.items.filter((m) => m.id !== id) }));

@@ -1,6 +1,6 @@
 // Bottom right of the sign-in screen: the video's name (it opens the whole video), a ring that
-// counts down to the next one (a click skips ahead), its sound, and a gear to choose what plays.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+// counts down to the next one (a click skips ahead), its sound (a click opens how loud), and a gear to choose what plays.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ChevronRight, ExternalLink, ImagePlus, Search, Settings as Gear, Trash2, Volume2, VolumeX, X } from "lucide-react";
@@ -32,7 +32,9 @@ export function BackdropBar({ login, onShow: seen }: { login: LoginBackdrop; onS
   const sound = useSettings((s) => s.loginSound);
   const moving = useLoginMoves();
   const coming = useComing(login.loading ? login.backdrop : null);
-  const soundLabel = sound ? t("Turn the sound off") : t("Turn the sound on");
+  const [volume, setVolume] = useState(false);
+  const speaker = useRef<HTMLButtonElement>(null);
+  const closeVolume = useCallback(() => setVolume(false), []);
   return (
     <div className="absolute bottom-[12px] right-[16px] z-10 flex h-[28px] items-center gap-[6px] text-[12px] text-grey-1 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
       {coming ? (
@@ -49,17 +51,27 @@ export function BackdropBar({ login, onShow: seen }: { login: LoginBackdrop; onS
       )}
       <NextButton login={login} waiting={!!coming} />
       {moving && (
-        <BarButton label={soundLabel} onClick={() => useSettings.getState().set("loginSound", !sound)}>
+        <button
+          ref={speaker}
+          className={`flex h-[28px] w-[28px] items-center justify-center transition-colors hover:text-gold-1 ${volume ? "text-gold-1" : ""}`}
+          onClick={() => setVolume((v) => !v)}
+          aria-label={t("Video sound")}
+          aria-expanded={volume}
+          title={volume ? "" : t("Video sound")}
+        >
           {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
-        </BarButton>
+        </button>
       )}
+      <ToolbarPopover open={volume && moving} anchorRef={speaker} onClose={closeVolume} className="w-[232px]">
+        <VolumeSlider />
+      </ToolbarPopover>
       <button
         ref={gear}
         className={`flex h-[28px] w-[28px] items-center justify-center transition-colors hover:text-gold-1 ${menu ? "text-gold-1" : ""}`}
         onClick={() => setMenu((m) => !m)}
         aria-label={t("Choose what plays")}
         aria-expanded={menu}
-        title={menu ? undefined : t("Choose what plays")}
+        title={menu ? "" : t("Choose what plays")}
       >
         <Gear size={16} />
       </button>
@@ -67,6 +79,42 @@ export function BackdropBar({ login, onShow: seen }: { login: LoginBackdrop; onS
         <BackdropMenu login={login} onShow={onShow} coming={coming} moving={moving} />
       </ToolbarPopover>
     </div>
+  );
+}
+
+/** How loud the videos are: all the way down is off, and the speaker turns it off and on again as loud as before. */
+function VolumeSlider() {
+  const on = useSettings((s) => s.loginSound);
+  const loud = useSettings((s) => s.loginVolume);
+  const set = useSettings((s) => s.set);
+  const fade = useTransition(DURATION.micro);
+  // Pulled down to nothing: it comes back as loud as it was before the pull.
+  const before = useRef(loud);
+  const value = on ? loud : 0;
+  const label = on ? t("Turn the sound off") : t("Turn the sound on");
+  const change = (v: number) => {
+    set("loginVolume", v || before.current);
+    set("loginSound", v > 0);
+  };
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="flex h-[44px] items-center gap-[10px] px-[10px] text-grey-1">
+      <button type="button" className="flex h-[28px] w-[28px] shrink-0 items-center justify-center transition-colors hover:text-gold-1" onClick={() => set("loginSound", !on)} aria-label={label} title={label}>
+        {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={value}
+        onPointerDown={() => (before.current = loud)}
+        onChange={(e) => change(Number(e.target.value))}
+        aria-label={t("Video volume")}
+        className="lol-range min-w-0 flex-1"
+        style={{ "--fill": `${value}%` } as CSSProperties}
+      />
+      <span className="w-[26px] shrink-0 text-right text-[12px] tabular-nums">{value}</span>
+    </motion.div>
   );
 }
 
@@ -79,14 +127,6 @@ function useComing(loading: Backdrop | null): Backdrop | null {
     return () => window.clearTimeout(timer);
   }, [key]);
   return loading && late === key ? loading : null;
-}
-
-function BarButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button className="flex h-[28px] w-[28px] items-center justify-center transition-colors hover:text-gold-1" onClick={onClick} aria-label={label} title={label}>
-      {children}
-    </button>
-  );
 }
 
 /**
@@ -220,9 +260,7 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
     setTyped("");
     box.current?.scrollTo({ top: 0 });
   });
-  const [removing, setRemoving] = useState<string | null>(null);
   const remove = async (b: Backdrop) => {
-    setRemoving(null);
     rest(null);
     hint(null);
     await own.remove(b.key.slice(4));
@@ -325,14 +363,12 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
             </button>
             {b.kind === "own" && (
               <button
-                className={`absolute bottom-[8px] right-[12px] flex h-[28px] items-center justify-center border text-[12px] transition-colors ${removing === b.key ? "border-[#7a3238] bg-[#2a1216] px-[10px] text-[#f2c4c4] hover:border-[#b0474f]" : "w-[28px] border-transparent text-grey-muted hover:text-gold-1"}`}
-                onClick={() => (removing === b.key ? void remove(b) : setRemoving(b.key))}
-                onPointerLeave={() => setRemoving(null)}
-                onBlur={() => setRemoving(null)}
-                aria-label={removing === b.key ? undefined : t("Remove {name}", { name: b.name })}
-                title={removing === b.key ? t("Your original file stays where it is.") : t("Remove")}
+                className="absolute bottom-[8px] right-[12px] flex h-[28px] w-[28px] items-center justify-center text-grey-muted transition-colors hover:text-gold-1"
+                onClick={() => void remove(b)}
+                aria-label={t("Remove {name}", { name: b.name })}
+                title={`${t("Remove")}\n${t("Your original file stays where it is.")}`}
               >
-                {removing === b.key ? t("Remove") : <Trash2 size={14} />}
+                <Trash2 size={14} />
               </button>
             )}
           </div>

@@ -180,6 +180,7 @@ pub fn run() {
             accounts::accounts_save_current,
             accounts::accounts_switch,
             accounts::accounts_sign_in_new,
+            accounts::accounts_sign_out,
             accounts::accounts_remove,
             accounts::accounts_set_label,
             accounts::accounts_set_snapshot,

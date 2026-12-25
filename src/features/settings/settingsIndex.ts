@@ -149,6 +149,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "benchQueue", section: "champselect", label: tk("Take bench cards early"), words: tk("ARAM Mayhem bench swap") },
   { id: "hiddenTeam", section: "champselect", label: tk("Show hidden teammates"), words: tk("names Riot ID") },
   { id: "multiSearch", section: "champselect", label: tk("Search the team automatically"), words: tk("multi-search") },
+  { id: "trollLimits", section: "trolls", label: tk("Limits##trolls"), words: tk("troll prank messages invites parrot") },
   { id: "roseWithHexcore", section: "rose", label: tk("Start Rose with Hexcore"), words: tk("launch open automatically") },
   { id: "rose", section: "rose", label: tk("Rose"), words: tk("custom mods skins maps fonts announcers") },
   { id: "invites", section: "social", label: tk("Incoming game invites"), words: tk("friends lobby accept decline") },

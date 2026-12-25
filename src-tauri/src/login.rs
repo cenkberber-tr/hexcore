@@ -359,6 +359,27 @@ impl Stages {
 /* Sign-in                                                             */
 /* ------------------------------------------------------------------ */
 
+/// Signs the running Riot Client out through its own API; true once it says so. False when it
+/// doesn't answer.
+pub async fn sign_out_current() -> bool {
+    let Some(api) = Api::read() else { return false };
+    if api.signed_in().await == Some(false) {
+        return true;
+    }
+    if !api.sign_out().await {
+        return false;
+    }
+    for _ in 0..25 {
+        if api.signed_in().await == Some(false) {
+            // A moment to write it down before it is closed.
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    false
+}
+
 /// Sign in, then start League unless `launch` is false (the shop-only refresh
 /// reads what it needs from the Riot Client). The caller has already closed the
 /// Riot Client and League, so the client comes up signed out.

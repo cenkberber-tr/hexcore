@@ -1,6 +1,6 @@
 // Hexcore Settings › Look: what stands behind the pages, the Hextech smoke or one of the player's own
 // photos and videos (the same files as on the sign-in screen).
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { Smoke } from "@/components/layout/BackgroundSmoke";
 import { Collapse } from "@/components/motion";
@@ -15,7 +15,6 @@ import { PAGE_DIM_MAX, useSettings } from "@/stores/settings";
 export function OwnMediaTiles({ chosen, onChoose, only, builtIn }: { chosen: string | null; onChoose: (id: string | null) => void; /** Videos only. */ only?: "video"; builtIn: { name: string; picture: ReactNode } }) {
   const { items, adding, load, add, remove } = useOwnMedia();
   useEffect(() => void load(), [load]);
-  const [removing, setRemoving] = useState<string | null>(null);
   const shown = only ? items.filter((m) => m.video) : items;
   const own = shown.some((m) => m.id === chosen);
   const addNew = async () => {
@@ -23,7 +22,6 @@ export function OwnMediaTiles({ chosen, onChoose, only, builtIn }: { chosen: str
     if (first) onChoose(first.id);
   };
   const removeOne = async (id: string) => {
-    setRemoving(null);
     await remove(id);
     if (chosen === id && !useOwnMedia.getState().items.some((m) => m.id === id)) onChoose(null);
   };
@@ -38,14 +36,12 @@ export function OwnMediaTiles({ chosen, onChoose, only, builtIn }: { chosen: str
               <img src={ownStillUrl(m)} alt="" loading="lazy" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
             </Tile>
             <button
-              className={`absolute right-[6px] top-[6px] flex h-[24px] items-center justify-center border text-[12px] transition-[opacity,color,border-color,background-color] focus-visible:opacity-100 group-hover:opacity-100 ${removing === m.id ? "border-[#7a3238] bg-[#2a1216] px-[8px] text-[#f2c4c4] opacity-100 hover:border-[#b0474f]" : "w-[24px] border-hex-line bg-hex-black/80 text-grey-1 opacity-0 hover:text-gold-1"}`}
-              onClick={() => (removing === m.id ? void removeOne(m.id) : setRemoving(m.id))}
-              onPointerLeave={() => setRemoving(null)}
-              onBlur={() => setRemoving(null)}
-              aria-label={removing === m.id ? undefined : t("Remove {name}", { name: m.name })}
-              title={removing === m.id ? t("It also leaves the sign-in screen and anywhere else it is used. Your original file stays where it is.") : t("Remove")}
+              className="absolute right-[6px] top-[6px] flex h-[24px] w-[24px] items-center justify-center border border-hex-line bg-hex-black/80 text-grey-1 opacity-0 transition-[opacity,color] hover:text-gold-1 focus-visible:opacity-100 group-hover:opacity-100"
+              onClick={() => void removeOne(m.id)}
+              aria-label={t("Remove {name}", { name: m.name })}
+              title={`${t("Remove")}\n${t("It also leaves the sign-in screen and anywhere else it is used. Your original file stays where it is.")}`}
             >
-              {removing === m.id ? t("Remove") : <Trash2 size={13} />}
+              <Trash2 size={13} />
             </button>
           </div>
         ))}

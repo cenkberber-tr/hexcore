@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { benchDance, HadEnough, inviteRain, inWords, isEnough, LIMITS, mocked, newsLines, onlyFriends, parrot, repeated, restLeft, sendLines, TrollOver, undecided, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
+import { askedSince, benchDance, HadEnough, inviteRain, inWords, isEnough, leftAlone, LIMITS, mocked, newsLines, onlyFriends, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
 import type { ChampSelectSession, Lobby } from "@/lib/types";
 
 const target = { id: "a@x", puuid: "a", summonerId: 7, name: "A" };
@@ -47,10 +47,51 @@ describe("texts", () => {
     expect(newsLines().length).toBeLessThanOrEqual(LIMITS.messages);
     expect(repeated("x", 500)).toHaveLength(LIMITS.messages);
   });
-  it("lets a friend rest", () => {
-    expect(restLeft(undefined, 5)).toBe(0);
-    expect(restLeft(1000, 1000 + LIMITS.restMs - 1)).toBe(1);
-    expect(restLeft(1000, 1000 + LIMITS.restMs)).toBe(0);
+  it("leaves a friend alone for the day once they said enough", () => {
+    const noon = new Date(2026, 11, 25, 12).getTime();
+    const hour = 3_600_000;
+    expect(leftAlone(undefined, noon)).toBe(false);
+    expect(leftAlone(noon, noon + 11 * hour)).toBe(true);
+    expect(leftAlone(noon, noon + 13 * hour)).toBe(false);
+  });
+  it("counts a stop written after the prank was over, not one from before it", () => {
+    const noon = new Date(2026, 11, 25, 12).getTime();
+    const at = (ms: number, body: string) => ({ body, timestamp: new Date(noon + ms).toISOString() });
+    expect(askedSince([at(5000, "yeter")], noon, noon + 60_000)).toBe(true);
+    expect(askedSince([at(-5000, "dur"), at(5000, "naber")], noon, noon + 60_000)).toBe(false);
+    expect(askedSince([at(5000, "dur")], undefined, noon + 60_000)).toBe(false);
+    expect(askedSince([{ body: "dur" }], noon, noon + 60_000)).toBe(false);
+  });
+});
+
+describe("the player's own limits", () => {
+  it("never go past the outermost ones, whatever is saved", () => {
+    const wild = tuned({ messages: 9999, invites: 500, messageGap: 0, inviteGap: -1, parrot: Infinity, danceRounds: 80, danceGap: 0, hoverGap: 0 });
+    expect(wild).toEqual({ messages: 20, invites: 10, messageGap: 0.25, inviteGap: 0.5, parrot: 15, danceRounds: 6, danceGap: 0.15, hoverGap: 0.25 });
+    expect(tuned({ messages: "50" } as never).messages).toBe(TUNING.messages.first);
+  });
+  it("hold the pranks to them", async () => {
+    const a = table();
+    expect(await sendLines(a.hands, Array(200).fill("hey"), { messages: 9999, messageGap: 0 })).toBe(20);
+    expect(a.w.t).toBe(19 * 250);
+    const b = table();
+    expect(await sendLines(b.hands, Array(20).fill("hey"), { messages: 6, messageGap: 4 })).toBe(6);
+    expect(b.w.t).toBe(5 * 4000);
+    expect(await inviteRain(table().hands, target, 10, { invites: 3 })).toBe(3);
+    expect(await benchDance(draft().hands, undefined, { danceRounds: 1 })).toBe(3);
+    const quick = table();
+    expect(await inviteRain(quick.hands, target, 99, { inviteGap: 0 })).toBe(LIMITS.invites);
+    expect(quick.w.t).toBe(9 * 500);
+    // However quick the dance, it waits as long as before for a card refused for now: it comes home.
+    const slow = draft(60_000, 7);
+    await benchDance(slow.hands, undefined, { danceGap: 0 });
+    expect(slow.w.mine).toBe(1);
+    const hasty = draft(60_000);
+    expect(await undecided(hasty.hands, [2, 3, 4], () => 0.5, { hoverGap: 0 })).toBe(LIMITS.hovers);
+    expect(hasty.w.pick.championId).toBe(99);
+    // The news still ends on its last line.
+    expect(newsLines(5)).toHaveLength(5);
+    expect(newsLines(5).slice(-1)).toEqual(newsLines().slice(-1));
   });
 });
 
@@ -141,8 +182,8 @@ function draft(left = 60_000, refuse = 0) {
 describe("bench dance", () => {
   it("goes round and ends on your champion", async () => {
     const { w, hands } = draft();
-    expect(await benchDance(hands)).toBe(9);
-    expect(w.log).toEqual([10, 11, 12, 10, 11, 12, 10, 11, 12, 1]);
+    expect(await benchDance(hands)).toBe(3 * LIMITS.danceRounds);
+    expect(w.log).toEqual([...Array.from({ length: LIMITS.danceRounds }, () => [10, 11, 12]).flat(), 1]);
     expect(w.mine).toBe(1);
   });
   it("comes home when stopped, refused for a while, or short of time", async () => {

@@ -61,7 +61,7 @@ export function BannersTab({ all, pastRank, value, seen: [seen, markSeen], onPic
                   disabled={!b.owned}
                   data-sound="identitySelect"
                   aria-pressed={on}
-                  title={b.owned ? undefined : t("Not owned")}
+                  title={b.owned ? "" : t("Not owned")}
                   onClick={() => !on && onPick(b.id)}
                   className={`relative block h-[246px] w-[148px] shrink-0 border border-solid text-center ${cardLook(on, !b.owned)}`}
                 >

@@ -306,6 +306,7 @@ export function ConfirmDialog({
   busy,
   confirmDisabled,
   wide,
+  extra,
   onConfirm,
   onCancel,
 }: {
@@ -323,6 +324,8 @@ export function ConfirmDialog({
   confirmDisabled?: boolean;
   /** A wider dialog, for long texts or a long confirm label. */
   wide?: boolean;
+  /** A third way out, between Cancel and the confirm button; `busy`: it is the one being done. */
+  extra?: { label: string; onClick: () => void; disabled?: boolean; busy?: boolean };
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -337,8 +340,13 @@ export function ConfirmDialog({
         <button className="lol-btn-ghost" onClick={onCancel} disabled={busy}>
           {cancelLabel ?? t("Cancel")}
         </button>
+        {extra && (
+          <button className="lol-btn-ghost" onClick={extra.onClick} disabled={busy || extra.disabled}>
+            {extra.busy ? <Spinner size={14} /> : extra.label}
+          </button>
+        )}
         <button className={danger ? "lol-btn-danger" : "lol-btn"} onClick={onConfirm} disabled={busy || confirmDisabled}>
-          {busy ? <Spinner size={14} /> : confirmLabel}
+          {busy && !extra?.busy ? <Spinner size={14} /> : confirmLabel}
         </button>
       </div>
     </Modal>

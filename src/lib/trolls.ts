@@ -2,9 +2,10 @@
 // `Hands`, so the same script runs on the client, in practice (nothing is sent) and in the tests.
 //
 // The limits are part of the pranks, not of the UI: one friend at a time, so many messages or
-// invites and no more, a rest before the same friend's turn comes again, and it ends the moment the
-// friend writes that they have had enough. Strangers never feel any of it: the bench dance needs a
-// team of friends. Everyone can use them, so the limits stay as they are.
+// invites and no more, and it ends the moment the friend writes that they have had enough: then there
+// are no more pranks on them that day, also when they wrote it after the prank was over. Strangers never feel any of it: the bench dance needs a
+// team of friends. Everyone can use them, so these limits are the
+// outermost: the player sets their own within them (`TUNING`).
 import { choosePick, myOpenPick } from "./champSelectLogic";
 import type { ChampSelectSession, Lobby } from "./types";
 import { t, tk } from "@/i18n";
@@ -14,19 +15,53 @@ export const LIMITS = {
   messages: 20,
   invites: 10,
   /** Apart from each other, in ms. */
-  messageGap: 1100,
-  inviteGap: 5000,
+  messageGap: 250,
+  inviteGap: 500,
   /** The parrot listens this long. */
-  parrotMs: 5 * 60_000,
-  /** Before the same friend can be pranked again. */
-  restMs: 2 * 60_000,
-  danceRounds: 3,
-  danceGap: 450,
+  parrotMs: 15 * 60_000,
+  danceRounds: 6,
+  danceGap: 150,
+  /** Between tries for a card the client refuses for now: long enough in all for its own wait. */
+  retryGap: 450,
   /** Left untouched at the end of champion select, so everyone gets the champion they want. */
   draftSpareMs: 12_000,
   hovers: 40,
-  hoverGap: 700,
+  hoverGap: 250,
 } as const;
+
+/** What the player can set, each within bounds that never go past `LIMITS`. */
+export interface Tuning {
+  messages: number;
+  invites: number;
+  /** In seconds. */
+  messageGap: number;
+  inviteGap: number;
+  /** In minutes. */
+  parrot: number;
+  danceRounds: number;
+  /** In seconds. */
+  danceGap: number;
+  hoverGap: number;
+}
+export const TUNING: Record<keyof Tuning, { min: number; max: number; step: number; first: number }> = {
+  messages: { min: 5, max: LIMITS.messages, step: 1, first: LIMITS.messages },
+  invites: { min: 2, max: LIMITS.invites, step: 1, first: LIMITS.invites },
+  messageGap: { min: LIMITS.messageGap / 1000, max: 10, step: 0.05, first: 1.1 },
+  inviteGap: { min: LIMITS.inviteGap / 1000, max: 30, step: 0.5, first: 5 },
+  parrot: { min: 1, max: LIMITS.parrotMs / 60_000, step: 1, first: LIMITS.parrotMs / 60_000 },
+  danceRounds: { min: 1, max: LIMITS.danceRounds, step: 1, first: LIMITS.danceRounds },
+  danceGap: { min: LIMITS.danceGap / 1000, max: 2, step: 0.05, first: 0.45 },
+  hoverGap: { min: LIMITS.hoverGap / 1000, max: 3, step: 0.05, first: 0.7 },
+};
+/** What was set, held to the bounds whatever the saved file says. */
+export function tuned(set: Partial<Tuning> = {}): Tuning {
+  const one = (k: keyof Tuning) => {
+    const { min, max, first } = TUNING[k];
+    const v = set?.[k];
+    return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : first;
+  };
+  return { messages: Math.floor(one("messages")), invites: Math.floor(one("invites")), messageGap: one("messageGap"), inviteGap: one("inviteGap"), parrot: one("parrot"), danceRounds: Math.floor(one("danceRounds")), danceGap: one("danceGap"), hoverGap: one("hoverGap") };
+}
 
 export type TrollKind = "repeat" | "parrot" | "words" | "news" | "invites" | "bench" | "undecided";
 /** Those done to one friend; the others happen in champion select. */
@@ -94,18 +129,26 @@ export function inWords(text: string, most: number = LIMITS.messages): string[] 
   return Array.from({ length: Math.ceil(words.length / each) }, (_, i) => words.slice(i * each, (i + 1) * each).join(" "));
 }
 
-/** The big news that never comes. */
-export const newsLines = (): string[] => [
+/** The big news that never comes; with fewer messages it counts down from less. */
+export const newsLines = (most: number = LIMITS.messages): string[] => [
   t("I have something very important to tell you"),
   t("are you ready?"),
-  ...Array.from({ length: 10 }, (_, i) => String(10 - i)),
+  ...Array.from({ length: Math.min(10, most - 3) }, (_, i, n = Math.min(10, most - 3)) => String(n - i)),
   t("I forgot"),
 ];
 
 export const repeated = (text: string, times: number): string[] => Array.from({ length: Math.min(LIMITS.messages, Math.max(0, Math.floor(times))) }, () => text.trim());
 
-/** How long until this friend may be pranked again, in ms. */
-export const restLeft = (last: number | undefined, now: number) => (last === undefined || last > now ? 0 : Math.max(0, last + LIMITS.restMs - now));
+/** Whether a friend who said "enough" at `asked` is left alone now: for the rest of that day. */
+export const leftAlone = (asked: number | undefined, now: number) => asked !== undefined && new Date(asked).toDateString() === new Date(now).toDateString();
+
+/** Whether the friend wrote, today and after the last prank reached them (`since`), that it is enough. */
+export const askedSince = (theirs: { body: string; timestamp?: string }[], since: number | undefined, now: number) =>
+  since !== undefined &&
+  theirs.some((m) => {
+    const at = Date.parse(m.timestamp ?? "");
+    return at >= since && leftAlone(at, now) && isEnough(m.body);
+  });
 
 /** Whether every teammate is a friend of yours, and known to be: a hidden name is a stranger. */
 export function onlyFriends(session: ChampSelectSession, friends: ReadonlySet<string>): boolean {
@@ -124,12 +167,13 @@ async function listen(h: Hands): Promise<Heard[]> {
 }
 
 /** Sends the lines one by one, listening before each. */
-export async function sendLines(h: Hands, lines: string[], gap: number = LIMITS.messageGap): Promise<number> {
-  const list = lines.filter((l) => l.trim()).slice(0, LIMITS.messages);
+export async function sendLines(h: Hands, lines: string[], set?: Partial<Tuning>): Promise<number> {
+  const { messages, messageGap } = tuned(set);
+  const list = lines.filter((l) => l.trim()).slice(0, messages);
   let n = 0;
   h.progress(0, list.length);
   for (const line of list) {
-    if (n) await h.wait(gap);
+    if (n) await h.wait(messageGap * 1000);
     if (!h.on()) break;
     await listen(h);
     if (!h.on()) break;
@@ -140,18 +184,19 @@ export async function sendLines(h: Hands, lines: string[], gap: number = LIMITS.
 }
 
 /** Answers everything the friend writes with their own words. */
-export async function parrot(h: Hands): Promise<number> {
-  const until = h.now() + LIMITS.parrotMs;
+export async function parrot(h: Hands, set?: Partial<Tuning>): Promise<number> {
+  const { messages, messageGap, parrot: minutes } = tuned(set);
+  const until = h.now() + minutes * 60_000;
   let n = 0;
-  h.progress(0, LIMITS.messages);
-  while (h.on() && n < LIMITS.messages && h.now() < until) {
+  h.progress(0, messages);
+  while (h.on() && n < messages && h.now() < until) {
     for (const m of await listen(h)) {
-      if (!h.on() || n >= LIMITS.messages) break;
+      if (!h.on() || n >= messages) break;
       if (!m.body.trim()) continue;
-      await h.wait(LIMITS.messageGap);
+      await h.wait(messageGap * 1000);
       if (!h.on()) break;
       await h.say(mocked(m.body));
-      h.progress(++n, LIMITS.messages);
+      h.progress(++n, messages);
     }
     await h.wait(1000);
   }
@@ -161,8 +206,9 @@ export async function parrot(h: Hands): Promise<number> {
 const FALLBACK_QUEUE = 450;
 
 /** A new lobby and an invite, again and again: the friend hears the invite each time. */
-export async function inviteRain(h: Hands, target: Target, times: number): Promise<number> {
-  const total = Math.min(LIMITS.invites, Math.max(1, Math.floor(times)));
+export async function inviteRain(h: Hands, target: Target, times: number, set?: Partial<Tuning>): Promise<number> {
+  const { invites, inviteGap } = tuned(set);
+  const total = Math.min(invites, Math.max(1, Math.floor(times)));
   const first = await h.lobby();
   // Nobody else's lobby is closed for a joke.
   if (first && first.members.length > 1) throw new TrollOver(t("Someone else is in your lobby. Leave it first."));
@@ -170,7 +216,7 @@ export async function inviteRain(h: Hands, target: Target, times: number): Promi
   let n = 0;
   h.progress(0, total);
   while (n < total) {
-    if (n) await h.wait(LIMITS.inviteGap);
+    if (n) await h.wait(inviteGap * 1000);
     if (!h.on()) break;
     await listen(h);
     const phase = await h.phase();
@@ -210,14 +256,15 @@ const TRIES = 8;
  * Takes every champion of the bench in turn, over and over, and ends on the one it began with (or
  * `keep`), with time left for the others.
  */
-export async function benchDance(h: DraftHands, keep?: number): Promise<number> {
+export async function benchDance(h: DraftHands, keep?: number, set?: Partial<Tuning>): Promise<number> {
+  const { danceRounds, danceGap } = tuned(set);
   const start = h.draft();
   if (!start) return 0;
   const home = keep || mineIn(start.session);
   if (!home) throw new TrollOver(t("Choose your champion first."));
   const cards = (start.session.benchChampions ?? []).map((b) => b.championId);
   if (cards.length === 0) throw new TrollOver(t("The bench is empty."));
-  const total = cards.length * LIMITS.danceRounds;
+  const total = cards.length * danceRounds;
   let steps = 0;
   let swaps = 0;
   h.progress(0, total);
@@ -230,34 +277,35 @@ export async function benchDance(h: DraftHands, keep?: number): Promise<number> 
       if (mineIn(now.session) === id) return true;
       if (!onBench(now.session, id)) {
         if (!patient) return false;
-        await h.wait(LIMITS.danceGap);
+        await h.wait(LIMITS.retryGap);
         continue;
       }
       try {
         await h.swap(id);
         return true;
       } catch {
-        await h.wait(LIMITS.danceGap);
+        await h.wait(LIMITS.retryGap);
       }
     }
     return false;
   };
-  dance: for (let round = 0; round < LIMITS.danceRounds; round++) {
+  dance: for (let round = 0; round < danceRounds; round++) {
     for (const id of cards) {
       if (!h.on() || !spare()) break dance;
       if (await take(id, () => h.on() && spare())) swaps++;
       h.progress(++steps, total);
-      await h.wait(LIMITS.danceGap);
+      await h.wait(danceGap * 1000);
     }
   }
   // Back to the champion you play, stopped or not.
-  if (swaps) await h.wait(LIMITS.danceGap);
+  if (swaps) await h.wait(LIMITS.retryGap);
   if (h.draft() && !(await take(home, () => true, true)) && h.draft()) throw new TrollOver(t("A friend was faster: your champion is taken."));
   return swaps;
 }
 
 /** Your pick intent changes all the time; the real one is back before your time is up. */
-export async function undecided(h: DraftHands, pool: number[], dice: () => number = Math.random): Promise<number> {
+export async function undecided(h: DraftHands, pool: number[], dice: () => number = Math.random, set?: Partial<Tuning>): Promise<number> {
+  const { hoverGap } = tuned(set);
   const start = h.draft();
   const open = start && myOpenPick(start.session);
   if (!start || !open) throw new TrollOver(t("You have no pick open."));
@@ -284,7 +332,7 @@ export async function undecided(h: DraftHands, pool: number[], dice: () => numbe
         // The client takes no hover just now (someone else's turn): tried again.
       }
     }
-    await h.wait(LIMITS.hoverGap);
+    await h.wait(hoverGap * 1000);
   }
   // The champion you meant, or none: a random one must never be what the clock locks in.
   for (let i = 0; i < TRIES; i++) {
@@ -302,9 +350,9 @@ export async function undecided(h: DraftHands, pool: number[], dice: () => numbe
 
 export const TROLLS: Record<TrollKind, { label: string; detail: string }> = {
   repeat: { label: tk("Same message"), detail: tk("Your message, sent over and over.") },
-  parrot: { label: tk("Parrot"), detail: tk("Whatever your friend writes comes back as \"wHaT dO yOu wAnT\", for five minutes.") },
+  parrot: { label: tk("Parrot"), detail: tk("Whatever your friend writes comes back as \"wHaT dO yOu wAnT\".") },
   words: { label: tk("Word by word"), detail: tk("Every word of your sentence as a message of its own.") },
-  news: { label: tk("Big news"), detail: tk("Says there is something very important, counts down from 10, and forgets it.") },
+  news: { label: tk("Big news"), detail: tk("Says there is something very important, counts down, and forgets it.") },
   invites: { label: tk("Invite rain"), detail: tk("Closes and opens your lobby and invites your friend each time, so the invite sound never ends.") },
   bench: { label: tk("Bench dance"), detail: tk("ARAM: takes every champion of the bench in turn, over and over, and ends on yours.") },
   undecided: { label: tk("Undecided"), detail: tk("Your pick intent changes all the time. Your real champion is back before your time is up.") },

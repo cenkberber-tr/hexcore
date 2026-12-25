@@ -2619,6 +2619,12 @@ function Lookup({
     useNav.getState().clearLookup();
     setTeamOverview(null);
     setTeamHidden(false);
+    // You: opened as your own profile, so it follows the account when you switch.
+    if (connected && me?.gameName && me.tagLine && pendingPuuid === me.puuid) {
+      autoLoadedMeRef.current = true;
+      void openMyProfile();
+      return;
+    }
     setInput(pending);
     void search(pending, pendingPuuid || undefined, plat);
     // eslint-disable-next-line react-hooks/exhaustive-deps

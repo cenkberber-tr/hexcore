@@ -578,6 +578,62 @@ pub async fn accounts_switch(app: tauri::AppHandle, id: String) -> AppResult<()>
     Ok(())
 }
 
+/// Signs out for good ("Sign out" in the question before quitting): League quits through its own
+/// API, the Riot Client signs out and closes. Hexcore's sign-in screen comes by itself once the client
+/// is gone. Refused where leaving costs a dodge or leaves a game.
+#[tauri::command]
+pub async fn accounts_sign_out(app: tauri::AppHandle, manager: tauri::State<'_, std::sync::Arc<crate::lcu::manager::LcuManager>>) -> AppResult<()> {
+    let blocking = |e: tauri::Error| err(e.to_string());
+    if tauri::async_runtime::spawn_blocking(|| running(&[GAME_PROCESS])).await.map_err(blocking)? {
+        return Err(err("SIGN_OUT_IN_GAME"));
+    }
+    let mut puuid = String::new();
+    if let Some(client) = manager.client() {
+        if let Ok(r) = client.request("GET", "/lol-gameflow/v1/gameflow-phase", None).await {
+            if matches!(r.body.as_str(), Some("ChampSelect" | "GameStart" | "InProgress" | "Reconnect")) {
+                return Err(err("SIGN_OUT_IN_GAME"));
+            }
+        }
+        if let Ok(r) = client.request("GET", "/lol-summoner/v1/current-summoner", None).await {
+            puuid = r.body.get("puuid").and_then(Value::as_str).unwrap_or_default().to_string();
+        }
+        // It may drop the connection while answering: that still means it is quitting.
+        let _ = client.request("POST", "/process-control/v1/process/quit", None).await;
+    }
+    // Its own way out signs out of League; one that hangs is closed with the Riot Client below.
+    tauri::async_runtime::spawn_blocking(|| {
+        for _ in 0..60 {
+            if !running(LEAGUE_PROCESSES) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    })
+    .await
+    .map_err(blocking)?;
+    // Riot's own sign-out keeps the device id, so the next sign-in needs no captcha, but it may end
+    // the session everywhere. An account saved with nothing but that session (no password) keeps
+    // working only if the session is dropped here, not ended.
+    let dir = store_dir(&app)?;
+    let only_session = !puuid.is_empty()
+        && read_index(&app)?.iter().any(|a| a.puuid == puuid && dir.join(format!("{}.session", a.id)).exists() && !dir.join(format!("{}.pw", a.id)).exists());
+    let ended = !only_session && crate::login::sign_out_current().await;
+    tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
+        close_riot()?;
+        if !ended || accounts_session_remembered()? {
+            let path = session_file()?;
+            if path.exists() {
+                std::fs::remove_file(&path).map_err(|e| err(format!("could not clear the session: {e}")))?;
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(blocking)??;
+    log::info!("signed out");
+    Ok(())
+}
+
 /// Sign out locally so a different account can sign in: closes the Riot Client,
 /// removes its saved session (saved accounts keep their own copy) and opens the sign-in screen;
 /// League starts once the new account has signed in.

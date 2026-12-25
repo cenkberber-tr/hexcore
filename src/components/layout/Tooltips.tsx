@@ -31,6 +31,9 @@ export function Tooltips() {
       const title = el.getAttribute("title");
       if (title !== null) {
         if (title) el.setAttribute("data-tip", title);
+        // Emptied (title=""): nothing to say any more, e.g. while the button's own menu is open. Left
+        // out altogether (undefined) it can't be told from a title already taken over.
+        else el.removeAttribute("data-tip");
         el.removeAttribute("title");
       }
       if (el === current.current) return;

@@ -1,6 +1,6 @@
 // The client's right-click menu on a friend, in its order: Invite to Game,
 // Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report. Hexcore adds
-// "Notify me when available" and "Row color" after View Profile.
+// "Open in Profile Analysis", "Notify me when available" and "Row color" after View Profile.
 // What doesn't apply now (inviting someone offline, watching someone not in a game) isn't
 // listed, as in the client; sizes and icons are the client's (.context-menu in its UI kit).
 // Gift needs the client's own store screen: dimmed. Report sends the chat with them to Riot, once they have written to you
@@ -12,13 +12,14 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, Palette } from "lucide-react";
+import { Bell, BellOff, Palette, UserSearch } from "lucide-react";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { wholePixel } from "@/lib/wholePixel";
+import { openInAnalysis } from "@/lib/links";
 import { openProfile } from "@/lib/openProfile";
 import type { Friend } from "@/lib/types";
 import { openChatWith } from "@/stores/chat";
@@ -179,6 +180,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                   void openProfile({ puuid: f.puuid, riotId: riotId(f) });
                 })}
               />
+              <Item icon={<UserSearch size={15} />} label={t("Open in Profile Analysis")} onClick={run(() => openInAnalysis({ puuid: f.puuid, gameName: f.gameName, tagLine: f.gameTag }))} />
               <Item
                 icon={watched ? <BellOff size={15} /> : <Bell size={15} />}
                 label={watched ? t("Stop alerts for this friend") : t("Notify me when available")}

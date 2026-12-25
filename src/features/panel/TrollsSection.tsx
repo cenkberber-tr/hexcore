@@ -5,16 +5,15 @@ import { AlertTriangle } from "lucide-react";
 import { usePageActive } from "@/components/PageActive";
 import { Collapse } from "@/components/motion";
 import { Select } from "@/components/ui";
-import { Page } from "@/features/settings/parts";
-import { Card } from "./ui";
+import { Item, Page } from "@/features/settings/parts";
+import { Card, Group } from "./ui";
 import { useClock } from "@/hooks/useClock";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { penaltyClock } from "@/lib/lobbyRules";
-import { FRIEND_TROLLS, inWords, LIMITS, restLeft, TROLLS, type FriendTroll, type Target } from "@/lib/trolls";
+import { FRIEND_TROLLS, inWords, leftAlone, tuned, TROLLS, TUNING, type FriendTroll, type Target, type Tuning } from "@/lib/trolls";
 import type { Friend } from "@/lib/types";
 import { useSessionState } from "@/stores/sessionState";
 import { useTrolls } from "@/stores/trolls";
-import { t } from "@/i18n";
+import { localeTag, t, tk } from "@/i18n";
 
 const MADE_UP: Target = { id: "practice", puuid: "practice", summonerId: -1, name: "" };
 const reachable = (f: Friend) => f.availability !== "offline" && f.availability !== "mobile";
@@ -26,7 +25,8 @@ export function TrollsSection() {
   const [kind, setKind] = useSessionState<FriendTroll>("trolls.kind", "repeat");
   const [text, setText] = useSessionState<string>("trolls.text", "");
   const [times, setTimes] = useState(10);
-  const { run, lines, last, start, stop } = useTrolls();
+  const { run, lines, enough, start, stop } = useTrolls();
+  const limits = tuned(useTrolls((s) => s.limits));
   const now = useClock(true);
   const active = usePageActive();
   useEffect(() => {
@@ -35,10 +35,10 @@ export function TrollsSection() {
   }, [active]);
   const friend = friends.find((f) => f.puuid === puuid);
   const target: Target | null = friend ? { id: friend.id, puuid: friend.puuid, summonerId: friend.summonerId, name: friend.gameName } : null;
-  const rest = friend ? restLeft(last[friend.puuid], now) : 0;
+  const alone = !!friend && leftAlone(enough[friend.puuid], now);
   const wantsText = kind === "repeat" || kind === "words";
   const wantsTimes = kind === "repeat" || kind === "invites";
-  const most = kind === "invites" ? LIMITS.invites : LIMITS.messages;
+  const most = kind === "invites" ? limits.invites : limits.messages;
   const count = Math.min(times, most);
   const empty = wantsText && !text.trim();
   const why = empty
@@ -47,15 +47,15 @@ export function TrollsSection() {
       ? t("Choose a friend.")
       : !reachable(friend)
         ? t("{name} is offline.", { name: friend.gameName })
-        : rest > 0
-          ? t("{name} can rest for {time}.", { name: friend.gameName, time: penaltyClock(rest / 1000) })
+        : alone
+          ? t("{name} asked you to stop: not today.", { name: friend.gameName })
           : null;
   const go = (practice: boolean) => void start(kind, { target: practice ? { ...MADE_UP, name: friend?.gameName ?? t("Practice") } : target!, text, times: count, practice });
   return (
     <Page>
       <div className="flex items-start gap-3 border border-loss/50 bg-loss/10 px-4 py-2.5 text-[12px] leading-[17px] text-[#f2c4c4]">
         <AlertTriangle size={16} className="mt-px shrink-0 text-loss" />
-        <p>{t("Real messages and invites go to your friend. Riot can count them as spam and restrict your chat or account: you use them at your own risk. A prank ends by itself when your friend writes \"stop\" or \"enough\".")}</p>
+        <p>{t("Real messages and invites go to your friend. Riot can count them as spam and restrict your chat or account: you use them at your own risk. When your friend writes \"stop\" or \"enough\", the prank ends and you can't prank them again that day.")}</p>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_260px] items-stretch gap-4">
         <Card title={t("Prank a friend")} bodyClassName="flex flex-col gap-3 p-4">
@@ -84,7 +84,7 @@ export function TrollsSection() {
                   <span className="w-[26px] text-right tabular-nums text-gold-1">{count}</span>
                 </label>
               ) : (
-                <span className="w-[144px] shrink-0 text-right text-[12px] tabular-nums text-grey-muted">{t("{n} messages", { n: inWords(text).length })}</span>
+                <span className="w-[144px] shrink-0 text-right text-[12px] tabular-nums text-grey-muted">{t("{n} messages", { n: inWords(text, limits.messages).length })}</span>
               )}
             </div>
           </Collapse>
@@ -115,9 +115,67 @@ export function TrollsSection() {
           </div>
         </Card>
       </div>
+      <LimitsPanel limits={limits} disabled={!!run} />
       <p className="text-[12px] leading-[17px] text-grey-faint">
-        {t("Bench dance and Undecided are in champion select: the Draft Assistant, under Automation. One friend at a time, {m} messages or {i} invites at most, then two minutes of rest for that friend.", { m: LIMITS.messages, i: LIMITS.invites })}
+        {t("Bench dance and Undecided are in champion select: the Draft Assistant, under Automation. One friend at a time, {m} messages or {i} invites at most.", { m: limits.messages, i: limits.invites })}
       </p>
     </Page>
+  );
+}
+
+const secs = (v: number, digits: number) => v.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const ROWS: { key: keyof Tuning; label: string; value: (v: number) => string }[] = [
+  { key: "messages", label: tk("Messages at most"), value: String },
+  { key: "messageGap", label: tk("Time between messages"), value: (v) => t("{s} s", { s: secs(v, 2) }) },
+  { key: "invites", label: tk("Invites at most"), value: String },
+  { key: "inviteGap", label: tk("Time between invites"), value: (v) => t("{s} s", { s: secs(v, 1) }) },
+  { key: "parrot", label: tk("The parrot listens for"), value: (v) => t("{n} min", { n: v }) },
+  { key: "danceRounds", label: tk("Rounds of the bench dance"), value: String },
+  { key: "danceGap", label: tk("Time between swaps"), value: (v) => t("{s} s", { s: secs(v, 2) }) },
+  { key: "hoverGap", label: tk("Undecided changes every"), value: (v) => t("{s} s", { s: secs(v, 2) }) },
+];
+
+/** How far the pranks go, within the bounds of lib/trolls.ts. */
+function LimitsPanel({ limits, disabled }: { limits: Tuning; disabled: boolean }) {
+  const set = useTrolls((s) => s.setLimits);
+  const changed = ROWS.some(({ key }) => limits[key] !== TUNING[key].first);
+  return (
+    <Item id="trollLimits" flush>
+      <Group
+        title={t("Limits##trolls")}
+        note={t("These can't be set: a friend who writes \"stop\" is left alone for the rest of the day, and the bench dance needs a team of friends.")}
+        actions={
+          <button type="button" disabled={disabled || !changed} onClick={() => set(tuned())} className="text-[12px] text-grey-1 transition-[color,opacity] duration-150 hover:text-gold-1 disabled:opacity-0">
+            {t("Reset")}
+          </button>
+        }
+      >
+        <div className="grid grid-cols-2 gap-x-[32px] border border-hex-line bg-hex-panel/80 px-[16px] py-[6px]">
+          {ROWS.map(({ key, label, value }) => {
+            const { min, max, step } = TUNING[key];
+            const v = limits[key];
+            return (
+              <label key={key} className="flex h-[38px] items-center gap-[12px] text-[13px] text-gold-1">
+                <span className="min-w-0 flex-1 truncate">{t(label)}</span>
+                <input
+                  type="range"
+                  className="lol-range w-[110px] shrink-0"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={v}
+                  disabled={disabled}
+                  onChange={(e) => set({ [key]: Number(e.target.value) })}
+                  aria-label={t(label)}
+                  style={{ "--fill": `${((v - min) / (max - min)) * 100}%` } as React.CSSProperties}
+                />
+                <span className="w-[44px] shrink-0 text-right text-[12px] tabular-nums text-grey-1">{value(v)}</span>
+              </label>
+            );
+          })}
+        </div>
+      </Group>
+    </Item>
   );
 }

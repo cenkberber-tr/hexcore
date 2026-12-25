@@ -23,7 +23,7 @@ import { HONOR_LOCK, honorEmblem, honorLines, honorShowsLock, type HonorProfile 
 import { PageBackdrop } from "@/components/PageBackdrop";
 import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { AnimatePresence, motion } from "framer-motion";
-import { Pencil } from "lucide-react";
+import { Pencil, UserSearch } from "lucide-react";
 import { notify } from "@/stores/notifications";
 import { RequiresClient, RoundChampionIcon } from "@/components/league";
 import { RiotIdDialog } from "@/components/RiotIdDialog";
@@ -36,6 +36,7 @@ import {
   rankEmblemUrl,
   skinSplashUrl,
 } from "@/lib/assets";
+import { openInAnalysis } from "@/lib/links";
 import { formatNumber, formatRank, isRanked } from "@/lib/format";
 import { useAnimatedSkins } from "@/lib/animatedSkins";
 import { useChallengeTexts, useGameData } from "@/lib/gameData";
@@ -208,6 +209,8 @@ export interface PlayerData {
   iconId: number;
   profile?: SummonerProfile;
   summary?: ChallengeSummary;
+  /** Whether they have a title is known (or can't be). */
+  titleKnown: boolean;
   crest?: string;
   rank?: RankEntry | null;
   honor?: HonorProfile;
@@ -249,6 +252,7 @@ function usePlayer(puuid: string | null): PlayerData | null {
     iconId: (mine && chat.data?.icon) || summoner.profileIconId,
     profile: profile.data,
     summary: summary.data,
+    titleKnown: !!summary.data || !!summary.error,
     crest: mine ? effectiveCrest(regalia.data, profile.data) : CREST_NAME[parseProfileRegalia(profile.data)?.crestType ?? 2],
     rank: mine ? regalia.data?.highestRankedEntry : ranked.data?.highestRankedEntry,
     // Queries switched off keep their last data: only your own honor is known.
@@ -438,6 +442,7 @@ function Banner({ p }: { p: PlayerData }) {
   const closeIdentity = useCallback(() => setCustomizing(null), []);
   const texts = useChallengeTexts();
   const unroll = useTransition(0.45);
+  const appear = useTransition(DURATION.size);
   const borderLevel = (summary as (ChallengeSummary & { prestigeCrestBorderLevel?: number }) | undefined)?.prestigeCrestBorderLevel ?? 0;
   const tokens = (summary?.topChallenges ?? []).slice(0, 3).map((c) => ({
     id: c.id ?? 0,
@@ -506,8 +511,24 @@ function Banner({ p }: { p: PlayerData }) {
             {title}
           </button>
         )}
+        {/* Not in the client. It waits until a title is known to be there or not, so it doesn't move. */}
+        {p.titleKnown && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={appear}
+            onClick={() => openInAnalysis(me)}
+            title={t("Open in Profile Analysis")}
+            className="lol-btn-ghost relative mt-[6px] !h-[24px] w-[146px] !gap-[5px] !px-0 !text-[10px]"
+          >
+            <UserSearch size={12} className="shrink-0" />
+            {t("Profile Analysis")}
+          </motion.button>
+        )}
       </div>
-      <button type="button" disabled={!mine} onClick={() => setCustomizing("tokens")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[314px] flex -translate-x-1/2 gap-[4px]">
+      {/* 26px lower than the client's, for the button above. */}
+      <button type="button" disabled={!mine} onClick={() => setCustomizing("tokens")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[340px] flex -translate-x-1/2 gap-[4px]">
         {[0, 1, 2].map((i) => {
           const tok = tokens[i];
           return (

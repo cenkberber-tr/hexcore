@@ -7,6 +7,7 @@ const ERRORS: Record<string, string> = {
   NOT_REMEMBERED: tk("The Riot Client isn't keeping this sign-in. Sign out, sign in again with \"Stay signed in\" ticked, then save."),
   NOT_SIGNED_IN: tk("Sign in to the client first."),
   GAME_RUNNING: tk("A match is running. Switch accounts after it ends."),
+  SIGN_OUT_IN_GAME: tk("You can't sign out during champion select or a game."),
   RIOT_STILL_RUNNING: tk("The Riot Client didn't close. Close it yourself and try again."),
   RIOT_CLIENT_NOT_FOUND: tk("The Riot Client isn't installed where Windows says it is."),
   SESSION_MISSING: tk("This account's saved sign-in is missing. Sign in to it again and save it."),

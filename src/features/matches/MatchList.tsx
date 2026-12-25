@@ -1491,15 +1491,17 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+const scrollMatchIntoView = (gameId: number, reduceMotion: boolean) => glideTo(() => document.getElementById(`match-${gameId}`), reduceMotion);
+
 /**
- * Brings an opened match to the top of the view with a little room above it, in one smooth
+ * Brings an element (an opened match, the list) to the top of the view with a little room above it, in one smooth
  * glide that keeps re-measuring while the rows around it settle (another match closing above it,
  * panels easing to a new height, the match itself opening). With reduced motion it jumps there
  * and corrects until it stays put.
  */
-function scrollMatchIntoView(gameId: number, reduceMotion: boolean) {
+function glideTo(find: () => HTMLElement | null | undefined, reduceMotion: boolean) {
   const target = () => {
-    const el = document.getElementById(`match-${gameId}`);
+    const el = find();
     const box = el && scrollParent(el);
     if (!el || !box) return null;
     // Room for the page's sticky filter bar, so the match's first line isn't under it.
@@ -1880,6 +1882,17 @@ function MatchListView({
     useNav.getState().clearFocus();
     scrollMatchIntoView(focusGameId, reduceMotion);
   }, [focusGameId, games]);
+
+  // Opened for your matches with one champion (lib/links.ts): the page starts at its top, so the
+  // list comes into view once it has matches. Not when that was asked for a while ago.
+  const [show, setShow] = useSessionState<number>(`matches.${who}.show`, 0);
+  const loaded = games.length > 0;
+  useEffect(() => {
+    if (!show || !loaded) return;
+    setShow(0);
+    if (Date.now() - show < 30_000) glideTo(() => dateRef.current?.closest("section"), reduceMotion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, loaded]);
 
   // Asked to show one match (e.g. a record in the mode overview): once it is in the list, clear any
   // filter that hides it, expand it and scroll to it.
