@@ -35,6 +35,7 @@ import { useGridChampions } from "./gridChampions";
 import { useReports } from "./reports";
 import { ChampionGrid, type Suggestion } from "./ChampionGrid";
 import { Finalization } from "./Finalization";
+import { RoseMods } from "./RoseMods";
 import { Header } from "./Header";
 import type { OrderSource } from "./heldOrder";
 import { useBenchQueue } from "./benchQueue";
@@ -199,9 +200,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
       <motion.div aria-hidden initial={false} animate={{ opacity: tone === "red" ? 0.2 : 0 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 bg-cover mix-blend-screen" style={{ backgroundImage: `url(${CS_ART.banGlow})` }} />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgb(var(--hex-black)/.85)_100%)]" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[100px] bg-cover" style={{ backgroundImage: `url(${CS_ART.topDarken})` }} />
-      {/* The client's dashed ring arcs round the middle. */}
-      <img aria-hidden src={CS_ART.ringOuter} alt="" className="pointer-events-none absolute left-[300px] top-[120px] h-[440px] w-[82px] opacity-70" />
-      <img aria-hidden src={CS_ART.ringOuter} alt="" className="pointer-events-none absolute left-[898px] top-[120px] h-[440px] w-[82px] -scale-x-100 opacity-70" />
+      {/* The client's ring arcs round the middle; the skins' view has its own gold ring (Finalization). */}
+      <motion.img aria-hidden src={CS_ART.ringOuter} alt="" initial={false} animate={{ opacity: final ? 0 : 0.7 }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute left-[300px] top-[120px] h-[440px] w-[82px]" />
+      <motion.img aria-hidden src={CS_ART.ringOuter} alt="" initial={false} animate={{ opacity: final ? 0 : 0.7 }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute left-[898px] top-[120px] h-[440px] w-[82px] -scale-x-100" />
 
       {/* The top strip drags the window, as the client's does. */}
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-[28px]" />
@@ -318,6 +319,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Rose's custom mods, where Rose's own button stands: over the bar's right end. */}
+      {!sample && <RoseMods championId={myChamp} skinId={me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === myChamp ? me.selectedSkinId : myChamp * 1000} />}
 
       <BottomBar
         me={me}

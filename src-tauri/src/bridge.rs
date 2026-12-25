@@ -31,6 +31,7 @@ static LEFT: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 static OUTBOX: OnceLock<broadcast::Sender<String>> = OnceLock::new();
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
+static SKIN_PROTOCOL_CLIENTS: AtomicUsize = AtomicUsize::new(0);
 /// Hexcore UIs running inside the client (frames that said "ui-hello").
 static UI_FRAMES: AtomicUsize = AtomicUsize::new(0);
 
@@ -97,6 +98,7 @@ async fn serve(app: AppHandle, stream: TcpStream) {
     let n = CONNECTED.fetch_add(1, Ordering::SeqCst) + 1;
     let _ = app.emit("bridge://status", n);
     let mut is_ui = false;
+    let mut skin_protocol_ready = false;
     loop {
         tokio::select! {
             msg = rx.next() => match msg {
@@ -104,6 +106,24 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                     if let Ok(v) = serde_json::from_str::<Value>(&text) {
                         // "open": the plugin's Hexcore button brings the window forward.
                         match v.get("type").and_then(Value::as_str) {
+                            Some("bridge-ready") if v.get("skinSelectionProtocol").and_then(Value::as_u64) == Some(2) => {
+                                if !skin_protocol_ready {
+                                    skin_protocol_ready = true;
+                                    SKIN_PROTOCOL_CLIENTS.fetch_add(1, Ordering::SeqCst);
+                                }
+                                log::info!("client bridge: skin selection protocol 2 ready");
+                            }
+                            Some("skin-selection-ack") => log::info!("client bridge: skin request acknowledged"),
+                            Some("skin-selection-result") => {
+                                log::info!("client bridge: skin selection result received");
+                                if let Some(diagnostic) = v.get("diagnostic") {
+                                    if diagnostic.get("mode").and_then(Value::as_str) == Some("rose-skin-monitor") {
+                                        log::info!("client bridge: skin handed to Rose's skin-name monitor");
+                                    } else {
+                                        log::warn!("client bridge: skin tile lookup: {}", diagnostic);
+                                    }
+                                }
+                            }
                             Some("left") => {
                                 LEFT.notify_one();
                                 continue;
@@ -145,6 +165,9 @@ async fn serve(app: AppHandle, stream: TcpStream) {
         }
     }
     let n = CONNECTED.fetch_sub(1, Ordering::SeqCst) - 1;
+    if skin_protocol_ready {
+        SKIN_PROTOCOL_CLIENTS.fetch_sub(1, Ordering::SeqCst);
+    }
     let _ = app.emit("bridge://status", n);
     if is_ui && UI_FRAMES.fetch_sub(1, Ordering::SeqCst) == 1 {
         // The last frame went. The client reloading its UI brings one back; the client closing
@@ -167,6 +190,11 @@ async fn serve(app: AppHandle, stream: TcpStream) {
 /// Sends a JSON message to every connected plugin.
 #[tauri::command]
 pub fn bridge_send(message: Value) -> usize {
+    if message.get("type").and_then(Value::as_str) == Some("client-action")
+        && message.get("action").and_then(|a| a.get("type")).and_then(Value::as_str) == Some("select-skin")
+    {
+        log::info!("client bridge: forwarding skin selection request to Pengu");
+    }
     let _ = outbox().send(message.to_string());
     CONNECTED.load(Ordering::SeqCst)
 }
@@ -175,6 +203,12 @@ pub fn bridge_send(message: Value) -> usize {
 #[tauri::command]
 pub fn bridge_status() -> usize {
     CONNECTED.load(Ordering::SeqCst)
+}
+
+/// Whether a connected Pengu plugin supports the acknowledged skin-selection flow.
+#[tauri::command]
+pub fn bridge_skin_ready() -> bool {
+    SKIN_PROTOCOL_CLIENTS.load(Ordering::SeqCst) > 0
 }
 
 /* ------------------------------------------------------------------ */

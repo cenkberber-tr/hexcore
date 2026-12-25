@@ -1,6 +1,7 @@
 // Hexcore inside the client (src-tauri/src/pengu.rs): its state, attaching and detaching, shared
 // by Settings › Client and data and the first-start question.
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { useConnection } from "@/stores/connection";
@@ -38,14 +39,14 @@ const PHASE = "/lol-gameflow/v1/gameflow-phase";
 let stopWaiting: (() => void) | null = null;
 
 /** Attached while in a game: goes in by itself once the game is over. */
-function enterAfterGame() {
+function enterAfterGame(requireDisconnected = true) {
   stopWaiting?.();
   stopWaiting = useConnection.getState().addListener((e) => {
     if (e.uri !== PHASE || typeof e.data !== "string" || BUSY_PHASES.has(e.data)) return;
     stopWaiting?.();
     stopWaiting = null;
     void readClientIntegration()
-      .then((s) => (isAttached(s) && s.view && s.connected === 0 ? enterClient() : undefined))
+      .then((s) => (isAttached(s) && s.view && (!requireDisconnected || s.connected === 0) ? enterClient(requireDisconnected) : undefined))
       .catch(() => undefined);
   });
 }
@@ -55,14 +56,14 @@ function enterAfterGame() {
  * starts, so only that is restarted: the sign-in, the party and the queue stay. Hexcore's own
  * window steps back by itself when its UI is up in there (bridge.rs, "ui-hello").
  */
-async function enterClient() {
+async function enterClient(requireDisconnectedAfterGame = true) {
   if (useConnection.getState().status.state !== "connected") {
     notify.success(t("Hexcore is attached; it opens inside the client the next time the client starts."));
     return;
   }
   const phase = await lcu.get<string>(PHASE).catch(() => "None");
   if (BUSY_PHASES.has(phase)) {
-    enterAfterGame();
+    enterAfterGame(requireDisconnectedAfterGame);
     notify.success(t("Hexcore is attached; it moves into the client when your game is over."));
     return;
   }
@@ -101,4 +102,62 @@ export async function detachFromClient(): Promise<boolean> {
     failed(e);
     return false;
   }
+}
+
+/**
+ * Another app hooked its own Pengu in over the one Hexcore was in (Rose does when it starts) and
+ * the app put Hexcore's plugin into it (pengu.rs, `watch`). That app usually restarts the client's
+ * window itself; if Hexcore isn't back inside a moment later, it restarts it (not during a game).
+ * Returns the clean-up.
+ */
+export function followClientPengu(): () => void {
+  let timer = 0;
+  let compatibilityTimer = 0;
+  let compatibilityChecks = 0;
+  const checkSkinBridge = async () => {
+    const status = await readClientIntegration().catch(() => null);
+    if (!status || !isAttached(status) || !status.view) {
+      window.clearInterval(compatibilityTimer);
+      compatibilityTimer = 0;
+      return;
+    }
+    if (status.connected === 0) {
+      return;
+    }
+    const ready = await invoke<boolean>("bridge_skin_ready").catch(() => true);
+    if (ready) {
+      window.clearInterval(compatibilityTimer);
+      compatibilityTimer = 0;
+      return;
+    }
+    window.clearInterval(compatibilityTimer);
+    compatibilityTimer = 0;
+    // The file can be current while League still has an older copy loaded in memory.
+    // enterClient waits until champion select or a game is over before restarting the UX.
+    await enterClient(false).catch(() => undefined);
+  };
+  compatibilityTimer = window.setInterval(() => {
+    compatibilityChecks += 1;
+    void checkSkinBridge();
+    if (compatibilityChecks >= 20 && compatibilityTimer) {
+      window.clearInterval(compatibilityTimer);
+      compatibilityTimer = 0;
+    }
+  }, 3000);
+  const offs = [
+    listen("pengu://moved", () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void readClientIntegration()
+          .then((s) => (isAttached(s) && s.view && s.connected === 0 ? enterClient() : undefined))
+          .catch(() => undefined);
+      }, 6000);
+    }),
+    listen("pengu://lost", () => notify.info(t("Hexcore left the client"), t("Another app took Pengu Loader out of the client. Attach again in Settings › Client and data."))),
+  ];
+  return () => {
+    window.clearTimeout(timer);
+    window.clearInterval(compatibilityTimer);
+    offs.forEach((p) => void p.then((off) => off()));
+  };
 }

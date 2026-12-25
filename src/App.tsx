@@ -1,6 +1,7 @@
 import { LobbyNotices } from "@/shell/LobbyNotices";
 import { PlayerHoverLayer } from "@/shell/PlayerHover";
 import { startClientBridge } from "@/lib/clientBridge";
+import { followClientPengu } from "@/lib/clientIntegration";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { installInterfaceSounds } from "@/lib/interfaceSounds";
 import { loadSounds } from "@/lib/sounds";
@@ -214,6 +215,8 @@ function Engine() {
   useEffect(() => startAutoUpdateChecks(), []);
   // Experimental: the Hexcore plugin inside the client (Pengu Loader).
   useEffect(() => startClientBridge(), []);
+  // Another app's Pengu (Rose) took over: Hexcore follows it back into the client.
+  useEffect(() => (isTauri() && !CLIENT_HOST ? followClientPengu() : undefined), []);
   return null;
 }
 

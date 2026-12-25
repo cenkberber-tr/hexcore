@@ -14,6 +14,7 @@ mod paths;
 mod payments;
 mod pengu;
 mod riotclient;
+mod rose;
 mod startup;
 mod tray;
 mod vanguard;
@@ -82,14 +83,30 @@ pub fn run() {
             // Experimental: the Hexcore plugin inside the client (Pengu Loader) talks to us here.
             tauri::async_runtime::spawn(bridge::run(app.handle().clone()));
             tauri::async_runtime::spawn(bridge::run_ui(app.handle().clone()));
+            tauri::async_runtime::spawn(rose::run(app.handle().clone()));
             tauri::async_runtime::spawn(drawing::watch(app.handle().clone()));
-            // The plugin in the client follows this version of Hexcore.
-            std::thread::spawn(pengu::refresh);
+            // The plugin in the client follows this version of Hexcore. If its file changed
+            // while League was already open, ask the UI to reload the client when it is safe.
+            let app_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                if let Some(dir) = pengu::refresh() {
+                    log::info!("pengu: updated the client plugin in {}; waiting for a safe reload", dir.display());
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    let _ = tauri::Emitter::emit(&app_handle, "pengu://moved", ());
+                }
+            });
+            tauri::async_runtime::spawn(pengu::watch(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             bridge::bridge_send,
+            rose::rose_status,
+            rose::rose_send,
+            rose::rose_start,
+            rose::rose_install,
+            rose::rose_icon,
             bridge::bridge_status,
+            bridge::bridge_skin_ready,
             bridge::bridge_in_client,
             drawing::client_draw_report,
             pengu::client_integration_status,

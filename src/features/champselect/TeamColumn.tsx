@@ -7,7 +7,7 @@ import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
 import { RoundChampionIcon } from "@/components/league";
 import { GameImage } from "@/components/ui";
 import { EASE } from "@/components/motion";
-import { lcuAssetUrl } from "@/lib/assets";
+import { championIconUrl, lcuAssetUrl } from "@/lib/assets";
 import { recordTone } from "@/lib/enemyIntel";
 import { formatPercent } from "@/lib/statNames";
 import { HoverTip } from "@/components/HoverTip";
@@ -69,6 +69,10 @@ export function AllyColumn({
         const lookup = p.gameName && p.tagLine ? () => useNav.getState().go("player-lookup", { lookupRiotId: `${p.gameName}#${p.tagLine}`, lookupPuuid: p.puuid }) : undefined;
         return (
           <Row key={p.cellId} index={i} acting={!!acting} side="left">
+            {/* Your ban turn: as in the client, the champion you are about to ban stands in the spells' place. */}
+            {mine && acting === "ban" ? (
+              <BanChoice id={c.view.myBan?.championId ?? 0} />
+            ) : (
             <div className="flex w-[24px] flex-col gap-[2px]">
               {[p.spell1Id, p.spell2Id].map((s, n) => {
                 const spell = s ? spellOf(s) : undefined;
@@ -79,6 +83,7 @@ export function AllyColumn({
                 );
               })}
             </div>
+            )}
             <Portrait id={champId} faded={intentOnly} muted={muted} className="ml-[12px]" />
             <div className="relative ml-[11px] min-w-0 flex-1 leading-none">
               {acting && mine && (
@@ -263,6 +268,18 @@ function ArtButton({ label, pressed, icon, hover, onClick }: { label: string; pr
       <img src={icon} alt="" className="absolute inset-0 h-full w-full transition-opacity duration-150 group-hover/art:opacity-0" />
       <img src={hover} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-150 group-hover/art:opacity-100" />
     </button>
+  );
+}
+
+/** The champion you are about to ban, greyed, with the client's red ban mark on its corner. */
+function BanChoice({ id }: { id: number }) {
+  return (
+    <span className="relative block h-[24px] w-[24px] shrink-0 border border-[#1e282d] bg-hex-black/60 bg-center bg-no-repeat" style={{ backgroundImage: id > 0 ? undefined : `url(${CS_ART.banIcon})`, backgroundSize: "66.7%" }}>
+      <AnimatePresence initial={false}>
+        {id > 0 && <motion.img key={id} src={championIconUrl(id)} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }} className="absolute inset-0 h-full w-full brightness-75 grayscale-[0.6]" />}
+      </AnimatePresence>
+      {id > 0 && <img src={CS_ART.showcaseBanRed} alt="" className="pointer-events-none absolute -bottom-[5px] -left-[5px] h-[15px] w-[15px]" />}
+    </span>
   );
 }
 

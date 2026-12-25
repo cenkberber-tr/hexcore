@@ -191,7 +191,7 @@ export function ClientIntegrationPanel() {
           </button>
         </Row>
       )}
-      <p className="py-3 text-[12px] text-grey-faint">{t("Pengu Loader changes the client in a way Riot does not approve: use it at your own risk.")}</p>
+      <p className="py-3 text-[12px] text-grey-faint">{t("Pengu Loader shows Hexcore in the client and lets it change the client's own screens, in a way Riot does not approve: use it at your own risk.")}</p>
     </Panel>
     </Item>
   );

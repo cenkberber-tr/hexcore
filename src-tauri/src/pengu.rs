@@ -30,21 +30,26 @@ fn mark_asked() {
     let _ = std::fs::write(asked_flag(), b"");
 }
 
-fn hidden(mut c: std::process::Command) -> std::process::Command {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+/// The `Debugger` value of the client's start, read straight from the registry (no administrator
+/// rights, no process: the watcher reads it every few seconds).
+fn hook_value() -> Option<String> {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let key = wide(IFEO_KEY.trim_start_matches(r"HKLM\"));
+    let name = wide("Debugger");
+    let mut buf = vec![0u16; 1024];
+    let mut len = (buf.len() * 2) as u32;
+    let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, key.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut len) };
+    if r != 0 {
+        return None;
     }
-    c
+    let chars = (len as usize / 2).saturating_sub(1).min(buf.len());
+    Some(String::from_utf16_lossy(&buf[..chars]))
 }
 
 /// The folder of the Pengu hooked into the client's start, if one is (its `core.dll`).
-/// Reading the key needs no administrator rights.
 fn hooked_dir() -> Option<PathBuf> {
-    let out = hidden(std::process::Command::new("reg.exe")).args(["query", IFEO_KEY, "/v", "Debugger"]).output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let value = text.lines().find(|l| l.contains("Debugger"))?.split("REG_SZ").nth(1)?.trim().to_string();
+    let value = hook_value()?;
     let end = value.to_ascii_lowercase().find("core.dll")?;
     // `rundll32 "C:\...\core.dll", #6000`: the folder is what comes before core.dll in quotes.
     let before = &value[..end];
@@ -79,6 +84,12 @@ fn put_plugin(dir: &Path, own: bool) -> std::io::Result<()> {
     write_if_changed(&plugin.join("index.js"), source.as_bytes())
 }
 
+fn plugin_is_current(dir: &Path, own: bool) -> bool {
+    let path = dir.join("plugins").join(PLUGIN_DIR).join("index.js");
+    let expected = if own { PLUGIN_SOURCE.replacen("const OWN_PENGU = false;", "const OWN_PENGU = true;", 1) } else { PLUGIN_SOURCE.to_string() };
+    std::fs::read(path).is_ok_and(|current| current == expected.as_bytes())
+}
+
 /// Puts our Pengu and plugin in the data folder (or brings them up to this version).
 fn install_bundled() -> Result<PathBuf, String> {
     let dir = bundled_dir();
@@ -97,12 +108,61 @@ fn install_bundled() -> Result<PathBuf, String> {
 }
 
 /// At start: the plugin (and our own Pengu) follow this version of Hexcore.
-pub fn refresh() {
-    let Some(dir) = hooked_dir() else { return };
-    if same_dir(&dir, &bundled_dir()) {
-        let _ = install_bundled();
+pub fn refresh() -> Option<PathBuf> {
+    let dir = hooked_dir()?;
+    let own = same_dir(&dir, &bundled_dir());
+    let was_current = plugin_is_current(&dir, own);
+    let updated = if own {
+        install_bundled().is_ok()
     } else if dir.join("plugins").join(PLUGIN_DIR).is_dir() {
-        let _ = put_plugin(&dir, false);
+        put_plugin(&dir, false).is_ok()
+    } else {
+        false
+    };
+    (updated && !was_current && plugin_is_current(&dir, own)).then_some(dir)
+}
+
+/// Follows the client's Pengu while Hexcore runs. Another app can hook its own Pengu in over the
+/// one Hexcore's plugin is in: Rose does when it starts, and restarts the client's window for it.
+/// Hexcore then puts its plugin into the new Pengu and tells the UI (`pengu://moved`), which
+/// restarts the client's window when no game is on, so Hexcore comes back inside it. A hook taken
+/// away altogether is told too (`pengu://lost`): hooking ours back needs Windows' approval.
+pub async fn watch(app: AppHandle) {
+    use tauri::Emitter;
+    let has_plugin = |d: &Path| d.join("plugins").join(PLUGIN_DIR).is_dir();
+    let mut last = hooked_dir();
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+        let now = hooked_dir();
+        let moved = match (&last, &now) {
+            (Some(a), Some(b)) => !same_dir(a, b),
+            _ => last.is_some() != now.is_some(),
+        };
+        if moved {
+            let wanted = last.as_deref().is_some_and(has_plugin);
+            match &now {
+                // Rose can take over Pengu while keeping our plugin directory from an earlier
+                // run. Its presence alone does not mean it contains this build: keep the
+                // plugin source in sync whenever the hook moves, then let the UI restart the
+                // client outside an active game so Pengu loads the new file.
+                Some(dir) if wanted => {
+                    let own = same_dir(dir, &bundled_dir());
+                    match put_plugin(dir, own) {
+                        Ok(()) => {
+                            log::info!("pengu: hook moved to {}; plugin synced there", dir.display());
+                            let _ = app.emit("pengu://moved", ());
+                        }
+                        Err(e) => log::warn!("pengu: cannot put the plugin into {}: {e}", dir.display()),
+                    }
+                }
+                None if wanted => {
+                    log::info!("pengu: hook taken away");
+                    let _ = app.emit("pengu://lost", ());
+                }
+                _ => {}
+            }
+        }
+        last = now;
     }
 }
 

@@ -3,13 +3,14 @@
 // its place in the client) stays in Settings.
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { LayoutGrid, Laugh, Palette, Save, Swords, Users, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { Flower2, LayoutGrid, Laugh, Palette, Save, Swords, Users, UsersRound, Zap, type LucideIcon } from "lucide-react";
 import { english } from "@/components/EnglishWords";
 import { FadeSwitch, useTransition } from "@/components/motion";
 import { PageHeader } from "@/components/ui";
 import { AutomationPage, TurnAllOff, useAutomationsOn } from "@/features/client-tools/AutomationPanel";
 import { Item, useFound } from "@/features/settings/parts";
 import { themeOf } from "@/lib/themes";
+import { useRoseStatus } from "@/lib/rose";
 import { useLastBackup } from "@/stores/lastBackup";
 import { usePanel, type PanelSection } from "@/stores/panel";
 import { useSettings } from "@/stores/settings";
@@ -22,6 +23,7 @@ import { ChampSelectSection, CHAMP_SELECT_SWITCHES } from "./ChampSelectSection"
 import { LookSection } from "./LookSection";
 import { PANEL_NAV } from "./nav";
 import { OverviewSection } from "./OverviewSection";
+import { RoseSection } from "./RoseSection";
 import { SocialSection } from "./SocialSection";
 import { TrollsSection } from "./TrollsSection";
 
@@ -30,6 +32,7 @@ const ICONS: Record<PanelSection, LucideIcon> = {
   look: Palette,
   automation: Zap,
   champselect: Swords,
+  rose: Flower2,
   social: UsersRound,
   trolls: Laugh,
   accounts: Users,
@@ -45,6 +48,7 @@ const SECTIONS: Record<PanelSection, ReactNode> = {
     </Item>
   ),
   champselect: <ChampSelectSection />,
+  rose: <RoseSection />,
   social: <SocialSection />,
   trolls: <TrollsSection />,
   accounts: <AccountsSection />,
@@ -62,11 +66,13 @@ function useStanding(): Partial<Record<PanelSection, string>> {
   const discord = useSettings((s) => s.discordRpc);
   const accounts = useAccountRows().length;
   const backup = useLastBackup((s) => s.at);
+  const rose = useRoseStatus();
   const count = (n: number) => (n ? t("{n} on", { n }) : t("Off"));
   return {
     look: t(themeOf(theme).name),
     automation: count(running),
     champselect: count(draft),
+    rose: rose.connected ? t("Connected") : rose.running ? t("Connecting") : rose.path ? t("Not running") : t("Not installed"),
     social: discord ? t("Discord on") : t("Discord off"),
     accounts: accounts ? t("{n} accounts", { n: accounts }) : t("None yet"),
     backup: backup ? new Date(backup).toLocaleDateString(localeTag(), { day: "numeric", month: "long" }) : t("Never saved"),

@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { useNav } from "@/stores/navigation";
 import { useSettingsDialog } from "@/stores/settingsDialog";
 
-export type PanelSection = "overview" | "look" | "automation" | "champselect" | "social" | "trolls" | "accounts" | "backup";
+export type PanelSection = "overview" | "look" | "automation" | "champselect" | "rose" | "social" | "trolls" | "accounts" | "backup";
 
 interface PanelStore {
   section: PanelSection;

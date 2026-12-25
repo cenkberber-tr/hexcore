@@ -15,8 +15,19 @@ export interface ChampSelectCalls {
   hover(action: ChampSelectAction, championId: number): Promise<unknown>;
   lock(action: ChampSelectAction, championId: number): Promise<unknown>;
   selection(patch: { spell1Id?: number; spell2Id?: number; selectedSkinId?: number }): Promise<unknown>;
+  skin(skinId: number): Promise<unknown>;
   swapBench(championId: number): Promise<unknown>;
   reroll(): Promise<unknown>;
+}
+
+async function confirmSelectedSkin(skinId: number) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const current = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session");
+    const mine = current.myTeam.find((p) => p.cellId === current.localPlayerCellId);
+    if (mine?.selectedSkinId === skinId) return;
+    await new Promise((resolve) => window.setTimeout(resolve, 150));
+  }
+  throw new Error("The League client did not confirm the selected skin.");
 }
 
 export const liveCalls: ChampSelectCalls = {
@@ -32,6 +43,21 @@ export const liveCalls: ChampSelectCalls = {
     }
   },
   selection: (patch) => lcu.patch("/lol-champ-select/v1/session/my-selection", patch),
+  async skin(skinId) {
+    const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session");
+    const action = session.actions?.flat().find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && a.isInProgress && !a.completed);
+    if (action) {
+      try {
+        await lcu.patch(`/lol-champ-select/v1/session/actions/${action.id}`, { selectedSkinId: skinId });
+        await confirmSelectedSkin(skinId);
+        return;
+      } catch {
+        // Once the pick action closes, my-selection is the client's fallback.
+      }
+    }
+    await lcu.patch("/lol-champ-select/v1/session/my-selection", { selectedSkinId: skinId });
+    await confirmSelectedSkin(skinId);
+  },
   swapBench: (id) => lcu.post(`/lol-champ-select/v1/session/bench/swap/${id}`),
   reroll: () => lcu.post("/lol-champ-select/v1/session/my-selection/reroll"),
 };
@@ -330,6 +356,9 @@ export function useSampleDraft(): { session: ChampSelectSession; calls: ChampSel
     async selection(p) {
       setMine((m) => ({ ...m, spells: [p.spell1Id ?? m.spells[0], p.spell2Id ?? m.spells[1]], skin: p.selectedSkinId ?? m.skin }));
     },
+    async skin(skinId) {
+      setMine((m) => ({ ...m, skin: skinId }));
+    },
     async swapBench() {},
     async reroll() {},
   };
@@ -393,6 +422,9 @@ export function useSampleMayhem(): { session: ChampSelectSession; calls: ChampSe
     },
     async selection(p) {
       setMine((m) => ({ ...m, spells: [p.spell1Id ?? m.spells[0], p.spell2Id ?? m.spells[1]], skin: p.selectedSkinId ?? m.skin }));
+    },
+    async skin(skinId) {
+      setMine((m) => ({ ...m, skin: skinId }));
     },
     async swapBench(id) {
       // Refused until your card is chosen and for three seconds after, to try the waiting card.

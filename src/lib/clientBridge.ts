@@ -29,6 +29,43 @@ export function sendToClient(message: BridgeMessage): Promise<number> {
   return isTauri() ? invoke<number>("bridge_send", { message }) : Promise.resolve(0);
 }
 
+let nextSkinRequest = 1;
+
+/** Ask the client's own carousel to select a skin, so Rose's unlocker can handle unowned tiles. */
+export async function selectSkinInClient(skinId: number, skinName: string): Promise<void> {
+  if (!isTauri()) throw new Error("The League client is not connected.");
+  const requestId = `hexcore-skin-${Date.now()}-${nextSkinRequest++}`;
+  let acknowledge!: (result: BridgeMessage) => void;
+  let settle!: (result: BridgeMessage) => void;
+  const acknowledged = new Promise<BridgeMessage>((resolve) => {
+    acknowledge = resolve;
+  });
+  const response = new Promise<BridgeMessage>((resolve) => {
+    settle = resolve;
+  });
+  const unlisten = await listen<BridgeMessage>("bridge://message", (event) => {
+    if (event.payload.requestId !== requestId) return;
+    if (event.payload.type === "skin-selection-ack") acknowledge(event.payload);
+    if (event.payload.type === "skin-selection-result") settle(event.payload);
+  });
+  const withTimeout = <T,>(promise: Promise<T>, ms: number, message: string) => new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => { window.clearTimeout(timeout); resolve(value); },
+      (error) => { window.clearTimeout(timeout); reject(error); },
+    );
+  });
+  try {
+    const connected = await sendToClient({ type: "client-action", action: { type: "select-skin", skinId, skinName, requestId } });
+    if (!connected) throw new Error("The League client plugin is not connected.");
+    await withTimeout(acknowledged, 1500, "The loaded League bridge did not acknowledge this skin request. Restart the League client to load the updated integration.");
+    const result = await withTimeout(response, 5500, "League received the skin request but did not finish confirming it.");
+    if (Number(result.selectedSkinId) !== skinId) throw new Error(typeof result.error === "string" ? result.error : "The League client did not confirm the selected skin.");
+  } finally {
+    unlisten();
+  }
+}
+
 /** After the engine changed a saved store by itself: the UI inside the client takes it over. */
 export function shareStore(key: string) {
   const value = localStorage.getItem(key);

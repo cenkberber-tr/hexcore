@@ -561,7 +561,12 @@ function Tile({
           }`}
           style={{ borderRadius: roundSel ? "50%" : "0%" }}
         />
-        {selected && banning && <span aria-hidden className="absolute left-1/2 top-1/2 h-[2px] w-[90px] -translate-x-1/2 -translate-y-1/2 rotate-45 bg-[#e84057]/90" />}
+        {/* The client's red ban mark over the champion you are about to ban. */}
+        <AnimatePresence>
+          {selected && banning && (
+            <motion.img key="ban" aria-hidden src={CS_ART.showcaseBanRed} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="pointer-events-none absolute inset-[5px] h-[57px] w-[57px]" />
+          )}
+        </AnimatePresence>
       </span>
       {/* The client's gold corners round the champion you are hovering. */}
       {roundSel && (

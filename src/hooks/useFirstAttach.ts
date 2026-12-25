@@ -24,7 +24,7 @@ export function useFirstAttach() {
         if (isAttached(s)) return void invoke("client_integration_dismiss").catch(() => undefined);
         notify.info(
           t("Hexcore is attaching to the client"),
-          `${t("Windows asks for administrator approval once. You can change it any time in Settings › Client and data.")} ${t("Pengu Loader changes the client in a way Riot does not approve: use it at your own risk.")}`,
+          `${t("Windows asks for administrator approval once. You can change it any time in Settings › Client and data.")} ${t("Pengu Loader shows Hexcore in the client and lets it change the client's own screens, in a way Riot does not approve: use it at your own risk.")}`,
         );
         timer = window.setTimeout(() => void attachToClient(), READ_MS);
       })

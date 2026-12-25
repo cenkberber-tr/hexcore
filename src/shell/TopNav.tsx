@@ -7,6 +7,7 @@
 // slide from tab to tab; colours ease on hover; wallet amounts roll in when
 // they change; hovering the player card opens a profile card.
 
+import { RoseTab } from "./RoseTab";
 import { inGameModeOf } from "@/lib/inGame";
 import { useInGame } from "@/stores/inGame";
 import { usePostGame } from "@/stores/postGame";
@@ -663,6 +664,7 @@ export function TopNav() {
       <div {...drag} className="flex-1" />
       <div className="flex items-stretch">
         {/* No Missions or Profile tabs: the player card opens the profile, the bottom bar the Objectives window. */}
+        <RoseTab divider={<IconDivider />} />
         <YourShopTab />
         <IconDivider />
         <IconTab id="collection" icon="nav-icon-collections.svg" />

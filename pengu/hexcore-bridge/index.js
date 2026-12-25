@@ -32,6 +32,8 @@ const LEAVE_MS = 3200;
 const INTRO_MS = 12000;
 /** Longest wait for Hexcore's UI once the client has started, in ms. */
 const UP_MS = 10000;
+let roseSkinPinInterval = 0;
+let roseSkinPinTimeout = 0;
 
 /* ---- The client's own start ---- */
 
@@ -191,6 +193,7 @@ function connect() {
     // Hexcore may be set not to show inside the client: then it never says where its UI is.
     setTimeout(() => !frameEl() && !opening && dropCover(), URL_MS);
     send({ type: "hello" });
+    send({ type: "bridge-ready", skinSelectionProtocol: 2 });
     if (lastPhase) send({ type: "phase", phase: lastPhase });
   };
   ws.onmessage = (e) => {
@@ -424,7 +427,124 @@ function clientAction(action) {
     layout();
   } else if (action === "minimize") {
     fetch("/riotclient/ux-minimize", { method: "POST" }).catch(() => {});
+  } else if (action && typeof action === "object" && action.type === "select-skin") {
+    void selectSkinInClient(action);
   }
+}
+
+/** Rose makes locked skin tiles clickable in the client's own carousel. Use that same click so
+ * the client updates its selection state and Rose sees the skin as the native UI does. */
+async function selectSkinInClient(action) {
+  const skinId = Number(action.skinId);
+  const requestId = typeof action.requestId === "string" ? action.requestId : "";
+  const result = (selectedSkinId, error, diagnostic) => send({ type: "skin-selection-result", requestId, skinId, selectedSkinId, error, diagnostic });
+  if (!Number.isSafeInteger(skinId) || skinId <= 0 || !requestId) {
+    result(null, "Invalid skin selection.");
+    return;
+  }
+  // Confirm receipt before touching the DOM or waiting on LCU. This separates a stale/missing
+  // Pengu plugin from a slow or rejected League selection.
+  send({ type: "skin-selection-ack", requestId, skinId });
+  const skinIdOf = (item) => {
+    const nested = item.querySelector?.("[data-skin-id], [data-id]");
+    for (const value of [
+      item.dataset?.skinId,
+      item.dataset?.id,
+      item.getAttribute("data-skin-id"),
+      item.getAttribute("data-id"),
+      nested?.getAttribute("data-skin-id"),
+      nested?.getAttribute("data-id"),
+    ]) {
+      const id = Number(value);
+      if (Number.isSafeInteger(id) && id > 0) return id;
+    }
+    return null;
+  };
+  const findItem = () => {
+    const card = [...document.querySelectorAll(".skin-selection-item, .thumbnail-wrapper")]
+      .find((node) => skinIdOf(node) === skinId);
+    if (card) return card;
+    // Some League builds put the id on an inner node and use a different wrapper class.
+    const idNode = [...document.querySelectorAll("[data-skin-id], [data-id]")]
+      .find((node) => Number(node.getAttribute("data-skin-id") ?? node.getAttribute("data-id")) === skinId);
+    return idNode?.closest(".skin-selection-item, .thumbnail-wrapper, button, [role='button']") ?? idNode;
+  };
+  // League mounts the skin carousel asynchronously after the champion locks. Rose's monitor
+  // sees it shortly after the lock event, so allow that same render to finish before giving up.
+  let item = findItem();
+  for (let attempt = 0; !item && attempt < 20; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    item = findItem();
+  }
+  if (!item) {
+    const candidates = [...document.querySelectorAll(".skin-selection-item, .thumbnail-wrapper, [data-skin-id], [data-id]")];
+    console.warn("[Hexcore Bridge] skin tile not found", {
+      requestedSkinId: skinId,
+      path: location.pathname,
+      candidateCount: candidates.length,
+      candidates: candidates.slice(0, 30).map((node) => ({
+        tag: node.tagName,
+        className: typeof node.className === "string" ? node.className : "",
+        skinId: node.getAttribute("data-skin-id"),
+        id: node.getAttribute("data-id"),
+      })),
+    });
+    const skinName = typeof action.skinName === "string" ? action.skinName.trim() : "";
+    if (skinName && pinRoseSkinName(skinName)) {
+      result(skinId, null, { mode: "rose-skin-monitor", path: location.pathname });
+      return;
+    }
+    result(null, "The client skin tile was not found.", { path: location.pathname, candidateCount: candidates.length });
+    return;
+  }
+  item.click();
+  let selectedSkinId = null;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 400);
+    const session = await fetch("/lol-champ-select/v1/session", { signal: controller.signal })
+      .then((r) => r.ok ? r.json() : null)
+      .catch(() => null)
+      .finally(() => clearTimeout(deadline));
+    const mine = session?.myTeam?.find((p) => p.cellId === session.localPlayerCellId);
+    selectedSkinId = Number.isSafeInteger(Number(mine?.selectedSkinId)) ? Number(mine.selectedSkinId) : null;
+    if (selectedSkinId === skinId) {
+      result(selectedSkinId, null);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const skinName = typeof action.skinName === "string" ? action.skinName.trim() : "";
+  if (skinName && pinRoseSkinName(skinName)) {
+    result(skinId, null, { mode: "rose-skin-monitor", path: location.pathname });
+    return;
+  }
+  result(selectedSkinId, "The client did not confirm the selected skin.");
+}
+
+/** Keep Rose 1.6.3's own 250 ms skin-name monitor on Hexcore's selected skin. */
+function pinRoseSkinName(skinName) {
+  const selectors = [".skin-name-text", ".skins-pane__skin-title", ".skin-name"];
+  const labels = selectors.flatMap((selector) => [...document.querySelectorAll(selector)]);
+  if (!labels.length) return false;
+
+  clearInterval(roseSkinPinInterval);
+  clearTimeout(roseSkinPinTimeout);
+  const pin = () => {
+    for (const selector of selectors) {
+      for (const label of document.querySelectorAll(selector)) {
+        if (label.textContent.trim() !== skinName) label.textContent = skinName;
+      }
+    }
+  };
+  pin();
+  roseSkinPinInterval = setInterval(pin, 100);
+  roseSkinPinTimeout = setTimeout(() => {
+    clearInterval(roseSkinPinInterval);
+    roseSkinPinInterval = 0;
+    roseSkinPinTimeout = 0;
+  }, 20000);
+  return true;
 }
 
 function toast(text) {
