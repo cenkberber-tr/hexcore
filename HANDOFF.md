@@ -10,7 +10,8 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 
 **Versions and git**
 - Published: **0.2.0** (2026-12-24). In work: **0.3.0**, complete but **not released**; the version is already 0.3.0 in the three files.
-- `main` and `0.3.0` stand together and are pushed. The work is in three commits (`5a18067` every feature free, `79e2094` honor cards, `2a354c8` live game panel). `0.2.0` holds nothing more.
+- `main` and `0.3.0` were pushed at `22c538b` (`5a18067` every feature free, `79e2094` honor cards, `2a354c8` live game panel). After it, on the local `0.3.0` only,
+  **not pushed**: `ff0769c` Rose, `714e472` docs, `b2a6210` View Abilities and the skin error, `e792190` sign-in videos. `0.2.0` holds nothing more.
 - GitHub's README already says all of Hexcore is free, while the download is still 0.2.0 with premium until 0.3.0 goes out.
 
 **New in 0.3.0**
@@ -21,26 +22,30 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 | Live game panel on the game screen (there on alt-tab), and in Profile Analysis for any player | Done, seen with a real OP.GG game and made-up players; not with an own game |
 | Honor cards always with the champion in the middle | Done, the cause is inferred, not caught in a real vote |
 | Diagnostics (connections, log) as a tab of the Debug window | Done |
+| Rose: status, install, settings, custom mods, mods and skins in champion select | Built; the maintainer tried skins and chromas in the dev app. Mods not reported on |
+| "View Abilities" in champion select | Done, the maintainer tried it in the dev app |
+| Sign-in videos with their own switch | Done, seen in the browser; the sound not confirmed by ear |
 
-**Last checks** (2026-12-25, on what is committed): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 719 UI tests, 30 Rust tests, 4685 translation keys with
-none missing or unused.
+**Last checks** (2026-12-25): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 721 UI tests, 31 Rust tests, no translation key missing or unused.
 
 **To see in a real game, then fix what the maintainer reports**
 1. The live game panel filling after alt-tab, above all in ARAM: Mayhem and Arena.
 2. "Queued together" on the right players.
 3. Honor cards: no champion cut in half (ask for the champion and the skin if one is).
+4. Rose: whether a custom mod and a chosen skin get in each other's way (the skin is sent to Rose again every 350 ms), and the map, font and announcer mods.
 Older untried things are named in each section below ("not seen", "to try").
 
 **Before 0.3.0 is released** (only at the maintainer's word)
-1. The three checks above.
+1. The checks above.
 2. A new `docs/images/panel.webp`: the README's picture still shows Premium.
-3. Try the built UI under its own page rules (see "Before a release, try the built UI" below), then `pnpm release` and a draft on GitHub.
+3. Try the built UI under its own page rules (see "Before a release, try the built UI" below), the ability videos too: `lol.dyn.riotcdn.net` is new in the
+   CSP's `media-src`. Then `pnpm release` and a draft on GitHub.
 
 **Ideas offered, nothing decided:** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
 skin by itself on lock-in (favorite or random), through the client's own skin selection.
 
-**Rose:** the maintainer asked for its integration again on 2026-12-25. Claude declined, the groundwork and a prompt for it included (reason under 0.2.0); the
-maintainer sees it differently. Nothing of it was built.
+**Rose:** part of 0.3.0 since 2026-12-25; details under "Start here". Two agreements: Rose's working logic (`rose.rs`, `lib/rose.ts`, the skin and chroma hand-off)
+is changed only when the maintainer asks for that very change; and Claude does not work on choosing skins the account doesn't own, the maintainer's own part.
 
 ## Start here
 
@@ -58,6 +63,21 @@ maintainer sees it differently. Nothing of it was built.
   `spectates/{puuid}`); others' come from OP.GG, opened with the button in `ProfileTools`. Asked once per game, no polling. Who isn't in OP.GG's public list hides their
   name: `mergeLive` drops what the client says about them. Looked at with a real OP.GG answer and the sample (Debug › In-game screen). **Not seen with a real own game:**
   the session's fields (written from what is known of the client's API), party numbers, ARAM: Mayhem and Arena.
+- **Rose** (github.com/Alban1911/Rose, a separate app the user installs; it changes the game's files, Hexcore changes none). What is sent and risked: `docs/SECURITY.md`.
+  - `src-tauri/src/rose.rs`: watches for `Rose.exe`, finds its bridge on ports 50000–50099 and connects; lists of what may go out and come in; starting it and
+    installing it from its GitHub releases. `lib/rose.ts` keeps its state. Rose answers all its clients at once, so an answer is matched by its kind.
+  - UI: the panel's Rose section (`panel/RoseSection.tsx`), the rose in the top bar while it runs (`shell/RoseTab.tsx`), the custom mods button in champion
+    select (`champselect/RoseMods.tsx`). The fields for map, font and announcer mods were read from a summary of Rose's code, not tried.
+  - Skins (the maintainer's work, `ff0769c`): while Rose is connected `Finalization.tsx` lets every skin and chroma be chosen, owned or not, and sends the choice to
+    Rose; the plugin also picks it in the client (`selectSkinInClient`). It leans on how Rose 1.6.3 works inside: an update of Rose or the client can break it
+    without a word. The notes at the top of `rose.rs` and `RoseSection.tsx`, and the section's warning, still speak of custom mods only.
+  - Rose hooks its own Pengu in as it starts, which threw Hexcore out of the client. `pengu::watch` puts the plugin into the new one and `followClientPengu`
+    restarts the client's window if Hexcore isn't back, never during a game. After Rose closed, the hook was once found gone: then attach again in Settings.
+- **View Abilities** (`champselect/AbilityPreviews.tsx`): sizes and behaviour from the client's own script (16.24); films from `lol.dyn.riotcdn.net`. The client's
+  A key for it was left out (F5 is the only shortcut).
+- **Choosing a skin without Rose** (`liveCalls.skin` in `champselect/model.ts`): one call, its answer is enough. Reading the session back reported a failure when
+  another skin was chosen quickly after it; tested in `champSelectSkin.test.ts`.
+- **Sign-in videos** follow `loginVideo` (the gear's "Play the videos", on at first), no longer `backgroundVideo`, which is the pages' background alone.
 - **Honor cards** (`centeredSplashUrl` in `lib/assets.ts`): the maintainer saw champions cut in half. The card drew whatever splash path the client named; the whole (uncentered)
   splashes look just like that in it, the centred ones never do, so the centred one of the same skin is now always taken. Not reproduced with a real ballot: ask if it is gone.
 
@@ -79,8 +99,8 @@ maintainer sees it differently. Nothing of it was built.
 - **Automation** (now a section of the Hexcore Panel) replaces the old Champion Select tab. Play has no sub-tabs: every lobby view fills the page, and
   page `champselect` is empty under `ChampSelectOverlay`, which goes to `lobby` when the draft ends. `AutomationPage` in
   `client-tools/AutomationPanel.tsx`. The old draft preparation, live list, loadout and rune edit dialog are deleted.
-- **Rose** (skin changer) was read and left out: it writes unowned skins into the game's archives and forges their checksums,
-  which defeats the game's integrity check. Don't port, bundle or start it.
+- **Rose** (skin changer; since 0.3.0 Hexcore works with it, see above) was read and left out of 0.2.0: it writes unowned skins into the game's archives and forges their checksums,
+  which defeats the game's integrity check. The rule then was not to port, bundle or start it; now Hexcore starts and installs it, but still ports and bundles none of it.
 - **Lobby** (18 items after the client's script): texts and rules in `lib/lobbyRules.ts` (tested), pieces in `client-tools/lobbyParts.tsx` (member menu
   and card, notes row, mode rewards, eligibility), `client-tools/JoinCustom.tsx`, `shell/LobbyNotices.tsx`. Seen with the real client's data: game select,
   open custom games, team switch, bots, priority lanes, Swiftplay picker. Seen with samples only: penalties, party warnings, locked modes, notices, leaving a party.

@@ -4769,5 +4769,8 @@
   "Only still pictures show while Reduce motion is on in Settings.": "Ayarlar'da Hareketi azalt açıkken yalnızca duran resimler gösterilir.",
   "Play the videos": "Videoları oynat",
   "When this is off, only their still pictures show.": "Kapalıyken yalnızca duran resimleri gösterilir.",
-  "What moves behind the pages. The sign-in screen's videos have their own switch there. Off while Reduce motion is on.": "Sayfaların arkasındaki hareket. Giriş ekranındaki videoların anahtarı kendi ekranındadır. Hareketi azalt açıkken kapalıdır."
+  "What moves behind the pages. The sign-in screen's videos have their own switch there. Off while Reduce motion is on.": "Sayfaların arkasındaki hareket. Giriş ekranındaki videoların anahtarı kendi ekranındadır. Hareketi azalt açıkken kapalıdır.",
+  "Works together with Rose, a separate app you install yourself: while it runs, manage custom mods in the Hexcore Panel, and choose mods and skins for it in champion select. Rose changes the game's files, which Riot does not allow and can ban for: use it at your own risk.": "Ayrıca kurduğun ayrı bir uygulama olan Rose ile birlikte çalışır: Rose açıkken özel modları Hexcore Paneli'nden yönetir, şampiyon seçiminde ona mod ve kostüm seçersin. Rose oyunun dosyalarını değiştirir; Riot buna izin vermez ve hesabını yasaklayabilir: kullanım riski sana aittir.",
+  "When another app such as Rose takes over Pengu Loader, Hexcore finds its way back into the client by itself.": "Rose gibi başka bir uygulama Pengu Loader'ı devraldığında Hexcore istemcinin içine kendiliğinden döner.",
+  "The sign-in screen's videos have their own switch, in its gear menu: turning off the animated background no longer stops them and their sound.": "Giriş ekranındaki videoların kendi anahtarı var, dişli menüsünde: hareketli arka planı kapatmak artık onları ve seslerini durdurmaz."
 }
