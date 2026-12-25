@@ -72,6 +72,8 @@ export interface Settings {
   /** Sign-in screen: a new video by itself when one is over; off, the chosen one (loginChoice) stays. */
   loginRotate: boolean;
   loginChoice: string | null;
+  /** Sign-in screen: its videos play; off, their pictures stand still. The pages' background (backgroundVideo) is apart. */
+  loginVideo: boolean;
   /** Sign-in screen: the videos' sound, and how loud (0 to 100). */
   loginSound: boolean;
   loginVolume: number;
@@ -131,6 +133,7 @@ const defaults: Settings = {
   loginKindsOff: [],
   loginRotate: true,
   loginChoice: null,
+  loginVideo: true,
   // Sound only once asked for: nobody expects a sign-in screen to start singing.
   loginSound: false,
   loginVolume: 40,

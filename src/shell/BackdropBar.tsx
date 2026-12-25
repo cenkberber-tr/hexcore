@@ -10,7 +10,7 @@ import { Checkbox, Spinner, Toggle } from "@/components/ui";
 import { t, tk } from "@/i18n";
 import { isTauri } from "@/lib/lcu";
 import { useOwnMedia } from "@/lib/ownMedia";
-import { searchBackdrops, type Backdrop, type LoginBackdrop } from "@/lib/loginBackdrop";
+import { searchBackdrops, useLoginMoves, type Backdrop, type LoginBackdrop } from "@/lib/loginBackdrop";
 import { BACKDROP_KINDS, useSettings, type BackdropKind } from "@/stores/settings";
 
 const KIND_LABEL: Record<BackdropKind, string> = {
@@ -30,7 +30,7 @@ export function BackdropBar({ login, onShow: seen }: { login: LoginBackdrop; onS
   const [menu, setMenu] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
   const sound = useSettings((s) => s.loginSound);
-  const moving = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
+  const moving = useLoginMoves();
   const coming = useComing(login.loading ? login.backdrop : null);
   const soundLabel = sound ? t("Turn the sound off") : t("Turn the sound on");
   return (
@@ -249,38 +249,41 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
           </div>
         </Collapse>
         <Toggle label={t("Change automatically")} detail={t("When this is off, the current video plays again and again.")} checked={s.loginRotate} onChange={(v) => s.set("loginRotate", v)} />
-        {moving ? (
+        {s.reduceMotion ? (
+          <p className="border-t border-hex-line py-[10px] text-[12px] leading-[17px] text-grey-faint">{t("Only still pictures show while Reduce motion is on in Settings.")}</p>
+        ) : (
           <div className="border-t border-hex-line pb-[4px]">
-            <Toggle label={t("Video sound")} checked={s.loginSound} onChange={(v) => s.set("loginSound", v)} />
-            <Collapse open={s.loginSound}>
-              <div className="flex items-center gap-[10px] pb-[10px] text-grey-muted">
-                <Volume2 size={14} className="shrink-0" />
-                <input
-                  type="range"
-                  min={5}
-                  max={100}
-                  value={s.loginVolume}
-                  onChange={(e) => s.set("loginVolume", Number(e.target.value))}
-                  aria-label={t("Video volume")}
-                  className="lol-range min-w-0 flex-1"
-                  style={{ "--fill": `${((s.loginVolume - 5) / 95) * 100}%` } as CSSProperties}
-                />
-                <span className="w-[30px] text-right text-[12px] tabular-nums">{s.loginVolume}</span>
+            <Toggle label={t("Play the videos")} detail={t("When this is off, only their still pictures show.")} checked={s.loginVideo} onChange={(v) => s.set("loginVideo", v)} />
+            <Collapse open={s.loginVideo}>
+              <div className="border-t border-hex-line">
+                <Toggle label={t("Video sound")} checked={s.loginSound} onChange={(v) => s.set("loginSound", v)} />
+                <Collapse open={s.loginSound}>
+                  <div className="flex items-center gap-[10px] pb-[10px] text-grey-muted">
+                    <Volume2 size={14} className="shrink-0" />
+                    <input
+                      type="range"
+                      min={5}
+                      max={100}
+                      value={s.loginVolume}
+                      onChange={(e) => s.set("loginVolume", Number(e.target.value))}
+                      aria-label={t("Video volume")}
+                      className="lol-range min-w-0 flex-1"
+                      style={{ "--fill": `${((s.loginVolume - 5) / 95) * 100}%` } as CSSProperties}
+                    />
+                    <span className="w-[30px] text-right text-[12px] tabular-nums">{s.loginVolume}</span>
+                  </div>
+                </Collapse>
+                <div className="border-t border-hex-line">
+                  <Toggle
+                    label={t("Best video quality")}
+                    detail={t("Videos are shown in the highest quality possible.")}
+                    checked={s.loginBestQuality}
+                    onChange={(v) => s.set("loginBestQuality", v)}
+                  />
+                </div>
               </div>
             </Collapse>
-            <div className="border-t border-hex-line">
-              <Toggle
-                label={t("Best video quality")}
-                detail={t("Videos are shown in the highest quality possible.")}
-                checked={s.loginBestQuality}
-                onChange={(v) => s.set("loginBestQuality", v)}
-              />
-            </div>
           </div>
-        ) : (
-          <p className="border-t border-hex-line py-[10px] text-[12px] leading-[17px] text-grey-faint">
-            {t("Only still pictures show: Animated background is off or Reduce motion is on in Settings.")}
-          </p>
         )}
       </div>
       <label className="mx-[16px] mb-[10px] flex h-[30px] shrink-0 items-center gap-[8px] border border-grey-3 bg-hex-black/60 px-[8px] text-grey-muted transition-colors focus-within:border-gold-3 hover:border-gold-5">

@@ -139,7 +139,7 @@ function Pictures() {
     <Group title={t("Animation and pictures")}>
       <Box>
         <Item id="backgroundVideo" flush>
-          <Option icon={Wind} label={t("Animated background")} detail={t("Off while Reduce motion is on.")} checked={s.backgroundVideo} onChange={(v) => s.set("backgroundVideo", v)} />
+          <Option icon={Wind} label={t("Animated background")} detail={t("What moves behind the pages. The sign-in screen's videos have their own switch there. Off while Reduce motion is on.")} checked={s.backgroundVideo} onChange={(v) => s.set("backgroundVideo", v)} />
         </Item>
         <Item id="clientBackgrounds" flush>
           <Option

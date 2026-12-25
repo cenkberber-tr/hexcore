@@ -112,6 +112,9 @@ function readRecent(): string[] {
   }
 }
 
+/** Whether the sign-in screen's videos play: its own switch (the gear), and never with Reduce motion. */
+export const useLoginMoves = () => useSettings((s) => s.loginVideo && !s.reduceMotion);
+
 export interface LoginBackdrop {
   backdrop: Backdrop | null;
   /** Everything there is to choose from. */
@@ -138,7 +141,7 @@ export function useLoginBackdrop(): LoginBackdrop {
   const off = useSettings((s) => s.loginKindsOff);
   const titles = useMemo(() => new Map([...(champions?.values() ?? [])].flatMap((c) => (c.description ? [[c.name, c.description] as const] : []))), [champions]);
   const rotate = useSettings((s) => s.loginRotate);
-  const moving = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
+  const moving = useLoginMoves();
   const own = useOwnMedia((s) => s.items);
   const ownLoaded = useOwnMedia((s) => s.loaded);
   useEffect(() => void useOwnMedia.getState().load(), []);

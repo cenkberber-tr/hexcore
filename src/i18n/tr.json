@@ -2417,7 +2417,6 @@
   "Objectives": "Görevler",
   "Objectives##window": "Hedefler",
   "Off": "Kapalı",
-  "Off while Reduce motion is on.": "Hareketi azalt açıkken kapalıdır.",
   "Offensive name": "Uygunsuz ad",
   "Offers expire {date} at {time}": "Tekliflerin bitişi: {date}, saat {time}",
   "Offers include the champion if you don't own it.": "Eğer şampiyon mevcut değilse teklifler şampiyonu da içerir.",
@@ -2462,7 +2461,6 @@
   "Only missing": "Yalnızca eksikler",
   "Only offline friends match": "Yalnızca çevrimdışı arkadaşlar eşleşiyor",
   "Only problems": "Yalnızca sorunlar",
-  "Only still pictures show: Animated background is off or Reduce motion is on in Settings.": "Yalnızca hareketsiz görseller gösteriliyor: Ayarlar'da Hareketli arka plan kapalı ya da Hareketi azalt açık.",
   "Only the champions you played most this season": "Sadece bu sezon en çok oynadığın şampiyonlar",
   "Only the party owner can start the queue.": "Sırayı yalnızca grup sahibi başlatabilir.",
   "Only the picture": "Yalnızca görsel",
@@ -4767,5 +4765,9 @@
   "Open the log folder": "Kayıt klasörünü aç",
   "View Abilities": "Yetenekleri Görüntüle",
   "Return": "Dön",
-  "Champion select has the client's \"View Abilities\": a film, the name and the text of each of your champion's abilities, under the skins.": "Şampiyon seçiminde istemcideki \"Yetenekleri Görüntüle\" var: kostümlerin altında, şampiyonunun her yeteneğinin videosu, adı ve açıklaması."
+  "Champion select has the client's \"View Abilities\": a film, the name and the text of each of your champion's abilities, under the skins.": "Şampiyon seçiminde istemcideki \"Yetenekleri Görüntüle\" var: kostümlerin altında, şampiyonunun her yeteneğinin videosu, adı ve açıklaması.",
+  "Only still pictures show while Reduce motion is on in Settings.": "Ayarlar'da Hareketi azalt açıkken yalnızca duran resimler gösterilir.",
+  "Play the videos": "Videoları oynat",
+  "When this is off, only their still pictures show.": "Kapalıyken yalnızca duran resimleri gösterilir.",
+  "What moves behind the pages. The sign-in screen's videos have their own switch there. Off while Reduce motion is on.": "Sayfaların arkasındaki hareket. Giriş ekranındaki videoların anahtarı kendi ekranındadır. Hareketi azalt açıkken kapalıdır."
 }

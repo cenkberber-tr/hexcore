@@ -20,7 +20,7 @@ import { Collapse, DURATION, EASE, useReduceMotion, useTransition } from "@/comp
 import { Checkbox, Spinner } from "@/components/ui";
 import { useDialogEscape } from "@/components/Modal";
 import { isTauri } from "@/lib/lcu";
-import { useLoginBackdrop, type Backdrop } from "@/lib/loginBackdrop";
+import { useLoginBackdrop, useLoginMoves, type Backdrop } from "@/lib/loginBackdrop";
 import { rememberSilent } from "@/lib/loginVideos";
 import { accounts } from "@/lib/accounts";
 import { explainAccountError } from "@/lib/accountErrors";
@@ -228,7 +228,7 @@ function BackdropLayer({
   onReady: () => void;
   onBegan: (seconds: number) => void;
 }) {
-  const animated = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
+  const animated = useLoginMoves();
   // Once there, the YouTube video stays: turning the sound off only quiets it.
   const sound = useSettings((s) => s.loginSound);
   const [voiced, setVoiced] = useState(sound);
