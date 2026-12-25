@@ -91,7 +91,7 @@ export function AboutPanels() {
           </div>
           <div className="lol-divider !my-4 opacity-40" />
           <p className="text-[12px] leading-relaxed text-grey-faint">
-            {t("Hexcore talks only to the client and the Riot Client on this computer, Riot's match history service, OP.GG, U.GG and public game-asset mirrors. It never reads or changes the game, its memory or its network traffic, and leaves Vanguard's files alone. To show inside the client it uses Pengu Loader, which loads its plugin into the client. It is not endorsed by Riot Games.")}
+            {t("Hexcore talks to the client and the Riot Client on this computer, Riot's own services, OP.GG, U.GG, GitHub (for updates), public game-asset mirrors and, if you use it, Rose; the full list is in SECURITY.md on GitHub. It never reads or changes the game, its memory or its network traffic, and leaves Vanguard's files alone. Rose, a separate app, does change the game's files. To show inside the client Hexcore uses Pengu Loader, which loads its plugin into the client. It is not endorsed by Riot Games.")}
           </p>
         </Panel>
       </Item>

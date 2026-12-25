@@ -73,6 +73,9 @@ Hexcore'un tamamı ücretsizdir.
   kullanır; Riot bunu onaylamaz. Otomasyon gibi bazı seçenekler de Riot'un sunduğundan fazlasını yapar. Bunları
   kullanıp kullanmamak sana kalmış, **risk sana aittir**. Kurulumda *İstemcinin içinde aç*'ın işaretini kaldırırsan
   Hexcore kendi penceresinde çalışır.
+- **Rose ayrı bir uygulamadır.** Hexcore, istersen [Rose](https://github.com/Alban1911/Rose) ile birlikte çalışır. Rose özel
+  modlar ve kostümler için oyun dosyalarını değiştirir; Riot buna izin vermez ve hesabını yasaklayabilir. Rose'u kurmazsan
+  bunların hiçbiri olmaz.
 
 ### Daha fazlası
 
@@ -118,6 +121,9 @@ All of Hexcore is free.
 - **Know the risks.** To open inside the client Hexcore uses [Pengu Loader](https://github.com/PenguLoader/PenguLoader),
   which Riot does not approve. Some options, such as automation, also do more than Riot offers. Whether you use them is
   up to you, **at your own risk**. Untick *Open inside the client* during setup and Hexcore runs in its own window.
+- **Rose is a separate app.** Hexcore can work together with [Rose](https://github.com/Alban1911/Rose) if you want. Rose changes the
+  game's files for custom mods and skins, which Riot does not allow and can ban your account for. Without Rose installed,
+  none of this happens.
 
 ### More
 

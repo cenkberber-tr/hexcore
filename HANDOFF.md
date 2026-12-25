@@ -37,7 +37,7 @@ Older untried things are named in each section below ("not seen", "to try").
 
 **Before 0.3.0 is released** (only at the maintainer's word)
 1. The checks above.
-2. A new `docs/images/panel.webp`: the README's picture still shows Premium.
+2. (Done 2026-12-25) a new `docs/images/panel.webp`, and Rose in the README and in Settings › About.
 3. Try the built UI under its own page rules (see "Before a release, try the built UI" below), the ability videos too: `lol.dyn.riotcdn.net` is new in the
    CSP's `media-src`. Then `pnpm release` and a draft on GitHub.
 
