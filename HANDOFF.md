@@ -9,10 +9,8 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.2.0** (2026-12-24). In work: **0.3.0**, complete but **not released**; the version is already 0.3.0 in the three files.
-- `main` and `0.3.0` were pushed at `22c538b` (`5a18067` every feature free, `79e2094` honor cards, `2a354c8` live game panel). After it, on the local `0.3.0` only,
-  **not pushed**: `ff0769c` Rose, `714e472` docs, `b2a6210` View Abilities and the skin error, `e792190` sign-in videos. `0.2.0` holds nothing more.
-- GitHub's README already says all of Hexcore is free, while the download is still 0.2.0 with premium until 0.3.0 goes out.
+- Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). Nothing is in work; the next version starts when the maintainer says so, in a branch of its name.
+- `main` and `0.3.0` stand together and are pushed.
 
 **New in 0.3.0**
 | What | State |
@@ -35,11 +33,8 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 4. Rose: whether a custom mod and a chosen skin get in each other's way (the skin is sent to Rose again every 350 ms), and the map, font and announcer mods.
 Older untried things are named in each section below ("not seen", "to try").
 
-**Before 0.3.0 is released** (only at the maintainer's word)
-1. The checks above.
-2. (Done 2026-12-25) a new `docs/images/panel.webp`, and Rose in the README and in Settings › About.
-3. Try the built UI under its own page rules (see "Before a release, try the built UI" below), the ability videos too: `lol.dyn.riotcdn.net` is new in the
-   CSP's `media-src`. Then `pnpm release` and a draft on GitHub.
+**How 0.3.0 went out:** the built UI was tried under its own page rules (nothing blocked, the ability videos play), the draft's files compared with the local ones, then
+published. The checks above were not done before it: what players report there goes into a 0.3.1.
 
 **Ideas offered, nothing decided:** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
 skin by itself on lock-in (favorite or random), through the client's own skin selection.
@@ -49,7 +44,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 ## Start here
 
-### 0.3.0 (finished 2026-12-25, not released; branches `0.3.0` and `main`)
+### 0.3.0 (published 2026-12-25; branches `0.3.0` and `main`)
 - **No premium and no admin any more** (the maintainer's decision: Hexcore is a wholly free project, everyone can use every feature). Gone:
   `lib/features.ts`, `stores/premium.ts`, `components/Premium.tsx`, the panel's Premium and Admin sections, `premium.rs`, `premium.pub`,
   `scripts/premium-key.mjs` and the `ed25519-dalek` crate. Settings are read directly now; one saved as on while it was closed in 0.2.0 counts again.
@@ -76,7 +71,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **Profile › Overview** has a button under the name that opens the player in Profile Analysis (`openInAnalysis` in `lib/links.ts`, also in the friend list's right-click menu); the token slots stand 26px lower than the client's for it.
 - **Sign out** beside Quit (`QuitDialog.tsx`, `accounts_sign_out` in `accounts.rs`): League quits through its own API, the Riot Client signs out and closes, and
   Hexcore's window comes back with the sign-in screen. An account saved with only its session (no password) has the session dropped here, not ended at Riot, so the saved
-  copy keeps working. Refused in champion select and games. **Not tried with a real account yet.**
+  copy keeps working. Refused in champion select and games. Tried by the maintainer; not with an account saved by its session alone.
 - **The Hexcore Panel is called Hexcore Settings** ("Hexcore Ayarları") in the UI since 2026-12-25; the code keeps `panel`, older notes here and in the changelog the old name.
 - **View Abilities** (`champselect/AbilityPreviews.tsx`): sizes and behaviour from the client's own script (16.24); films from `lol.dyn.riotcdn.net`. The client's
   A key for it was left out (F5 is the only shortcut).
