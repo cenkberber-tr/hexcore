@@ -367,7 +367,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         sample={sample}
       />
 
-      {sample && <div className="pointer-events-none absolute left-1/2 top-[640px] -translate-x-1/2 text-[11px] text-[#5b5a56]">{t("Sample champion select")}</div>}
+      {sample && <div className="pointer-events-none absolute left-1/2 top-[647px] -translate-x-1/2 text-[11px] text-[#5b5a56]">{t("Sample champion select")}</div>}
       {!sample && <DodgeDialog open={dodge} onClose={() => setDodge(false)} isCustomGame={!!session.isCustomGame} />}
     </div>
   );

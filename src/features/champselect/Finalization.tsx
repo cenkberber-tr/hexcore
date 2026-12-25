@@ -17,8 +17,18 @@ import { roseSend, useRoseStatus } from "@/lib/rose";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 import { CS_ART } from "./art";
+import { AbilitiesButton, AbilityPreviews, useAbilities } from "./AbilityPreviews";
 import { ChromaPicker, type CarouselSkin } from "./ChromaPicker";
 import type { ChampSelectCalls } from "./model";
+
+/** The skins and the abilities take each other's place; only what stands on them takes the pointer. */
+const SWITCH = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0, pointerEvents: "none" as const },
+  transition: { duration: 0.2, ease: EASE },
+  className: "pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto",
+};
 
 /** The skins to choose from: the client's carousel, or in the sample draft every skin of the champion. */
 export function useCarousel(championId: number, sample: boolean): CarouselSkin[] {
@@ -168,6 +178,11 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
       : skins[chosenAt]?.id;
     if (s?.unlocked && s.id !== selectedId) pickSkin(s.id, s);
   };
+  // "View Abilities": the abilities in the skins' place, for the champion they were opened on.
+  const abilities = useAbilities(championId);
+  const [abilitiesOf, setAbilitiesOf] = useState(0);
+  const viewing = !!abilities && abilitiesOf === championId;
+
   const tiles = carouselOffsets(at, n).map((o) => ({ o, v: pos + o, i: wrapAt(pos + o, n) }));
 
   return (
@@ -197,88 +212,99 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
           <GameImage src={skinSplashUrl(splashId)} alt="" className="h-full w-full object-cover" />
         </motion.div>
       </AnimatePresence>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={viewed?.name ?? championName}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="pointer-events-none absolute inset-x-0 top-[460px] text-center font-display text-[18px] font-bold italic tracking-[0.025em] text-gold-1 [text-shadow:0_0_6px_rgb(var(--hex-black)/.9)]"
-        >
-          {viewed && !viewed.isBase ? viewed.name : championName}
-        </motion.div>
-      </AnimatePresence>
-      {n > 1 && (
-        <div data-sound="none" className="absolute inset-x-0 top-[488px] flex items-center justify-center">
-          {/* The client's fine lines out from the dots, both ways. */}
-          <span aria-hidden className="mr-[8px] h-px w-[76px] bg-gradient-to-l from-gold-5 to-transparent" />
-          {skins.map((s, i) => (
-            <button key={s.id} type="button" title={s.name} aria-label={s.name} aria-current={i === at || undefined} onClick={() => show(i, "skinDot")} className="group/dot flex h-[14px] w-[13px] items-center justify-center">
-              <span className={`block h-[6px] w-[6px] rounded-full border transition-colors duration-200 ${i === at ? "border-gold-2 bg-gold-2" : "border-gold-4 bg-transparent group-hover/dot:border-gold-1 group-hover/dot:bg-gold-1/60"}`} />
-            </button>
-          ))}
-          <span aria-hidden className="ml-[8px] h-px w-[76px] bg-gradient-to-r from-gold-5 to-transparent" />
-        </div>
-      )}
-      {n > 0 && (
-        <div data-sound="none" className="absolute inset-x-0 top-[512px] flex items-center justify-center gap-[14px]">
-          <button type="button" onClick={() => show(n === 2 ? 0 : at - 1)} disabled={n < 2 || (n === 2 && at === 0)} aria-label={t("Previous")} className="text-gold-2 transition-[color,opacity] hover:text-gold-1 disabled:opacity-30">
-            <ChevronLeft size={26} strokeWidth={1.5} />
-          </button>
-          {/* The skin you look at always stands in the middle, however few there are. */}
-          <div className="relative h-[64px] w-[460px]">
-            <AnimatePresence initial={false}>
-              {tiles.map(({ o, v, i }) => {
-                const s = skins[i]!;
-                const center = o === 0;
-                const place = tilePlace(o);
-                const side = Math.sign(o) * 40;
-                return (
-                  <motion.button
-                    key={v}
-                    initial={{ ...place, left: place.left + side, opacity: 0 }}
-                    animate={{ ...place, opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    type="button"
-                    title={s.unlocked ? s.name : `${s.name} · ${t("Not owned")}`}
-                    onClick={() => show(i, "skinTile")}
-                    onMouseEnter={() => !center && playSound("gridHover")}
-                    transition={{ duration: 0.22, ease: EASE }}
-                    className={`absolute border transition-[border-color,filter] duration-150 ${center ? "z-[1] cursor-default" : "hover:brightness-125"} ${(center && s.unlocked) || i === chosenAt ? "border-gold-2" : "border-[#3c3c41] hover:border-gold-2"}`}
-                  >
-                    <span className="absolute inset-0 overflow-hidden">
-                      <GameImage
-                        src={s.tilePath ? lcuAssetUrl(s.tilePath) : skinSplashUrl(s.id)}
-                        alt=""
-                        className={`h-full w-full object-cover transition-[filter] duration-200 ${s.unlocked ? "" : center ? "brightness-[0.35]" : "brightness-50 grayscale-[0.5]"}`}
-                      />
-                    </span>
-                    {/* Not owned: the client's lock on the tile's lower edge; in the middle, a big one over it. */}
-                    {!s.unlocked &&
-                      (center ? (
-                        <span className="absolute left-1/2 top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 rotate-45 items-center justify-center border border-gold-2 bg-hex-black/60">
-                          <Lock size={14} className="-rotate-45 text-gold-2" />
-                        </span>
-                      ) : (
-                        <img src={CS_ART.skinLockSmall} alt="" className="pointer-events-none absolute -bottom-[15px] left-1/2 h-[30px] w-[30px] -translate-x-1/2" />
-                      ))}
-                  </motion.button>
-                );
-              })}
+      {abilities && <AbilitiesButton viewing={viewing} onClick={() => setAbilitiesOf(viewing ? 0 : championId)} />}
+      <AnimatePresence initial={false}>
+        {viewing ? (
+          <motion.div key="abilities" {...SWITCH}>
+            <AbilityPreviews abilities={abilities} />
+          </motion.div>
+        ) : (
+          <motion.div key="skins" {...SWITCH}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={viewed?.name ?? championName}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="pointer-events-none absolute inset-x-0 top-[460px] text-center font-display text-[18px] font-bold italic tracking-[0.025em] text-gold-1 [text-shadow:0_0_6px_rgb(var(--hex-black)/.9)]"
+              >
+                {viewed && !viewed.isBase ? viewed.name : championName}
+              </motion.div>
             </AnimatePresence>
-          </div>
-          {/* On the lower edge of the skin in the middle, as in the client. */}
-          {viewed && (
-            <div className="absolute left-1/2 top-[51px] z-10 -translate-x-1/2">
-              <ChromaPicker key={viewed.id} skin={viewed} ground={ground} selected={roseConnected ? (roseChosenSkinId ?? selectedSkinId) : selectedSkinId} onPick={pickSkin} />
-            </div>
-          )}
-          <button type="button" onClick={() => show(n === 2 ? 1 : at + 1)} disabled={n < 2 || (n === 2 && at === 1)} aria-label={t("Next")} className="text-gold-2 transition-[color,opacity] hover:text-gold-1 disabled:opacity-30">
-            <ChevronRight size={26} strokeWidth={1.5} />
-          </button>
-        </div>
-      )}
+            {n > 1 && (
+              <div data-sound="none" className="absolute inset-x-0 top-[488px] flex items-center justify-center">
+                {/* The client's fine lines out from the dots, both ways. */}
+                <span aria-hidden className="mr-[8px] h-px w-[76px] bg-gradient-to-l from-gold-5 to-transparent" />
+                {skins.map((s, i) => (
+                  <button key={s.id} type="button" title={s.name} aria-label={s.name} aria-current={i === at || undefined} onClick={() => show(i, "skinDot")} className="group/dot flex h-[14px] w-[13px] items-center justify-center">
+                    <span className={`block h-[6px] w-[6px] rounded-full border transition-colors duration-200 ${i === at ? "border-gold-2 bg-gold-2" : "border-gold-4 bg-transparent group-hover/dot:border-gold-1 group-hover/dot:bg-gold-1/60"}`} />
+                  </button>
+                ))}
+                <span aria-hidden className="ml-[8px] h-px w-[76px] bg-gradient-to-r from-gold-5 to-transparent" />
+              </div>
+            )}
+            {n > 0 && (
+              <div data-sound="none" className="absolute inset-x-0 top-[512px] flex items-center justify-center gap-[14px]">
+                <button type="button" onClick={() => show(n === 2 ? 0 : at - 1)} disabled={n < 2 || (n === 2 && at === 0)} aria-label={t("Previous")} className="text-gold-2 transition-[color,opacity] hover:text-gold-1 disabled:opacity-30">
+                  <ChevronLeft size={26} strokeWidth={1.5} />
+                </button>
+                {/* The skin you look at always stands in the middle, however few there are. */}
+                <div className="relative h-[64px] w-[460px]">
+                  <AnimatePresence initial={false}>
+                    {tiles.map(({ o, v, i }) => {
+                      const s = skins[i]!;
+                      const center = o === 0;
+                      const place = tilePlace(o);
+                      const side = Math.sign(o) * 40;
+                      return (
+                        <motion.button
+                          key={v}
+                          initial={{ ...place, left: place.left + side, opacity: 0 }}
+                          animate={{ ...place, opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          type="button"
+                          title={s.unlocked ? s.name : `${s.name} · ${t("Not owned")}`}
+                          onClick={() => show(i, "skinTile")}
+                          onMouseEnter={() => !center && playSound("gridHover")}
+                          transition={{ duration: 0.22, ease: EASE }}
+                          className={`absolute border transition-[border-color,filter] duration-150 ${center ? "z-[1] cursor-default" : "hover:brightness-125"} ${(center && s.unlocked) || i === chosenAt ? "border-gold-2" : "border-[#3c3c41] hover:border-gold-2"}`}
+                        >
+                          <span className="absolute inset-0 overflow-hidden">
+                            <GameImage
+                              src={s.tilePath ? lcuAssetUrl(s.tilePath) : skinSplashUrl(s.id)}
+                              alt=""
+                              className={`h-full w-full object-cover transition-[filter] duration-200 ${s.unlocked ? "" : center ? "brightness-[0.35]" : "brightness-50 grayscale-[0.5]"}`}
+                            />
+                          </span>
+                          {/* Not owned: the client's lock on the tile's lower edge; in the middle, a big one over it. */}
+                          {!s.unlocked &&
+                            (center ? (
+                              <span className="absolute left-1/2 top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 rotate-45 items-center justify-center border border-gold-2 bg-hex-black/60">
+                                <Lock size={14} className="-rotate-45 text-gold-2" />
+                              </span>
+                            ) : (
+                              <img src={CS_ART.skinLockSmall} alt="" className="pointer-events-none absolute -bottom-[15px] left-1/2 h-[30px] w-[30px] -translate-x-1/2" />
+                            ))}
+                        </motion.button>
+                      );
+                    })}
+                  </AnimatePresence>
+                </div>
+                {/* On the lower edge of the skin in the middle, as in the client. */}
+                {viewed && (
+                  <div className="absolute left-1/2 top-[51px] z-10 -translate-x-1/2">
+                    <ChromaPicker key={viewed.id} skin={viewed} ground={ground} selected={roseConnected ? (roseChosenSkinId ?? selectedSkinId) : selectedSkinId} onPick={pickSkin} />
+                  </div>
+                )}
+                <button type="button" onClick={() => show(n === 2 ? 1 : at + 1)} disabled={n < 2 || (n === 2 && at === 1)} aria-label={t("Next")} className="text-gold-2 transition-[color,opacity] hover:text-gold-1 disabled:opacity-30">
+                  <ChevronRight size={26} strokeWidth={1.5} />
+                </button>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

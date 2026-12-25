@@ -4764,5 +4764,8 @@
   "Hexcore left the client": "Hexcore istemciden çıktı",
   "Another app took Pengu Loader out of the client. Attach again in Settings › Client and data.": "Başka bir uygulama Pengu Loader'ı istemciden çıkardı. Ayarlar › İstemci ve veriler bölümünden yeniden bağla.",
   "Manage mods": "Modları yönet",
-  "Open the log folder": "Kayıt klasörünü aç"
+  "Open the log folder": "Kayıt klasörünü aç",
+  "View Abilities": "Yetenekleri Görüntüle",
+  "Return": "Dön",
+  "Champion select has the client's \"View Abilities\": a film, the name and the text of each of your champion's abilities, under the skins.": "Şampiyon seçiminde istemcideki \"Yetenekleri Görüntüle\" var: kostümlerin altında, şampiyonunun her yeteneğinin videosu, adı ve açıklaması."
 }

@@ -20,16 +20,6 @@ export interface ChampSelectCalls {
   reroll(): Promise<unknown>;
 }
 
-async function confirmSelectedSkin(skinId: number) {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const current = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session");
-    const mine = current.myTeam.find((p) => p.cellId === current.localPlayerCellId);
-    if (mine?.selectedSkinId === skinId) return;
-    await new Promise((resolve) => window.setTimeout(resolve, 150));
-  }
-  throw new Error("The League client did not confirm the selected skin.");
-}
-
 export const liveCalls: ChampSelectCalls = {
   hover: (a, id) => lcu.patch(`/lol-champ-select/v1/session/actions/${a.id}`, { championId: id }),
   // One call, as the client makes it: the champion and the lock together. Only if the client
@@ -43,21 +33,9 @@ export const liveCalls: ChampSelectCalls = {
     }
   },
   selection: (patch) => lcu.patch("/lol-champ-select/v1/session/my-selection", patch),
-  async skin(skinId) {
-    const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session");
-    const action = session.actions?.flat().find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && a.isInProgress && !a.completed);
-    if (action) {
-      try {
-        await lcu.patch(`/lol-champ-select/v1/session/actions/${action.id}`, { selectedSkinId: skinId });
-        await confirmSelectedSkin(skinId);
-        return;
-      } catch {
-        // Once the pick action closes, my-selection is the client's fallback.
-      }
-    }
-    await lcu.patch("/lol-champ-select/v1/session/my-selection", { selectedSkinId: skinId });
-    await confirmSelectedSkin(skinId);
-  },
+  // The client's answer is enough. Its session isn't read back: by then another skin may be chosen
+  // already, and that would look like a failure.
+  skin: (skinId) => lcu.patch("/lol-champ-select/v1/session/my-selection", { selectedSkinId: skinId }),
   swapBench: (id) => lcu.post(`/lol-champ-select/v1/session/bench/swap/${id}`),
   reroll: () => lcu.post("/lol-champ-select/v1/session/my-selection/reroll"),
 };
