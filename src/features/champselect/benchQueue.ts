@@ -1,7 +1,7 @@
 // Taking a champion from the bench. The client's own screen locks bench cards for a while (your
 // own card isn't chosen yet, or the few seconds after a swap). Here a click asks for the card at
 // once; if the client refuses, the card waits its turn and is asked for again until it can be had
-// (Hexcore Panel › Champion select › Take bench cards early). A second click, or the card leaving the
+// (Hexcore Settings › Champion select › Take bench cards early). A second click, or the card leaving the
 // bench, ends the wait. What the client answers goes to the log, so it can be told when it allows
 // a swap.
 import { useEffect, useRef, useState } from "react";

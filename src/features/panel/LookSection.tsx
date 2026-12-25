@@ -1,4 +1,4 @@
-// Hexcore Panel › Look: the theme, what stands behind the pages, the opening, and which pictures move.
+// Hexcore Settings › Look: the theme, what stands behind the pages, the opening, and which pictures move.
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Expand, ImageIcon, Pipette, Play, Volume2, Wind } from "lucide-react";

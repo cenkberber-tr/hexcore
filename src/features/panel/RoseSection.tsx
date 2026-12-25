@@ -1,4 +1,4 @@
-// Hexcore Panel › Rose: working together with Rose, a separate app that applies custom mods by
+// Hexcore Settings › Rose: working together with Rose, a separate app that applies custom mods by
 // changing the game's files (src/lib/rose.ts, src-tauri/src/rose.rs). Hexcore never writes those
 // files: it shows how Rose stands, starts it, changes its settings and manages its custom mods.
 // Riot's own skins are not offered here: only mods, and for a champion's mods only skins you own.
@@ -14,12 +14,14 @@ import { Item } from "@/features/settings/parts";
 import { useGameData } from "@/lib/gameData";
 import { modKey, modName, ROSE_BUSY_PHASES, roseAsk, roseError, roseSend, saveRoseSettings, useRose, useRoseStatus, type RoseMessage, type RoseMod, type RoseSettings } from "@/lib/rose";
 import { notify } from "@/stores/notifications";
+import { useSettings } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 import { Box, Group, Line, Option } from "./ui";
 
 export function RoseSection() {
   const status = useRoseStatus();
   const settings = useRose((s) => s.settings);
+  const withHexcore = useSettings((s) => s.roseWithHexcore);
   const [starting, setStarting] = useState(false);
   const start = async () => {
     setStarting(true);
@@ -42,7 +44,7 @@ export function RoseSection() {
     <div className="flex flex-col gap-[22px]">
       <div className="flex items-start gap-3 border border-loss/50 bg-loss/10 px-4 py-2.5 text-[12px] leading-[17px] text-[#f2c4c4]">
         <AlertTriangle size={16} className="mt-px shrink-0 text-loss" />
-        <p>{t("Rose is a separate app: it applies custom mods by changing the game's files before a game and puts them back after it. Riot does not allow this: you use it at your own risk. Hexcore itself changes no game files; it only talks to Rose.")}</p>
+        <p>{t("Rose is a separate app: it applies custom mods and the skin you choose in champion select, also one you don't own, by changing the game's files before a game, and puts them back after it. Riot does not allow this and can ban your account: you use it at your own risk. Hexcore itself changes no game files; it only tells Rose what you chose.")}</p>
       </div>
       <Group title={t("Rose")}>
         <Box>
@@ -61,6 +63,17 @@ export function RoseSection() {
               )}
             </Line>
           </Item>
+          {(status.path || status.running) && (
+            <Item id="roseWithHexcore" flush>
+              <Option
+                icon={Rocket}
+                label={t("Start Rose with Hexcore")}
+                detail={t("Each time Hexcore starts, if Rose isn't running yet. Windows asks for approval every time.")}
+                checked={withHexcore}
+                onChange={(v) => useSettings.getState().set("roseWithHexcore", v)}
+              />
+            </Item>
+          )}
         </Box>
         <p className="mt-[10px] text-[12px] leading-[17px] text-grey-muted">{t("Windows asks for administrator approval to start Rose, as its own installer does. Rose closes from its icon in the tray.")}</p>
       </Group>

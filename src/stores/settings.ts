@@ -53,6 +53,8 @@ export interface Settings {
   matchClientWindow: boolean;
   /** Champion select: a bench card the client refuses for now is asked for again until it can be had. */
   benchQueue: boolean;
+  /** Rose (lib/roseStart.ts) is started when Hexcore starts. */
+  roseWithHexcore: boolean;
   /** The players of the running game on the game screen (features/livegame). */
   liveGame: boolean;
   /** Caching mode: pages you left stay loaded (their data, place and scroll) until memory runs short. */
@@ -123,6 +125,7 @@ const defaults: Settings = {
   raiseOnChampSelect: true,
   matchClientWindow: false,
   benchQueue: true,
+  roseWithHexcore: false,
   liveGame: true,
   cacheMode: true,
   cacheLimitGb: 1,

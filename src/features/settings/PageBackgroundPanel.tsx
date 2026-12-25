@@ -1,4 +1,4 @@
-// Hexcore Panel › Look: what stands behind the pages, the Hextech smoke or one of the player's own
+// Hexcore Settings › Look: what stands behind the pages, the Hextech smoke or one of the player's own
 // photos and videos (the same files as on the sign-in screen).
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";

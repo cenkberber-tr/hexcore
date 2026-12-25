@@ -1,4 +1,4 @@
-// Hexcore Panel › Automation › Profiles: the sets of automation settings, which one is in use, and the
+// Hexcore Settings › Automation › Profiles: the sets of automation settings, which one is in use, and the
 // modes that call for one. The settings under it are always those of the one in use.
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";

@@ -1,4 +1,4 @@
-// Hexcore Panel › Accounts: what each saved account brings with it when it signs in.
+// Hexcore Settings › Accounts: what each saved account brings with it when it signs in.
 import type { ReactNode } from "react";
 import { SummonerIcon } from "@/components/league";
 import { EmptyState, Select } from "@/components/ui";

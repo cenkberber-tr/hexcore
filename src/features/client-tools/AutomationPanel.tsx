@@ -1,4 +1,4 @@
-// Automation: what Hexcore does by itself in the queue and in champion select. The Hexcore Panel and
+// Automation: what Hexcore does by itself in the queue and in champion select. Hexcore Settings and
 // champion select's assistant window show the same switches.
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { AlertTriangle, Ban, Bell, CircleCheckBig, Crosshair, DoorOpen, Flag, MessageSquareText, Route, ShoppingBag, Sparkles, Swords, Wand2, X, type LucideIcon } from "lucide-react";

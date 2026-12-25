@@ -12,7 +12,7 @@ export interface BackupPart {
 }
 
 export const BACKUP_PARTS: BackupPart[] = [
-  { id: "settings", label: tk("Settings and look"), detail: tk("Everything in Settings under Hexcore and the panel's look, champion select and social settings."), keys: ["hexcore.settings"] },
+  { id: "settings", label: tk("Settings and look"), detail: tk("Everything in Settings under Hexcore, and the look, champion select and social parts of Hexcore Settings."), keys: ["hexcore.settings"] },
   { id: "automation", label: tk("Automation"), detail: tk("Switches, champion lists, chat lines and automation profiles."), keys: ["hexcore.automation", "hexcore.automation-profiles"] },
   { id: "accounts", label: tk("Settings for each account"), detail: tk("Themes and automation profiles of accounts. Not the accounts themselves: export those under Accounts."), keys: ["hexcore.account-settings"] },
   { id: "profile", label: tk("Profile presets"), detail: tk("Saved profiles, emote wheels and what is kept on your profile."), keys: ["hexcore.presets", "hexcore.profile-keep", "hexcore.emote-wheels"] },

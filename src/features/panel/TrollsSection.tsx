@@ -1,4 +1,4 @@
-// Hexcore Panel › Trolls: pranks on one friend. Each can be tried first: nothing is sent then,
+// Hexcore Settings › Trolls: pranks on one friend. Each can be tried first: nothing is sent then,
 // and what would be shows on the right. The ones of champion select are in its Draft Assistant.
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";

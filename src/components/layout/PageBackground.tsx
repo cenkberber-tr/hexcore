@@ -1,5 +1,5 @@
 // What stands behind the pages: the Hextech smoke, or one of the player's own photos and videos
-// (Hexcore Panel › Look), darkened as much as they like so the pages stay readable.
+// (Hexcore Settings › Look), darkened as much as they like so the pages stay readable.
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";

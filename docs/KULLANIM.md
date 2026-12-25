@@ -20,7 +20,7 @@ Ayarlar sağ üstteki çarktan açılır. Üstteki bölümler (İstemci, Oyun İ
 - **Genel:** dil ("Sistem varsayılanı" Windows dilini izler), Windows ile başlatma, kapatınca tepsiye küçültme, hareketi azaltma ve (Hexcore kendi penceresindeyken) pencere boyutu.
 - **İstemci ve veriler:** Hexcore'u istemciye bağlama veya istemciden ayırma (tek düğme), önbellek modu, Profil Analizi'nde açtığın son kaç profilin saklanacağı, saklanan verileri temizleme (hazır ayarlar ve ayarlar silinmez), veri ve günlük klasörleri, güncellemeler.
 
-Hexcore'a ait diğer her şey **Hexcore Paneli**'ndedir (aşağıda). Aradığını bulmak için **Ayarlarda ara** kutusuna yaz: sonuca tıklayınca panelde de olsa o ayara gider.
+Hexcore'a ait diğer her şey **Hexcore Ayarları**'ndadır (aşağıda). Aradığını bulmak için **Ayarlarda ara** kutusuna yaz: sonuca tıklayınca Hexcore Ayarları'nda da olsa o ayara gider.
 
 Uygulama tek kopya çalışır: tekrar açmaya çalışırsan mevcut pencere öne gelir. Pencereler ve paneller **Esc** ile kapanır.
 
@@ -29,7 +29,7 @@ Uygulama tek kopya çalışır: tekrar açmaya çalışırsan mevcut pencere ön
 Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada:
 - **Oyna:** doğrudan lobi oluşturma. Şampiyon seçimi başlayınca kendi ekranı açılır.
 - **LoL:** Yama Özeti, istemcinin etkinlik sayfaları ve Yama Notları.
-- **Araçlar:** Profil Analizi, Senaryo Oluşturucu, Hexcore Paneli, Şampiyon Bilgileri, Eşya Bilgileri ve Gelişmiş.
+- **Araçlar:** Profil Analizi, Senaryo Oluşturucu, Hexcore Ayarları, Şampiyon Bilgileri, Eşya Bilgileri ve Gelişmiş.
 - Sağdaki simge sekmeleri: **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Zanaatkârlık, Sunak, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel**.
 - **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Maç Geçmişi, Dereceli, Önemli Anlar ve Özelleştir.
 - **Davranış Durumu** paneli, kartındaki takdir simgesinden veya profilindeki Takdir bölümünden açılır: takdir seviyen, aktif cezaların ve ödüllerin. Üstteki beş işaretin üzerine gelince her seviyenin ne getirdiğini görürsün.
@@ -38,9 +38,9 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 
 Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Maç Geçmişi Profil › Maç Geçmişi; Profil Analizi Araçlar altında).
 
-### Hexcore Paneli (Araçlar)
+### Hexcore Ayarları (Araçlar)
 
-- **Genel Bakış:** panel burada açılır. Otomasyon ve Discord'un durumu, en çok kullanılan sekiz anahtar ve temalar. Soldaki menüde her bölümün altında şu anki durumu yazar.
+- **Genel Bakış:** sayfa burada açılır. Otomasyon ve Discord'un durumu, en çok kullanılan sekiz anahtar ve temalar. Soldaki menüde her bölümün altında şu anki durumu yazar.
 - **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, açılış sesleri ve açılışta oynayacak kendi videon.
 - **Otomasyon:** otomatik seçenekler, otomasyon profilleri, koridora göre listeler ve zamanlayıcılar. Bir profile mod seçersen o modda lobi kurulunca kendiliğinden o profile geçilir.
 - **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma, gizli takım arkadaşları, oyun sürerken canlı oyun paneli.
@@ -108,9 +108,9 @@ Lobi oluştur, oyuncuları ve pozisyonları gör, çevrimiçi arkadaşlarını t
 ### Şampiyon Seçimi
 Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür. **Şampiyon seçimini boz** onay ister. Bir şampiyonun üzerinde bekleyince kartı açılır; sağ tıkla koridora göre favori seçersin. Yazmaya başlayınca arama yapılır, oklarla gezilir, Enter seçer ama yasaklamaz ve kilitlemez.
 
-**Otomasyon** (Hexcore Paneli › Otomasyon ve şampiyon seçimindeki Hexcore araçları; hepsi varsayılan kapalı): maçı kabul etme, yasaklama, seçme ve kilitleme, büyüler, rünler, eşya seti ve sohbet mesajı. Riot bu tür otomasyonu yasaklamaz ama hoş da karşılamaz; açmadan önce uyarıyı oku.
+**Otomasyon** (Hexcore Ayarları › Otomasyon ve şampiyon seçimindeki Hexcore araçları; hepsi varsayılan kapalı): maçı kabul etme, yasaklama, seçme ve kilitleme, büyüler, rünler, eşya seti ve sohbet mesajı. Riot bu tür otomasyonu yasaklamaz ama hoş da karşılamaz; açmadan önce uyarıyı oku.
 
-**Zamanlayıcılar** (Hexcore Paneli › Otomasyon, sen başlatana kadar kapalı):
+**Zamanlayıcılar** (Hexcore Ayarları › Otomasyon, sen başlatana kadar kapalı):
 - **Sırayı başlat:** süre dolunca içinde olduğun lobinin sırasını başlatır.
 - **Lobi kur:** süre dolunca seçtiğin modda lobi kurar, konumlarını ayarlar ve istersen sırayı başlatır.
 - Aynı anda biri çalışır. Geri sayım her sayfada arkadaş listesinin üstünde görünür; çarpıyla iptal edilir.
@@ -119,7 +119,7 @@ Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür. **Şampiyon seç
 ### Rün Sayfaları
 Rün sayfalarını gör, düzenle, yeni sayfa oluştur, sil ve etkin sayfayı değiştir. Bir rünün ne yaptığını görmek için üzerine gel. Yeni sayfa yalnızca boş rün sayfası yuvan varsa oluşturulabilir.
 
-**Otomatik rünler** (Hexcore Paneli › Otomasyon, varsayılan kapalı): şampiyonuna, koridor rakibine ve iki takımın seçimlerine en uygun rünleri, bulunamazsa istemcinin önerdiklerini boş yuva gerektirmeyen geçici "Hexcore" sayfasına yazar. Kendi sayfalarının üzerine asla yazmaz. Yeni şampiyonlar göründükçe rünler güncellenir; kendin bir sayfa seçersen ona dokunmaz. Rün penceresindeki "Bu seçim için" sekmesi en fazla üç sayfa gösterir (meta, rakibine karşı, iki takıma göre) ve nedenini yazar.
+**Otomatik rünler** (Hexcore Ayarları › Otomasyon, varsayılan kapalı): şampiyonuna, koridor rakibine ve iki takımın seçimlerine en uygun rünleri, bulunamazsa istemcinin önerdiklerini boş yuva gerektirmeyen geçici "Hexcore" sayfasına yazar. Kendi sayfalarının üzerine asla yazmaz. Yeni şampiyonlar göründükçe rünler güncellenir; kendin bir sayfa seçersen ona dokunmaz. Rün penceresindeki "Bu seçim için" sekmesi en fazla üç sayfa gösterir (meta, rakibine karşı, iki takıma göre) ve nedenini yazar.
 
 ### Arkadaşlar
 Gruplar, arama, filtreler (çevrimiçi, oynuyor, tümü, çevrimdışı), derece ve oynadığı şampiyon.
@@ -143,7 +143,7 @@ Profil › İddialar istemcideki gibi kategorileri, mihenk taşlarını ve grupl
 Maç ayrıntılarındaki büyüteç, maçı Araçlar › Profil Analizi'nde açar. Orada son maçlarının kazanma oranı, KDA'sı, dakika başı CS'i, ortalama hasarı ve görüşü de var. Sıra, şampiyon ve sonuca göre filtrelenir; bir maça tıklayınca iki takımın 10 oyuncusu; sihirdar büyüleri, ana rün, ikincil yol ve eşyalarıyla birlikte açılır. Bir oyuncu adına sağ tıklayıp profilini açabilirsin. Maç ayrıntılarında sağ tıklama menüsünden oyuncunun eşyalarını set olarak da yükleyebilirsin. İstemci yalnızca son 20 maçı verir; daha eskisi istemciden alınamıyor.
 
 ### Canlı oyun
-Oyundayken istemciye döndüğünde (alt-tab) oyun ekranında iki takım açık durur. Her oyuncuda aşaması, oynadığı şampiyondaki kazanma oranı ve KDA'sı, ustalığı, son maçları ve kiminle birlikte sıraya girdiği yazar. Soldaki kutuda takımın ortalaması ve hasar dağılımı var. Bir oyuncuya tıklayınca Profil Analizi'nde açılır; **OYNA** düğmesi seni oyun ekranına geri götürür. Adını gizleyen oyuncular gizli kalır. Paneli **Hexcore Paneli → Şampiyon seçimi → Oyun sürerken** bölümünden kapatabilirsin.
+Oyundayken istemciye döndüğünde (alt-tab) oyun ekranında iki takım açık durur. Her oyuncuda aşaması, oynadığı şampiyondaki kazanma oranı ve KDA'sı, ustalığı, son maçları ve kiminle birlikte sıraya girdiği yazar. Soldaki kutuda takımın ortalaması ve hasar dağılımı var. Bir oyuncuya tıklayınca Profil Analizi'nde açılır; **OYNA** düğmesi seni oyun ekranına geri götürür. Adını gizleyen oyuncular gizli kalır. Paneli **Hexcore Ayarları → Şampiyon seçimi → Oyun sürerken** bölümünden kapatabilirsin.
 
 Başka birinin maçını görmek için onu Profil Analizi'nde aç ve **Canlı oyun**'a bas. Oyuncu maçtaysa düğme "Şu an oyunda" yazar.
 

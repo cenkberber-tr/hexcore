@@ -1,6 +1,7 @@
 import { LobbyNotices } from "@/shell/LobbyNotices";
 import { PlayerHoverLayer } from "@/shell/PlayerHover";
 import { startClientBridge } from "@/lib/clientBridge";
+import { startRoseWithHexcore } from "@/lib/roseStart";
 import { followClientPengu } from "@/lib/clientIntegration";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { installInterfaceSounds } from "@/lib/interfaceSounds";
@@ -217,6 +218,7 @@ function Engine() {
   useEffect(() => startClientBridge(), []);
   // Another app's Pengu (Rose) took over: Hexcore follows it back into the client.
   useEffect(() => (isTauri() && !CLIENT_HOST ? followClientPengu() : undefined), []);
+  useEffect(() => (isTauri() && !CLIENT_HOST ? startRoseWithHexcore() : undefined), []);
   return null;
 }
 

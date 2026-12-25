@@ -1,4 +1,4 @@
-// Hexcore Panel › Backup: Hexcore's settings to a file, and back from one, part by part (lib/backup.ts).
+// Hexcore Settings › Backup: Hexcore's settings to a file, and back from one, part by part (lib/backup.ts).
 import { useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Download, Upload, type LucideIcon } from "lucide-react";

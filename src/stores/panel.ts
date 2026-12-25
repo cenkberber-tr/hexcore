@@ -1,4 +1,4 @@
-// The Hexcore Panel (page "panel"): which of its sections is open, and the setting a search led to.
+// Hexcore Settings (page "panel"): which of its sections is open, and the setting a search led to.
 import { create } from "zustand";
 import { useNav } from "@/stores/navigation";
 import { useSettingsDialog } from "@/stores/settingsDialog";

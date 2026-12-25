@@ -1,4 +1,4 @@
-// Hexcore Panel › Champion select: what happens as the draft opens, how Hexcore helps during it, and what the
+// Hexcore Settings › Champion select: what happens as the draft opens, how Hexcore helps during it, and what the
 // game screen shows after it.
 import { BarChart3, Eye, LayoutPanelTop, LogIn, Maximize2, Search, Timer, Zap } from "lucide-react";
 import { Collapse } from "@/components/motion";

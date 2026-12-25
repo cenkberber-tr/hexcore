@@ -1,4 +1,4 @@
-// Hexcore Panel › Overview: where Hexcore runs, what is on now, and the switches and themes people
+// Hexcore Settings › Overview: where Hexcore runs, what is on now, and the switches and themes people
 // change most, a click away. Everything here is also in its own section.
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";

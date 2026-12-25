@@ -1,4 +1,4 @@
-// The Hexcore Panel: everything that is Hexcore's own to set up, in one place. Its sections stand on
+// Hexcore Settings: everything that is Hexcore's own to set up, in one place. Its sections stand on
 // the left, each with how it stands now under its name; how Hexcore itself runs (language, updates,
 // its place in the client) stays in Settings.
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
@@ -94,9 +94,9 @@ export default function PanelPage() {
   useFound(page, usePanel((s) => s.found));
   return (
     <>
-      <PageHeader title={t("Hexcore Panel")} />
+      <PageHeader title={t("Hexcore Settings")} />
       <div className="grid h-[calc(100vh-158px)] min-h-[400px] grid-cols-[206px_minmax(0,1fr)] gap-[24px]">
-        <nav aria-label={t("Hexcore Panel")} className="flex min-h-0 flex-col overflow-y-auto border-r border-hex-line [scrollbar-width:none]">
+        <nav aria-label={t("Hexcore Settings")} className="flex min-h-0 flex-col overflow-y-auto border-r border-hex-line [scrollbar-width:none]">
           {PANEL_NAV.map((x) => {
             const active = x.id === section;
             const Icon = ICONS[x.id];

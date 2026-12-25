@@ -135,7 +135,7 @@ function Rows({ mods, current, onPick }: { mods: RoseMod[] | null; current: stri
     <div>
       {row("none", t("None"), !current, () => onPick(null))}
       {mods.map((m) => row(modKey(m), modName(m), current === modKey(m), () => onPick(m), m.needsRefresh ? t("Needs refreshing") : undefined))}
-      {mods.length === 0 && <p className="px-[8px] py-[10px] text-[12px] text-grey-muted">{t("Rose has no mods of this kind. Add them in the Hexcore Panel › Rose.")}</p>}
+      {mods.length === 0 && <p className="px-[8px] py-[10px] text-[12px] text-grey-muted">{t("Rose has no mods of this kind. Add them in Hexcore Settings › Rose.")}</p>}
     </div>
   );
 }

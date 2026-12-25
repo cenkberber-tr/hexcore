@@ -40,7 +40,7 @@ export const SECTIONS: Record<SectionId, Section> = {
       { id: "player-lookup", label: tk("Profile Analysis") },
       { id: "scenario", label: tk("Scenario Builder") },
       // Hexcore's own look, automation, Discord, trolls… (features/panel).
-      { id: "panel", label: tk("Hexcore Panel") },
+      { id: "panel", label: tk("Hexcore Settings") },
       { id: "champions", label: tk("Champion Info") },
       { id: "item-info", label: tk("Item Info") },
       { id: "advanced", label: tk("Advanced") },

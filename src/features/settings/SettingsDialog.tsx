@@ -143,7 +143,7 @@ function SectionNav({ faded, available, onPick }: { faded: boolean; available: (
         {group(HEXCORE_NAV)}
         {/* The rest of Hexcore's own settings have a page of their own. */}
         <button type="button" onClick={() => openPanel()} className="group -ml-[10px] flex h-[30px] w-[calc(100%+18px)] items-center gap-[6px] pl-[14px] text-left font-display text-[12px] font-bold uppercase tracking-[0.025em] text-gold-soft transition-colors duration-150 hover:bg-[#1e2328] hover:text-gold-1">
-          <span className="truncate">{t("Hexcore Panel")}</span>
+          <span className="truncate">{t("Hexcore Settings")}</span>
           <ArrowUpRight size={13} className="shrink-0 text-gold-4 transition-colors duration-150 group-hover:text-gold-2" />
         </button>
       </div>
@@ -252,7 +252,7 @@ export function SettingsDialog() {
       </div>
       <ConfirmDialog open={confirmReset} title={t("Restore default settings?")} confirmLabel={t("Restore defaults")} danger onCancel={() => setConfirmReset(false)} onConfirm={restore}>
         {ours
-          ? t("Every setting under Hexcore goes back to how it was at install, with the look, champion select and social settings of the Hexcore Panel. Automation, saved accounts, presets, favorites and match data are kept.")
+          ? t("Every setting under Hexcore goes back to how it was at install, with the look, champion select and social settings of Hexcore Settings. Automation, saved accounts, presets, favorites and match data are kept.")
           : t("Every setting on this page goes back to its default in the client.")}
       </ConfirmDialog>
     </Modal>

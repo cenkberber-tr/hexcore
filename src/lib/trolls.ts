@@ -1,4 +1,4 @@
-// Pranks on friends (Hexcore Panel › Trolls). Each one is a small script over
+// Pranks on friends (Hexcore Settings › Trolls). Each one is a small script over
 // `Hands`, so the same script runs on the client, in practice (nothing is sent) and in the tests.
 //
 // The limits are part of the pranks, not of the UI: one friend at a time, so many messages or

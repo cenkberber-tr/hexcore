@@ -65,14 +65,15 @@ is changed only when the maintainer asks for that very change; and Claude does n
   the session's fields (written from what is known of the client's API), party numbers, ARAM: Mayhem and Arena.
 - **Rose** (github.com/Alban1911/Rose, a separate app the user installs; it changes the game's files, Hexcore changes none). What is sent and risked: `docs/SECURITY.md`.
   - `src-tauri/src/rose.rs`: watches for `Rose.exe`, finds its bridge on ports 50000–50099 and connects; lists of what may go out and come in; starting it and
-    installing it from its GitHub releases. `lib/rose.ts` keeps its state. Rose answers all its clients at once, so an answer is matched by its kind.
+    installing it from its GitHub releases. `lib/rose.ts` keeps its state. `lib/roseStart.ts` starts it with Hexcore (setting `roseWithHexcore`, off at first), once per run, not in champion select or a game. Rose answers all its clients at once, so an answer is matched by its kind.
   - UI: the panel's Rose section (`panel/RoseSection.tsx`), the rose in the top bar while it runs (`shell/RoseTab.tsx`), the custom mods button in champion
     select (`champselect/RoseMods.tsx`). The fields for map, font and announcer mods were read from a summary of Rose's code, not tried.
   - Skins (the maintainer's work, `ff0769c`): while Rose is connected `Finalization.tsx` lets every skin and chroma be chosen, owned or not, and sends the choice to
     Rose; the plugin also picks it in the client (`selectSkinInClient`). It leans on how Rose 1.6.3 works inside: an update of Rose or the client can break it
-    without a word. The notes at the top of `rose.rs` and `RoseSection.tsx`, and the section's warning, still speak of custom mods only.
+    without a word. The notes at the top of `rose.rs` and `RoseSection.tsx` still speak of custom mods only.
   - Rose hooks its own Pengu in as it starts, which threw Hexcore out of the client. `pengu::watch` puts the plugin into the new one and `followClientPengu`
     restarts the client's window if Hexcore isn't back, never during a game. After Rose closed, the hook was once found gone: then attach again in Settings.
+- **The Hexcore Panel is called Hexcore Settings** ("Hexcore Ayarları") in the UI since 2026-12-25; the code keeps `panel`, older notes here and in the changelog the old name.
 - **View Abilities** (`champselect/AbilityPreviews.tsx`): sizes and behaviour from the client's own script (16.24); films from `lol.dyn.riotcdn.net`. The client's
   A key for it was left out (F5 is the only shortcut).
 - **Choosing a skin without Rose** (`liveCalls.skin` in `champselect/model.ts`): one call, its answer is enough. Reading the session back reported a failure when

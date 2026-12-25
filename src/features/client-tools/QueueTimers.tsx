@@ -1,4 +1,4 @@
-// Hexcore Panel › Automation › Timers: start the queue after a while, or set up a lobby (mode, lanes) and
+// Hexcore Settings › Automation › Timers: start the queue after a while, or set up a lobby (mode, lanes) and
 // start its queue. One runs at a time; its countdown is on every page (shell/QueueTimerCard.tsx).
 import { useMemo, type ReactNode } from "react";
 import { Collapse } from "@/components/motion";

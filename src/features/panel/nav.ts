@@ -1,4 +1,4 @@
-// The Hexcore Panel's sections, in order, each with a line on what it is for. Settings' search leads
+// Hexcore Settings's sections, in order, each with a line on what it is for. Settings' search leads
 // to their settings too.
 import type { PanelSection } from "@/stores/panel";
 import { tk } from "@/i18n";

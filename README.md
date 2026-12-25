@@ -51,7 +51,7 @@ normalde ayrı ayrı sitelerden baktığın bilgileri de aynı ekrana getirmesi.
 Hexcore'un tamamı ücretsizdir.
 
 <p align="center">
-  <img src="docs/images/panel.webp" width="49%" alt="Hexcore Paneli">
+  <img src="docs/images/panel.webp" width="49%" alt="Hexcore Ayarları">
   <img src="docs/images/collection.webp" width="49%" alt="Koleksiyon">
 </p>
 

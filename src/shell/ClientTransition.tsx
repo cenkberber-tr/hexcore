@@ -8,7 +8,7 @@
 // (it lies over everything, and the client stutters until then); never during Match Found, champion
 // select or a game (then Hexcore is just there, or just gone). Leaving, it waits for the answer
 // before taking the frame away.
-// The player's own video can take the place of the coming (Hexcore Panel › Look, splash/OpeningVideo.tsx).
+// The player's own video can take the place of the coming (Hexcore Settings › Look, splash/OpeningVideo.tsx).
 // With Reduce motion, or where the 3D scene can't run, the UI only fades. Clicks do nothing until it is over.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -37,7 +37,7 @@ anything, ask where the real client puts it. The maintainer sends client screens
   code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log.
 - Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
   `openSettings()` from the gear and "?" buttons), not a page. They hold the client's settings and how
-  Hexcore itself runs; everything else of its own is in the **Hexcore Panel** (`src/features/panel/`, page
+  Hexcore itself runs; everything else of its own is in **Hexcore Settings** (called the Hexcore Panel until 0.3.0; `src/features/panel/`, page
   `panel` under Tools, opened with `openPanel(section, settingId)`); its sections are in `nav.ts`, and their
   groups and rows are made of `panel/ui.tsx`.
 - Hexcore is wholly free: every feature is open to everyone. No premium, codes, tiers or admin-only parts.

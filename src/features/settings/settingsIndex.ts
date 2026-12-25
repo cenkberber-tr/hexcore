@@ -73,12 +73,12 @@ export const NAV: NavGroup[] = [...CLIENT_NAV, HEXCORE_NAV];
 /** Every place a setting can be: Settings' sections, then the panel's. */
 export const PLACES: { id: SettingsSection | PanelSection; label: string; group: string; panel: boolean; item?: NavItem }[] = [
   ...NAV.flatMap((g) => g.items.map((item) => ({ id: item.id, label: item.label, group: g.group, panel: false, item }))),
-  ...PANEL_NAV.map((p) => ({ id: p.id, label: p.label, group: tk("Hexcore Panel"), panel: true })),
+  ...PANEL_NAV.map((p) => ({ id: p.id, label: p.label, group: tk("Hexcore Settings"), panel: true })),
 ];
 
 export interface SettingEntry {
   id: string;
-  /** In Settings, or in the Hexcore Panel. */
+  /** In Settings, or in Hexcore Settings. */
   section: SettingsSection | PanelSection;
   label: string;
   words?: string;
@@ -149,6 +149,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "benchQueue", section: "champselect", label: tk("Take bench cards early"), words: tk("ARAM Mayhem bench swap") },
   { id: "hiddenTeam", section: "champselect", label: tk("Show hidden teammates"), words: tk("names Riot ID") },
   { id: "multiSearch", section: "champselect", label: tk("Search the team automatically"), words: tk("multi-search") },
+  { id: "roseWithHexcore", section: "rose", label: tk("Start Rose with Hexcore"), words: tk("launch open automatically") },
   { id: "rose", section: "rose", label: tk("Rose"), words: tk("custom mods skins maps fonts announcers") },
   { id: "invites", section: "social", label: tk("Incoming game invites"), words: tk("friends lobby accept decline") },
   { id: "notifyConnection", section: "social", label: tk("When the client connects or disconnects"), words: tk("notify") },

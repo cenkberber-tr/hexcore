@@ -1,4 +1,4 @@
-// The pieces every section of Settings and of the Hexcore Panel is made of.
+// The pieces every section of Settings and of Hexcore Settings is made of.
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { Panel } from "@/components/ui";
 import { useNav, type PageId } from "@/stores/navigation";

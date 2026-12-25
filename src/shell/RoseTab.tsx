@@ -1,6 +1,6 @@
 // Rose's rose in the top bar, where Rose's own plugin puts it in the client: there only while Rose
 // runs, gone when it closes. It opens a small menu of Rose's settings under it, as Rose's does;
-// managing mods leads to the Hexcore Panel › Rose. See src/lib/rose.ts.
+// managing mods leads to Hexcore Settings › Rose. See src/lib/rose.ts.
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { openUrl } from "@tauri-apps/plugin-opener";

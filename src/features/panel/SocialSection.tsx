@@ -1,4 +1,4 @@
-// Hexcore Panel › Social: Discord and how it looks there, game invites, notifications, and privacy.
+// Hexcore Settings › Social: Discord and how it looks there, game invites, notifications, and privacy.
 import { useState } from "react";
 import { BellRing, EyeOff, Palette, Plug, Trash2 } from "lucide-react";
 import { FadeSwitch } from "@/components/motion";
