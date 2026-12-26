@@ -9,8 +9,8 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). In work: **0.3.1** (bug fixes, branch `0.3.1`, on that branch, pushed).
-- `main` and `0.3.0` stand together and are pushed.
+- Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). In work: **0.3.1** (bug fixes, on `main`).
+- All work is on `main` since 2026-12-26: no branch per version. The old ones (`0.2.0`, `0.3.0`, `0.3.1`) are wholly in it.
 
 **New in 0.3.0**
 | What | State |
