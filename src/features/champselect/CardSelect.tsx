@@ -10,13 +10,14 @@ import { errorMessage } from "@/lib/format";
 import { playChampionVoice, playSound } from "@/lib/sounds";
 import { skinSplashUrl } from "@/lib/assets";
 import type { ChampionSummary } from "@/lib/types";
+import { BRAVERY_ID } from "@/lib/champSelectLogic";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
+import { CS_ART } from "./art";
 import type { ChampSelectCalls, DraftView } from "./model";
 
 const CS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-champ-select/global/default";
 const CARD = `${CS}/images/card-select`;
-export const BRAVERY_ID = -3;
 
 /** The client puts a Bravery card last (subset-champion-list handler). */
 export function orderCards(ids: number[]): number[] {
@@ -39,7 +40,7 @@ export function CardSelect({ ids, view, champs, calls }: { ids: number[]; view: 
     playSound("cardSelect");
     try {
       await calls.lock(action, id);
-      playChampionVoice(id);
+      if (id > 0) playChampionVoice(id);
     } catch (e) {
       setChosen(null);
       notify.error(t("Could not lock in"), errorMessage(e));
@@ -79,7 +80,7 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
   const bravery = id === BRAVERY_ID;
   const name = bravery ? t("Bravery") : (champ?.name ?? "");
   const role = champ?.roles?.[0];
-  const splash = bravery ? `${CS}/images/background/bravery-splash-background.png` : skinSplashUrl(id * 1000);
+  const splash = bravery ? CS_ART.bravery : skinSplashUrl(id * 1000);
   const live = state === "open" && !disabled;
   // The chosen card answers the click at once (lifted and lit) while the client locks it in.
   const lift = (hover && live) || state === "chosen";

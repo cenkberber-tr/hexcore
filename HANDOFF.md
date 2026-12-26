@@ -10,7 +10,7 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 
 **Versions and git**
 - Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). In work: **0.3.1** (bug fixes, on `main`).
-- All work is on `main` since 2026-12-26: no branch per version. The old ones (`0.2.0`, `0.3.0`, `0.3.1`) are wholly in it.
+- All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
 | What | State |
@@ -76,6 +76,12 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **A left champion select went on ticking** (log of 2026-12-26 07:42 to 07:47, the Mayhem sample): its closing fade never ended, so it stayed mounted unseen. `ScreenPresence` (components/motion.tsx)
   takes the covering screens down after 0.9 s anyway; use it for new ones. Why that fade stalled in the client isn't known.
 - **Play/Party button waiting:** the lobby opened late while Profile Analysis was loading (the page's work and the button's canvas share one thread) or the client answered slowly (the page gate). `PlayHex.tsx` draws at the videos' 30 fps, `LOBBY_LIMIT` in `PageCache.tsx` is 300 ms. A lookup left behind is not redrawn (`WhileShown`).
+- **"This season" in January:** it was counted from 1 January everywhere, so it would have been empty until the new season began. `lib/season.ts` keeps last year's until the end the client tells (6 January 2027), else until 8 January. The ids OP.GG gives the 2027 season (`externalProfile.ts`, `S2026` is 33) are to be added once it runs.
+- **Loot, picking several** (asked for again): Ctrl/Shift + click and "Select all" beside each kind open Multi-Disenchant with only what was picked; its bolt still opens it with the proposal. What the client's
+  mass call doesn't take, or everything while it is switched off, goes through each shard's own recipe (`splitMass`). Not tried on a real account.
+- **Masks written inline** need `WebkitMaskImage` too (Chromium 108): four had only the plain one.
+- **Bravery** (champion id -3, `BRAVERY_ID` in `champSelectLogic.ts`; the client has its tile in Arena's grid): it was missing there, and a chosen one counted as nothing chosen. It stays -3 until the loading screen. Not seen in a real Arena.
+- **The bridge's queue** (`bridge.rs`) held 64 messages and dropped the rest without a word, answers to Hexcore's UI inside the client included; it holds 8192 now, and an answer goes only to the frame it names, no longer to the client's own page.
 - **Bench cards in Mayhem:** others' cards open at FINALIZATION (client's `waitingOnFinalizationPhase`). A swap asked for before seems to be answered without an error and without the card (installed app's
   log, 2026-12-25 19:08); `benchQueue.ts` shows a countdown on closed cards, asks for a clicked one the moment the phase changes, and counts it as taken only when it is yours. Not seen in a real game yet.
 - **The queue's time** started over after a match that wasn't accepted; it is read during the ready check too. Whether the client's own count goes on then is not seen yet.

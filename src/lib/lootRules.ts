@@ -248,6 +248,15 @@ export function massBatches(picks: readonly MassPick[], limit: number): MassPick
   return out;
 }
 
+/**
+ * What the client disenchants many at a time, and what goes one kind at a time through the shard's
+ * own recipe: things its mass recipes leave out, or everything while Riot has that switched off.
+ */
+export function splitMass(picks: readonly MassPick[], recipeNames: ReadonlySet<string>, massOn: boolean): { together: MassPick[]; single: MassPick[] } {
+  const fits = (p: MassPick) => massOn && recipeNames.has(p.item.disenchantRecipeName);
+  return { together: picks.filter(fits), single: picks.filter((p) => !fits(p) && p.quantity > 0) };
+}
+
 export const pickTotal = (picks: readonly MassPick[]) => picks.reduce((n, p) => n + p.quantity, 0);
 
 /** Essence by kind for the picked shards. */

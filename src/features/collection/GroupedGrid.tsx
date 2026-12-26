@@ -72,7 +72,7 @@ export function GroupedGrid<T extends { id: number }>({
         data-keep-scroll="collection"
         onScroll={measure}
         className="h-full overflow-y-auto overflow-x-hidden"
-        style={{ scrollbarGutter: "stable", maskImage: "linear-gradient(180deg, transparent 0, #000 1%, #000 99%, transparent)" }}
+        style={{ scrollbarGutter: "stable", maskImage: "linear-gradient(180deg, transparent 0, #000 1%, #000 99%, transparent)", WebkitMaskImage: "linear-gradient(180deg, transparent 0, #000 1%, #000 99%, transparent)" }}
       >
         <div className="relative" style={{ height }}>
           {drawn.map((r) =>

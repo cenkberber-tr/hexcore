@@ -28,16 +28,21 @@ let held: number | null = null;
 /** Its time ran out while it was held. */
 let late = false;
 
-export const useNotifications = create<NotificationStore>((set, get) => ({
+/** Goes by itself after a while; not while it is held, be it for the second time. */
+function goAfter(id: number, ms: number) {
+  setTimeout(() => {
+    if (held === id) late = true;
+    else useNotifications.getState().dismissToast(id);
+  }, ms);
+}
+
+export const useNotifications = create<NotificationStore>((set) => ({
   items: [],
   toasts: [],
   push: (kind, title, detail) => {
     const n: Notice = { id: nextId++, kind, title, detail, at: Date.now(), read: false };
     set((s) => ({ items: [n, ...s.items].slice(0, 50), toasts: [...s.toasts, n].slice(-4) }));
-    setTimeout(() => {
-      if (held === n.id) late = true;
-      else get().dismissToast(n.id);
-    }, 4500);
+    goAfter(n.id, 4500);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   hold: (id) => {
@@ -48,7 +53,7 @@ export const useNotifications = create<NotificationStore>((set, get) => ({
     if (held !== id) return;
     held = null;
     // A moment more, so it isn't gone the instant it is let go.
-    if (late) setTimeout(() => get().dismissToast(id), 1500);
+    if (late) goAfter(id, 1500);
   },
   markAllRead: () => set((s) => ({ items: s.items.map((i) => ({ ...i, read: true })) })),
   clear: () => set({ items: [] }),

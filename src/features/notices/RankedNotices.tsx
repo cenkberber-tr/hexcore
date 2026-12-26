@@ -12,6 +12,7 @@ import { rankEmblemUrl } from "@/lib/assets";
 import { isRanked } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { rankedNotices, seasonEndingIn, type RankedNotice, type RankedNotification } from "@/lib/rankedNotices";
+import { rememberSeasonEnd } from "@/lib/season";
 import { notify } from "@/stores/notifications";
 import { useSeasonNews } from "@/stores/seasonNews";
 import { localeTag, t, useLang } from "@/i18n";
@@ -40,6 +41,8 @@ export const useRankedNoticeSample = create<{ list: RankedNotification[] | null;
 
 function useSeasonEnding(quiet: boolean) {
   const { data: season } = useLcuQuery<{ seasonId?: number; seasonEnd?: number }>("/lol-seasons/v1/season/product/LOL", { retry: false });
+  // "This season" in the player's numbers goes by it (lib/season).
+  useEffect(() => rememberSeasonEnd(season?.seasonEnd), [season]);
   useEffect(() => {
     const id = season?.seasonId;
     if (quiet || !id || seasonEndingIn(season.seasonEnd, Date.now()) === null || useSeasonNews.getState().ending === id) return;

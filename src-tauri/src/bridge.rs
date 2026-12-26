@@ -10,7 +10,7 @@ use crate::error::{AppError, AppResult};
 use std::path::PathBuf;
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
-    Mutex, OnceLock,
+    Arc, Mutex, OnceLock,
 };
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::net::{TcpListener, TcpStream};
@@ -29,7 +29,31 @@ pub const UI_PORT: u16 = 47_311;
 /// The plugin took Hexcore's frame away after "leave" (see `leave_client`).
 static LEFT: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
-static OUTBOX: OnceLock<broadcast::Sender<String>> = OnceLock::new();
+/// A message on its way out. `to`: the one frame it is for; the others (the client's own page with
+/// the plugin among them) never see it. Without it everyone does.
+#[derive(Clone)]
+struct Outgoing {
+    to: Option<Arc<str>>,
+    text: Arc<str>,
+}
+
+impl Outgoing {
+    fn new(message: &Value) -> Self {
+        Self { to: message.get("to").and_then(Value::as_str).map(Arc::from), text: message.to_string().into() }
+    }
+
+    /// Whether the connection that calls itself `me` gets it.
+    fn is_for(&self, me: Option<&str>) -> bool {
+        self.to.is_none() || self.to.as_deref() == me
+    }
+}
+
+/// Messages that may wait for one connection. Every answer and event of Hexcore's UI inside the client
+/// passes here: past this the oldest are lost, and whoever asked waits for ever. With 64, one large
+/// answer (the store's lists are megabytes) was enough while a page asked for the rest.
+const WAITING: usize = 8192;
+
+static OUTBOX: OnceLock<broadcast::Sender<Outgoing>> = OnceLock::new();
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
 static SKIN_PROTOCOL_CLIENTS: AtomicUsize = AtomicUsize::new(0);
 /// Hexcore UIs running inside the client (frames that said "ui-hello").
@@ -47,8 +71,8 @@ pub fn bridge_in_client() -> bool {
     in_client()
 }
 
-fn outbox() -> &'static broadcast::Sender<String> {
-    OUTBOX.get_or_init(|| broadcast::channel(64).0)
+fn outbox() -> &'static broadcast::Sender<Outgoing> {
+    OUTBOX.get_or_init(|| broadcast::channel(WAITING).0)
 }
 
 pub async fn run(app: AppHandle) {
@@ -98,6 +122,8 @@ async fn serve(app: AppHandle, stream: TcpStream) {
     let n = CONNECTED.fetch_add(1, Ordering::SeqCst) + 1;
     let _ = app.emit("bridge://status", n);
     let mut is_ui = false;
+    // What the frame calls itself: answers name it.
+    let mut me: Option<String> = None;
     let mut skin_protocol_ready = false;
     loop {
         tokio::select! {
@@ -141,6 +167,7 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                             // sign-in screen) steps back to the tray.
                             Some("ui-hello") if !is_ui => {
                                 is_ui = true;
+                                me = v.get("from").and_then(Value::as_str).map(str::to_string);
                                 UI_FRAMES.fetch_add(1, Ordering::SeqCst);
                                 if let Some(w) = app.get_webview_window("main") {
                                     let _ = w.hide();
@@ -158,8 +185,9 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                 _ => break,
             },
             out = outgoing.recv() => match out {
-                Ok(text) => if tx.send(Message::Text(text)).await.is_err() { break },
-                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Ok(m) if !m.is_for(me.as_deref()) => {}
+                Ok(m) => if tx.send(Message::Text(m.text.to_string())).await.is_err() { break },
+                Err(broadcast::error::RecvError::Lagged(n)) => log::warn!("client bridge: {n} messages lost, a connection can't keep up"),
                 Err(_) => break,
             },
         }
@@ -195,7 +223,7 @@ pub fn bridge_send(message: Value) -> usize {
     {
         log::info!("client bridge: forwarding skin selection request to Pengu");
     }
-    let _ = outbox().send(message.to_string());
+    let _ = outbox().send(Outgoing::new(&message));
     CONNECTED.load(Ordering::SeqCst)
 }
 
@@ -227,7 +255,7 @@ pub fn frame_enabled() -> bool {
 
 /// Sends a message to every plugin and frame connected.
 pub fn broadcast(message: Value) {
-    let _ = outbox().send(message.to_string());
+    let _ = outbox().send(Outgoing::new(&message));
 }
 
 /// Before Hexcore quits: its UI inside the client plays its way out and the plugin takes it away.
@@ -469,7 +497,17 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_range, origin_allowed};
+    use super::{byte_range, origin_allowed, Outgoing};
+    use serde_json::json;
+
+    #[test]
+    fn an_answer_goes_to_the_frame_that_asked() {
+        let answer = Outgoing::new(&json!({ "type": "result", "to": "a", "value": 1 }));
+        assert!(answer.is_for(Some("a")));
+        assert!(!answer.is_for(Some("b")) && !answer.is_for(None));
+        let news = Outgoing::new(&json!({ "type": "leave" }));
+        assert!(news.is_for(Some("a")) && news.is_for(None));
+    }
 
     #[test]
     fn only_the_client_and_our_own_page_come_in() {

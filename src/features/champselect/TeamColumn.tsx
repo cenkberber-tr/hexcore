@@ -15,6 +15,7 @@ import { Swords } from "lucide-react";
 import type { ChampSelectPlayer, ChampionSummary } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
 import { t, tk } from "@/i18n";
+import { BRAVERY_ID } from "@/lib/champSelectLogic";
 import { CS_ART } from "./art";
 import { clockRow, useClockValue, type DraftClock, type DraftView } from "./model";
 import type { Mutes } from "./mutes";
@@ -64,7 +65,7 @@ export function AllyColumn({
         const mine = p.cellId === local;
         const acting = c.view.acting.get(p.cellId) ?? (mine && c.view.turn === "intent" ? "pick" : undefined);
         const champId = p.championId || p.championPickIntent || 0;
-        const champ = champId ? c.champs?.get(champId)?.name : undefined;
+        const champ = champId === BRAVERY_ID ? t("Bravery") : champId ? c.champs?.get(champId)?.name : undefined;
         const intentOnly = !p.championId && !!p.championPickIntent;
         // Beside the clock there is only room for the name itself.
         const name = acting && mine ? shortNameOf(p) : nameOf(p);
@@ -161,9 +162,9 @@ export function EnemyColumn({
   return (
     <div className="absolute right-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
-        const champ = p.championId ? c.champs?.get(p.championId)?.name : undefined;
+        const champ = p.championId === BRAVERY_ID ? t("Bravery") : p.championId ? c.champs?.get(p.championId)?.name : undefined;
         const acting = c.view.acting.get(p.cellId);
-        const intel = p.championId ? intelOf(p.championId) : undefined;
+        const intel = p.championId > 0 ? intelOf(p.championId) : undefined;
         const lane = intel?.lane;
         const vs = p.championId ? record(p.championId) : undefined;
         const facing = !!p.championId && p.championId === laneOpponentId;
@@ -191,7 +192,7 @@ export function EnemyColumn({
                   <span className="mt-[3px] block text-[11px] leading-[14px] text-[#a09b8c]">{t("{w}W {l}L", { w: vs.wins, l: vs.losses })}</span>
                 </span>
               )}
-              {champ && (
+              {champ && p.championId > 0 && (
                 <button
                   type="button"
                   aria-label={t("How to play against {name}", { name: champ })}
@@ -294,6 +295,8 @@ function Portrait({ id, faded, enemy, muted, className = "" }: { id: number; fad
         <motion.span key={id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: faded ? 0.55 : 1, scale: 1 }} transition={{ duration: 0.3, ease: EASE }} className="absolute inset-[2px]">
           <RoundChampionIcon id={id} size={58} ring={2} className={faded ? "grayscale-[0.6]" : ""} />
         </motion.span>
+      ) : id === BRAVERY_ID ? (
+        <img src={CS_ART.braveryRound} alt="" className={`absolute inset-[2px] h-[58px] w-[58px] ${faded ? "opacity-55" : ""}`} />
       ) : (
         <span className={`absolute inset-[2px] rounded-full border-2 ${enemy ? "border-[#3c1d22] bg-[#140a0d]" : "border-[#3c3c41] bg-[#0a1219]"}`} />
       )}

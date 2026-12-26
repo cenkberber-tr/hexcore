@@ -4,7 +4,7 @@
 // ban and planning phases can be worked on without a real draft.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { create } from "zustand";
-import { allActions } from "@/lib/champSelectLogic";
+import { allActions, isChoice } from "@/lib/champSelectLogic";
 import { lcu } from "@/lib/lcu";
 import { tk } from "@/i18n";
 import type { ChampSelectAction, ChampSelectPlayer, ChampSelectSession } from "@/lib/types";
@@ -84,7 +84,7 @@ export function useDraftView(session: ChampSelectSession) {
     const firstPick = actions.find((a) => a.type === "pick");
     const firstPickMine = firstPick ? myCells.has(firstPick.actorCellId) : null;
     const hasBans = actions.some((a) => a.type === "ban") || (session.bans?.numBans ?? 0) > 0;
-    const locked = !!me && me.championId > 0 && !myPick;
+    const locked = !!me && isChoice(me.championId) && !myPick;
     // The set of actions open now, and whether it is everyone's at once (ranked bans).
     const current = session.actions?.find((set) => set.some((a) => a.isInProgress && !a.completed && (a.type === "ban" || a.type === "pick"))) ?? [];
     const allAct = current.length > 0 && current.length === session.myTeam.length + session.theirTeam.length;

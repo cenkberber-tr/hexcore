@@ -6,6 +6,9 @@ const SRU = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data
 const SIDE = { blue: "south", red: "north" } as const;
 
 export const CS_ART = {
+  bravery: `${CS}/images/background/bravery-splash-background.png`,
+  braveryTile: `${CS}/images/champion-grid/bravery-champion.png`,
+  braveryRound: `${CS}/images/champion-grid/bravery-champion-circle.png`,
   mute: `${CS}/images/summoner-object/button-mute.svg`,
   muteHover: `${CS}/images/summoner-object/button-mute-hover.svg`,
   unmute: `${CS}/images/summoner-object/button-unmute.svg`,

@@ -14,6 +14,7 @@ import {
   seedMatchDetails,
 } from "./matchAnalytics";
 import type { MatchDetail, MatchGame } from "./types";
+import { seasonStartMs } from "@/lib/season";
 import { readSeason, writeSeason } from "./matchStore";
 
 type MatchParticipant = MatchDetail["participants"][number];
@@ -218,7 +219,7 @@ export async function loadPlayerSeasonDetails(
 
   const maxSgpGames = opts?.maxSgpGames ?? 2500;
   const maxExtPages = opts?.maxExtPages ?? 30;
-  const seasonStart = opts?.sinceMs ?? Date.UTC(new Date().getFullYear(), 0, 1);
+  const seasonStart = opts?.sinceMs ?? seasonStartMs();
   const isAborted = () => !!opts?.signal?.aborted;
 
   let currentIdentity: PlayerIdentity = { ...identity };

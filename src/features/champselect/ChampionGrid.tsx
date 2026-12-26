@@ -18,6 +18,7 @@ import { aliasFitsLane, LANES, type Lane } from "@/lib/laneMeta";
 import { errorMessage } from "@/lib/format";
 import { loadChampionSounds, playChampionVoice, playSound } from "@/lib/sounds";
 import type { ChampionSummary } from "@/lib/types";
+import { BRAVERY_ID } from "@/lib/champSelectLogic";
 import { notify } from "@/stores/notifications";
 import { localeTag, t, tk } from "@/i18n";
 import { CS_ART } from "./art";
@@ -68,6 +69,7 @@ export function ChampionGrid({
   sample,
   picks,
   bans,
+  bravery,
   offered,
   clock,
   grid,
@@ -82,6 +84,8 @@ export function ChampionGrid({
   picks: OrderSource<Suggestion>;
   /** Hexcore's ban suggestions, best first. */
   bans: OrderSource<Suggestion>;
+  /** Arena: the client picks for you, with a reward (its own tile in the client's grid). */
+  bravery: boolean;
   /** Modes that offer a few champions (subset picks): only these. */
   offered: number[] | null;
   /** The button's light breathes in its last ten seconds. */
@@ -164,7 +168,7 @@ export function ChampionGrid({
     if (!canAct || !action || busy || unavailable(id)) return;
     setPicked(id);
     playSound("gridClick");
-    loadChampionSounds(id, banning);
+    if (id > 0) loadChampionSounds(id, banning);
     try {
       await calls.hover(action, id);
     } catch (e) {
@@ -188,7 +192,7 @@ export function ChampionGrid({
     setBusy(true);
     try {
       await calls.lock(action, selected);
-      if (!banning) playChampionVoice(selected);
+      if (!banning && selected > 0) playChampionVoice(selected);
     } catch (e) {
       const text = errorMessage(e);
       if (text.includes("TEAMMATE_HOVERING_CHAMPION")) notify.error(t("Can't Ban Champion"), t("Your teammate has signaled that they want to play this champion."));
@@ -198,7 +202,7 @@ export function ChampionGrid({
     }
   }
 
-  const lockable = canAct && (view.turn === "ban" || view.turn === "pick") && selected > 0 && !unavailable(selected) && !conflict?.blocked;
+  const lockable = canAct && (view.turn === "ban" || view.turn === "pick") && (selected > 0 || (selected === BRAVERY_ID && !banning)) && !unavailable(selected) && !conflict?.blocked;
 
   // One card for the whole grid, over the champion the pointer rests on.
   const [card, setCard] = useState<{ id: number; anchor: HTMLElement } | null>(null);
@@ -327,6 +331,9 @@ export function ChampionGrid({
         <div ref={gridRef} className="grid grid-cols-[repeat(6,67px)] gap-x-[35px] gap-y-[13px] pb-[12px] pl-[10px] pt-[6px]">
           {!banning && !offered && (
             <Tile id={0} name={t("Random")} img={CS_ART.random} disabled={!canAct} selected={false} banning={false} onClick={() => void random()} />
+          )}
+          {bravery && !banning && !offered && (
+            <Tile id={BRAVERY_ID} name={t("Bravery")} img={CS_ART.braveryTile} disabled={false} idle={!canAct} selected={selected === BRAVERY_ID} banning={false} onClick={() => void hover(BRAVERY_ID)} />
           )}
           {list.map((c) => (
             <Tile

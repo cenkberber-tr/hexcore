@@ -241,7 +241,7 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
 export function HexFrame({ grey }: { grey: boolean }) {
   const d = `M ${FRAME_TO + 2} 0.5 H 8.8 L -3 7.3 V 32.7 L 8.8 39.5 H ${FRAME_TO + 2}`;
   return (
-    <svg aria-hidden width={FRAME_TO + 4} height={40} viewBox={`-4 0 ${FRAME_TO + 4} 40`} className="pointer-events-none absolute left-[-4px] top-0" style={{ maskImage: `linear-gradient(90deg, #000 ${FRAME_FROM + 4}px, transparent ${FRAME_TO + 4}px)` }}>
+    <svg aria-hidden width={FRAME_TO + 4} height={40} viewBox={`-4 0 ${FRAME_TO + 4} 40`} className="pointer-events-none absolute left-[-4px] top-0" style={{ maskImage: `linear-gradient(90deg, #000 ${FRAME_FROM + 4}px, transparent ${FRAME_TO + 4}px)`, WebkitMaskImage: `linear-gradient(90deg, #000 ${FRAME_FROM + 4}px, transparent ${FRAME_TO + 4}px)` }}>
       <path d={d} className="transition-[fill,stroke] duration-500 ease-in-out" style={{ fill: grey ? "rgb(var(--hex-black))" : "rgba(1,9,19,0.75)", stroke: grey ? "#3b3b40" : "rgb(var(--gold-6))" }} />
     </svg>
   );

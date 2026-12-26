@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  blockerOf, chancePercent, contentsOf, craftBody, craftCount, fillShare, fillSlots, limitPicks, massBatches, massBody, massProposal, openMultiple, pickEssence, pickTotal, sortLoot, trackState,
+  blockerOf, chancePercent, contentsOf, craftBody, craftCount, fillShare, fillSlots, limitPicks, massBatches, massBody, massProposal, openMultiple, pickEssence, pickTotal, sortLoot, splitMass, trackState,
   type LootOdds, type OddsNode,
 } from "@/lib/lootRules";
 import type { LootItem, LootRecipe } from "@/lib/types";
@@ -116,6 +116,13 @@ describe("Multi-Disenchant", () => {
     expect(pickTotal(picks)).toBe(10);
     expect(pickEssence(picks)).toEqual([["CURRENCY_cosmetic", 1000]]);
     expect(massBody(picks)[0]).toEqual({ recipeName: "SKIN_RENTAL_disenchant", lootNames: ["plain"], repeat: 4 });
+  });
+  it("sends one by one what the client's mass disenchant doesn't take", () => {
+    const picks = [{ item: shard("a", 3), quantity: 3 }, { item: { ...shard("b", 2), disenchantRecipeName: "other" }, quantity: 2 }];
+    const names = new Set([picks[0]!.item.disenchantRecipeName]);
+    const ids = (s: ReturnType<typeof splitMass>) => [s.together.map((p) => p.item.lootId), s.single.map((p) => p.item.lootId)];
+    expect(ids(splitMass(picks, names, true))).toEqual([["a"], ["b"]]);
+    expect(ids(splitMass(picks, names, false))).toEqual([[], ["a", "b"]]);
   });
   it("splits more than the limit into batches", () => {
     const batches = massBatches([{ item: shard("a", 70), quantity: 70 }, { item: shard("b", 45), quantity: 45 }], 50);

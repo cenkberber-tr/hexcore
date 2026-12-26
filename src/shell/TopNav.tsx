@@ -194,7 +194,7 @@ function PlayButton() {
             key={name}
             aria-hidden
             className="theme-art pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat transition-opacity duration-500 ease-in-out"
-            style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, maskImage: FRAME_MASK, opacity: (name === "play-button-frame-disabled") === grey ? 1 : 0 }}
+            style={{ backgroundImage: `url(${STATIC_ASSETS}/images/${name}.png)`, maskImage: FRAME_MASK, WebkitMaskImage: FRAME_MASK, opacity: (name === "play-button-frame-disabled") === grey ? 1 : 0 }}
           />
         ))}
         <div ref={layers} className="pointer-events-none absolute inset-0 opacity-0">

@@ -10,6 +10,7 @@
 // gives nothing: a card counts as taken only when it is yours. So a card clicked while they pick
 // isn't asked for then, but the moment the bench opens.
 import { useEffect, useRef, useState } from "react";
+import { isChoice } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { logInfo } from "@/lib/log";
 import type { ChampSelectSession } from "@/lib/types";
@@ -25,7 +26,7 @@ export function retryDelay(phase: string | undefined): number | null {
 
 /** The client's own pause after a swap (CHAMPION_BENCH_SWAP_COOLDOWN_MS). */
 const REST_MS = 3000;
-export const benchLocked = (phase: string | undefined, mine: number, resting: boolean) => mine <= 0 || resting || phase === "GAME_STARTING";
+export const benchLocked = (phase: string | undefined, mine: number, resting: boolean) => !isChoice(mine) || resting || phase === "GAME_STARTING";
 /** Someone else's card while the team still picks (the client's waitingOnFinalizationPhase). */
 export const waitsForTeam = (phase: string | undefined, championId: number, dealt: number[] | null) => phase === "BAN_PICK" && !dealt?.includes(championId);
 

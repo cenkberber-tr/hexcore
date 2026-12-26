@@ -1,5 +1,6 @@
 // Frequent teammates sidebar panel + "Have two players met this season?" tool.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { seasonStartMs } from "@/lib/season";
 import { ArrowLeftRight, ChevronDown, ChevronRight, Users } from "lucide-react";
 import { ChampionIcon, SummonerIcon, useQueueName } from "@/components/league";
 import { EmptyState, InlineError, Notice, Panel, Select, Spinner } from "@/components/ui";
@@ -423,7 +424,7 @@ export function EncounterChecker({
         setError(t("Enter two different players."));
         return;
       }
-      const since = scope === "all" ? 0 : new Date(new Date().getFullYear(), 0, 1).getTime();
+      const since = scope === "all" ? 0 : seasonStartMs();
       const maxGames = scope === "all" ? 20000 : 2000;
       const [scanA, scanB] = await Promise.all([
         fetchSeasonGamesDetailed(pA.puuid, since, maxGames, (n) => alive() && setProgress((p) => ({ a: n, b: p?.b ?? 0 }))),

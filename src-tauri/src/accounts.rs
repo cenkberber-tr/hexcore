@@ -291,8 +291,24 @@ fn store_dir(app: &tauri::AppHandle) -> AppResult<PathBuf> {
 }
 
 fn read_index(app: &tauri::AppHandle) -> AppResult<Vec<Account>> {
-    let path = store_dir(app)?.join("accounts.json");
-    Ok(std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+    read_list(&store_dir(app)?.join("accounts.json"))
+}
+
+/// The list in the file; empty only when there is none yet. One that can't be read just now is an
+/// error: taken as empty, the next save would write over every account. One that makes no sense is
+/// kept beside it, so nothing in it is lost.
+fn read_list(path: &std::path::Path) -> AppResult<Vec<Account>> {
+    let raw = match std::fs::read_to_string(path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(err(format!("could not read the accounts: {e}"))),
+    };
+    serde_json::from_str(&raw).or_else(|e| {
+        let kept = path.with_file_name(format!("accounts.broken-{}.json", now()));
+        log::error!("the accounts file makes no sense ({e}); kept as {}", kept.display());
+        std::fs::rename(path, &kept).map_err(|e| err(format!("could not read the accounts: {e}")))?;
+        Ok(Vec::new())
+    })
 }
 
 fn write_index(app: &tauri::AppHandle, list: &[Account]) -> AppResult<()> {
@@ -1003,6 +1019,24 @@ mod tests {
         let file = parse_export(&raw).ok().unwrap();
         assert_eq!(decrypt_export(&file, "secret1").ok().unwrap()[0].username, "someone");
         assert!(decrypt_export(&file, "wrong").is_err());
+    }
+
+    #[test]
+    fn never_takes_an_unreadable_list_for_an_empty_one() {
+        let dir = std::env::temp_dir().join(format!("hexcore-accounts-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("accounts.json");
+        assert!(read_list(&path).unwrap().is_empty());
+        std::fs::write(&path, r#"[{"id":"a","savedAt":1}]"#).unwrap();
+        assert_eq!(read_list(&path).unwrap()[0].id, "a");
+        // Broken: set aside, not lost.
+        std::fs::write(&path, "[{").unwrap();
+        assert!(read_list(&path).unwrap().is_empty() && !path.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        // There, but it can't be read (a folder in its place).
+        std::fs::create_dir(&path).unwrap();
+        assert!(read_list(&path).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

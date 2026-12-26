@@ -274,7 +274,12 @@ impl Cdp {
         let deadline = Instant::now() + Duration::from_secs(15);
         while Instant::now() < deadline {
             let next = tokio::time::timeout(Duration::from_millis(500), self.ws.next()).await;
-            let Ok(Some(Ok(Message::Text(text)))) = next else { continue };
+            let text = match next {
+                Ok(Some(Ok(Message::Text(text)))) => text,
+                // Its window was closed: no answer will come (and asking on would not even wait).
+                Ok(None | Some(Err(_))) => return Err(err("RENDERER_FAILED")),
+                _ => continue,
+            };
             let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
             if v.get("id").and_then(Value::as_u64) != Some(id) {
                 continue; // an event

@@ -579,7 +579,7 @@ const SEASON_WINDOWS: Record<string, { startMs: number; endMs: number }> = {
   "S14 S2": { startMs: Date.UTC(2024, 4, 15), endMs: Date.UTC(2024, 8, 25) },
   "S14 S3": { startMs: Date.UTC(2024, 8, 25), endMs: Date.UTC(2025, 0, 9) },
   S2025: { startMs: Date.UTC(2025, 0, 1), endMs: Date.UTC(2026, 0, 1) },
-  S2026: { startMs: Date.UTC(2026, 0, 1), endMs: Date.UTC(2027, 0, 1) },
+  S2026: { startMs: Date.UTC(2026, 0, 1), endMs: Date.UTC(2027, 0, 7) },
 };
 
 function seasonCalendarYear(label: string): number | null {

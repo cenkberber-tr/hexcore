@@ -37,19 +37,21 @@ export interface PickAdviceInput {
   queueId?: number;
   gameMode?: string;
   mapId?: number;
+  /** A made-up draft: the client has nothing to answer about it. */
+  sample?: boolean;
 }
 
 /** Modes where lanes, the patch tier lists and lane counters mean something. */
 const RIFT_MODES = new Set<RecommendModeFilter>(["all", "solo", "flex", "ranked", "sr"]);
 
-export function usePickAdvice({ session, queueId, gameMode, mapId }: PickAdviceInput) {
+export function usePickAdvice({ session, queueId, gameMode, mapId, sample }: PickAdviceInput) {
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   const { data: region } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
   const { data: auth } = useLcuQuery<{ currentPlatformId?: string }>("/lol-rso-auth/v1/authorization");
-  const { data: pickableLcu } = useLcuQuery<number[]>(session ? "/lol-champ-select/v1/pickable-champion-ids" : null, { enabled: !!session });
+  const { data: pickableLcu } = useLcuQuery<number[]>(session && !sample ? "/lol-champ-select/v1/pickable-champion-ids" : null, { enabled: !!session && !sample });
   // Modes that offer a few champions to choose from (the newer ARAM, Arena): the client still lists
   // every champion as pickable, but only these offers can actually be picked.
-  const subsetMode = !!session?.allowSubsetChampionPicks;
+  const subsetMode = !!session?.allowSubsetChampionPicks && !sample;
   const { data: subsetLcu } = useLcuQuery<number[]>(subsetMode ? "/lol-lobby-team-builder/champ-select/v1/subset-champion-list" : null, {
     enabled: subsetMode,
     refetchOn: ["/lol-lobby-team-builder/champ-select/v1/subset-champion-list", "/lol-champ-select/v1/session"],

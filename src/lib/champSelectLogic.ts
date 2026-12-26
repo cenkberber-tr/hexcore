@@ -56,13 +56,18 @@ export function chooseIntent(session: ChampSelectSession, pickList: number[], pi
   return pickList.map(baseChampionId).find((id) => !allies.has(id) && ok.has(id));
 }
 
+/** Bravery, the client's champion picked for you: it stands in every id's place until the game says who it is. */
+export const BRAVERY_ID = -3;
+/** Whether this is a choice at all: a champion, or Bravery. */
+export const isChoice = (id: number | undefined): id is number => !!id && (id > 0 || id === BRAVERY_ID);
+
 /** Your open pick action (not done yet), if any. */
 export const myOpenPick = (session: ChampSelectSession): ChampSelectAction | undefined =>
   allActions(session).find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && !a.completed);
 
 /** Your locked-in pick, if any. */
 export const myLockedPick = (session: ChampSelectSession): ChampSelectAction | undefined =>
-  allActions(session).find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && a.completed && a.championId > 0);
+  allActions(session).find((a) => a.actorCellId === session.localPlayerCellId && a.type === "pick" && a.completed && isChoice(a.championId));
 
 /**
  * The champion you will play as things stand, and whether it is yours already (locked in, or given

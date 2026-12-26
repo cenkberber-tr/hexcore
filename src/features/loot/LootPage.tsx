@@ -1,11 +1,11 @@
 // Loot, as in the client: the list on the left (kinds, search, order), what an item can become on
 // the right. The right side is one stage at a time: a chest, the metered crafter, the reroll ring,
 // Multi-Disenchant, or what the last of them gave.
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Box, CircleUserRound, Flame, Gem, LayoutGrid, Plus, Search, Smile, Sparkles, Swords, VenetianMask, X } from "lucide-react";
 import { ClientBackground } from "@/components/layout/ClientBackground";
-import { noShiftTextSelect, rangeBetween } from "@/hooks/useRangeSelect";
+import { isMultiClick, noShiftTextSelect, rangeBetween } from "@/hooks/useRangeSelect";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { RequiresClient } from "@/components/league";
@@ -15,7 +15,7 @@ import { MythicShop } from "@/features/collection/MythicShop";
 import { ESSENCE_ICON, essenceIconOf, lcuAssetUrl } from "@/lib/assets";
 import { formatNumber } from "@/lib/format";
 import { useSkinNames } from "@/lib/gameData";
-import { fillSlots, massBatches, massBody, massProposal, pickTotal, screenOf, sortLoot, trackState, type LootSort, type MassPick } from "@/lib/lootRules";
+import { fillSlots, massBatches, massBody, massProposal, pickTotal, screenOf, sortLoot, splitMass, trackState, type LootSort, type MassPick } from "@/lib/lootRules";
 import { playLootSound } from "@/lib/sounds";
 import type { LootItem, LootRecipe } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
@@ -86,7 +86,7 @@ type Crafting = { kind: "open" | "meter"; lootId: string; recipe: LootRecipe };
 type Stage =
   | Crafting
   | { kind: "reroll" }
-  | { kind: "mass" }
+  | { kind: "mass"; byHand?: boolean }
   | { kind: "redeem"; item: LootItem }
   | { kind: "reveal"; gains: Gain[]; back: Crafting | null };
 
@@ -394,7 +394,11 @@ function Loot() {
 
   /* ---- Multi-Disenchant ---- */
 
-  const massNames = useMemo(() => new Set(massRecipes.data?.map((r) => r.recipeName) ?? (data ?? []).filter(canDisenchant).map((i) => i.disenchantRecipeName)), [massRecipes.data, data]);
+  const massOn = limits.data?.enabled !== false;
+  const massNames = useMemo(
+    () => new Set((massOn && massRecipes.data?.map((r) => r.recipeName)) || (data ?? []).filter(canDisenchant).map((i) => i.disenchantRecipeName)),
+    [massOn, massRecipes.data, data],
+  );
   const proposal = useMemo(() => massProposal((data ?? []).filter(canDisenchant), massNames, ["CHAMPION", "SKIN", "ETERNALS", "EMOTE", "WARDSKIN", "SUMMONERICON"]), [data, massNames]);
   const picks: MassPick[] = Object.entries(amounts).flatMap(([id, quantity]) => {
     const item = inventory.get(id);
@@ -407,6 +411,25 @@ function Loot() {
     setAmounts(Object.fromEntries(proposal.flatMap((c) => c.picks.map((p) => [p.item.lootId, p.quantity]))));
     setSort("selected");
   };
+  /** Picking by hand, straight from the list: nothing is proposed, and the list keeps its order. */
+  const pickByHand = (start: Record<string, number>) => {
+    show({ kind: "mass", byHand: true });
+    sortBefore.current = sort;
+    setAmounts(start);
+  };
+  /** A section's shards, every one of them, or none any more. */
+  const pickSection = (list: LootItem[], on: boolean) => {
+    const change = Object.fromEntries(list.map((i) => [i.lootId, on ? i.count : 0]));
+    if (mode === "mass") setAmounts((a) => ({ ...a, ...change }));
+    else pickByHand(change);
+  };
+  /** Ctrl + click: all of one tile, or none of it. Shift + click: everything between two. */
+  const multiClick = (i: LootItem, shift: boolean) => {
+    if (mode === "mass" && shift) return massClick(i, true);
+    rangeFrom.current = i.lootId;
+    if (mode !== "mass") return pickByHand({ [i.lootId]: i.count });
+    setAmounts((a) => ({ ...a, [i.lootId]: (a[i.lootId] ?? 0) > 0 ? 0 : i.count }));
+  };
   const massClick = (i: LootItem, shift: boolean) => {
     const from = rangeFrom.current;
     const keys = shift && from ? rangeBetween(groups.flatMap((g) => g.list).filter(canDisenchant).map((x) => x.lootId), from, i.lootId) : null;
@@ -416,7 +439,8 @@ function Loot() {
     setAmounts((a) => ({ ...a, [i.lootId]: (a[i.lootId] ?? 0) >= i.count ? 0 : (a[i.lootId] ?? 0) + 1 }));
   };
   async function disenchantPicked(): Promise<boolean> {
-    const batches = massBatches(picks, limits.data?.maxLootItemsSizeMassCraft ?? 50);
+    const { together, single } = splitMass(picks, massNames, massOn);
+    const batches = massBatches(together, limits.data?.maxLootItemsSizeMassCraft ?? 50);
     const total = pickTotal(picks);
     let done = 0;
     setProgress(0);
@@ -428,6 +452,11 @@ function Loot() {
         for (const b of batches) {
           await lootChange(() => lootApi().craftMass(massBody(b)), "disenchant_failed", "craft_timeout");
           done += pickTotal(b);
+          setProgress(done / total);
+        }
+        for (const p of single) {
+          await lootChange(() => lootApi().craft(p.item.disenchantRecipeName, [p.item.lootId], p.quantity), "disenchant_failed", "craft_timeout");
+          done += p.quantity;
           setProgress(done / total);
         }
       })(),
@@ -446,9 +475,10 @@ function Loot() {
   const wanted = openSlot >= 0 ? new Set(meterFills[openSlot]!.candidates) : null;
   const pickable = (i: LootItem): boolean => (mode === "mass" ? canDisenchant(i) : mode === "reroll" ? rerollable(i) : wanted ? wanted.has(i.lootId) : true);
 
-  function clickTile(i: LootItem, el: HTMLElement, shift: boolean) {
+  function clickTile(i: LootItem, el: HTMLElement, shift: boolean, multi = false) {
     clearTimeout(hoverTimer.current);
     setHover(null);
+    if (multi && (mode === null || mode === "mass")) return canDisenchant(i) ? multiClick(i, shift) : undefined;
     if (mode === "mass") return canDisenchant(i) && massClick(i, shift);
     if (mode === "reroll") {
       if (!rerollable(i)) return;
@@ -523,20 +553,18 @@ function Loot() {
                 </div>
               );
             })}
-            {limits.data?.enabled !== false && (
-              <button
-                type="button"
-                aria-pressed={mode === "mass"}
-                aria-label={t("Multi-Disenchant")}
-                title={t("Multi-Disenchant")}
-                onClick={openMass}
-                className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
-              >
-                <svg width="20" height="20" viewBox="0 0 19 20" fill="currentColor" aria-hidden>
-                  <path fillRule="evenodd" clipRule="evenodd" d={BOLT} />
-                </svg>
-              </button>
-            )}
+            <button
+              type="button"
+              aria-pressed={mode === "mass"}
+              aria-label={t("Multi-Disenchant")}
+              title={t("Multi-Disenchant")}
+              onClick={openMass}
+              className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
+            >
+              <svg width="20" height="20" viewBox="0 0 19 20" fill="currentColor" aria-hidden>
+                <path fillRule="evenodd" clipRule="evenodd" d={BOLT} />
+              </svg>
+            </button>
           </nav>
 
           <div className="flex w-[321px] shrink-0 flex-col">
@@ -574,9 +602,24 @@ function Loot() {
                 {items.length === 0 ? (
                   <EmptyState icon={<Gem size={26} />} title={t("No loot here")} detail={t("Earn chests, shards and keys by playing; they show up here.")} />
                 ) : (
-                  groups.map(({ c, list }) => (
+                  groups.map(({ c, list }) => {
+                    const shards = list.filter(canDisenchant);
+                    const allIn = mode === "mass" && shards.every((i) => (amounts[i.lootId] ?? 0) >= i.count);
+                    return (
                     <section key={c.id} className={`mr-[1px] ${list.length ? "mb-[19px]" : "mb-[16px]"}`}>
-                      <div className={`${list.length ? "mb-[16px]" : ""} border-b border-gold-4 pb-[5px] font-display text-[13px] font-bold leading-[18px] tracking-[0.05em] text-grey-1`}>{t(c.label)}</div>
+                      <div className={`${list.length ? "mb-[16px]" : ""} flex items-baseline justify-between border-b border-gold-4 pb-[5px] font-display text-[13px] font-bold leading-[18px] tracking-[0.05em] text-grey-1`}>
+                        {t(c.label)}
+                        {shards.length > 0 && (mode === null || mode === "mass") && (
+                          <button
+                            type="button"
+                            title={t("Picks shards to disenchant. Ctrl + click picks one tile, Shift + click everything between two.")}
+                            onClick={() => pickSection(shards, !allIn)}
+                            className="font-sans text-[12px] font-normal tracking-normal text-gold-2 transition-colors hover:text-gold-1"
+                          >
+                            {allIn ? t("Clear selection") : t("Select all")}
+                          </button>
+                        )}
+                      </div>
                       <div className="ml-[2px] grid grid-cols-[repeat(4,69px)] gap-x-[14px] gap-y-[16px]">
                         {list.map((i) => {
                           const can = pickable(i);
@@ -591,7 +634,7 @@ function Loot() {
                               dim={!can}
                               taken={taken}
                               fresh={isNew(i)}
-                              hint={mode === "mass" && can ? t("Click for one more; Shift takes everything between two; right-click for one fewer") : undefined}
+                              hint={mode === "mass" && can ? t("Click for one more, right-click for one fewer; Ctrl takes all of it, Shift everything between two") : undefined}
                               onEnter={(el) => {
                                 const rect = el.getBoundingClientRect();
                                 clearTimeout(hoverTimer.current);
@@ -607,7 +650,7 @@ function Loot() {
                                 clearTimeout(hoverTimer.current);
                                 setHover(null);
                               }}
-                              onClick={(el, shift) => clickTile(i, el, shift)}
+                              onClick={(el, e) => clickTile(i, el, e.shiftKey, isMultiClick(e))}
                               onRight={(el) => {
                                 if (mode === "mass") setAmounts((a) => ({ ...a, [i.lootId]: Math.max(0, (a[i.lootId] ?? 0) - 1) }));
                                 else if (mode === null) clickTile(i, el, false);
@@ -617,7 +660,8 @@ function Loot() {
                         })}
                       </div>
                     </section>
-                  ))
+                    );
+                  })
                 )}
               </FadeSwitch>
             </div>
@@ -707,6 +751,7 @@ function Loot() {
               {stage.kind === "mass" && (
                 <MassDisenchant
                   proposal={proposal}
+                  byHand={!!stage.byHand}
                   picks={picks}
                   busy={busy}
                   progress={progress}
@@ -802,7 +847,7 @@ function Tile({
   hint?: string;
   onEnter: (el: HTMLElement) => void;
   onLeave: () => void;
-  onClick: (el: HTMLElement, shift: boolean) => void;
+  onClick: (el: HTMLElement, e: MouseEvent) => void;
   onRight: (el: HTMLElement) => void;
 }) {
   const none = item.count < 1;
@@ -816,7 +861,7 @@ function Tile({
       onMouseDown={noShiftTextSelect}
       onMouseEnter={(e) => onEnter(e.currentTarget)}
       onMouseLeave={onLeave}
-      onClick={(e) => onClick(e.currentTarget, e.shiftKey)}
+      onClick={(e) => onClick(e.currentTarget, e)}
       onContextMenu={(e) => {
         e.preventDefault();
         onRight(e.currentTarget);

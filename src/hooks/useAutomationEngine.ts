@@ -273,7 +273,7 @@ export function useAutomationEngine() {
           // Every champion that shows on either side can change what suits the draft.
           const teams = { allies: [...allyChampions(session)].sort(), enemies: session.theirTeam.map((p) => p.championId).filter((id) => id > 0).sort() };
           const key = championId ? `${gameKey}:${championId}:${opponentId ?? 0}:${teams.enemies.join(",")}:${teams.allies.join(",")}` : null;
-          if (championId && key !== runesDoneFor && key !== runesPendingFor) {
+          if (championId > 0 && key !== runesDoneFor && key !== runesPendingFor) {
             clearTimeout(runesTimer);
             runesPendingFor = key;
             runesTimer = setTimeout(

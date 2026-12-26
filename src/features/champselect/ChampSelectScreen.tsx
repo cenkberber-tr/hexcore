@@ -14,7 +14,7 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl, skinSplashUrl } from "@/lib/assets";
 import { banThreats, championRecords } from "@/lib/banSuggest";
 import { bringForwardSoon } from "@/lib/bringForward";
-import { allyChampions, banConflict } from "@/lib/champSelectLogic";
+import { allyChampions, banConflict, BRAVERY_ID, isChoice } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { normalizeLane } from "@/lib/laneMeta";
 import { loadPlayerSeasonDetails, peekSeasonDetails, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
@@ -128,7 +128,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const reports = useReports(session, queueId, mutes, sample);
   const notices = useMemo(() => [...mutes.notices, ...reports.notices].sort((a, b) => a.at - b.at), [mutes.notices, reports.notices]);
   const grid = useGridChampions(sample);
-  const advice = usePickAdvice({ session, queueId, gameMode, mapId });
+  const advice = usePickAdvice({ session, queueId, gameMode, mapId, sample });
   const { data: summoner } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   const records = useMemo(() => championRecords(advice.snapshot.details, [summoner?.puuid, advice.snapshot.opggPuuid]), [advice.snapshot, summoner?.puuid]);
   const banSuggestions = useBanSuggestions(session, view.turn === "ban");
@@ -152,6 +152,9 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
   const me = view.me;
   const myChamp = me ? me.championId || me.championPickIntent || 0 : 0;
+  const bravery = myChamp === BRAVERY_ID;
+  /** For everything that is about one champion: Bravery is none yet. */
+  const knownChamp = Math.max(0, myChamp);
   const myLane = normalizeLane(me?.assignedPosition);
   const intro = usePositionIntro(!!me?.assignedPosition, view.phase, phaseTimeLeft(session.timer, Date.now(), Date.now()), session.timer?.totalTimeInPhase ?? 0);
   const laneOpponentId = myLane ? advice.enemyIds.find((id) => advice.enemyLanes.get(id) === myLane) : undefined;
@@ -200,10 +203,10 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
   const canToggleGrid = waitingBans && view.intending;
   const showcase = !view.turn && view.phase === "BAN_PICK" && (view.bansOpen || view.bansRevealed) && !(canToggleGrid && gridAsked);
   const tone: "blue" | "red" = view.turn === "ban" || showcase ? "red" : "blue";
-  const final = view.locked || view.phase === "FINALIZATION" || view.phase === "GAME_STARTING" || (session.benchEnabled && myChamp > 0);
+  const final = view.locked || view.phase === "FINALIZATION" || view.phase === "GAME_STARTING" || (session.benchEnabled && isChoice(myChamp));
   // ARAM: Mayhem deals cards instead of the grid while your pick is open.
   const cards = !final && offeredAll && offeredAll.length >= 2 && view.myPick ? offeredAll : null;
-  const bgChamp = view.turn === "ban" ? 0 : myChamp;
+  const bgChamp = view.turn === "ban" ? 0 : knownChamp;
   const bgSkin = me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === bgChamp ? me.selectedSkinId : bgChamp * 1000;
   const quitLabel = session.isCustomGame || session.showQuitButton || watching ? t("Quit") : t("Dodge");
   const leave = () => {
@@ -224,6 +227,11 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
       {/* The background: the champion you're on, dimmed (or Hexcore's); red light over everything in a ban. */}
       <ClientBackground covering>
         <AnimatePresence initial={false}>
+          {bravery && view.turn !== "ban" && (
+            <motion.div key="bravery" initial={{ opacity: 0 }} animate={{ opacity: final ? 0.6 : 0.28 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="pointer-events-none absolute inset-0">
+              <GameImage src={CS_ART.bravery} alt="" className="h-full w-full object-cover" />
+            </motion.div>
+          )}
           {bgChamp > 0 && !intro.playing && (
             <motion.div key={bgSkin} initial={{ opacity: 0 }} animate={{ opacity: final ? 0.35 : 0.28 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE }} className="pointer-events-none absolute inset-0">
               <GameImage src={skinSplashUrl(bgSkin)} alt="" className={`h-full w-full object-cover ${final ? "scale-105 blur-[6px]" : ""}`} />
@@ -288,7 +296,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         champs={champs}
         clock={clock}
         laneOpponentId={laneOpponentId}
-        myChampionId={myChamp}
+        myChampionId={knownChamp}
         intelOf={intelOf}
         record={(id) => {
           const you = intelOf(id).you;
@@ -312,7 +320,15 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
       <AnimatePresence initial={false}>
         {intro.playing && !final ? null : final ? (
           <motion.div key="final" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
-            <Finalization championId={myChamp} championName={champs?.get(myChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
+            {bravery ? (
+              // As in the client: nothing to dress up yet.
+              <div className="pointer-events-none absolute inset-x-[304px] top-[300px] text-center">
+                <div className="font-display text-[40px] font-bold uppercase leading-[48px] tracking-[0.05em] text-gold-1 [text-shadow:0_0_12px_rgb(var(--hex-black))]">{t("Bravery")}</div>
+                <div className="mt-[8px] text-[14px] leading-[18px] text-[#a09b8c]">{t("Your champion is revealed on the loading screen.")}</div>
+              </div>
+            ) : (
+              <Finalization championId={knownChamp} championName={champs?.get(knownChamp)?.name ?? ""} selectedSkinId={me?.selectedSkinId ?? 0} calls={calls} sample={sample} />
+            )}
           </motion.div>
         ) : showcase ? (
           <motion.div key="bans" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }} className="pointer-events-none absolute inset-0">
@@ -324,7 +340,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
           </motion.div>
         ) : (
           <motion.div key="grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.3, ease: EASE }} className="pointer-events-none absolute inset-0 [&>*:not(.pointer-events-none)]:pointer-events-auto">
-            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} offered={offered} clock={clock} grid={grid} records={records}
+            <ChampionGrid view={view} champs={champs} calls={calls} sample={sample} picks={{ items: pickSuggestions, loading: advice.dataLoading, fromDisk: !!advice.snapshot.fromDisk }} bans={banSuggestions} bravery={gameMode === "CHERRY"} offered={offered} clock={clock} grid={grid} records={records}
               conflictOf={(id) => {
                 const c = banConflict(session, id);
                 return c && { who: c.who, blocked: c.blocked, name: nameOf(c.player) || shownNameOf(c.player) || (laneName(c.player.assignedPosition) ? t("Your teammate ({lane})", { lane: laneName(c.player.assignedPosition) }) : t("A teammate")) };
@@ -361,11 +377,11 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
       </AnimatePresence>
 
       {/* Rose's custom mods, where Rose's own button stands: over the bar's right end. */}
-      {!sample && <RoseMods championId={myChamp} skinId={me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === myChamp ? me.selectedSkinId : myChamp * 1000} />}
+      {!sample && <RoseMods championId={knownChamp} skinId={me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === knownChamp ? me.selectedSkinId : knownChamp * 1000} />}
 
       <BottomBar
         me={me}
-        championId={myChamp}
+        championId={knownChamp}
         queueId={queueId}
         gameMode={gameMode}
         mapId={mapId}
@@ -399,8 +415,8 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         onClose={() => setDrawer(false)}
         session={session}
         advice={advice}
-        myChampionId={myChamp}
-        lockedChampionId={me?.championId ?? 0}
+        myChampionId={knownChamp}
+        lockedChampionId={Math.max(0, me?.championId ?? 0)}
         myLane={myLane}
         laneOpponentId={laneOpponentId}
         against={against}
@@ -446,13 +462,13 @@ function Bench({ session, clock, calls, champs, dealt, dance }: { clock: DraftCl
               type="button"
               disabled={busy !== null || rolling || (locked && !early)}
               onClick={() => void click(b.championId)}
-              title={waits && queued !== b.championId ? (early ? t("Opens once everyone has picked. Click to take it right then.") : t("Opens once everyone has picked.")) : locked && !early ? t("Cards can't be taken right now.") : queued === b.championId || locked ? t("Taken as soon as the client allows it. Click to cancel.") : t("Click to switch your selection to {champion}.", { champion: champs?.get(b.championId)?.name ?? "" })}
+              title={waits && queued !== b.championId ? (early ? t("Opens once everyone has picked. Click to take it right then.") : t("Opens once everyone has picked.")) : locked && !early ? t("Cards can't be taken right now.") : queued === b.championId || locked ? t("Taken as soon as the client allows it. Click to cancel.") : t("Click to switch your selection to {champion}.", { champion: b.championId === BRAVERY_ID ? t("Bravery") : (champs?.get(b.championId)?.name ?? "") })}
               aria-pressed={queued === b.championId}
               className={`relative h-[50px] w-[50px] overflow-hidden border transition-[filter,border-color,box-shadow] duration-200 ${locked && queued !== b.championId ? (waits ? "grayscale" : "opacity-50 grayscale") : "hover:brightness-125"} ${
                 queued === b.championId ? "border-teal-2 shadow-[0_0_10px_rgb(var(--teal-2)/0.65)]" : "border-gold-4"
               }`}
             >
-              <GameImage src={championIconUrl(b.championId)} alt="" className="h-full w-full scale-110" />
+              <GameImage src={b.championId === BRAVERY_ID ? CS_ART.braveryTile : championIconUrl(b.championId)} alt="" className="h-full w-full scale-110" />
               {busy === b.championId && (
                 <span className="absolute inset-0 flex items-center justify-center bg-hex-black/70">
                   <Spinner size={12} />

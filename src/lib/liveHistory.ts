@@ -3,6 +3,7 @@
 // (the client's own list doesn't answer in time for ten players at once), page by page, two
 // players at a time. They are kept (lib/liveHistoryStore): next time only the new ones are asked for.
 import { REMAKE_S, type LivePlayer, type LiveRecent, type LiveRecord, RECENT_GAMES } from "./liveGame";
+import { seasonStartMs } from "@/lib/season";
 import { readHistory, writeHistory, type SavedHistory } from "./liveHistoryStore";
 import { fetchSgpRows } from "./matchAnalytics";
 
@@ -33,7 +34,7 @@ export interface LiveScope {
 }
 
 const MONTH_MS = 30 * 86_400_000;
-export const scopeStart = (period: LiveScope["period"], now: number) => (period === "month" ? now - MONTH_MS : Date.UTC(new Date(now).getFullYear(), 0, 1));
+export const scopeStart = (period: LiveScope["period"], now: number) => (period === "month" ? now - MONTH_MS : seasonStartMs(now));
 
 /** Normal games on Summoner's Rift count as one mode: draft, blind, Quickplay and Swiftplay. */
 const NORMALS = new Set([400, 430, 480, 490]);

@@ -38,7 +38,7 @@ export function HomeBackdrop() {
                   exit={{ opacity: 0 }}
                   transition={fade}
                   className="absolute inset-0 h-full w-full object-cover [mask-position:center] [mask-repeat:no-repeat]"
-                  style={{ maskImage: `url(${SKIN_MASK})` }}
+                  style={{ maskImage: `url(${SKIN_MASK})`, WebkitMaskImage: `url(${SKIN_MASK})` }}
                 />
               </AnimatePresence>
             </div>

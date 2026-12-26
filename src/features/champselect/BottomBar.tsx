@@ -246,8 +246,13 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, all
               void run(
                 "page",
                 async () => {
-                  await setCurrentPage(Number(v));
-                  await refetch();
+                  try {
+                    await setCurrentPage(Number(v));
+                    await refetch();
+                  } finally {
+                    // The client's own answer counts from here on: pages change without this list too.
+                    setChosen(null);
+                  }
                 },
                 t("Could not change the rune page"),
               );

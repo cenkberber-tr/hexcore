@@ -1,6 +1,7 @@
 // What you play: your champions and items from the season's matches saved on this computer (by the
 // match history) and the client's last 20, with mastery and favourites for what those leave out.
 import { useEffect, useMemo, useState } from "react";
+import { seasonStartMs } from "@/lib/season";
 import { useDDragonChampions } from "@/hooks/useDDragon";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { readSeason } from "@/lib/matchStore";
@@ -21,7 +22,7 @@ export function useMyPlay() {
   useEffect(() => {
     if (!puuid) return;
     let alive = true;
-    void readSeason(puuid, Date.UTC(new Date().getFullYear(), 0, 1))
+    void readSeason(puuid, seasonStartMs())
       .catch(() => null)
       .then((s) => alive && setSaved({ puuid, details: s?.details ?? [] }));
     return () => {

@@ -39,6 +39,7 @@ function Rich({ text }: { text: string }) {
 
 export function MassDisenchant({
   proposal,
+  byHand,
   picks,
   onToggle,
   busy,
@@ -47,6 +48,8 @@ export function MassDisenchant({
   onClose,
 }: {
   proposal: MassCategory[];
+  /** Opened by picking in the list: nothing was chosen for you. */
+  byHand: boolean;
   picks: MassPick[];
   /** Puts a kind's proposal in the selection, or takes the kind out of it. */
   onToggle: (category: MassCategory, on: boolean) => void;
@@ -96,7 +99,7 @@ export function MassDisenchant({
           <>
             <h2 className="mb-[10px] font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{t("Multi-Disenchant")}</h2>
             <p className="mb-[10px] w-[300px] text-center text-[12px] leading-[16px] text-[#a09b8c]">
-              <Rich text={clientText("loot_mass_disenchant_auto_select_description$html") || t("Owned and duplicate shards will be disenchanted.")} /> {t("Click a shard on the left to add it or take it out.")}
+              {byHand ? t("Only what you picked will be disenchanted.") : <Rich text={clientText("loot_mass_disenchant_auto_select_description$html") || t("Owned and duplicate shards will be disenchanted.")} />} {t("Click a shard on the left to add it or take it out.")}
             </p>
             <span aria-hidden className="h-[20px] w-[270px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${MASS}/hextech_header_line.png)` }} />
             <div className="h-[204px] w-[300px] overflow-y-auto py-[6px]">
