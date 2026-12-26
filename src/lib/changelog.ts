@@ -48,6 +48,7 @@ export const CHANGELOG: Release[] = [
       tk("Bravery can be chosen in Arena's champion select, and shows as itself once it is chosen, in ARAM: Mayhem too."),
       tk("Champion select's rune page list follows the page in use again after you chose one from it."),
       tk("Hexcore inside the client no longer loses answers when much arrives at once, which left buttons and pages waiting. An account list that can't be read for a moment is never written over."),
+      tk("A profile comes in whole: no plain banner first that gives way to yours, no banner that unrolls again when you come back to the page, and no dark moment with an animated background."),
       tk("Pictures on the honor screen and in the Store are drawn in one piece, so no part of them stays empty."),
     ],
   },

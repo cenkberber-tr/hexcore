@@ -11,7 +11,7 @@
 // Motion: the banner unrolls from the top, the bottom row rises in one by one,
 // the background fades in when it changes.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { HoverPopup } from "./HoverPopup";
 import { RankedInfoDialog } from "./RankedInfoDialog";
 import { RankPopup } from "./RankPopup";
@@ -20,7 +20,9 @@ import { CrestArt, useBannerCatalog } from "./identity/art";
 import { IdentityDialog, type IdentityTab } from "./identity/IdentityDialog";
 import { bannerLevel, tournamentName, trophyTier } from "@/lib/clashArt";
 import { HONOR_LOCK, honorEmblem, honorLines, honorShowsLock, type HonorProfile } from "@/lib/honorTexts";
+import { usePageActive } from "@/components/PageActive";
 import { PageBackdrop } from "@/components/PageBackdrop";
+import { PageShownContext } from "@/components/ready";
 import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, UserSearch } from "lucide-react";
@@ -43,6 +45,7 @@ import { useChallengeTexts, useGameData } from "@/lib/gameData";
 import { useChampions } from "@/hooks/useGameData";
 import { effectiveCrest, parseProfileRegalia } from "@/lib/regalia";
 import type { ChallengeSummary, ChatMe, CurrentSummoner, Regalia, SummonerProfile } from "@/lib/types";
+import { useConnection } from "@/stores/connection";
 import { openHonorPanel } from "@/stores/honorPanel";
 import { useNav, usePageView } from "@/stores/navigation";
 import { setSessionValue } from "@/stores/sessionState";
@@ -215,6 +218,24 @@ export interface PlayerData {
   rank?: RankEntry | null;
   honor?: HonorProfile;
   masteries?: Mastery[];
+  bannerId: string;
+  /** For the banner that shows it. */
+  lastTier?: string;
+  trophy?: Trophy;
+}
+
+/** The longest a player is waited for before what is there shows. */
+const WHOLE_MS = 700;
+/** The connection your own profile was shown whole in. */
+let ownSeen = -1;
+/** Whether `key` has been on for `ms`. */
+function useLate(key: string, ms: number): boolean {
+  const [late, setLate] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setLate(key), ms);
+    return () => window.clearTimeout(id);
+  }, [key, ms]);
+  return late === key;
 }
 
 const CREST_NAME: Record<number, string> = { 0: "none", 1: "prestige", 2: "ranked" };
@@ -240,7 +261,7 @@ function usePlayer(puuid: string | null): PlayerData | null {
     ...own,
     refetchOn: ["/lol-regalia/v2/current-summoner/regalia"],
   });
-  const ranked = useLcuQuery<{ highestRankedEntry?: RankEntry | null }>(mine ? null : `/lol-ranked/v1/ranked-stats/${enc}`, { retry: false });
+  const ranked = useLcuQuery<{ highestRankedEntry?: RankEntry | null; highestPreviousSeasonEndTier?: string }>(mine ? null : `/lol-ranked/v1/ranked-stats/${enc}`, { retry: false });
   const honor = useLcuQuery<HonorProfile>(mine ? "/lol-honor-v2/v1/profile" : null, { ...own, retry: false });
   const masteries = useLcuQuery<Mastery[]>(
     mine ? "/lol-champion-mastery/v1/local-player/champion-mastery" : `/lol-champion-mastery/v1/${enc}/champion-mastery`,
@@ -248,9 +269,19 @@ function usePlayer(puuid: string | null): PlayerData | null {
   );
   const chat = useLcuQuery<ChatMe & { icon?: number }>(mine ? "/lol-chat/v1/me" : null, { ...own, refetchOn: ["/lol-chat/v1/me"] });
   const summoner = mine ? me.data : other.data;
+  const trophy = useLcuQuery<Trophy>(mine ? "/lol-trophies/v1/current-summoner/trophies/profile" : `/lol-trophies/v1/players/${enc}/trophies/profile`, { ...own, retry: false });
+  const bannerId = (summary.data as { bannerId?: string } | undefined)?.bannerId || String(parseProfileRegalia(profile.data)?.bannerType ?? 1);
+  const mineRanked = useLcuQuery<{ highestPreviousSeasonEndTier?: string }>(mine && bannerId === "2" ? "/lol-ranked/v1/current-ranked-stats" : null, { ...own, retry: false });
+  const late = useLate(puuid ?? "", WHOLE_MS);
+  const epoch = useConnection((s) => s.epoch);
   if (!summoner) return null;
-  // Another player comes in whole, not part by part.
-  if (!mine && [profile, summary, masteries].some((q) => q.data === undefined && q.error === null)) return null;
+  // A player comes in whole, not part by part: shown at once, the plain banner and an empty trophy
+  // stood there until the real ones came. One answer that takes long holds back no more than that.
+  const asked = [profile, summary, masteries, trophy, ...(mine ? [regalia, honor, ...(bannerId === "2" ? [mineRanked] : [])] : [ranked])];
+  const whole = !asked.some((q) => q.data === undefined && q.error === null);
+  // Yours, once seen, is kept but for what it hasn't got (no trophy): that is no reason to wait again.
+  if (!whole && !late && !(mine && ownSeen === epoch)) return null;
+  if (mine && whole) ownSeen = epoch;
   return {
     mine,
     summoner,
@@ -263,6 +294,9 @@ function usePlayer(puuid: string | null): PlayerData | null {
     // Queries switched off keep their last data: only your own honor is known.
     honor: mine ? honor.data : undefined,
     masteries: masteries.data,
+    bannerId,
+    lastTier: (mine ? mineRanked : ranked).data?.highestPreviousSeasonEndTier,
+    trophy: trophy.data,
   };
 }
 
@@ -398,14 +432,16 @@ function LevelPlate({ level, percent, xp, total }: { level: number; percent: num
  */
 function BannerArt({ p }: { p: PlayerData }) {
   const { picture } = useBannerCatalog();
-  const enc = encodeURIComponent(p.summoner.puuid);
-  const bannerId = (p.summary as { bannerId?: string } | undefined)?.bannerId || String(parseProfileRegalia(p.profile)?.bannerType ?? 1);
-  const { data: ranked } = useLcuQuery<{ highestPreviousSeasonEndTier?: string }>(
-    bannerId === "2" ? (p.mine ? "/lol-ranked/v1/current-ranked-stats" : `/lol-ranked/v1/ranked-stats/${enc}`) : null,
-    { retry: false },
-  );
-  const url = picture(bannerId, ranked?.highestPreviousSeasonEndTier);
+  const url = picture(p.bannerId, p.lastTier);
   const unroll = useTransition(0.45);
+  const shown = useContext(PageShownContext);
+  // The backdrop's slot is given up while another page is open: back here, the banner hangs as it
+  // was. It unrolled anew each time, beside a page that was simply there.
+  const active = usePageActive();
+  const unrolled = useRef(false);
+  useEffect(() => {
+    if (!active && shown) unrolled.current = true;
+  }, [active, shown]);
   // The client's banner (lol-regalia-banner-v2): 196 x 592 from the window's top edge, so it
   // reaches up behind the top bar and the Play button. The art is 580 x 1480 with the banner
   // itself 393 wide from x 93, its tip 1399 down.
@@ -413,8 +449,8 @@ function BannerArt({ p }: { p: PlayerData }) {
   return (
     <PageBackdrop>
       <motion.div
-        initial={{ clipPath: "inset(0 0 100% 0)" }}
-        animate={{ clipPath: "inset(0 0 0% 0)" }}
+        initial={unrolled.current ? false : { clipPath: "inset(0 0 100% 0)" }}
+        animate={{ clipPath: shown ? "inset(0 0 0% 0)" : "inset(0 0 100% 0)" }}
         transition={unroll}
         // Above the backdrop picture: both are portaled into the same slot and the banner's
         // portal mounts first (a child's effect runs before its parent's), so without a layer
@@ -429,6 +465,7 @@ function BannerArt({ p }: { p: PlayerData }) {
             src={url}
             alt=""
             draggable={false}
+            decoding="sync"
             className="absolute left-0 max-w-none"
             style={{ width: 580 * scale, height: 1480 * scale, top: BANNER_H - 1399 * scale }}
           />
@@ -448,6 +485,7 @@ function Banner({ p }: { p: PlayerData }) {
   const texts = useChallengeTexts();
   const unroll = useTransition(0.45);
   const appear = useTransition(DURATION.size);
+  const shown = useContext(PageShownContext);
   const borderLevel = (summary as (ChallengeSummary & { prestigeCrestBorderLevel?: number }) | undefined)?.prestigeCrestBorderLevel ?? 0;
   const tokens = (summary?.topChallenges ?? []).slice(0, 3).map((c) => ({
     id: c.id ?? 0,
@@ -467,7 +505,7 @@ function Banner({ p }: { p: PlayerData }) {
     // The outer layer unrolls (an animated clip); the banner keeps its own pointed shape inside.
     <motion.div
       initial={{ clipPath: "inset(0 0 100% 0)" }}
-      animate={{ clipPath: "inset(0 0 0% 0)" }}
+      animate={{ clipPath: shown ? "inset(0 0 0% 0)" : "inset(0 0 100% 0)" }}
       transition={unroll}
       className="absolute top-0"
       style={{ left: BANNER_X, width: BANNER_W, height: BANNER_H - PAGE_TOP }}
@@ -649,8 +687,7 @@ interface Trophy {
 
 /** The Clash trophy on the player's profile, as the client draws it: the cup on its tier's pedestal. */
 function useTrophy(p: PlayerData): { cup: string | null; pedestal: string | null; name: string; detail: string[] } | null {
-  const { data } = useLcuQuery<Trophy>(p.mine ? "/lol-trophies/v1/current-summoner/trophies/profile" : `/lol-trophies/v1/players/${encodeURIComponent(p.summoner.puuid)}/trophies/profile`, { keep: p.mine, retry: false });
-  const won = data?.theme ? data : null;
+  const won = p.trophy?.theme ? p.trophy : null;
   const { data: art } = useGameData<{ Trophies: { theme: string; bracket: number; profileIcon: string }[]; TrophyPedestals: { tier: number; profileIcon: string }[] }>(won ? "summoner-trophies.json" : null);
   if (!won || !art) return null;
   const cups = art.Trophies.filter((x) => x.theme.toLowerCase() === won.theme.toLowerCase());
@@ -771,6 +808,11 @@ function Overview() {
   const bg = bgSkin ? (moving?.splash ?? skinSplashUrl(bgSkin)) : null;
   const bgVideo = (!reduceMotion && moving?.video) || null;
   const [videoDrawn, setVideoDrawn] = useState<string | null>(null);
+  // Left and come back to, the video starts over: the still stands in until it draws again, or the
+  // backdrop was black for that long.
+  const active = usePageActive();
+  if (!active && videoDrawn) setVideoDrawn(null);
+  const shown = useContext(PageShownContext);
   const backdropClass =
     "absolute left-0 top-0 h-auto min-h-full w-auto min-w-full max-w-none object-cover [mask:url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default/profile-backdrop-mask.png)_50%_50%/100%_100%_no-repeat]";
 
@@ -789,9 +831,10 @@ function Overview() {
             src={bg}
             alt=""
             draggable={false}
+            decoding="sync"
             initial={{ opacity: 0 }}
             // 80 % as in the client (here, not as a class: the animated opacity would override it).
-            animate={{ opacity: bgVideo && videoDrawn === bgVideo ? 0 : 0.8 }}
+            animate={{ opacity: !shown || (bgVideo && videoDrawn === bgVideo) ? 0 : 0.8 }}
             exit={{ opacity: 0 }}
             transition={{ ...fade, ease: EASE }}
             // The client's profile backdrop (measured against it): the centred splash at its
@@ -811,7 +854,7 @@ function Overview() {
             disablePictureInPicture
             onPlaying={() => setVideoDrawn(bgVideo)}
             initial={{ opacity: 0 }}
-            animate={{ opacity: videoDrawn === bgVideo ? 0.8 : 0 }}
+            animate={{ opacity: shown && videoDrawn === bgVideo ? 0.8 : 0 }}
             exit={{ opacity: 0 }}
             transition={{ ...fade, ease: EASE }}
             className={backdropClass}

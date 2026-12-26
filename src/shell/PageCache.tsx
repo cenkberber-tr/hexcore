@@ -7,7 +7,7 @@ import { memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type Reac
 import { isTauri } from "@tauri-apps/api/core";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageActiveContext } from "@/components/PageActive";
-import { GateContext, useGate } from "@/components/ready";
+import { GateContext, PageShownContext, useGate } from "@/components/ready";
 import { Spinner } from "@/components/ui";
 import { pagesMemoryMb } from "@/lib/appMemory";
 import { useNav, type PageId } from "@/stores/navigation";
@@ -146,7 +146,9 @@ function Entrance({ className, limit, children }: { className: string; limit: nu
         </div>
       )}
       <div ref={box} className={ready ? className : `${className.includes("h-full") ? "h-full" : ""} opacity-0`}>
-        <GateContext.Provider value={gate}>{children}</GateContext.Provider>
+        <GateContext.Provider value={gate}>
+          <PageShownContext.Provider value={ready}>{children}</PageShownContext.Provider>
+        </GateContext.Provider>
       </div>
     </>
   );

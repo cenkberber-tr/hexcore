@@ -82,6 +82,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **Masks written inline** need `WebkitMaskImage` too (Chromium 108): four had only the plain one.
 - **Bravery** (champion id -3, `BRAVERY_ID` in `champSelectLogic.ts`; the client has its tile in Arena's grid): it was missing there, and a chosen one counted as nothing chosen. It stays -3 until the loading screen. Not seen in a real Arena.
 - **The bridge's queue** (`bridge.rs`) held 64 messages and dropped the rest without a word, answers to Hexcore's UI inside the client included; it holds 8192 now, and an answer goes only to the frame it names, no longer to the client's own page.
+- **Profile parts loading again:** `usePlayer` (ProfileOverview) waits for all its answers, 0.7 s at most; the banner's picture, in the shell's slot, no longer unrolls on every return; what a page draws there waits for the page (`PageShownContext`).
 - **Bench cards in Mayhem:** others' cards open at FINALIZATION (client's `waitingOnFinalizationPhase`). A swap asked for before seems to be answered without an error and without the card (installed app's
   log, 2026-12-25 19:08); `benchQueue.ts` shows a countdown on closed cards, asks for a clicked one the moment the phase changes, and counts it as taken only when it is yours. Not seen in a real game yet.
 - **The queue's time** started over after a match that wasn't accepted; it is read during the ready check too. Whether the client's own count goes on then is not seen yet.

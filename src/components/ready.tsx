@@ -14,6 +14,9 @@ export interface Gate {
 
 export const GateContext = createContext<Gate | null>(null);
 
+/** Whether the page this is in shows yet: for what it draws outside its own box (PageBackdrop), to come with it. */
+export const PageShownContext = createContext(true);
+
 /** Once the last answer is in, how long to see whether it asks for more (ms). */
 const SETTLE_MS = 30;
 /** The longest wait for pictures after the answers (ms). */
