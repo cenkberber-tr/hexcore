@@ -142,7 +142,13 @@ function Sets() {
   };
   /** Asks about unsaved changes first. */
   const leaving = (go: () => void) => (dirty ? setAsk({ kind: "leave", go }) : go());
-  const duplicate = (s: ItemSet) => void add([{ ...s, uid: crypto.randomUUID() }]);
+  /** Copies the set as the client has it by then: it may have been saved just before. */
+  const duplicate = async (s: ItemSet) => {
+    const uid = crypto.randomUUID();
+    if (!(await run((now) => appendSets(now, [{ ...(now.find((x) => x.uid === s.uid) ?? s), uid }])))) return;
+    setDraft(null);
+    setOpenUid(uid);
+  };
   const remove = async (uid: string, openNext: boolean) => {
     const i = sets.findIndex((s) => s.uid === uid);
     if (!(await run((now) => now.filter((s) => s.uid !== uid)))) return;
@@ -173,7 +179,7 @@ function Sets() {
             onSave={() => void save()}
             onBack={() => leaving(() => setOpenUid(null))}
             onSelect={(uid) => uid !== set.uid && leaving(() => setOpenUid(uid))}
-            onDuplicate={() => leaving(() => duplicate(savedRef.current ?? set))}
+            onDuplicate={() => leaving(() => void duplicate(savedRef.current ?? set))}
             onDelete={() => setAsk({ kind: "delete" })}
             onClear={() => setAsk({ kind: "clear" })}
             onDeleteBlock={(block) => setAsk({ kind: "block", block })}
@@ -189,7 +195,7 @@ function Sets() {
             onOpen={setOpenUid}
             onNew={() => void add([newItemSet(t("New Item Set"))])}
             onAdd={add}
-            onDuplicate={duplicate}
+            onDuplicate={(s) => void duplicate(s)}
             onDelete={(uid) => setAsk({ kind: "deleteRow", uid })}
           />
         )}

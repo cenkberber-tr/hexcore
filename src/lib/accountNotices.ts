@@ -3,7 +3,7 @@
 // What can be read and answered in full is shown here. A penalty card (with its games and chat), a
 // behaviour warning, a suspension or the Community Pact is Riot's own page to read and accept: for
 // those Hexcore only says there is one and opens the client's.
-import { t, tk } from "@/i18n";
+import { localeTag, t, tk } from "@/i18n";
 
 export interface LeaverNotice {
   id: number;
@@ -172,7 +172,7 @@ export function accountNotices(s: NoticeSources): AccountNotice[] {
       title: t("Chat is restricted"),
       body: [
         until > 0
-          ? t("Because of unsportsmanlike conduct your in-game chat is limited until {date}.", { date: new Date(until).toLocaleString() })
+          ? t("Because of unsportsmanlike conduct your in-game chat is limited until {date}.", { date: new Date(until).toLocaleString(localeTag()) })
           : t("Because of unsportsmanlike conduct your in-game chat is limited for {n} games.", { n: chat.gamesRemaining ?? 0 }),
       ],
     });

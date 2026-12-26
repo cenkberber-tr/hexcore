@@ -28,7 +28,7 @@ import { CHAT_MIN_H, useChat, useChatPrefs } from "@/stores/chat";
 import { useIsConnected } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { ChatReportDialog, chatReportHint, useChatReport, type ChatPlayer } from "@/features/report/DirectReport";
-import { t } from "@/i18n";
+import { localeTag, t } from "@/i18n";
 import { presenceOf } from "./presence";
 
 export interface Conversation {
@@ -113,8 +113,8 @@ function dayLabel(iso: string): string {
   const today = new Date();
   const diff = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
   if (diff === 0) return t("Today");
-  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString();
+  if (diff < 7) return d.toLocaleDateString(localeTag(), { weekday: "long" });
+  return d.toLocaleDateString(localeTag());
 }
 
 function ConversationRow({ c, friend, active, onClick, onClose }: { c: Conversation; friend?: Friend; active: boolean; onClick: () => void; onClose: () => void }) {

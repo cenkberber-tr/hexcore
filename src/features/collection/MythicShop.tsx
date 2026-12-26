@@ -3,7 +3,7 @@
 // ones for the rest, each with its price and a gold timer pill. Clicking an
 // item asks to buy it, one at a time, as in the client.
 import { Modal } from "@/components/Modal";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Clock, Search, X } from "lucide-react";
 import { GameImage, InlineError, Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -303,6 +303,15 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shoppeQ.data, content, ownedContent, boughtTick],
   );
+  // A rotation that ends while the page is open: the new one is asked for a moment later.
+  const { refetch } = shoppeQ;
+  useEffect(() => {
+    const now = Date.now();
+    const next = Math.min(...items.map((i) => Date.parse(i.mythic?.endsAt ?? "")).filter((ms) => ms > now));
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => void refetch(), Math.min(next - now + 5000, 2 ** 31 - 1));
+    return () => window.clearTimeout(timer);
+  }, [items, refetch]);
   const q = fold(query.trim());
   const shown = items.filter((i) => !q || fold(i.name).includes(q));
   const groups = SECTIONS.map((s) => ({ ...s, list: shown.filter((i) => i.mythic?.section === s.id) })).filter((g) => g.list.length > 0);
@@ -367,7 +376,7 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
     }
   }
 
-  if (shoppeQ.error) return <InlineError message={shoppeQ.error} />;
+  if (shoppeQ.error && !shoppeQ.data) return <InlineError message={shoppeQ.error} />;
 
   return (
     <div className="flex h-full gap-6">

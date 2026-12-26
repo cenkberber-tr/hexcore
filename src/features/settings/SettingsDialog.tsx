@@ -227,7 +227,7 @@ export function SettingsDialog() {
             {t(current.label)}
           </FadeSwitch>
         </h2>
-        <button type="button" disabled={current.noReset} className={`lol-btn-ghost lol-btn-sm min-w-[152px] shrink-0 transition-opacity duration-150 ${current.noReset ? "opacity-0" : ""}`} onClick={() => setConfirmReset(true)}>
+        <button type="button" disabled={current.noReset || searching} className={`lol-btn-ghost lol-btn-sm min-w-[152px] shrink-0 transition-opacity duration-150 ${current.noReset ? "opacity-0" : ""}`} onClick={() => setConfirmReset(true)}>
           {t("Restore defaults")}
         </button>
       </header>

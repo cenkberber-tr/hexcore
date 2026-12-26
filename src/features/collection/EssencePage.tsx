@@ -133,7 +133,7 @@ export function EssenceHelper() {
   }
 
   const error = walletQ.error ?? catalogQ.error ?? lootQ.error;
-  if (error) return <InlineError message={error} />;
+  if (error && !(walletQ.data && catalogQ.data && lootQ.data)) return <InlineError message={error} />;
   if (!walletQ.data || !catalogQ.data || !lootQ.data)
     return (
       <div className="flex h-60 items-center justify-center">

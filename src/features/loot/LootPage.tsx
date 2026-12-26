@@ -232,6 +232,15 @@ function Loot() {
     setChosen({});
     setAmounts({});
   }, [setSort]);
+  // Left with Multi-Disenchant open: its order goes with it, the player's own comes back.
+  const massOpen = useRef(false);
+  massOpen.current = stage?.kind === "mass";
+  useEffect(
+    () => () => {
+      if (massOpen.current) setSort(sortBefore.current);
+    },
+    [setSort],
+  );
   const show = (s: Stage) => {
     close();
     setSelectedId(null);
@@ -497,7 +506,8 @@ function Loot() {
   const selected = selectedId ? inventory.get(selectedId) : undefined;
 
   if (enabled.data === false && !useLootSample.getState().api) return <LootClosed />;
-  if (error) return <LootClosed error={error} onRetry={() => void forceLootRefresh().then(() => refetch())} />;
+  // A client that is busy for a moment doesn't take the list away.
+  if (error && !data) return <LootClosed error={error} onRetry={() => void forceLootRefresh().then(() => refetch())} />;
   if (!data)
     return (
       <div className="flex h-60 items-center justify-center">

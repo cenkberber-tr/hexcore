@@ -28,3 +28,14 @@ describe("the cart follows a newer catalogue", () => {
     expect(line()).toBeUndefined();
   });
 });
+
+it("empties the cart for another account, not for the same one coming back", () => {
+  const cart = () => useStoreCart.getState();
+  cart().clear();
+  cart().toggle(item("a"), "A");
+  cart().ownedBy("me");
+  cart().ownedBy("me");
+  expect(cart().lines.size).toBe(1);
+  cart().ownedBy("other");
+  expect(cart().lines.size).toBe(0);
+});

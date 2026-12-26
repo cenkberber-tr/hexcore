@@ -41,6 +41,7 @@ import {
   type StoreCategory,
   type StoreItem,
 } from "@/lib/store";
+import type { CurrentSummoner } from "@/lib/types";
 import { useNav, useNavState, usePageView } from "@/stores/navigation";
 import { cartTotals, useStoreCart, type CartEntry } from "@/stores/storeCart";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
@@ -354,7 +355,8 @@ function Store() {
   // A Featured banner that was opened (its items), kept in history so Back closes it.
   const [bannerId, setBannerId] = useNavState<number | null>("storeBanner", null);
   // Another page can open the Store with a search in it (Loot Manager → "Unlock champion").
-  const [query, setQuery] = useState(() => (useNav.getState().view.storeSearch as string | undefined) ?? "");
+  const [query, setQuery] = useState("");
+  const asked = usePageView<string>("storeSearch");
   const [sortBy, setSortBy] = useSessionState<Partial<Record<StoreTab | "BOOST", Sort>>>("store.sort", {});
   const [showOwned, setShowOwned] = useSessionState("store.showOwned", false);
   const [categoryBy, setCategoryBy] = useSessionState<Partial<Record<StoreTab, CategoryId>>>("store.category", {});
@@ -371,7 +373,20 @@ function Store() {
   const shownBuy = buying ?? lastBuy.current;
   const shownUnlocked = unlocked ?? lastUnlocked.current;
   const cart = useStoreCart();
+  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
+  useEffect(() => {
+    if (me?.puuid) useStoreCart.getState().ownedBy(me.puuid);
+  }, [me?.puuid]);
   useEffect(() => setShown(PAGE), [tab]);
+  // The page stays mounted while you are elsewhere, so the search is taken over whenever one is asked for.
+  useEffect(() => {
+    if (!asked) return;
+    setQuery(asked);
+    setCategoryBy((m) => ({ ...m, CHAMPIONS: "CHAMPION" }));
+    setFiltersBy((m) => ({ ...m, CHAMPIONS: [] }));
+    useNav.getState().setView("storeSearch", null, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
 
   const categories = TAB_CATEGORIES[tab];
   const category = categoryBy[tab] ?? categories[0]?.id;
@@ -527,7 +542,8 @@ function Store() {
   };
 
   const list = useMemo(() => {
-    const q = fold(query.trim());
+    // Featured has no search box: what was typed on another tab doesn't hide its sales.
+    const q = tab === "FEATURED" ? "" : fold(query.trim());
     const roles = filters.filter((f) => ROLES.includes(f));
     const base =
       tab === "FEATURED"
@@ -639,13 +655,13 @@ function Store() {
     const ok: CartEntry[] = [];
     const failed: string[] = [];
     let lastError = "";
-    let lastTried = "";
+    let lastTried: CartEntry | null = null as CartEntry | null;
     cart.setBuying({ done: 0, total: units });
     const end = await buyAll(
       lines,
       (l, err) => {
         const line = lines.find((x) => x.item.key === l.item.key)!;
-        lastTried = line.label;
+        lastTried = line;
         if (err) {
           failed.push(line.label);
           lastError = errorMessage(err);
@@ -660,20 +676,19 @@ function Store() {
     );
     // It may have been bought after all: not left in the cart, where it could be bought twice.
     if (end === "unclear") {
-      const line = lines.find((x) => x.label === lastTried);
-      if (line) useStoreCart.getState().takeOne(line.item.key);
+      if (lastTried) useStoreCart.getState().takeOne(lastTried.item.key);
       failed.pop();
     }
     cart.setBuying(null);
     if (ok.length) notify.success(t("Bought {n} items", { n: ok.length }), ok.map((l) => l.label).join(", "));
     if (failed.length) notify.error(t("Could not buy {n} items", { n: failed.length }), `${failed.join(", ")}: ${lastError}`);
-    if (end === "unclear") notify.error(t("The client didn't answer"), t("{name} may have been bought. Look in your collection before you buy it again. The rest are still in the cart.", { name: lastTried }));
+    if (end === "unclear") notify.error(t("The client didn't answer"), t("{name} may have been bought. Look in your collection before you buy it again. The rest are still in the cart.", { name: lastTried?.label ?? "" }));
     else if (end === "behind") notify.info(t("Stopped: the client can't keep up"), t("The rest are still in the cart. Try again in a minute."));
     await refetchFor(end === "unclear" ? lines.map((l) => l.item) : ok.map((l) => l.item));
   }
 
   const error = walletQ.error ?? champQ.error ?? skinQ.error;
-  if (error) return <InlineError message={error} />;
+  if (error && !(walletQ.data && champQ.data && skinQ.data)) return <InlineError message={error} />;
   const loading = !walletQ.data || !champQ.data || !skinQ.data || !iconQ.data || !wardQ.data || !emoteQ.data || !stoneQ.data;
   const sideless = tab === "FEATURED";
 
@@ -990,7 +1005,7 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
               onClick={() => setIndex(n)}
               aria-label={String(n + 1)}
               className={`flex h-[22px] w-[22px] items-center justify-center border text-[11px] font-bold transition-colors duration-200 ${
-                n === index ? "border-gold-1 bg-hex-black/80 text-gold-1" : "border-[#3c3c41] bg-hex-black/70 text-grey-1 hover:border-gold-4"
+                n === index % banners.length ? "border-gold-1 bg-hex-black/80 text-gold-1" : "border-[#3c3c41] bg-hex-black/70 text-grey-1 hover:border-gold-4"
               }`}
             >
               {n + 1}

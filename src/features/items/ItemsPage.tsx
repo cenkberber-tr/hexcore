@@ -1029,7 +1029,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
       const start = Math.max(0, all.indexOf(version));
       // Patches since 2023 (older files describe a very different item system).
       setVersions(all.slice(start).filter((v) => Number(v.split(".")[0]) >= 13 && !v.includes("lolpatch")));
-    });
+    }).catch((e) => setState({ key: "", sections: null, error: errorMessage(e) }));
   }, [version]);
 
   const startIdx = useMemo(() => {
@@ -1360,7 +1360,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
                     <ItemIcon version={sec.version} id={x.id} size={40} />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 text-[13px] font-semibold text-gold-1">{x.name}</div>
-                      <ChangeList changes={x.changes} byId={byId} version={sec.version} />
+                      <ChangeList changes={x.changes} byId={byId} version={sec.version} older={sec.older} />
                     </div>
                   </div>
                 ))}
@@ -1393,7 +1393,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
                         ({patchLabel(entry.older)} → {patchLabel(entry.version)})
                       </span>
                     </div>
-                    <ChangeList changes={entry.changes} byId={byId} version={entry.version} />
+                    <ChangeList changes={entry.changes} byId={byId} version={entry.version} older={entry.older} />
                   </li>
                 ))}
               </ol>

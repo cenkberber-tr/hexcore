@@ -30,6 +30,9 @@ interface StoreCartState {
   switchCurrency: (key: string) => void;
   /** Brings the lines in step with a newer catalogue: prices, and what is owned by now leaves. */
   sync: (current: ReadonlyMap<string, StoreItem>) => void;
+  /** The account it was filled on: another one starts with an empty cart. */
+  owner: string | null;
+  ownedBy: (puuid: string) => void;
   clear: () => void;
   setConfirm: (open: boolean) => void;
   setBuying: (b: { done: number; total: number } | null) => void;
@@ -112,6 +115,8 @@ export const useStoreCart = create<StoreCartState>((set) => ({
       }
       return changed ? { lines: n } : s;
     }),
+  owner: null,
+  ownedBy: (puuid) => set((s) => (s.owner === puuid ? s : { owner: puuid, ...(s.owner ? { lines: new Map(), confirm: false } : {}) })),
   clear: () => set({ lines: new Map() }),
   setConfirm: (confirm) => set({ confirm }),
   // Every run begins with its card shown.

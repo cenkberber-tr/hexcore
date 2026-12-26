@@ -179,6 +179,10 @@ function StreamerMode() {
   const game = useGameSettings();
   const { data: view, refetch } = useLcuQuery<Anonymity>(PRIVACY_VIEW, { retry: false, keep: true, refetchOn: [PRIVACY_VIEW] });
   const [draft, setDraft] = useState<Anonymity | null>(null);
+  // Once the client says the same, its word counts: it can be changed there too.
+  useEffect(() => {
+    if (draft && view && hidesName(view) === hidesName(draft) && hidesEverything(view) === hidesEverything(draft)) setDraft(null);
+  }, [draft, view]);
   const now = draft ?? view;
   const everything = hidesEverything(now);
   const name = hidesName(now);
@@ -346,7 +350,8 @@ export function SoundPage() {
 /* Block List                                                        */
 /* ---------------------------------------------------------------- */
 
-const same = (a: string, b: string) => a.toLocaleUpperCase() === b.toLocaleUpperCase();
+// Not by the computer's language: in Turkish "I" and "i" would be two letters.
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function BlockListPage() {
   const { data, refetch, loading } = useLcuQuery<BlockedPlayer[]>(BLOCKED, { retry: false, keep: true, refetchOn: [BLOCKED] });

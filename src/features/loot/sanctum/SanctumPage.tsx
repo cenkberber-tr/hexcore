@@ -14,7 +14,7 @@ import { pityLeft, rollCards, sanctumPath, type SanctumBanner, type SanctumRewar
 import { playStaticSound } from "@/lib/sounds";
 import { useSessionState } from "@/stores/sessionState";
 import { notify } from "@/stores/notifications";
-import { t } from "@/i18n";
+import { localeTag, t } from "@/i18n";
 import { LootClip } from "../clips";
 import { timeLeft } from "../Milestones";
 import { clientText } from "../names";
@@ -249,7 +249,7 @@ function Sanctum() {
               </RoundButton>
             )}
             {banner.endDate > 0 && (
-              <span className="rounded-full bg-hex-black/55 px-[10px] py-[3px] text-[12px] text-gold-1" title={new Date(banner.endDate * 1000).toLocaleString()}>
+              <span className="rounded-full bg-hex-black/55 px-[10px] py-[3px] text-[12px] text-gold-1" title={new Date(banner.endDate * 1000).toLocaleString(localeTag())}>
                 {clientText("banner_reset_timer", { remainingTime: timeLeft(Math.max(0, banner.endDate * 1000 - Date.now())) })}
               </span>
             )}

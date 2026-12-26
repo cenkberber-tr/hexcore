@@ -3,6 +3,7 @@ import { Check, CircleOff, EyeOff, Shield, Trash2, X } from "lucide-react";
 import { CustomProfileTab } from "./CustomProfileTab";
 import { effectiveCrest } from "@/lib/regalia";
 import { useChallengeTexts } from "@/lib/gameData";
+import { useConnection } from "@/stores/connection";
 import { useProfileKeep } from "@/stores/profileKeep";
 import type { Preset } from "@/stores/presets";
 import type { SummonerProfile } from "@/lib/types";
@@ -297,6 +298,7 @@ function StatusEditor({
   onStatusClear: () => void;
   onAvailabilityChange: (availability: string) => void;
 }) {
+  const epoch = useConnection((x) => x.epoch);
   const activeAvail = AVAILABILITY.find((a) => a.id === draft.availability);
 
   return (
@@ -359,8 +361,9 @@ function StatusEditor({
         />
       </Panel>
 
-      <ChatRankPanel />
-      <HoverScoresPanel />
+      {/* The client forgets these when it closes, so they start over with it. */}
+      <ChatRankPanel key={`rank-${epoch}`} />
+      <HoverScoresPanel key={`scores-${epoch}`} />
     </div>
   );
 }

@@ -137,7 +137,7 @@ export function RuneInventory() {
   }, [deleteMode, pages]);
 
   const error = pagesQ.error ?? stylesQ.error ?? perksQ.error;
-  if (error) return <InlineError message={error} />;
+  if (error && !(pagesQ.data && styles.length && perks.size)) return <InlineError message={error} />;
   if (!pagesQ.data || !styles.length || !perks.size)
     return (
       <div className="flex h-60 items-center justify-center">
@@ -546,8 +546,10 @@ export function RuneEditor({
     setSaving(true);
     try {
       const name = draft.name.trim() || t("New rune page");
-      const res = pageId === "new" && inWindow?.create ? await inWindow.create(draft) : await savePage({ ...draft, name });
+      const res = pageId === "new" && inWindow?.create ? await inWindow.create({ ...draft, name }) : await savePage({ ...draft, name });
       notify.success(t("Rune page saved"), name);
+      // Kept without the spaces around it: the page isn't changed any more.
+      setDraft((d) => (d.name === draft.name ? { ...d, name } : d));
       await onSaved(pageId === "new" && res && typeof res === "object" && "id" in res ? (res as RunePage).id : pageId);
     } catch (e) {
       notify.error(t("Could not save the rune page"), errorMessage(e));
@@ -909,7 +911,8 @@ function PageMenu({ pages, current, onPick, onClose }: { pages: RunePage[]; curr
   const ref = useRef<HTMLDivElement>(null);
   const enter = useTransition(DURATION.micro);
   useEffect(() => {
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    // Its own button, beside it, opens and closes it by itself.
+    const down = (e: MouseEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), onClose());
     window.addEventListener("mousedown", down);
     window.addEventListener("keydown", key, true);

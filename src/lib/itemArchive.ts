@@ -127,9 +127,15 @@ async function write(key: string, value: unknown): Promise<void> {
 
 /* ----------------------------- files ----------------------------- */
 
+/** Data Dragon has no such file (early patches lack some languages); anything else may work later. */
+class NoFile extends Error {}
+/** Patches known to have no item file at all. */
+const noFile = new Set<string>();
+
 /** One patch's item file. Not kept in memory: hundreds of them would be several hundred MB. */
 async function fetchItems(version: string, locale: string): Promise<Record<string, DDItem>> {
   const r = await fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/${locale}/item.json`);
+  if (r.status === 403 || r.status === 404) throw new NoFile();
   if (!r.ok) throw new Error(`Data Dragon request failed (HTTP ${r.status})`);
   return ((await r.json()) as { data: Record<string, DDItem> }).data;
 }
@@ -171,12 +177,13 @@ export function patchIndex(versions: string[], locale: string, onProgress?: (p: 
       8,
       async (v) => {
         try {
-          const data = await fetchItems(v, locale).catch(() => (locale === "en_US" ? Promise.reject() : fetchItems(v, "en_US")));
+          const data = await fetchItems(v, locale).catch((e) => (e instanceof NoFile && locale !== "en_US" ? fetchItems(v, "en_US") : Promise.reject(e)));
           const idx = indexPatch(data);
           have.set(v, idx);
           void write(prefix + v, idx);
-        } catch {
-          // A patch without any item file: left out.
+        } catch (e) {
+          // A patch without any item file: left out. One that didn't come is asked for next time.
+          if (e instanceof NoFile) noFile.add(v);
         }
         report({ done: ++done, total: versions.length });
       },
@@ -291,12 +298,13 @@ export function lastSightings(versions: string[], index: Map<string, PatchIndex>
  * in (one entry per name).
  */
 export async function removedItems(versions: string[], locale: string, sold: string[], onProgress?: (p: Progress) => void): Promise<ArchivedItem[]> {
-  // Worked out once per patch.
-  const cacheKey = `removed2:${FORMAT}:${locale}:${versions[0]}`;
+  // Worked out once per patch, and kept only when nothing it needs was missing.
+  const cacheKey = `removed3:${FORMAT}:${locale}:${versions[0]}`;
   const hit = await readOne<ArchivedItem[]>(cacheKey);
   if (hit) return hit;
   const index = await patchIndex(versions, locale, onProgress);
   const last = lastSightings(versions.slice(1), index, sold);
+  let whole = versions.every((v) => index.has(v) || noFile.has(v));
   // Read the item from its last patch, one file per patch.
   const byVersion = new Map<string, string[]>();
   for (const { id, version } of last.values()) byVersion.set(version, [...(byVersion.get(version) ?? []), id]);
@@ -305,7 +313,10 @@ export async function removedItems(versions: string[], locale: string, sold: str
     [...byVersion.keys()],
     6,
     async (v) => {
-      const data = await fetchItems(v, locale).catch(() => null);
+      const data = await fetchItems(v, locale).catch((e) => {
+        if (!(e instanceof NoFile)) whole = false;
+        return null;
+      });
       if (!data) return;
       for (const id of byVersion.get(v) ?? []) {
         const item = data[id];
@@ -324,7 +335,7 @@ export async function removedItems(versions: string[], locale: string, sold: str
     },
     () => false,
   );
-  void write(cacheKey, out);
+  if (whole) void write(cacheKey, out);
   return out;
 }
 

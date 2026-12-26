@@ -6,8 +6,8 @@
 // home page music.
 // Buttons do what they do in the client, in Hexcore: "Play Ranked" opens the
 // lobby screen with ranked chosen, skin buttons open the skin in the Store,
-// links open in the browser. Buttons to the Sanctum and the Clash hub, which
-// Hexcore doesn't have, are left out.
+// links open in the browser. Buttons to the Clash hub and TFT, which Hexcore
+// doesn't have, are left out.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Clock, Eye, EyeOff } from "lucide-react";
@@ -21,12 +21,16 @@ import { skinFullSplashUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
 import { timeLeftParts, toHomePage, type HomeCardGroup, type HomeLink, type HomePageContent, type HomeSkin } from "@/lib/homeContent";
 import { lcu } from "@/lib/lcu";
+import { openChampion } from "@/lib/links";
 import { itemKey, type CatalogItem } from "@/lib/store";
 import { useHomeBackdrop } from "@/stores/homeBackdrop";
 import { useHomeSeen } from "@/stores/homeSeen";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { useNav, usePageView } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
+import { useObjectives } from "@/stores/objectives";
+import { setSessionValue } from "@/stores/sessionState";
+import { openSettings } from "@/stores/settingsDialog";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
 import { errorMessage } from "@/lib/format";
 import { localeTag, t } from "@/i18n";
@@ -51,7 +55,7 @@ function openInStore(skinId: number) {
   nav.setView("storeItem", itemKey("CHAMPION_SKIN", skinId), false);
 }
 
-/** What a button does in Hexcore, or null when it has no place here (the Sanctum). */
+/** What a button does in Hexcore, or null when it has no place here (the Clash hub). The names are the client's own (rcp-fe-lol-navigation). */
 function actionOf(link: HomeLink, skin: HomeSkin | undefined): (() => void) | null {
   const a = link.action;
   if (!a) return skin ? () => openInStore(skin.id) : null;
@@ -73,6 +77,26 @@ function actionOf(link: HomeLink, skin: HomeSkin | undefined): (() => void) | nu
         useNav.getState().go("store");
         useNav.getState().setView("storeTab", String(p.page ?? "").startsWith("emporium") ? "EMPORIUM" : "SKINS", false);
       };
+    case "lc_loot":
+      return () => {
+        // "moon-skin" is the client's name for the Sanctum; what is chosen there is a banner.
+        if (p.page === "moon-skin") {
+          if (typeof p.selectedLootId === "string" && p.selectedLootId) setSessionValue("sanctum.banner", p.selectedLootId);
+          useNav.getState().go("sanctum");
+        } else useNav.getState().go(p.page === "mythic-shoppefront" ? "mythic-shop" : "loot");
+      };
+    case "lc_open_your_shop":
+      return () => useNav.getState().go("yourshop");
+    case "open_campaign":
+      return () => useObjectives.getState().show();
+    case "lc_open_settings":
+      return () => openSettings();
+    case "lc_champion_details_page": {
+      const id = Number(p.championId);
+      return id > 0 ? () => openChampion(id) : null;
+    }
+    case "lc_home_tab":
+      return typeof p.tabId === "string" ? () => useNav.getState().setView("homeTab", p.tabId) : null;
     default:
       return null;
   }
@@ -135,7 +159,8 @@ export default function HomeEventPage() {
         </RequiresClient>
       </div>
     );
-  if (q.error) return <div className="p-6"><InlineError message={q.error} /></div>;
+  // A client that is busy for a moment doesn't take away what is already there.
+  if (q.error && !q.data) return <div className="p-6"><InlineError message={q.error} /></div>;
   if (!q.data) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -233,7 +258,7 @@ interface AudioSettings {
 
 /** The client's home page music, on or off: its own setting, so it stays in step with the client. */
 function MusicButton() {
-  const q = useLcuQuery<AudioSettings>(AUDIO);
+  const q = useLcuQuery<AudioSettings>(AUDIO, { refetchOn: [AUDIO] });
   const [wanted, setWanted] = useState<boolean | null>(null);
   const d = q.data?.data;
   useEffect(() => setWanted(null), [d]);

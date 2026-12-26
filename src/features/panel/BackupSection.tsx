@@ -90,7 +90,7 @@ export function BackupSection() {
           ))}
         </Box>
       </Group>
-      <ConfirmDialog open={asking} title={t("Restore this backup?")} confirmLabel={t("Restore")} onCancel={() => setAsking(false)} onConfirm={restore}>
+      <ConfirmDialog open={asking} title={t("Restore this backup?")} confirmLabel={t("Restore")} confirmDisabled={chosen.length === 0} onCancel={() => setAsking(false)} onConfirm={restore}>
         <p>{t("Saved on {date}. Choose what to restore:", { date: new Date(found?.at ?? 0).toLocaleString(localeTag(), { dateStyle: "long", timeStyle: "short" }) })}</p>
         <div className="mt-3 flex flex-col gap-2.5">
           {found?.parts.map(({ part }) => (

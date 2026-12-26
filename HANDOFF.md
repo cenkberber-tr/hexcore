@@ -94,6 +94,11 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **Searching:** every search box folds text with `fold` (`lib/searchText.ts`); Turkish lowercase alone turns "Irelia" into "ırelia". A test refuses `toLocaleLowerCase(...).includes(`.
 - **Patch notes:** `changeTag` reads "YENİ"/"KALDIRILDI" too; the kept cards are version v5, so old patches are downloaded once more.
 - **Champion Info, Accounts:** a card's content is tied to its champion, chromas close on the next one; hidden account info covers the refresh list. Left as it is: Stop during "Refresh all content" doesn't sign back in to the account it began on.
+- **Store:** a search asked for from elsewhere (`storeSearch`) is taken over by the mounted page and then cleared; the cart belongs to one account (`ownedBy`); a purchase without an answer is found by its key, not its name.
+- **Removed items:** `NoFile` tells "Data Dragon has none" from "didn't come"; only a whole list is kept (`removed3`).
+- **Home page buttons:** `actionOf` knows the client's own action names (`lc_loot` with `moon-skin` = The Sanctum, `lc_open_your_shop`, `open_campaign`…); only Clash and TFT are left out.
+- **A passing error:** `useLcuQuery` keeps its data then, so a page shows the error only when it has no data (`if (error && !data)`).
+- **After `await refetch()` the screen isn't drawn again yet:** what runs right after a save still sees the old data (item set duplicate copied the unsaved-from version); read it from the client's answer instead.
 - **Bench cards in Mayhem:** others' cards open at FINALIZATION (client's `waitingOnFinalizationPhase`). A swap asked for before seems to be answered without an error and without the card (installed app's
   log, 2026-12-25 19:08); `benchQueue.ts` shows a countdown on closed cards, asks for a clicked one the moment the phase changes, and counts it as taken only when it is yours. Not seen in a real game yet.
 - **The queue's time** started over after a match that wasn't accepted; it is read during the ready check too. Whether the client's own count goes on then is not seen yet.

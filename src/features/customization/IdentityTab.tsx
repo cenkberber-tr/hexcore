@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Check, CircleOff, Flag, FlagOff, Info, RefreshCw, RotateCcw, Shield } from "lucide-react";
 import { ConfirmDialog, InlineError, Panel, Select, Spinner } from "@/components/ui";
 import { updateChallengePrefs } from "@/lib/challengePrefs";
@@ -61,7 +61,7 @@ function RegaliaPanels() {
   }, [crest, banner, setPreview]);
 
   const error = regaliaQ.error ?? profileQ.error ?? summaryQ.error;
-  if (error) return <InlineError message={error} />;
+  if (error && !(regaliaQ.data && profileQ.data && summaryQ.data)) return <InlineError message={error} />;
 
   const refetch = async () => {
     await Promise.all([regaliaQ.refetch(), profileQ.refetch(), summaryQ.refetch()]);
@@ -215,7 +215,7 @@ function BannerFlagPanel() {
   // 404 "no valid banner flags" just means nothing is equipped.
   const equipped = useLcuQuery<BannerFlag>("/lol-banners/v1/current-summoner/flags/equipped", { retry: false });
   const [busy, setBusy] = useState(false);
-  if (flags.error) return <InlineError message={flags.error} />;
+  if (flags.error && !flags.data) return <InlineError message={flags.error} />;
 
   const list = [...(flags.data ?? [])].sort((a, b) => b.seasonId - a.seasonId || b.level - a.level);
 
@@ -432,18 +432,25 @@ export function HoverScoresPanel() {
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 9);
   const send = (lol: Record<string, string>) => lcu.put("/lol-chat/v1/me", { lol });
 
+  /** One that failed can be sent again as it is. */
+  const sendTyped = (lol: Record<string, string>, applied: MutableRefObject<string | null>) =>
+    send(lol).catch((e) => {
+      applied.current = null;
+      throw e;
+    });
+
   const commitMastery = (val: string) => {
     window.clearTimeout(masteryTimerRef.current);
     if (!val || val === appliedMasteryRef.current) return;
     appliedMasteryRef.current = val;
-    void run(() => send({ legendaryMasteryScore: val, masteryScore: val }), t("Hover card scores updated"), t("Could not update the scores"), setBusy);
+    void run(() => sendTyped({ legendaryMasteryScore: val, masteryScore: val }, appliedMasteryRef), t("Hover card scores updated"), t("Could not update the scores"), setBusy);
   };
 
   const commitPoints = (val: string) => {
     window.clearTimeout(pointsTimerRef.current);
     if (!val || val === appliedPointsRef.current) return;
     appliedPointsRef.current = val;
-    void run(() => send({ challengePoints: val }), t("Hover card scores updated"), t("Could not update the scores"), setBusy);
+    void run(() => sendTyped({ challengePoints: val }, appliedPointsRef), t("Hover card scores updated"), t("Could not update the scores"), setBusy);
   };
 
   return (

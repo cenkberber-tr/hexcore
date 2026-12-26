@@ -475,7 +475,7 @@ export function ChallengesTab() {
   }, [allChallenges, earnedIds, scope, query, texts.ready]);
 
   const error = summaryQ.error ?? challengesQ.error ?? ownedTitlesQ.error;
-  if (error) return <InlineError message={error} />;
+  if (error && !(summary && challengesQ.data && ownedTitlesQ.data)) return <InlineError message={error} />;
   if (!summary || !challengesQ.data || slots === null) {
     return (
       <div className="flex h-48 items-center justify-center">

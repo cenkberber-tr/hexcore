@@ -7,6 +7,7 @@ import { DURATION } from "@/components/motion";
 import { ESSENCE_ICON, lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
 import { rarityTagOf } from "@/lib/lootRules";
 import type { LootItem } from "@/lib/types";
+import { wholePixel } from "@/lib/wholePixel";
 import { t, tk } from "@/i18n";
 import { kindOf, nameOf } from "./names";
 
@@ -83,11 +84,11 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
     const flip = anchor.right + 16 + el.offsetWidth > window.innerWidth - 8;
     const left = flip ? Math.max(8, anchor.left - el.offsetWidth - 16) : anchor.right + 16;
     const top = Math.max(24, Math.min(middle - el.offsetHeight / 2, window.innerHeight - el.offsetHeight - 8));
-    setPos({ left, top, arrow: middle - top, flip });
+    setPos({ left: wholePixel(left), top: wholePixel(top), arrow: middle - top, flip });
   }, [anchor]);
   const status = statusOf(item);
   const rarity = rarityTagOf(item);
-  const legacy = item.tags?.split(",").includes("legacy");
+  const legacy = item.tags?.toLowerCase().split(",").includes("legacy");
   const champion = item.type.startsWith("CHAMPION");
   const essence = item.disenchantLootName === "CURRENCY_cosmetic" ? "currency_cosmetic.png" : "currency_champion.png";
   const square = /^(WARDSKIN|EMOTE|SUMMONERICON)/.test(item.type);
