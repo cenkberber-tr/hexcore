@@ -9,6 +9,7 @@
 //  - With a champion shard: the shard's UPGRADE loot recipe, like Loot Manager.
 // Champion purchases with Blue Essence can't be refunded.
 import { lcu } from "./lcu";
+import { letClientRest } from "./purchasePace";
 import type { LootItem, LootRecipe } from "./types";
 
 export interface UnlockPlan {
@@ -42,21 +43,22 @@ export async function unlockChampion(p: UnlockPlan): Promise<void> {
   });
 }
 
-/** Unlock one after another; reports each result as it comes. */
+/** Unlock one after another; reports each result as it comes. False when it stopped early because the client fell behind. */
 export async function unlockChampions(
   plans: UnlockPlan[],
   onResult: (p: UnlockPlan, error: unknown | null) => void,
   shouldStop: () => boolean = () => false,
-): Promise<void> {
+): Promise<boolean> {
   for (const p of plans) {
-    if (shouldStop()) return;
+    if (shouldStop()) return true;
     try {
       await unlockChampion(p);
       onResult(p, null);
     } catch (e) {
       onResult(p, e);
     }
-    // A short gap so the store and the wallet keep up.
-    await new Promise((r) => setTimeout(r, 400));
+    // The store, the wallet and the client keep up.
+    if (p !== plans[plans.length - 1] && !(await letClientRest())) return false;
   }
+  return true;
 }

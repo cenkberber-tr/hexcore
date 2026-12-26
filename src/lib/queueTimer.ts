@@ -1,7 +1,8 @@
 // Automation's timers: after a while, start the queue in the lobby that is open, or set up a lobby
 // (mode, lanes) and, if wanted, start its queue. What to do and when to give up is here;
 // useQueueTimerEngine counts and runs it, the store (stores/queueTimer.ts) keeps it.
-import { whyNotStart } from "@/lib/lobbyRules";
+import { canStartQueue, whyNotStart } from "@/lib/lobbyRules";
+import { partyNames, startQueue } from "@/lib/startQueue";
 import type { GameQueue, Lobby } from "@/lib/types";
 import { t } from "@/i18n";
 
@@ -76,7 +77,6 @@ export interface TimerIo {
 export class TimerCancelled extends Error {}
 
 const LOBBY = "/lol-lobby/v2/lobby";
-const SEARCH = `${LOBBY}/matchmaking/search`;
 const STEP_MS = 1000;
 const TRIES = 10;
 
@@ -124,23 +124,12 @@ export async function runTimer(plan: TimerPlan, io: TimerIo): Promise<{ title: s
 
   if (!lobby) throw new Error(t("No lobby is open."));
   if (lobby.gameConfig.isCustom) throw new Error(t("A custom game has no queue."));
-  const ready = (l: Lobby) => l.canStartActivity && l.localMember.allowedStartActivity;
-  if (!ready(lobby)) lobby = (await lobbyWhen(ready)) ?? lobby;
+  if (!canStartQueue(lobby)) lobby = (await lobbyWhen(canStartQueue)) ?? lobby;
   check();
-  if (!ready(lobby)) {
-    const names = new Map<number, string>();
-    await Promise.all(
-      lobby.members
-        .filter((m) => !m.isBot)
-        .map((m) =>
-          io
-            .get<{ gameName?: string }>(`/lol-summoner/v1/summoners/${m.summonerId}`)
-            .then((s) => s.gameName && names.set(m.summonerId, s.gameName))
-            .catch(() => undefined),
-        ),
-    );
+  if (!canStartQueue(lobby)) {
+    const names = await partyNames(lobby, io);
     throw new Error(whyNotStart(lobby, (id) => names.get(id))[0]);
   }
-  await io.post(SEARCH);
+  await startQueue(io);
   return { title: t("Looking for a match"), detail: plan.kind === "lobby" ? plan.label : undefined };
 }

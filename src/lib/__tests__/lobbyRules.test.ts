@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { autofillNote, botWarnings, canWatch, customStartError, joinError, lockReason, longestPenalty, openGames, partyWarnings, penaltyClock, suggestedOrder, swiftplayRules, tournamentCode, trimRestrictions, whyNotStart, type OpenGame } from "@/lib/lobbyRules";
+import { autofillNote, botWarnings, canStartQueue, canWatch, customStartError, joinError, lockReason, longestPenalty, missingPositions, openGames, partyWarnings, penaltyClock, suggestedOrder, swiftplayRules, tournamentCode, trimRestrictions, whyNotStart, whyRefused, type OpenGame } from "@/lib/lobbyRules";
 import type { Lobby, LobbyMember } from "@/lib/types";
+import { t } from "@/i18n";
 
 const member = (summonerId: number, more: Partial<LobbyMember> = {}) =>
   ({ summonerId, isBot: false, ready: true, firstPositionPreference: "TOP", secondPositionPreference: "FILL", allowedStartActivity: summonerId === 1, ...more }) as LobbyMember;
@@ -26,6 +27,48 @@ describe("why the queue can't start", () => {
   it("locks only what isn't eligible", () => {
     expect(lockReason({ queueId: 1, eligible: true }, nameOf, 1)).toBe("");
     expect(lockReason({ queueId: 1, eligible: false, restrictions: [] }, nameOf, 1)).not.toBe("");
+  });
+});
+
+describe("positions, by the client's own rule", () => {
+  const alone = (first: string, second: string, config = {}, more: Partial<Lobby> = {}) =>
+    lobby({ canStartActivity: true, gameConfig: { showPositionSelector: true, queueId: 420, maxTeamSize: 5, ...config } as never, ...more }, [member(1, { firstPositionPreference: first, secondPositionPreference: second })]);
+  it("needs a second one while the team has places left, though the lobby says it can start", () => {
+    const l = alone("TOP", "UNSELECTED");
+    expect(canStartQueue(l)).toBe(false);
+    expect(whyNotStart(l, nameOf)).toEqual([t("Choose your second position too.")]);
+    expect(canStartQueue(alone("TOP", "MIDDLE"))).toBe(true);
+  });
+  it("needs none with Fill, or in a full team", () => {
+    expect(canStartQueue(alone("FILL", "UNSELECTED"))).toBe(true);
+    const five = [1, 2, 3, 4, 5].map((id) => member(id, { secondPositionPreference: "" }));
+    expect(canStartQueue(lobby({ canStartActivity: true, gameConfig: { showPositionSelector: true, queueId: 440, maxTeamSize: 5 } as never }, five))).toBe(true);
+  });
+  it("lets a priority position stand alone where one is asked for", () => {
+    const force = { shouldForceScarcePositionSelection: true };
+    expect(canStartQueue(alone("UTILITY", "", force, { scarcePositions: ["UTILITY"] }))).toBe(true);
+    expect(canStartQueue(alone("TOP", "", force, { scarcePositions: ["UTILITY"] }))).toBe(false);
+  });
+  it("names the others who still have to choose", () => {
+    const l = lobby({ canStartActivity: true }, [member(1), member(2, { secondPositionPreference: "UNSELECTED" })]);
+    expect(whyNotStart(l, nameOf)).toEqual([t("Hasn't chosen a second position: {players}", { players: "Ahri" })]);
+  });
+  it("asks for none in modes without positions, Swiftplay and custom games", () => {
+    for (const config of [{ showPositionSelector: false }, { queueId: 480 }, { showQuickPlaySlotSelection: true }, { isCustom: true }]) expect(missingPositions(alone("", "", config))).toEqual({ first: [], second: [] });
+  });
+});
+
+describe("a refused queue", () => {
+  it("speaks of a penalty only when there is one, with its time", () => {
+    const l = lobby({ canStartActivity: true });
+    const why = whyRefused(l, [{ errorType: "QUEUE_DODGER", penalizedSummonerId: 2, penaltyTimeRemaining: 247 }], nameOf);
+    expect(why).toContain("Ahri");
+    expect(why).toContain("4:07");
+    expect(whyRefused(l, [], nameOf)).toBeNull();
+  });
+  it("says what is missing otherwise", () => {
+    const l = lobby({ canStartActivity: true }, [member(1, { secondPositionPreference: "" })]);
+    expect(whyRefused(l, [], nameOf)).toBe(t("Choose your second position too."));
   });
 });
 

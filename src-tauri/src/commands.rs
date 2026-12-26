@@ -310,16 +310,41 @@ pub async fn sgp_match_history(manager: Manager<'_>, puuid: String, start_index:
 
     let web = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build()?;
     let url = format!("{base}/match-history-query/v1/products/lol/player/{puuid}/SUMMARY");
-    let body: Value = web
+    let began = std::time::Instant::now();
+    let answer = web
         .get(url)
         .bearer_auth(&token)
+        // 100 games are some 12 MB as they are.
+        .header(reqwest::header::ACCEPT_ENCODING, "gzip")
         .query(&[("startIndex", start_index.to_string()), ("count", count.to_string())])
         .send()
         .await?
-        .error_for_status()?
-        .json()
-        .await?;
-    Ok(trim_sgp_page(body))
+        .error_for_status()?;
+    let packed = answer.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"));
+    let bytes = answer.bytes().await?;
+    // Unpacking and reading megabytes: not on the threads that answer everything else.
+    tauri::async_runtime::spawn_blocking(move || {
+        let sent = bytes.len();
+        let text = if packed { unpack(&bytes)? } else { bytes.to_vec() };
+        log::debug!("SGP history {start_index}+{count}: {} KB sent, {} KB of text ({}ms)", sent / 1024, text.len() / 1024, began.elapsed().as_millis());
+        let body: Value = serde_json::from_slice(&text).map_err(|e| AppError::InvalidRequest(format!("match history: {e}")))?;
+        Ok(trim_sgp_page(body))
+    })
+    .await
+    .map_err(|e| AppError::InvalidRequest(format!("match history: {e}")))?
+}
+
+/// The most a page may unpack to: far above 100 games.
+const MAX_PAGE: u64 = 128 * 1024 * 1024;
+
+fn unpack(gzip: &[u8]) -> AppResult<Vec<u8>> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    flate2::read::MultiGzDecoder::new(gzip)
+        .take(MAX_PAGE)
+        .read_to_end(&mut out)
+        .map_err(|e| AppError::InvalidRequest(format!("match history: {e}")))?;
+    Ok(out)
 }
 
 /// Game fields the app reads from an SGP match (`parseSgpEntry` in matchAnalytics.ts).
@@ -431,6 +456,15 @@ mod sgp_trim_tests {
         assert_eq!(p["perks"]["styles"][0]["selections"][0]["perk"], 8005);
         assert!(p["perks"]["styles"][0]["selections"][0].get("var1").is_none());
         assert_eq!(p["perks"]["statPerks"]["flex"], 2);
+    }
+
+    #[test]
+    fn unpacks_what_comes_packed() {
+        use std::io::Write;
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(b"{\"games\":[]}").unwrap();
+        assert_eq!(unpack(&gz.finish().unwrap()).unwrap(), b"{\"games\":[]}");
+        assert!(unpack(b"not gzip").is_err());
     }
 
     #[test]

@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { Collapse, useReduceMotion } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useGameflow } from "@/hooks/useGameflow";
+import { queueSeconds, setQueueClock, useQueueSearch, type QueueClock, type QueueSearch } from "@/hooks/useQueueSearch";
 import { errorMessage } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
@@ -30,27 +31,27 @@ function mapBadge(mapId: number): string {
   return `${PARTIES}/map_rgm.png`;
 }
 
-/**
- * Seconds in queue: the client's own count, carried on between its updates. The count restarts
- * from the client's value whenever a search starts or the client reports a new one; before, it
- * ran on from the last report before the search (time spent in the lobby), so the timer could
- * start at 2:00.
- */
-function useQueueSeconds(search: SearchState | undefined, searching: boolean): number {
+/** Seconds in queue: counted here from the start of the search, set right by the client's own count. */
+function useQueueSeconds(times: QueueSearch | undefined, searching: boolean): number {
   const [now, setNow] = useState(() => Date.now());
-  const [base, setBase] = useState({ value: 0, at: Date.now() });
-  const reported = searching ? (search?.timeInQueue ?? 0) : 0;
+  const [clock, setClock] = useState<QueueClock>(() => ({ value: 0, at: Date.now() }));
   useLayoutEffect(() => {
     const at = Date.now();
-    setBase({ value: reported, at });
+    setClock({ value: 0, at });
     setNow(at);
-  }, [reported, searching]);
+  }, [searching]);
+  const reported = searching ? times?.timeInQueue : undefined;
+  useLayoutEffect(() => {
+    const at = Date.now();
+    setClock((c) => setQueueClock(c, reported, at));
+    setNow(at);
+  }, [reported]);
   useEffect(() => {
     if (!searching) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [searching]);
-  return searching ? Math.floor(base.value) + Math.max(0, Math.floor((now - base.at) / 1000)) : 0;
+  return searching ? queueSeconds(clock, now) : 0;
 }
 
 export function PartyStatusCard() {
@@ -66,7 +67,9 @@ export function PartyStatusCard() {
   const go = useNav((s) => s.go);
   const reduceMotion = useReduceMotion();
   const searching = search?.searchState === "Searching";
-  const seconds = useQueueSeconds(search, searching);
+  // Also while a match waits to be accepted: declined, the same search goes on, and so does its time.
+  const times = useQueueSearch(searching || (connected && (phase === "Matchmaking" || phase === "ReadyCheck")));
+  const seconds = useQueueSeconds(times, searching);
   const [stopping, setStopping] = useState(false);
   const shown = inLobby && !!lobby;
   const open = (lobby?.partyType ?? "").toLowerCase() === "open";
@@ -130,9 +133,10 @@ export function PartyStatusCard() {
             {searching ? (
               <div className="min-w-0">
                 <div className="font-display text-[30px] font-bold leading-[32px] tabular-nums text-gold-1">{mmss(seconds)}</div>
-                {search?.estimatedQueueTime !== undefined && (
-                  <div className="truncate text-[12px] leading-[14px] text-teal-2">{t("Estimated {time}", { time: mmss(search.estimatedQueueTime) })}</div>
-                )}
+                {/* Its line is there from the start, so nothing moves when the estimate comes. */}
+                <div className={`h-[14px] truncate text-[12px] leading-[14px] text-teal-2 transition-opacity duration-200 ${times?.estimatedQueueTime ? "opacity-100" : "opacity-0"}`}>
+                  {!!times?.estimatedQueueTime && t("Estimated {time}", { time: mmss(times.estimatedQueueTime) })}
+                </div>
               </div>
             ) : (
               <div className="min-w-0">

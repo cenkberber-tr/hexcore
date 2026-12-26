@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { lcu } from "@/lib/lcu";
 import { myChampion } from "@/lib/champSelectLogic";
-import { writeRunes, type RunePage } from "@/lib/runes";
+import { chosenByHand, lastRunes, writeRunes, type RunePage } from "@/lib/runes";
 import type { ChampSelectSession } from "@/lib/types";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -76,5 +76,27 @@ describe("the champion you will play", () => {
   it("is the hovered or declared one before that", () => {
     expect(myChampion(session({ championPickIntent: 5 }, [{ championId: 0, completed: false }]))).toEqual({ id: 5, locked: false });
     expect(myChampion(session({}, [{ championId: 7, completed: false }]))).toEqual({ id: 7, locked: false });
+  });
+});
+
+describe("runes made by hand", () => {
+  const page = (id: number, name: string, selectedPerkIds: number[]) => ({ id, name, selectedPerkIds });
+  const app = [1, 2, 3];
+  beforeEach(() => Object.assign(lastRunes, { pageId: 7, perkIds: app.join(), championId: 103, byHand: null }));
+
+  it("are kept when Hexcore's own page was edited", () => {
+    expect(chosenByHand(page(7, "Hexcore", [1, 2, 4]), 103, true, null, [])).toBe(true);
+    expect(chosenByHand(page(7, "Hexcore", [3, 2, 1]), 103, true, null, [])).toBe(false);
+  });
+  it("are kept when another page was put on, but Hexcore's follows another champion", () => {
+    expect(chosenByHand(page(2, "Mine", app), 103, true, null, [])).toBe(true);
+    expect(chosenByHand(page(7, "Hexcore", [1, 2, 4]), 86, true, null, [])).toBe(false);
+  });
+  it("count before the first write too, unless the client only dropped its page", () => {
+    const start = page(2, "Mine", [5, 6]);
+    expect(chosenByHand(page(2, "Mine", [5, 6]), 103, false, start, [2, 3])).toBe(false);
+    expect(chosenByHand(page(2, "Mine", [5, 9]), 103, false, start, [2, 3])).toBe(true);
+    expect(chosenByHand(page(3, "Other", [1]), 103, false, start, [2, 3])).toBe(true);
+    expect(chosenByHand(page(3, "Other", [1]), 103, false, start, [3])).toBe(false);
   });
 });

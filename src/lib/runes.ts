@@ -203,14 +203,33 @@ export async function runeOptions(championId: number, target: RuneTarget): Promi
 }
 
 /** The runes written last: the page they are on, and whether they were picked by hand (auto runes then leave that champion alone). */
-export const lastRunes: { pageId: number | null; byHand: number | null; perkIds: string | null } = { pageId: null, byHand: null, perkIds: null };
+export const lastRunes: { pageId: number | null; byHand: number | null; perkIds: string | null; championId: number | null } = { pageId: null, byHand: null, perkIds: null, championId: null };
+
+type PageNow = Pick<RunePage, "id" | "name" | "selectedPerkIds">;
+const samePerks = (a: number[] | undefined, b: number[]) => a?.length === b.length && b.every((p) => a.includes(p));
+
+/**
+ * Whether the page in use is the player's own doing, which auto runes never write over: another page
+ * than the one Hexcore wrote, or that page with its runes changed since (for this champion). Before
+ * Hexcore wrote any in this champion select: another page than at its start, or that one changed.
+ */
+export function chosenByHand(now: PageNow | null, championId: number, wrote: boolean, start: PageNow | null, pageIds: number[]): boolean {
+  if (!now) return false;
+  if (wrote) {
+    if (now.id !== lastRunes.pageId && now.name !== APP_RUNE_PAGE) return true;
+    return lastRunes.championId === championId && lastRunes.perkIds !== null && !samePerks(now.selectedPerkIds, lastRunes.perkIds.split(",").map(Number));
+  }
+  // The client drops a temporary page by itself and goes to another: only a page still there was left on purpose.
+  if (!start || !pageIds.includes(start.id)) return false;
+  return now.id !== start.id || !samePerks(now.selectedPerkIds, start.selectedPerkIds);
+}
 
 /**
  * The best runes for a champion in this draft, put on: the scenario Hexcore would take (both teams,
  * else the lane opponent, else this patch's best). If OP.GG has nothing, is slow, or in Arena, the
  * client's recommendation. `wrote` is false when the page in use has these runes already.
  */
-export async function applyBestRunes(championId: number, target: RuneTarget): Promise<RuneOption & { wrote: boolean }> {
+export async function applyBestRunes(championId: number, target: RuneTarget, stillWanted: () => Promise<boolean> = async () => true): Promise<RuneOption & { wrote: boolean }> {
   // OP.GG being unavailable is no reason to go without runes.
   const options = await within(opggOptions(championId, target), OPGG_PATIENCE).catch(() => [] as RuneOption[]);
   const best = options.find((o) => o.scenario?.best) ?? options[0];
@@ -218,6 +237,8 @@ export async function applyBestRunes(championId: number, target: RuneTarget): Pr
   if (!option) throw new Error("no recommendation");
   const now = lastRunes.pageId === null ? null : await lcu.get<RunePage>("/lol-perks/v1/currentpage").catch(() => null);
   if (now && now.id === lastRunes.pageId && lastRunes.perkIds === option.perkIds.join() && now.selectedPerkIds?.join() === lastRunes.perkIds) return { ...option, wrote: false };
+  // Finding them took a while: what the player did meanwhile counts.
+  if (!(await stillWanted())) return { ...option, wrote: false };
   await writeRunes(option, championId);
   return { ...option, wrote: true };
 }
@@ -268,6 +289,7 @@ export async function writeRunes(runes: Pick<RuneOption, "primaryStyleId" | "sub
       if (await inUse(id, runes.perkIds)) {
         lastRunes.pageId = id;
         lastRunes.perkIds = runes.perkIds.join();
+        lastRunes.championId = championId ?? null;
         return id;
       }
     } catch (e) {

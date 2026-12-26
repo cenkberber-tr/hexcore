@@ -19,6 +19,8 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
+import { startQueue } from "@/lib/startQueue";
+import { useInvited } from "./lobbyParts";
 import { FRIEND_DRAG_TYPE, readDraggedFriend } from "@/lib/friendDrag";
 import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, GameQueue, Lobby, LobbyMember, SearchState } from "@/lib/types";
@@ -56,7 +58,7 @@ function useLobbyInvites(lobby: Lobby) {
   const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
   const [pending, setPending] = useState<number | null>(null);
   const inLobby = new Set(lobby.members.map((m) => m.summonerId));
-  const invited = new Set(lobby.invitations.map((i) => i.toSummonerId));
+  const invited = useInvited(lobby.invitations).ids;
 
   const candidates = (friends ?? [])
     .filter((f) => f.productName === "League of Legends" && f.availability !== "offline" && f.availability !== "mobile")
@@ -219,8 +221,7 @@ function LobbyInvitePanel({
     );
   };
   const pendingInvites = lobby.invitations.filter((i) => i.state === "Pending");
-  // The client often sends invitations without the name: it is looked up by summoner id.
-  const inviteeNames = useSummoners(pendingInvites.map((i) => i.toSummonerId ?? 0));
+  const invitee = useInvited(pendingInvites).nameOf;
   const [tab, setTab] = useState<"friends" | "invited">("invited");
   const [open, setOpen] = useState(true);
   const slide = useTransition(0.28);
@@ -290,7 +291,7 @@ function LobbyInvitePanel({
               )}
               {pendingInvites.map((i) => (
                 <div key={i.invitationId ?? i.toSummonerId} className="flex items-center border-b border-hex-line px-4 py-[6px] text-[13px] text-gold-1 last:border-0">
-                  <span className="min-w-0 flex-1 truncate">{i.toSummonerName || inviteeNames.get(i.toSummonerId ?? 0)?.gameName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
+                  <span className="min-w-0 flex-1 truncate">{invitee(i)}</span>
                   <span className="ml-2 text-[11px] uppercase tracking-wider text-grey-faint">{t("Pending")}</span>
                 </div>
               ))}
@@ -772,7 +773,7 @@ export function LobbyTab() {
           search={search}
           busy={busy}
           onLeave={leave}
-          onFind={() => void run(() => lcu.post("/lol-lobby/v2/lobby/matchmaking/search"), t("Could not start queue"))}
+          onFind={() => void run(startQueue, t("Could not start queue"))}
           onStop={() => void run(() => lcu.del("/lol-lobby/v2/lobby/matchmaking/search"), t("Could not leave queue"))}
           onInvite={() => setInviteModalOpen(true)}
           onChooseMode={() => setChoosing(true)}

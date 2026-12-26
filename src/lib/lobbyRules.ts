@@ -173,21 +173,68 @@ export function penaltyText(e: Pick<SearchError, "errorType" | "penalizedSummone
   }
 }
 
+/** Swiftplay's queues: positions come with the champion picks there. */
+const SWIFTPLAY = new Set([480, 490]);
+const unset = (p: string | undefined) => !p || p === "UNSELECTED";
+
+/**
+ * Who still has to choose a position. The client's own screen holds the queue back for it
+ * (allMembersHaveSelectedPositions), while the lobby itself already says it can start: with places
+ * left in the team everyone needs a second position too, unless their first is Fill or, in the
+ * queues that ask for one, a priority position.
+ */
+export function missingPositions(lobby: Lobby): { first: LobbyMember[]; second: LobbyMember[] } {
+  const { showPositionSelector, showQuickPlaySlotSelection, maxTeamSize, shouldForceScarcePositionSelection: force } = lobby.gameConfig;
+  if (!showPositionSelector || showQuickPlaySlotSelection || SWIFTPLAY.has(lobby.gameConfig.queueId) || lobby.gameConfig.isCustom) return { first: [], second: [] };
+  const humans = lobby.members.filter((m) => !m.isBot);
+  const full = !!maxTeamSize && lobby.members.length >= maxTeamSize;
+  const scarce = lobby.scarcePositions ?? [];
+  const needsSecond = (m: LobbyMember) => {
+    const first = m.firstPositionPreference;
+    return !full && !unset(first) && first !== "FILL" && unset(m.secondPositionPreference) && !(force && scarce.includes(first));
+  };
+  return { first: humans.filter((m) => unset(m.firstPositionPreference)), second: humans.filter(needsSecond) };
+}
+
+/** Whether Find Match can be pressed: the client's word on the lobby, and the positions. */
+export function canStartQueue(lobby: Lobby): boolean {
+  const { first, second } = missingPositions(lobby);
+  return lobby.canStartActivity && lobby.localMember.allowedStartActivity && !first.length && !second.length;
+}
+
 /** Why Find Match can't be pressed, the most useful first. Empty when it can. */
 export function whyNotStart(lobby: Lobby, nameOf: NameOf): string[] {
   const me = lobby.localMember;
-  if (lobby.canStartActivity && me.allowedStartActivity) return [];
+  if (canStartQueue(lobby)) return [];
+  const list = (who: LobbyMember[]) => who.map((m) => nameOf(m.summonerId) ?? "…").join(", ");
+  const mine = (m: LobbyMember) => m.summonerId === me.summonerId;
   const out = trimRestrictions(lobby.restrictions).map((r) => restrictionText(r, nameOf, me.summonerId));
   const waiting = lobby.members.filter((m) => !m.isBot && !m.ready);
-  if (waiting.length) out.push(t("These players are not ready: {names}", { names: waiting.map((m) => nameOf(m.summonerId) ?? "…").join(", ") }));
-  if (lobby.gameConfig.showPositionSelector) {
-    const none = lobby.members.filter((m) => !m.isBot && (!m.firstPositionPreference || m.firstPositionPreference === "UNSELECTED"));
-    if (none.some((m) => m.summonerId === me.summonerId)) out.push(t("Choose your positions."));
-    const others = none.filter((m) => m.summonerId !== me.summonerId);
-    if (others.length) out.push(t("Hasn't chosen a position: {players}", { players: others.map((m) => nameOf(m.summonerId) ?? "…").join(", ") }));
-  }
+  if (!lobby.canStartActivity && waiting.length) out.push(t("These players are not ready: {names}", { names: list(waiting) }));
+  const { first, second } = missingPositions(lobby);
+  if (first.some(mine)) out.push(t("Choose your positions."));
+  if (second.some(mine)) out.push(t("Choose your second position too."));
+  const noFirst = first.filter((m) => !mine(m));
+  const noSecond = second.filter((m) => !mine(m));
+  if (noFirst.length) out.push(t("Hasn't chosen a position: {players}", { players: list(noFirst) }));
+  if (noSecond.length) out.push(t("Hasn't chosen a second position: {players}", { players: list(noSecond) }));
   if (!me.allowedStartActivity) out.push(t("Only the party owner can start the queue."));
   return out.length ? [...new Set(out)] : [t("Waiting for the lobby to be ready.")];
+}
+
+/**
+ * Why the client refused to start the queue. Its answer is one code for everything
+ * (GATEKEEPER_RESTRICTED); the reason is in what it says about the lobby and the search. Null when
+ * that names none.
+ */
+export function whyRefused(lobby: Lobby, errors: SearchError[] | undefined, nameOf: NameOf): string | null {
+  const penalty = longestPenalty(errors, lobby.members);
+  if (penalty) {
+    const left = penalty.penaltyTimeRemaining > 0 ? ` ${t("Time left: {time}", { time: penaltyClock(penalty.penaltyTimeRemaining) })}` : "";
+    return penaltyText(penalty, nameOf, lobby.localMember.summonerId) + left;
+  }
+  if (canStartQueue(lobby)) return null;
+  return whyNotStart(lobby, nameOf).join("\n");
 }
 
 /* Warnings: the queue can start, but… */

@@ -1,6 +1,6 @@
 [package]
 name = "hexcore"
-version = "0.3.0"
+version = "0.3.1"
 description = "League of Legends client companion"
 edition = "2021"
 license = "MIT"
@@ -24,6 +24,8 @@ tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
 native-tls = "0.2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 base64 = "0.22"
+# Riot's match history pages, unpacked.
+flate2 = "1"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 thiserror = "2"
 log = "0.4"

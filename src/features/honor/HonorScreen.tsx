@@ -116,13 +116,11 @@ function HonorCard({
       } ${selected || disabled ? "cursor-default" : "cursor-pointer"} ${selected ? "z-[2]" : "z-[1]"}`}
       style={{ borderImage: borderGradient }}
     >
-      {/* Centered skin splash */}
+      {/* Centered skin splash, zoomed by a box with a colour of its own (see "Hover zooms" in index.css). */}
       <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <GameImage
-          src={candidateSplashUrl(candidate)}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-enabled:group-hover:scale-[1.03]"
-        />
+        <span className="absolute inset-0 bg-[#181e1e] transition-transform duration-300 group-enabled:group-hover:scale-[1.03]">
+          <GameImage src={candidateSplashUrl(candidate)} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+        </span>
       </span>
 
       {/* Resting / selected veil */}

@@ -83,7 +83,7 @@ export function Header({
   );
 }
 
-const SecondsLeft = ({ clock }: { clock: DraftClock }) => <>{useClockValue(clock, (c) => c.left) ?? ""}</>;
+export const SecondsLeft = ({ clock }: { clock: DraftClock }) => <>{useClockValue(clock, (c) => c.left) ?? ""}</>;
 
 /** One of the timer's bars, by how far through the phase it is: it burns from the outer end toward the timer. */
 function Burn({ clock, className, side }: { clock: DraftClock; className: string; side: "left" | "right" }) {

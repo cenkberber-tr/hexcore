@@ -13,6 +13,8 @@ import { pagesMemoryMb } from "@/lib/appMemory";
 import { cacheSize, clearCache } from "@/lib/ddragon";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
+import { forgetHistories } from "@/lib/liveHistory";
+import { clearHistories } from "@/lib/liveHistoryStore";
 import { clearSeasons, savedSeasonCount } from "@/lib/matchStore";
 import { clearAnswers, hasAnswers } from "@/lib/answerStore";
 import { clearProfiles, pruneProfiles, savedProfileCount } from "@/lib/profileStore";
@@ -305,7 +307,8 @@ export function SavedDataPanel() {
             onClick={() => {
               clearCache();
               setCacheKb(Math.round(cacheSize() / 1024));
-              void Promise.all([clearSeasons(), clearProfiles(), clearAnswers()]).then(() => {
+              forgetHistories();
+              void Promise.all([clearSeasons(), clearHistories(), clearProfiles(), clearAnswers()]).then(() => {
                 clearSeasonDetailsCache();
                 setSavedSeasons(savedSeasonCount());
                 setProfiles(savedProfileCount());

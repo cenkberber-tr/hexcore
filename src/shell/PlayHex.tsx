@@ -33,6 +33,12 @@ const OUTLINE = 16;
 const STRAIGHT = 37;
 /** Drawing stops after this many frames in which nothing moved. */
 const STILL_FRAMES = 30;
+/**
+ * The videos have 30 pictures a second: drawing more often only takes time from the page the click
+ * is opening (a 144 Hz screen asked for five times as many). A cross-fade gets up to 60.
+ */
+const VIDEO_MS = 30;
+const FADE_MS = 14;
 
 /** The line's middle and its thickness along a row `d` pixels from the button's middle. */
 function arcAt(d: number) {
@@ -120,9 +126,11 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
       mask.stroke();
     };
 
+    let fading = false;
     /** Draws what shows now; true while a video or a cross-fade runs. */
     const draw = () => {
       let busy = false;
+      fading = false;
       fit();
       const { width, height } = canvas;
       out.clearRect(0, 0, width, height);
@@ -130,6 +138,7 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
         const opacity = Number(getComputedStyle(layer).opacity);
         const ready = layer instanceof HTMLVideoElement ? layer.readyState >= 2 : layer.complete && layer.naturalWidth > 0;
         if (opacity > 0 && (opacity < 1 || layer instanceof HTMLVideoElement)) busy = true;
+        if (opacity > 0 && opacity < 1) fading = true;
         if (!ready || opacity <= 0) continue;
         flat.clearRect(0, 0, flat.canvas.width, height);
         flat.drawImage(layer, 0, top, ART_W * kx, ART_H * ky);
@@ -200,13 +209,20 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
     let frame = 0;
     // Counted in frames, not time: after a stall the last picture must still be drawn.
     let still = 0;
+    let drawnAt = -Infinity;
     const step = () => {
-      still = draw() ? 0 : still + 1;
+      const now = performance.now();
+      // While nothing moves every frame is looked at: a fade that starts is caught at once.
+      if (still > 0 || now - drawnAt >= (fading ? FADE_MS : VIDEO_MS)) {
+        drawnAt = now;
+        still = draw() ? 0 : still + 1;
+      }
       frame = still < STILL_FRAMES ? requestAnimationFrame(step) : 0;
     };
     // A picture still loading is drawn when it comes; a new window size changes the pixels.
     const again = () => {
       still = 0;
+      drawnAt = -Infinity;
       if (!frame) step();
     };
     step();

@@ -1,7 +1,6 @@
 // The client's bottom bar: champion select chat on the left; in the middle the rune buttons,
 // the rune page, the two summoner spells; on the right Quit (Hexcore's dodge where the client
 // has no Quit button), then Hexcore's own buttons: its tools and the way back to the app.
-import { useAutomation } from "@/stores/automation";
 import { playSound, playSpellSound } from "@/lib/sounds";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -16,7 +15,7 @@ import { lcuAssetUrl } from "@/lib/assets";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { setCurrentPage, type RunePage } from "@/lib/runes";
+import { lastRunes, setCurrentPage, type RunePage } from "@/lib/runes";
 import type { ChampSelectPlayer } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useChat } from "@/stores/chat";
@@ -53,6 +52,7 @@ export function BottomBar({
   sample,
   quitLabel,
   onQuit,
+  watching,
   toolsOpen,
   onTools,
   senderName,
@@ -76,6 +76,8 @@ export function BottomBar({
   onQuit: () => void;
   toolsOpen: boolean;
   onTools: () => void;
+  /** Someone else's champion select: its chat isn't yours. */
+  watching?: boolean;
   /** A chat message's sender, from champion select's players. */
   senderName: (m: MessageSender) => string;
   mutes: Mutes;
@@ -105,7 +107,7 @@ export function BottomBar({
   }, [friendsOpen]);
   return (
     <>
-      <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={notices} pick={(c) => c.type === "championSelect"} log={CHAT_LOG} className="pointer-events-none absolute bottom-[28px] left-[24px] z-10 w-[320px] [&>label]:pointer-events-auto" />
+      {!watching && <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={notices} pick={(c) => c.type === "championSelect"} log={CHAT_LOG} className="pointer-events-none absolute bottom-[28px] left-[24px] z-10 w-[320px] [&>label]:pointer-events-auto" />}
       <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
       {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} allies={allies} enemies={enemies} calls={calls} sample={sample} ready={ready} planning={planning} />}
       <span aria-hidden className="absolute left-[886px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
@@ -170,7 +172,6 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, all
     setRunes(tab);
   };
   // Runes set by themselves aren't changed by hand (the rune window says so and turns it off).
-  const autoRunes = useAutomation((x) => x.autoRunes);
   const mode = (gameMode || "CLASSIC").toUpperCase();
   const choices = useMemo(() => spells.all.filter((s) => s.id > 0 && s.name && s.gameModes.includes(mode)).sort((a, b) => a.name.localeCompare(b.name, localeTag())), [spells.all, mode]);
   const s1 = me.spell1Id ?? 0;
@@ -236,11 +237,12 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, all
           <Select
             className="absolute left-[484px] top-[664px] w-[192px]"
             buttonClassName="!h-[37px]"
-            disabled={autoRunes}
             value={current ? String(current.id) : ""}
             placeholder={sample ? t("Rune page") : undefined}
             onChange={(v) => {
               setChosen(Number(v));
+              // Yours now: auto runes leaves this champion alone.
+              lastRunes.byHand = championId;
               void run(
                 "page",
                 async () => {
@@ -337,7 +339,8 @@ export function useRoomChat({ sample = false, pick }: { sample?: boolean; pick: 
   const sent = useSentLines(path, ids);
   const meId = me?.id ?? "";
   const all = useMemo(
-    () => [...(messages ?? []), ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: meId, type: "groupchat", timestamp: l.timestamp }))],
+    // In a group room the client signs your lines with your id alone ("…"), elsewhere with the server too ("…@eu1.pvp.net").
+    () => [...(messages ?? []).map((m) => (meId && m.fromId !== meId && m.fromId.split("@")[0] === meId.split("@")[0] ? { ...m, fromId: meId } : m)), ...sent.map((l): Message => ({ id: l.key, body: l.body, fromId: meId, type: "groupchat", timestamp: l.timestamp }))],
     // `sent` is a new list on every render; its lines change only when their keys do.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [messages, sent.map((l) => l.key).join(), meId],

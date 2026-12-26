@@ -8,13 +8,13 @@ import { ContextMenu, type MenuAt, type MenuItem } from "@/components/ContextMen
 import { HoverTip } from "@/components/HoverTip";
 import { DURATION, useTransition } from "@/components/motion";
 import { ConfirmDialog } from "@/components/ui";
-import { useSummoners } from "@/hooks/useGameData";
+import { useSummoners, useSummonersByPuuid } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu, subscribe } from "@/lib/lcu";
 import { openProfile } from "@/lib/openProfile";
 import type { Eligibility } from "@/lib/lobbyRules";
-import type { Friend, Lobby, LobbyMember } from "@/lib/types";
+import type { Friend, Lobby, LobbyInvitation, LobbyMember } from "@/lib/types";
 import { useQuickActions } from "@/features/postgame/PlayerActions";
 import { usePlayerHover } from "@/shell/PlayerHover";
 import { CARD_W, type CardPlayer } from "@/shell/PlayerHoverCard";
@@ -102,6 +102,21 @@ export function useMemberMenu(lobby: Lobby) {
   return { open, node };
 }
 export type MemberMenu = ReturnType<typeof useMemberMenu>;
+
+/**
+ * Who the party's invitations are for. The client sends them without names, and a waiting one with
+ * a summoner id that is nobody's (1), so they go by PUUID.
+ */
+export function useInvited(invitations: LobbyInvitation[]) {
+  const byPuuid = useSummonersByPuuid(invitations.map((i) => i.toPuuid));
+  const byId = useSummoners(invitations.map((i) => (i.toPuuid ? 0 : (i.toSummonerId ?? 0))));
+  const who = (i: LobbyInvitation) => (i.toPuuid ? byPuuid.get(i.toPuuid) : byId.get(i.toSummonerId ?? 0));
+  return {
+    nameOf: (i: LobbyInvitation) => i.toSummonerName || who(i)?.gameName || t("Invited player"),
+    /** Their real summoner ids, as far as known. */
+    ids: new Set(invitations.flatMap((i) => [who(i)?.summonerId ?? i.toSummonerId ?? 0]).filter((id) => id > 0)),
+  };
+}
 
 /* A member's hover card */
 

@@ -44,7 +44,7 @@ import { useChampions } from "@/hooks/useGameData";
 import { effectiveCrest, parseProfileRegalia } from "@/lib/regalia";
 import type { ChallengeSummary, ChatMe, CurrentSummoner, Regalia, SummonerProfile } from "@/lib/types";
 import { openHonorPanel } from "@/stores/honorPanel";
-import { useNav } from "@/stores/navigation";
+import { useNav, usePageView } from "@/stores/navigation";
 import { setSessionValue } from "@/stores/sessionState";
 import { localeTag, t, tk } from "@/i18n";
 
@@ -222,30 +222,35 @@ const CREST_NAME: Record<number, string> = { 0: "none", 1: "prestige", 2: "ranke
 /** Your own data (puuid null) or another player's, from the client. */
 function usePlayer(puuid: string | null): PlayerData | null {
   const mine = puuid === null;
-  const me = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { refetchOn: ["/lol-summoner/v1/current-summoner"] });
+  // Yours are kept: the profile is there at once when it is opened again.
+  const own = { keep: mine };
+  const me = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { keep: true, refetchOn: ["/lol-summoner/v1/current-summoner"] });
   const enc = puuid ? encodeURIComponent(puuid) : "";
   const other = useLcuQuery<CurrentSummoner>(mine ? null : `/lol-summoner/v2/summoners/puuid/${enc}`, { retry: false });
   const profile = useLcuQuery<SummonerProfile>(
     mine ? "/lol-summoner/v1/current-summoner/summoner-profile" : `/lol-summoner/v1/summoner-profile?puuid=${enc}`,
-    { refetchOn: ["/lol-summoner/v1/current-summoner"], retry: false },
+    { ...own, refetchOn: ["/lol-summoner/v1/current-summoner"], retry: false },
   );
   const summary = useLcuQuery<ChallengeSummary>(
     mine ? "/lol-challenges/v1/summary-player-data/local-player" : `/lol-challenges/v1/summary-player-data/player/${enc}`,
-    { retry: false, refetchOn: mine ? ["/lol-challenges/v1/summary-player-data/local-player"] : undefined },
+    { ...own, retry: false, refetchOn: mine ? ["/lol-challenges/v1/summary-player-data/local-player"] : undefined },
   );
   // Followed live: right after sign-in the client reports the default crest for a moment.
   const regalia = useLcuQuery<Regalia>(mine ? "/lol-regalia/v2/current-summoner/regalia" : null, {
+    ...own,
     refetchOn: ["/lol-regalia/v2/current-summoner/regalia"],
   });
   const ranked = useLcuQuery<{ highestRankedEntry?: RankEntry | null }>(mine ? null : `/lol-ranked/v1/ranked-stats/${enc}`, { retry: false });
-  const honor = useLcuQuery<HonorProfile>(mine ? "/lol-honor-v2/v1/profile" : null, { retry: false });
+  const honor = useLcuQuery<HonorProfile>(mine ? "/lol-honor-v2/v1/profile" : null, { ...own, retry: false });
   const masteries = useLcuQuery<Mastery[]>(
     mine ? "/lol-champion-mastery/v1/local-player/champion-mastery" : `/lol-champion-mastery/v1/${enc}/champion-mastery`,
-    { retry: false },
+    { ...own, retry: false },
   );
-  const chat = useLcuQuery<ChatMe & { icon?: number }>(mine ? "/lol-chat/v1/me" : null, { refetchOn: ["/lol-chat/v1/me"] });
+  const chat = useLcuQuery<ChatMe & { icon?: number }>(mine ? "/lol-chat/v1/me" : null, { ...own, refetchOn: ["/lol-chat/v1/me"] });
   const summoner = mine ? me.data : other.data;
   if (!summoner) return null;
+  // Another player comes in whole, not part by part.
+  if (!mine && [profile, summary, masteries].some((q) => q.data === undefined && q.error === null)) return null;
   return {
     mine,
     summoner,
@@ -290,7 +295,7 @@ function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, min
  */
 function StatusIcons({ mine }: { mine: boolean }) {
   const [open, setOpen] = useState(false);
-  const { data } = useLcuQuery<{ xpBoostEndDate?: string; xpBoostPerWinCount?: number }>(mine ? "/lol-active-boosts/v1/active-boosts" : null, { retry: false });
+  const { data } = useLcuQuery<{ xpBoostEndDate?: string; xpBoostPerWinCount?: number }>(mine ? "/lol-active-boosts/v1/active-boosts" : null, { keep: true, retry: false });
   const until = data?.xpBoostEndDate ? Date.parse(data.xpBoostEndDate) : 0;
   const days = Math.ceil((until - Date.now()) / 86_400_000);
   const wins = data?.xpBoostPerWinCount ?? 0;
@@ -644,7 +649,7 @@ interface Trophy {
 
 /** The Clash trophy on the player's profile, as the client draws it: the cup on its tier's pedestal. */
 function useTrophy(p: PlayerData): { cup: string | null; pedestal: string | null; name: string; detail: string[] } | null {
-  const { data } = useLcuQuery<Trophy>(p.mine ? "/lol-trophies/v1/current-summoner/trophies/profile" : `/lol-trophies/v1/players/${encodeURIComponent(p.summoner.puuid)}/trophies/profile`, { retry: false });
+  const { data } = useLcuQuery<Trophy>(p.mine ? "/lol-trophies/v1/current-summoner/trophies/profile" : `/lol-trophies/v1/players/${encodeURIComponent(p.summoner.puuid)}/trophies/profile`, { keep: p.mine, retry: false });
   const won = data?.theme ? data : null;
   const { data: art } = useGameData<{ Trophies: { theme: string; bracket: number; profileIcon: string }[]; TrophyPedestals: { tier: number; profileIcon: string }[] }>(won ? "summoner-trophies.json" : null);
   if (!won || !art) return null;
@@ -754,7 +759,7 @@ function BottomRow({ p }: { p: PlayerData }) {
 }
 
 function Overview() {
-  const searched = useNav((s) => s.view.player as SearchedPlayer | undefined);
+  const searched = usePageView<SearchedPlayer>("player");
   const p = usePlayer(searched?.puuid ?? null);
   const fade = useTransition(DURATION.size);
   // No background chosen: the client shows the highest-mastery champion.

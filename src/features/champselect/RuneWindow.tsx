@@ -7,7 +7,7 @@
 // A page picked here takes no rune page slot (see writeRunes in lib/runes.ts), and it stays: auto
 // runes then leaves this champion alone.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Lock, X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { Modal } from "@/components/Modal";
 import { FadeSwitch } from "@/components/motion";
 import { withEnglishName } from "@/components/EnglishWords";
@@ -164,8 +164,6 @@ function Body({
   const [swapped, setSwapped] = useChoice<"1" | "0">("swapped", "0");
   const [editAfter, setEditAfter] = useChoice<"1" | "0">("edit-after", "0");
   const autoRunes = useAutomation((s) => s.autoRunes);
-  // Set by itself, runes aren't made by hand: both tabs only show until it is turned off.
-  const locked = autoRunes;
   const setAutomation = useAutomation((s) => s.set);
 
   // The pages follow the champion, the lane and the lane opponent.
@@ -205,7 +203,7 @@ function Body({
   const [busy, setBusy] = useState<string | null>(null);
   const onNow = current?.selectedPerkIds?.join();
   async function choose(o: RuneOption) {
-    if (busy !== null || sample || locked) return;
+    if (busy !== null || sample) return;
     setBusy(o.perkIds.join());
     try {
       await writeRunes(o, championId);
@@ -242,9 +240,10 @@ function Body({
   const create = useCallback(
     async (draft: { primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] }) => {
       if (sample) return;
-      await writeRunes({ primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, perkIds: draft.selectedPerkIds });
+      await writeRunes({ primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, perkIds: draft.selectedPerkIds }, championId);
+      lastRunes.byHand = championId;
     },
-    [sample],
+    [sample, championId],
   );
 
   const header = (
@@ -298,7 +297,6 @@ function Body({
                   nameOf={nameOf}
                   on={o.perkIds.join() === onNow}
                   busy={busy === o.perkIds.join()}
-                  locked={locked}
                   spells={withSpells === "1" ? spellsOf(o)?.map((id) => spellById.get(id)) : undefined}
                   onClick={() => void choose(o)}
                 />
@@ -320,6 +318,7 @@ function Body({
             onSwitch={(id) => {
               setPicked(id);
               // As in the client, opening one of your pages here puts it on.
+              if (id !== "new" && !sample) lastRunes.byHand = championId;
               if (id !== "new" && !sample) void setCurrentPage(id).then(refetch).catch((e) => notify.error(t("Could not change the active page"), errorMessage(e)));
             }}
             onClose={onClose}
@@ -329,7 +328,7 @@ function Body({
               setPicked(null);
             }}
             refetch={async () => void (await refetch())}
-            inWindow={{ guard, locked, seed: current, newName: APP_RUNE_PAGE, create: canAdd ? undefined : create }}
+            inWindow={{ guard, locked: false, seed: current, newName: APP_RUNE_PAGE, create: canAdd ? undefined : create }}
           />
         )}
       </FadeSwitch>
@@ -390,7 +389,7 @@ function Body({
                     <button
                       key={o.perkIds.join()}
                       type="button"
-                      disabled={busy !== null || sample || locked}
+                      disabled={busy !== null || sample}
                       title={titleOf(o, perks)}
                       aria-label={titleOf(o, perks)}
                       onClick={() => leave(() => (setPicked(null), void choose(o)))}
@@ -406,10 +405,10 @@ function Body({
           )
         )}
       </div>
-      {locked && (
+      {autoRunes && (
         <div className={`absolute top-[554px] z-10 flex h-[28px] items-center gap-[10px] border border-gold-4 bg-hex-black/85 px-[12px] text-[12px] text-[#a09b8c] ${tab === "recommended" ? "right-[33px]" : "left-[33px]"}`}>
-          <Lock size={13} className="shrink-0 text-gold-2" />
-          {t("Runes are set by themselves, so they can't be edited.")}
+          <Sparkles size={13} className="shrink-0 text-gold-2" />
+          {t("Runes are set by themselves. Those you choose or edit stay.")}
           {tab === "editor" && (
             <button type="button" className="font-bold text-gold-2 transition-colors hover:text-gold-1" onClick={() => setAutomation({ autoRunes: false })}>
               {t("Turn off")}
@@ -512,7 +511,7 @@ const REASON: Record<ReasonCode, string> = {
   allyCc: tk("{n} teammates with crowd control"),
 };
 
-function Card({ left, option, perks, nameOf, on, busy, locked, spells, onClick }: { left: number; option: RuneOption; perks: Map<number, Perk>; nameOf: (id: number) => string; on: boolean; busy: boolean; locked: boolean; spells?: (SpellInfo | undefined)[]; onClick: () => void }) {
+function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left: number; option: RuneOption; perks: Map<number, Perk>; nameOf: (id: number) => string; on: boolean; busy: boolean; spells?: (SpellInfo | undefined)[]; onClick: () => void }) {
   const main = pathColor(option.primaryStyleId);
   const sub = pathColor(option.subStyleId);
   const small = (id: number, color: string, className = "", size = "h-[32px] w-[32px]") => {
@@ -532,7 +531,7 @@ function Card({ left, option, perks, nameOf, on, busy, locked, spells, onClick }
     return { code, n: all[0]!.n, runes: [...new Set(all.map((r) => perks.get(r.perkId)?.name))].filter(Boolean).join(", ") };
   });
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} aria-disabled={locked} className={`group absolute top-[60px] w-[237px] outline-none transition-opacity duration-200 ${locked ? `cursor-default ${on ? "" : "opacity-50"}` : ""} ${scenario ? "h-[520px]" : "h-[450px]"}`} style={{ left }}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={`group absolute top-[60px] w-[237px] outline-none transition-opacity duration-200 ${scenario ? "h-[520px]" : "h-[450px]"}`} style={{ left }}>
       {/* The client's light and corners round the page under the pointer; round the one in use they stay. */}
       <span aria-hidden className={`pointer-events-none absolute inset-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}>
         <span className="absolute inset-x-[-40px] top-[-60px] h-[320px]" style={{ background: `radial-gradient(closest-side, ${main}55, transparent)` }} />

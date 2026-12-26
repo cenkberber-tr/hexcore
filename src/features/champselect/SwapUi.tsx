@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/format";
 import type { ChampSelectAction, ChampSelectPlayer, ChampionSummary } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { t, tk } from "@/i18n";
-import { OPEN_STATES, type SwapState, type SwapType } from "./swaps";
+import { OPEN_STATES, swapPartner, type SwapState, type SwapType } from "./swaps";
 import { laneName, ROW_H, ROW_TOP } from "./TeamColumn";
 
 const MENU_LABEL: Record<SwapType, string> = {
@@ -26,7 +26,7 @@ const TITLE: Record<SwapType, string> = {
 };
 
 /** The round swap button at the end of a teammate's row. */
-export function SwapButton({ options, name, busy, onRequest }: { options: { type: SwapType; id: number }[]; name: string; busy: boolean; onRequest: (type: SwapType, id: number) => Promise<void> }) {
+export function SwapButton({ options, name, busy, closed, onRequest }: { /** Nobody can swap just now, whatever they own. */ closed?: boolean; options: { type: SwapType; id: number }[]; name: string; busy: boolean; onRequest: (type: SwapType, id: number) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -47,7 +47,7 @@ export function SwapButton({ options, name, busy, onRequest }: { options: { type
   };
   const single = options.length === 1 ? options[0]! : null;
   const unavailable = options.length === 0;
-  const label = unavailable ? t("Champion not owned") : single ? t(MENU_LABEL[single.type], { name }) : t("Opens the swap menu");
+  const label = unavailable ? (closed ? t("You can't swap right now.") : t("Champion not owned")) : single ? t(MENU_LABEL[single.type], { name }) : t("Opens the swap menu");
   return (
     <div ref={root} className="relative" onClick={(e) => e.stopPropagation()}>
       <motion.button
@@ -121,7 +121,7 @@ export function SwapPrompt({
   let body: React.ReactNode = null;
   if (o) {
     const s = o.swap;
-    const other = team.find((p) => p.cellId === s.otherSummonerIndex) ?? team[s.otherSummonerIndex ?? -1];
+    const other = team[swapPartner(team, s)];
     const name = (other && (nameOf(other) || (other.championId ? champs?.get(other.championId)?.name : ""))) || t("A teammate");
     const open = OPEN_STATES.has(s.state);
     const received = open && !s.initiatedByLocalPlayer;
@@ -183,7 +183,7 @@ export function SwapPrompt({
     );
   }
   // Beside the other player's row, as in the client.
-  const row = o ? Math.max(0, team.findIndex((p) => p.cellId === o.swap.otherSummonerIndex)) : 0;
+  const row = o ? Math.max(0, swapPartner(team, o.swap)) : 0;
   return (
     <AnimatePresence>
       {o && (

@@ -1,10 +1,10 @@
 // Champion select takes the whole window while its page ("champselect", which draws nothing itself) is open and the client
 // is in champion select, as the client's own screen does (top bar and social column hidden).
 // The dev app can open a sample draft from the Debug window.
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { create } from "zustand";
-import { EASE } from "@/components/motion";
+import { EASE, ScreenPresence } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useNav } from "@/stores/navigation";
 import { useSampleChampSelect } from "./model";
@@ -39,7 +39,7 @@ export function ChampSelectOverlay() {
     return () => window.clearTimeout(timer);
   }, [page, show]);
   return (
-    <AnimatePresence>
+    <ScreenPresence shown={show}>
       {show && (
         <motion.div
           key={live ? "live" : "sample"}
@@ -55,6 +55,6 @@ export function ChampSelectOverlay() {
           <Suspense fallback={<div className="h-full w-full bg-hex-black" />}>{live ? <Live /> : <Sample />}</Suspense>
         </motion.div>
       )}
-    </AnimatePresence>
+    </ScreenPresence>
   );
 }

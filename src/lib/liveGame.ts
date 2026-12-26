@@ -6,6 +6,7 @@ import { computeAverageTier, extractIconFromUrl } from "./externalProfile";
 import { ENOUGH_GAMES } from "./enemyIntel";
 import type { Lane } from "./laneMeta";
 import { normalizeLane } from "./laneMeta";
+import type { LiveHistory } from "./liveHistory";
 import type { GameflowSession, MatchGame, RankedQueue } from "./types";
 
 export interface LiveRecord {
@@ -62,6 +63,8 @@ export interface LivePlayer {
   season?: Omit<LiveRecord, "wins">;
   mastery?: { level: number; points: number };
   recent?: LiveRecent;
+  /** Their games, for the numbers of the chosen modes and period (lib/liveHistory). */
+  history?: LiveHistory;
   /** Players who queued together have the same number. */
   party?: number;
 }
@@ -85,7 +88,7 @@ const LANE_ORDER: Lane[] = ["top", "jungle", "middle", "bottom", "utility"];
 const SMITE = 11;
 export const RECENT_GAMES = 20;
 /** Shorter ones were remakes. */
-const REMAKE_S = 300;
+export const REMAKE_S = 300;
 
 /* ---- From the client ---- */
 
@@ -180,10 +183,18 @@ export function rankFor(queueId: number, queues: Partial<Record<LiveRank["queue"
   return queues[order[0]] ?? queues[order[1]] ?? null;
 }
 
+/** The client's rank is the newer one; what it doesn't tell of won and lost games comes from OP.GG's. */
+export function withGames(rank: LiveRank | null | undefined, other: LiveRank | null | undefined): LiveRank | null | undefined {
+  if (!rank || rank.wins + rank.losses > 0 || !other || other.queue !== rank.queue) return rank;
+  return { ...rank, wins: other.wins, losses: other.losses };
+}
+
 export function rankFromClient(queueId: number, queues: RankedQueue[]): LiveRank | null {
   const of = (type: string, queue: LiveRank["queue"]) => {
     const q = queues.find((x) => x.queueType === type);
-    return q?.tier && q.tier !== "NONE" ? { queue, tier: q.tier, division: q.division || "NA", lp: q.leaguePoints, wins: q.wins, losses: q.losses } : undefined;
+    // The client leaves other players' losses at 0: their wins alone would read as 100 %.
+    const told = !!q && q.losses > 0;
+    return q?.tier && q.tier !== "NONE" ? { queue, tier: q.tier, division: q.division || "NA", lp: q.leaguePoints, wins: told ? q.wins : 0, losses: told ? q.losses : 0 } : undefined;
   };
   const solo = of("RANKED_SOLO_5x5", "solo");
   const flex = of("RANKED_FLEX_SR", "flex");
@@ -341,7 +352,7 @@ export function mergeLive(base: LiveGame, extra: LiveGame): LiveGame {
       const known = Object.fromEntries(Object.entries(p).filter(([k, v]) => v !== undefined && !((k === "lane" || k === "rank") && v === null) && !(Array.isArray(v) && v.length === 0)));
       // Without an id in the client's list there is no name either: hidden stays hidden.
       const named = p.gameName || !p.puuid ? p : x;
-      return { ...x, ...known, gameName: named.gameName, tagLine: named.tagLine } as LivePlayer;
+      return { ...x, ...known, ...(p.rank ? { rank: withGames(p.rank, x.rank) } : {}), gameName: named.gameName, tagLine: named.tagLine } as LivePlayer;
     }),
   };
 }
@@ -388,12 +399,11 @@ export function streakOf(recent: LiveRecent | undefined): { won: boolean; n: num
 
 const STREAK = 3;
 /** A short word on what stands out about a player, the most telling first. */
-export function tagsOf(p: LivePlayer): { tag: LiveTag; n: number }[] {
+export function tagsOf(p: LivePlayer, c: LiveRecord | undefined = p.champion, all: { games: number } | undefined = p.season): { tag: LiveTag; n: number }[] {
   const out: { tag: LiveTag; n: number }[] = [];
-  const c = p.champion;
   if (c) {
     const rate = rateOf(c) ?? 0;
-    if (c.games >= 30 && p.season && p.season.games > 0 && c.games / p.season.games >= 0.35) out.push({ tag: "main", n: c.games });
+    if (c.games >= 30 && all && all.games > 0 && c.games / all.games >= 0.35) out.push({ tag: "main", n: c.games });
     if (c.games >= 15 && rate >= 57) out.push({ tag: "strong", n: Math.round(rate) });
     // Only when both say so: an old champion can be new this season.
     if (c.games < 5 && p.mastery && p.mastery.points < 10_000) out.push({ tag: "new", n: c.games });

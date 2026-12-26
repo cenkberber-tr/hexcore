@@ -207,9 +207,15 @@ function CartBody({ onBuy }: { onBuy: () => void }) {
         </div>
       )}
       <div className="flex items-stretch gap-2 border-t border-hex-line px-3 py-2.5">
-        <button className="lol-btn-ghost lol-btn-sm shrink-0 !px-2.5" disabled={busy || lines.length === 0} onClick={cart.clear} title={t("Clear")} aria-label={t("Clear")}>
-          <Trash2 size={13} />
-        </button>
+        {busy ? (
+          <button className="lol-btn-ghost lol-btn-sm shrink-0" disabled={cart.stopping} onClick={cart.stop} title={t("The item being bought is finished; the rest stay in the cart.")}>
+            {t("Stop")}
+          </button>
+        ) : (
+          <button className="lol-btn-ghost lol-btn-sm shrink-0 !px-2.5" disabled={lines.length === 0} onClick={cart.clear} title={t("Clear")} aria-label={t("Clear")}>
+            <Trash2 size={13} />
+          </button>
+        )}
         <button
           className="lol-btn lol-btn-sm min-w-0 flex-1 whitespace-nowrap"
           disabled={busy || lines.length === 0 || short.length > 0}

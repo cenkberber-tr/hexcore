@@ -9,27 +9,27 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). Nothing is in work; the next version starts when the maintainer says so, in a branch of its name.
+- Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). In work: **0.3.1** (bug fixes, branch `0.3.1`, committed on that branch, not pushed).
 - `main` and `0.3.0` stand together and are pushed.
 
 **New in 0.3.0**
 | What | State |
 |---|---|
 | No premium, codes or admin; everything open to everyone | Done, looked at in the browser |
-| Trolls as a panel section for everyone, with the old limits | Done, tried in practice mode only (nothing is sent) |
+| Trolls as a panel section for everyone, with limits the player sets within bounds | Done, tried in practice mode only (nothing is sent) |
 | Live game panel on the game screen (there on alt-tab), and in Profile Analysis for any player | Done, seen with a real OP.GG game and made-up players; not with an own game |
-| Honor cards always with the champion in the middle | Done, the cause is inferred, not caught in a real vote |
+| Honor cards always with the champion in the middle | Done, but not what was reported: parts of the cards still stay undrawn (below) |
 | Diagnostics (connections, log) as a tab of the Debug window | Done |
 | Rose: status, install, settings, custom mods, mods and skins in champion select | Built; the maintainer tried skins and chromas in the dev app. Mods not reported on |
 | "View Abilities" in champion select | Done, the maintainer tried it in the dev app |
 | Sign-in videos with their own switch | Done, seen in the browser; the sound not confirmed by ear |
 
-**Last checks** (2026-12-25): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 721 UI tests, 31 Rust tests, no translation key missing or unused.
+**Last checks** (2026-12-25): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 753 UI tests, 31 Rust tests, no translation key missing or unused.
 
 **To see in a real game, then fix what the maintainer reports**
 1. The live game panel filling after alt-tab, above all in ARAM: Mayhem and Arena.
 2. "Queued together" on the right players.
-3. Honor cards: no champion cut in half (ask for the champion and the skin if one is).
+3. **Parts of the screen left undrawn inside the client** (open, see "After 0.3.0").
 4. Rose: whether a custom mod and a chosen skin get in each other's way (the skin is sent to Rose again every 350 ms), and the map, font and announcer mods.
 Older untried things are named in each section below ("not seen", "to try").
 
@@ -43,6 +43,62 @@ skin by itself on lock-in (favorite or random), through the client's own skin se
 is changed only when the maintainer asks for that very change; and Claude does not work on choosing skins the account doesn't own, the maintainer's own part.
 
 ## Start here
+
+### 0.3.1 (in work since 2026-12-26; reports from the maintainer and friends)
+- **Automatic runes wrote over runes made by hand:** an edit of Hexcore's own page wasn't noticed, and the check came before OP.GG's answer, not after. `chosenByHand` in `lib/runes.ts`, asked
+  again right before writing. The rune window and page list are no longer locked while automatic runes are on. Tests only; not tried in a real draft.
+- Lobby banners: someone invited gets no empty banner (the client's code means to draw one, but its
+  placeholders have no index, so it never does); empty banners only while searching. A member who joins,
+  or a party just opened, gets the client's arrival (`useArrival` in `PlayScreen.tsx`): light, then the
+  rank's wings unfold (`src/components/WingsUnfold.tsx`, the client's Lottie films from CommunityDragon,
+  played by `lottie-web`'s light build, loaded only then). Not on coming back to the page. No sound from
+  us: the client's own lobby lies under Hexcore and should play its own. Seen in Chrome with made-up players, not yet in the client.
+- **Your turn** went unnoticed: `TurnLight` in `ChampSelectScreen.tsx`, a notice on other pages (`hooks/useTurnNotice.ts`). The sound is the client's own.
+- **A full cart** pushed the Buy button off the screen: every `ConfirmDialog` scrolls its text now, the cart's is a list.
+- **The cart wore the client out** (0.4 s between purchases, then ten big lists asked for at once): `buyAll` goes at the client's pace (`lib/purchasePace.ts`: 1.5 s, and longer while the
+  wallet isn't answered quickly), can be stopped, keeps what wasn't bought, and after no answer looks at the wallet instead of sending again. Only the changed lists are read again, one after
+  another. Champions unlocked together (Essence page) use the same pace. Tests only: no real purchase was made. The Rust side still gives up on an answer after 10 s.
+- **Trolls:** new `backwards` and `countdown`; "Prank" in the friend menu opens the section with the friend chosen. `Hands.where` (over when offline; a friend in a game can be pranked, the maintainer wants it so) and `Hands.settled`
+  (invite rain waits for the client) are asked by the scripts; the parrot reads the chat when an event came, or every 5 s. The numbers are unchanged; the day's lock after "stop" is gone. Made-up client and practice only, no friend was written to.
+- **Your own profile loaded from the start:** `useNav().view` belongs to the open page, but pages kept behind it (PageCache) read it too, so the hidden profile followed the player of whatever
+  page was open. Pages read it with `usePageView`/`useNavState` now, frozen while hidden; never `useNav((s) => s.view…)` in a page. `useLcuQuery` no longer gives the last path's answer while a new path's is on its way (match history, ladders, mastery, chat reports… showed another's for a moment).
+- **Live game panel:** the last games never came in a game (the client's match history doesn't answer ten players within 10 s). They come from SGP now (`lib/liveHistory.ts`: rows only, pages of
+  50, two players at a time, kept 10 minutes), counted by the choice in `features/livegame/liveScope.tsx` (all modes / this one, 30 days / season). OP.GG's season summary has ranked games only: no
+  use for "all modes". On another server only OP.GG's numbers of this mode are known. The client gives other players' losses as 0: `withGames` takes won and lost from OP.GG. Kept in IndexedDB (`lib/liveHistoryStore.ts`, 300 players; a season Profile Analysis kept is used too): next time only the new games are asked for. SGP pages are asked for gzipped
+  and unpacked in `sgp_match_history` (`flate2`); the log says how much was sent.
+- **Rose closing threw Hexcore out:** Rose removes the client's Pengu hook a second after it closes (log of 2026-12-25). `followClientPengu` hooks Hexcore's own back in (`comeBackAfterRose`,
+  Windows asks), not in a game; only when Rose was there within 30 s. Not tried with Rose yet.
+- **LP per ranked match** in the match list: `lpByGame` (externalProfile.ts) from U.GG's timeline, real numbers only. Build & runes: each team in its own row.
+- **End-of-game screen sometimes missing:** the stats block was asked for once as `EndOfGame` began (404 seen on 2026-12-26 06:14) and its event listened to only from then. `BlockFeed` asks until
+  it is there, from `WaitingForStats` on. Not seen after a real game yet; if it still stays away, look for `eog-stats-block` in that log.
+- **Swaps:** `otherSummonerIndex` is the place in the team, not the cell (`swapPartner`): on the red side the request always opened at the first row. All lobbies (14) and champion selects (18) were gone
+  through with made-up sessions on 2026-12-26: every chat line has a sender, no crash.
+- **A left champion select went on ticking** (log of 2026-12-26 07:42 to 07:47, the Mayhem sample): its closing fade never ended, so it stayed mounted unseen. `ScreenPresence` (components/motion.tsx)
+  takes the covering screens down after 0.9 s anyway; use it for new ones. Why that fade stalled in the client isn't known.
+- **Play/Party button waiting:** the lobby opened late while Profile Analysis was loading (the page's work and the button's canvas share one thread) or the client answered slowly (the page gate). `PlayHex.tsx` draws at the videos' 30 fps, `LOBBY_LIMIT` in `PageCache.tsx` is 300 ms. A lookup left behind is not redrawn (`WhileShown`).
+- **Bench cards in Mayhem:** others' cards open at FINALIZATION (client's `waitingOnFinalizationPhase`). A swap asked for before seems to be answered without an error and without the card (installed app's
+  log, 2026-12-25 19:08); `benchQueue.ts` shows a countdown on closed cards, asks for a clicked one the moment the phase changes, and counts it as taken only when it is yours. Not seen in a real game yet.
+- **The queue's time** started over after a match that wasn't accepted; it is read during the ready check too. Whether the client's own count goes on then is not seen yet.
+- **Spectate** in the friend menu sent too little (no `spectatorKey`, queue or permission): `lib/spectate.ts` has the client's rules and request. Worked in a real ARAM: Mayhem (2026-12-26); its champion select couldn't be left, as `dodge.ts`
+  sent the player's quit call: a spectator's is `/lol-lobby/v1/lobby/custom/cancel-champ-select` (from the client's quit button), not tried yet.
+- The debugging port of the maintainer's client is open for the recording below: remove `config` from `%LOCALAPPDATA%/Hexcore/data/pengu` when done.
+- **Undrawn parts inside the client: one cause removed, the trigger still unknown.** Two pictures at 1600x900, silver theme: the lobby chat box (open) ends at x=415 of 445, though its frame
+  and emoji button go on; honor cards 2 to 4 lack the splash from y=364 to 436 (it goes on below) and card 1, under the pointer, from x=497. `debug.log` had no "tile memory" line either
+  time, so the explanation under 0.1.1 doesn't hold for these and `drawGuard.ts` never ran.
+  - Looked into with the client's browser version (Chromium 108, snapshot Win_x64/1058931) set up as in the client: page zoom 1.25 at device scale 1, Hexcore in a frame of another site.
+  - Found: a layer that is only a picture is drawn at the picture's own size, and after the first hover at 2.03 times, split into tiles of 480 rows for good. The split lies at y=364.1 on the
+    honor cards: the cut in the picture is the second tile missing. `hover:scale` sits on a box with a colour now, never on the picture (honor cards, two in the Store;
+    `noPictureZoom.test.ts`): one tile, hovered or not.
+  - Not brought on there, so not proven gone: half a minute each of hovering, voting, opening the chat, players coming and going, the page hidden and shown, simulated memory pressure and a
+    crashed graphics process. The chat box has no such split and nothing was changed for it. Next: a recording in the client itself while it shows (Pengu's `RemoteDebuggingPort`, then
+    `Tracing` with `disabled-by-default-cc.debug`: `active_tiles` of each layer).
+- **Names in ARAM: Mayhem:** the client itself hides those of players you didn't queue with (`nameVisibilityType` HIDDEN; your party is UNHIDDEN), as in Ranked Solo/Duo. They get the client's
+  stand-ins now (`lib/playerNames.ts`: Gromp, Krug…, by place in the team), your party "name (stand-in)", in the list and the chat. Hidden names are never looked up.
+- **Queue:** the times come from `/lol-matchmaking/v1/search` (`hooks/useQueueSearch.ts`); the lobby's search state never had them, so the estimate was missing.
+- **Second position:** the client's screen asks for it while the lobby says it can start (`missingPositions` in `lib/lobbyRules.ts`): Find Match waits, a note says so, the empty pick glows.
+- **A refused queue** (`GATEKEEPER_RESTRICTED`, one code for everything) was always called a penalty. `lib/startQueue.ts` asks what is wrong and says that.
+- **Invited players** were "Summoner 1": a waiting invitation's summoner id isn't real, `toPuuid` is. A name the client can't give at once is asked for again (`useSummoners`).
+- Tried in Chrome with made-up lobbies, the Mayhem sample and unit tests; not yet in the client.
 
 ### 0.3.0 (published 2026-12-25; branches `0.3.0` and `main`)
 - **No premium and no admin any more** (the maintainer's decision: Hexcore is a wholly free project, everyone can use every feature). Gone:
@@ -116,7 +172,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 - Pranks on friends (only for the admin in 0.2.0): `lib/trolls.ts` (scripts over `Hands`, limits, tested on a made-up client), `stores/trolls.ts` (runs one at
   a time in the UI it was started in; practice sends nothing), `features/panel/TrollsSection.tsx`, `champselect/DraftTrolls.tsx`, `shell/TrollCard.tsx` (Stop, Escape).
-- The limits are the agreement with the maintainer: one friend, 20 messages or 10 invites, over when the friend writes "dur"/"yeter" and none on them for the rest of that day (since 0.3.0, instead of two minutes' rest; one written after the prank counts too),
+- The limits are the agreement with the maintainer: one friend, 20 messages or 10 invites, over when the friend writes "dur"/"yeter" (0.3.0 also locked every prank on them for that day; the maintainer had it taken out for now in 0.3.1: it looked like a fault),
   bench dance only with a team of friends. No mass messages to the friends list.
 - The player sets their own limits (`TUNING`, `tuned` in `lib/trolls.ts`; at least 0.25 s between messages, 0.5 s between invites, whose lobby takes about 1.1 s more); never past `LIMITS`, checked again in the scripts, tested.
 - Seen in practice and in the sample drafts. **Not tried on real people** (never do it as a test): sending, invites, the bench with the real server.
@@ -323,8 +379,8 @@ Order agreed: the banner picker and the client's customization first (they belon
   limits exceeded" to `debug.log` in the client's folder. Filling that budget by hand gives the same
   kind of picture; **what fills it in real use is not known**. Ordinary pages use 20 to 80 MB, and long
   tours, minimizing and window sizes didn't bring it on. `src-tauri/src/drawing.rs` watches the line,
-  `src/host/drawGuard.ts` redraws (then reloads) and writes what was on screen to `Hexcore.log`:
-  ask for that log when it is reported again.
+  `src/host/drawGuard.ts` redraws (then reloads) and writes what was on screen to `Hexcore.log`.
+  Reported again on 2026-12-25 without that line in the log: see "After 0.3.0".
 - **Password boxes** (`components/PasswordInput.tsx`): Caps Lock note and an eye button.
 - **Import accounts** takes any "<program>-accounts" file with our layout (`parse_export` in `accounts.rs`).
 - Dragging is off everywhere but friend rows; only chat text can be selected.

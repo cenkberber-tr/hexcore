@@ -258,7 +258,10 @@
   /* Hover zooms and lifts stay on their own compositing layer. Without it the element is
      drawn on a layer only while the transition runs and snapped back to the page's pixel grid
      when it ends: a small slide into place just after the mouse left (worse under the window
-     zoom). Every element with a hover scale or translate class gets this, so new ones do too. */
+     zoom). Every element with a hover scale or translate class gets this, so new ones do too.
+     Never on a picture itself: the client's browser draws a layer that is only a picture at the
+     picture's own size, again on the first hover and from then on in pieces, which can stay
+     undrawn. Zoom a box around it that has a background colour. */
   [class*="hover:scale"],
   [class*="hover:-translate"],
   [class*="hover:translate"] {
@@ -906,4 +909,22 @@ html.reduce-motion .challenge-card-light {
 html.reduce-motion .working-core,
 html.reduce-motion .working-line::after {
   animation: none;
+}
+
+/* A ranked crest's glow, once its wings have begun to unfold (WingsUnfold). */
+@keyframes wings-glow-in {
+  from { opacity: 0; }
+}
+.wings-glow-in {
+  animation: wings-glow-in 0.6s ease-in-out 0.2s backwards;
+}
+
+/* Your turn in champion select (TurnLight): noticed from the corner of the eye, then out of the way. */
+@keyframes turn-light {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.turn-light {
+  opacity: 0.35;
+  animation: turn-light 0.7s ease-in-out 3;
 }

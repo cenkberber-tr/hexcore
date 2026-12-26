@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askedSince, benchDance, HadEnough, inviteRain, inWords, isEnough, leftAlone, LIMITS, mocked, newsLines, onlyFriends, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
+import { backwardsLines, benchDance, countdownLines, HadEnough, inviteRain, inWords, isEnough, LIMITS, mocked, newsLines, onlyFriends, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
 import type { ChampSelectSession, Lobby } from "@/lib/types";
 
 const target = { id: "a@x", puuid: "a", summonerId: 7, name: "A" };
@@ -19,6 +19,8 @@ function table(more: Partial<Hands> = {}, script: { at: number; body: string }[]
       told += got.length;
       return got;
     },
+    where: async () => "here",
+    settled: async () => true,
     phase: async () => w.phase,
     lobby: async () => (w.open ? ({ members: w.members.map((summonerId) => ({ summonerId })), gameConfig: { queueId: w.queue || 440, isCustom: false } } as unknown as Lobby) : null),
     openLobby: async (q) => {
@@ -46,21 +48,6 @@ describe("texts", () => {
     expect(long.join(" ").split(" ")).toHaveLength(95);
     expect(newsLines().length).toBeLessThanOrEqual(LIMITS.messages);
     expect(repeated("x", 500)).toHaveLength(LIMITS.messages);
-  });
-  it("leaves a friend alone for the day once they said enough", () => {
-    const noon = new Date(2026, 11, 25, 12).getTime();
-    const hour = 3_600_000;
-    expect(leftAlone(undefined, noon)).toBe(false);
-    expect(leftAlone(noon, noon + 11 * hour)).toBe(true);
-    expect(leftAlone(noon, noon + 13 * hour)).toBe(false);
-  });
-  it("counts a stop written after the prank was over, not one from before it", () => {
-    const noon = new Date(2026, 11, 25, 12).getTime();
-    const at = (ms: number, body: string) => ({ body, timestamp: new Date(noon + ms).toISOString() });
-    expect(askedSince([at(5000, "yeter")], noon, noon + 60_000)).toBe(true);
-    expect(askedSince([at(-5000, "dur"), at(5000, "naber")], noon, noon + 60_000)).toBe(false);
-    expect(askedSince([at(5000, "dur")], undefined, noon + 60_000)).toBe(false);
-    expect(askedSince([{ body: "dur" }], noon, noon + 60_000)).toBe(false);
   });
 });
 
@@ -122,7 +109,42 @@ describe("messages", () => {
   });
 });
 
+describe("where the friend is", () => {
+  it("reaches a friend in a game too, not one who is away from the client", () => {
+    expect(["chat", "dnd", "mobile", "offline"].map((availability) => whereIs({ availability }))).toEqual(["here", "here", "offline", "offline"]);
+    expect(whereIs(undefined)).toBe("offline");
+  });
+  it("ends a prank when they go offline, and starts none then", async () => {
+    const a = table();
+    a.hands.where = async () => (a.w.sent.length < 3 ? "here" : "offline");
+    await expect(sendLines(a.hands, Array(20).fill("hey"))).rejects.toBeInstanceOf(TrollOver);
+    expect(a.w.sent).toHaveLength(3);
+    const b = table({ where: async () => "offline" });
+    await expect(inviteRain(b.hands, target, 5)).rejects.toBeInstanceOf(TrollOver);
+    expect(b.w).toMatchObject({ lobbies: 0, invites: 0 });
+  });
+});
+
+describe("backwards and countdown", () => {
+  it("turns the message round, whole characters at a time", () => {
+    expect(backwardsLines("naber 👨‍👩‍👧 şş")[0]).toBe("şş 👨‍👩‍👧 reban");
+    expect(backwardsLines("ab").length).toBeLessThanOrEqual(TUNING.messages.min);
+    expect(backwardsLines("  ")).toEqual([]);
+  });
+  it("counts down and ends with the message, within the limit", () => {
+    expect(countdownLines(" hadi ", 3)).toEqual(["3", "2", "1", "hadi"]);
+    expect(countdownLines("hadi", 500)).toHaveLength(LIMITS.messages);
+    expect(countdownLines("hadi", 19, 6)).toEqual(["5", "4", "3", "2", "1", "hadi"]);
+    expect(countdownLines("", 5)).toEqual([]);
+  });
+});
+
 describe("invite rain", () => {
+  it("sends no more while the client can't keep up", async () => {
+    const { w, hands } = table({ settled: async () => false });
+    await expect(inviteRain(hands, target, 5)).rejects.toBeInstanceOf(TrollOver);
+    expect(w.invites).toBe(1);
+  });
   it("opens a new lobby for each invite, never more than the limit", async () => {
     const { w, hands } = table();
     expect(await inviteRain(hands, target, 99)).toBe(LIMITS.invites);

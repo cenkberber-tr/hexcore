@@ -7,12 +7,16 @@ export type Lang = "en" | "tr";
 
 const DICTS: Record<Exclude<Lang, "en">, Record<string, string>> = { tr };
 
+let address: { search: string; sys: string | null } = { search: "", sys: null };
 /**
  * The computer's language. Inside the client (client mode) the page reports the client's
  * language, so the Hexcore app passes its own in the frame's address (`sys`).
  */
 function systemLanguage(): string {
-  const passed = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("sys") : null;
+  // Asked for with every text drawn: the address is read only when it is another one.
+  const search = typeof window !== "undefined" ? window.location.search : "";
+  if (search !== address.search) address = { search, sys: new URLSearchParams(search).get("sys") };
+  const passed = address.sys;
   return (passed || (typeof navigator !== "undefined" ? navigator.language : "en")).toLowerCase();
 }
 

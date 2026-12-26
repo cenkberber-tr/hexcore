@@ -83,7 +83,8 @@ export const formatPhase = (p: string | null | undefined) => (p ? (PHASES[p] ? t
 const LCU_CODES: Record<string, string> = {
   LOBBY_NOT_FOUND: tk("You're not in a lobby."),
   INVALID_LOBBY: tk("The client didn't accept this lobby setup."),
-  GATEKEEPER_RESTRICTED: tk("You can't queue right now (queue lockout or penalty)."),
+  // Its one answer for every reason; lib/startQueue finds out which.
+  GATEKEEPER_RESTRICTED: tk("The client doesn't let you queue right now."),
   INVALID_PERMISSIONS: tk("You don't have permission for this in the lobby."),
 };
 

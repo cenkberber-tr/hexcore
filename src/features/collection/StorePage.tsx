@@ -8,6 +8,7 @@ import { openChampion, openSkin } from "@/lib/links";
 import { RequiresClient } from "@/components/league";
 import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
+import { usePageActive } from "@/components/PageActive";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isMultiClick, noShiftTextSelect, useRangeSelect } from "@/hooks/useRangeSelect";
 import { BOOST_ICON, championIconUrl, lcuAssetUrl, profileIconUrl, RUNE_PAGE_ICON, skinSplashUrl } from "@/lib/assets";
@@ -40,8 +41,8 @@ import {
   type StoreCategory,
   type StoreItem,
 } from "@/lib/store";
-import { useNav, useNavState } from "@/stores/navigation";
-import { cartTotals, useStoreCart } from "@/stores/storeCart";
+import { useNav, useNavState, usePageView } from "@/stores/navigation";
+import { cartTotals, useStoreCart, type CartEntry } from "@/stores/storeCart";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
 import { storeTabOf, type StoreTab } from "./storeTabs";
 import { PurchaseDialog, UnlockedDialog, type TileArt } from "./PurchaseDialog";
@@ -232,14 +233,15 @@ function StoreTile({
         inCart ? "border-gold-1 shadow-[inset_0_0_0_1px_rgb(var(--gold-1))]" : "border-[#3c3c41] hover:border-gold-4"
       } ${item.owned ? "cursor-default" : ""}`}
     >
-      {!cover && <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgb(var(--teal-2)/0.14),transparent_62%)]" />}
-      <GameImage
-        src={img}
-        alt={name}
-        className={`absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04] ${cover ? "object-cover" : art.large ? "object-contain p-[5%] pb-[15%]" : "object-contain p-[14%] pb-[26%]"} ${
-          item.owned ? "opacity-45 saturate-[0.5]" : ""
-        }`}
-      />
+      {/* Zoomed by a box with a colour of its own (see "Hover zooms" in index.css). */}
+      <span className="absolute inset-0 bg-hex-black transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+        {!cover && <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgb(var(--teal-2)/0.14),transparent_62%)]" />}
+        <GameImage
+          src={img}
+          alt={name}
+          className={`absolute inset-0 h-full w-full ${cover ? "object-cover" : art.large ? "object-contain p-[5%] pb-[15%]" : "object-contain p-[14%] pb-[26%]"} ${item.owned ? "opacity-45 saturate-[0.5]" : ""}`}
+        />
+      </span>
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-hex-black via-hex-black/75 to-transparent" />
       {off > 0 && (
         <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">-{off}%</span>
@@ -347,7 +349,7 @@ function Store() {
   const skinNames = useSkinNames();
 
   // The sub-tab lives in navigation history (the sub-tab row sets it), so Back returns to it.
-  const tab = storeTabOf(useNav((s) => s.view.storeTab));
+  const tab = storeTabOf(usePageView("storeTab"));
   // A Featured banner that was opened (its items), kept in history so Back closes it.
   const [bannerId, setBannerId] = useNavState<number | null>("storeBanner", null);
   // Another page can open the Store with a search in it (Loot Manager → "Unlock champion").
@@ -437,7 +439,7 @@ function Store() {
   }, [salesQ.data, lootQ.data, emporiumQ.data, champQ.data, skinQ.data, iconQ.data, wardQ.data, emoteQ.data, stoneQ.data]);
 
   // An item another page asked to open (e.g. a skin on the LoL home page): its purchase window, once it is loaded.
-  const wanted = useNav((s) => s.view.storeItem) as string | undefined;
+  const wanted = usePageView<string>("storeItem");
   useEffect(() => {
     if (!wanted) return;
     const item = [...all.values()].flat().find((i) => i.key === wanted);
@@ -616,29 +618,57 @@ function Store() {
   };
   const { total, units } = cartTotals(lines);
 
-  const refetchAll = () =>
-    Promise.all([walletQ.refetch(), lootQ.refetch(), champQ.refetch(), skinQ.refetch(), iconQ.refetch(), wardQ.refetch(), emoteQ.refetch(), stoneQ.refetch(), emporiumQ.refetch(), featuredQ.refetch()]);
+  /** The lists a purchase changes, one after another: together they are 16 MB the client has to put together. */
+  async function refetchFor(bought: StoreItem[]) {
+    if (!bought.length) return;
+    const by: Record<string, { refetch: () => Promise<void> }> = { CHAMPION: champQ, CHAMPION_SKIN: skinQ, SUMMONER_ICON: iconQ, WARD_SKIN: wardQ, EMOTE: emoteQ, STATSTONE: stoneQ };
+    const lists = new Set<{ refetch: () => Promise<void> }>([walletQ]);
+    for (const i of bought) {
+      if (i.category === "BUNDLE") for (const q of [champQ, skinQ, iconQ, wardQ, emoteQ]) lists.add(q);
+      else if (by[i.inventoryType]) lists.add(by[i.inventoryType]!);
+      if (i.category === "EMPORIUM") lists.add(emporiumQ);
+      else if (!by[i.inventoryType]) lists.add(lootQ);
+    }
+    lists.add(featuredQ);
+    for (const q of lists) await q.refetch();
+  }
 
   async function buy() {
     cart.setConfirm(false);
-    const ok: string[] = [];
+    const ok: CartEntry[] = [];
     const failed: string[] = [];
     let lastError = "";
+    let lastTried = "";
     cart.setBuying({ done: 0, total: units });
-    await buyAll(lines, (l, err) => {
-      const label = lines.find((x) => x.item.key === l.item.key)?.label ?? l.item.name;
-      if (err) {
-        failed.push(label);
-        lastError = errorMessage(err);
-      } else ok.push(label);
-      const b = useStoreCart.getState().buying;
-      if (b) cart.setBuying({ ...b, done: b.done + 1 });
-    });
+    const end = await buyAll(
+      lines,
+      (l, err) => {
+        const line = lines.find((x) => x.item.key === l.item.key)!;
+        lastTried = line.label;
+        if (err) {
+          failed.push(line.label);
+          lastError = errorMessage(err);
+        } else {
+          ok.push(line);
+          useStoreCart.getState().takeOne(l.item.key);
+        }
+        const b = useStoreCart.getState().buying;
+        if (b) cart.setBuying({ ...b, done: b.done + 1 });
+      },
+      () => useStoreCart.getState().stopping,
+    );
+    // It may have been bought after all: not left in the cart, where it could be bought twice.
+    if (end === "unclear") {
+      const line = lines.find((x) => x.label === lastTried);
+      if (line) useStoreCart.getState().takeOne(line.item.key);
+      failed.pop();
+    }
     cart.setBuying(null);
-    cart.clear();
-    await refetchAll();
-    if (ok.length) notify.success(t("Bought {n} items", { n: ok.length }), ok.join(", "));
+    if (ok.length) notify.success(t("Bought {n} items", { n: ok.length }), ok.map((l) => l.label).join(", "));
     if (failed.length) notify.error(t("Could not buy {n} items", { n: failed.length }), `${failed.join(", ")}: ${lastError}`);
+    if (end === "unclear") notify.error(t("The client didn't answer"), t("{name} may have been bought. Look in your collection before you buy it again. The rest are still in the cart.", { name: lastTried }));
+    else if (end === "behind") notify.info(t("Stopped: the client can't keep up"), t("The rest are still in the cart. Try again in a minute."));
+    await refetchFor(end === "unclear" ? lines.map((l) => l.item) : ok.map((l) => l.item));
   }
 
   const error = walletQ.error ?? champQ.error ?? skinQ.error;
@@ -785,7 +815,7 @@ function Store() {
         onBought={(i) => {
           setBuying(null);
           setUnlocked(i);
-          void refetchAll();
+          void refetchFor([i]);
         }}
       />
       <UnlockedDialog
@@ -796,7 +826,19 @@ function Store() {
       />
       <ConfirmDialog open={cart.confirm} title={t("Buy {n} items?", { n: units })} confirmLabel={t("Buy")} onCancel={() => cart.setConfirm(false)} onConfirm={() => void buy()}>
         <div className="flex flex-col gap-2 text-left">
-          <p>{lines.map((l) => `${l.label}${lineQuantity(l) > 1 ? ` ×${lineQuantity(l)}` : ""} (${formatNumber(l.price * lineQuantity(l))} ${currencyName(l.currency)})`).join(", ")}</p>
+          <ul className="max-h-[260px] divide-y divide-hex-line overflow-y-auto border border-hex-line px-[12px] [scrollbar-gutter:stable]">
+            {lines.map((l) => (
+              <li key={l.item.key} className="flex items-baseline justify-between gap-[12px] py-[5px]">
+                <span className="min-w-0 truncate text-gold-1" title={l.label}>
+                  {l.label}
+                  {lineQuantity(l) > 1 ? ` ×${lineQuantity(l)}` : ""}
+                </span>
+                <span className="shrink-0 text-[12px]">
+                  {formatNumber(l.price * lineQuantity(l))} {currencyName(l.currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
           <p>
             {(["IP", "RP", "ME"] as const)
               .filter((c) => total[c] > 0)
@@ -804,6 +846,7 @@ function Store() {
               .join("")}
             {t("Store purchases can't be undone; Riot refunds only through its own refund system.")}
           </p>
+          {units > 1 && <p>{t("They are bought one at a time with short pauses, so the client keeps up. You can stop from the cart.")}</p>}
         </div>
       </ConfirmDialog>
     </div>
@@ -906,11 +949,12 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
   const [index, setIndex] = useState(0);
   const [hover, setHover] = useState(false);
   const fade = useTransition(DURATION.size);
+  const active = usePageActive();
   useEffect(() => {
-    if (hover || banners.length < 2) return;
+    if (!active || hover || banners.length < 2) return;
     const id = window.setInterval(() => setIndex((i) => (i + 1) % banners.length), 8000);
     return () => window.clearInterval(id);
-  }, [hover, banners.length]);
+  }, [active, hover, banners.length]);
   const b = banners[index % Math.max(1, banners.length)];
   return (
     <div
@@ -930,12 +974,9 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
             onClick={() => onOpen(b)}
             className={`absolute inset-0 ${b.items?.length ? "cursor-pointer" : "cursor-default"}`}
           >
-            <img
-              src={b.imgUrl.startsWith("//") ? `https:${b.imgUrl}` : b.imgUrl}
-              alt=""
-              draggable={false}
-              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-            />
+            <span className="absolute inset-0 bg-hex-black transition-transform duration-700 ease-out group-hover:scale-[1.02]">
+              <img src={b.imgUrl.startsWith("//") ? `https:${b.imgUrl}` : b.imgUrl} alt="" draggable={false} className="h-full w-full object-cover" />
+            </span>
           </motion.button>
         )}
       </AnimatePresence>

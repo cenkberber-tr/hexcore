@@ -25,7 +25,7 @@ import { itemKey, type CatalogItem } from "@/lib/store";
 import { useHomeBackdrop } from "@/stores/homeBackdrop";
 import { useHomeSeen } from "@/stores/homeSeen";
 import { useLobbySetup } from "@/stores/lobbySetup";
-import { useNav } from "@/stores/navigation";
+import { useNav, usePageView } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
 import { errorMessage } from "@/lib/format";
@@ -91,10 +91,10 @@ function TimeLeft({ iso }: { iso: string | undefined }) {
 }
 
 export default function HomeEventPage() {
-  const tab = useNav((s) => s.view.homeTab) as string | undefined;
+  const tab = usePageView<string>("homeTab");
   const { items: nav, loading, error } = useHomeNav();
   const item = nav.find((i) => i.navigationItemID === tab) ?? nav[0];
-  const q = useLcuQuery<HomePageContent>(item ? `/lol-activity-center/v1/content/${item.navigationItemID}` : null);
+  const q = useLcuQuery<HomePageContent>(item ? `/lol-activity-center/v1/content/${item.navigationItemID}` : null, { keep: true });
   const page = useMemo(() => toHomePage(q.data), [q.data]);
   const markSeen = useHomeSeen((s) => s.markSeen);
   const setBackdrop = useHomeBackdrop((s) => s.set);

@@ -22,7 +22,7 @@ import { formatNumber } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { formOf, historyResult, mostPlayed, type SummaryGame } from "@/lib/matchOverview";
 import type { ReplayConfiguration } from "@/lib/replays";
-import { useNav } from "@/stores/navigation";
+import { useNav, usePageView } from "@/stores/navigation";
 import { t, tk } from "@/i18n";
 import { ReplayRound } from "../postgame/RoundButton";
 import { MatchDetails } from "./match-details/MatchDetails";
@@ -305,8 +305,8 @@ function NoGames() {
 // ---------------------------------------------------------------------------
 
 function Matches() {
-  const searched = useNav((s) => s.view.player as SearchedPlayer | undefined);
-  const openId = useNav((s) => s.view.match as number | undefined);
+  const searched = usePageView<SearchedPlayer>("player");
+  const openId = usePageView<number>("match");
   const puuid = searched?.puuid ?? null;
   const { data, error, loading } = useLcuQuery<{ games: { games: Game[] } }>(
     puuid

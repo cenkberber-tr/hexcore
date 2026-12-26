@@ -14,7 +14,7 @@ import { lcu, type LcuEvent } from "@/lib/lcu";
 import { loadGameData } from "@/lib/gameData";
 import { currentLang } from "@/i18n";
 import { errorMessage } from "@/lib/format";
-import { APP_RUNE_PAGE, applyBestRunes, lastRunes } from "@/lib/runes";
+import { applyBestRunes, chosenByHand, lastRunes, type RunePage } from "@/lib/runes";
 import { fetchBuild } from "@/lib/champBuild";
 import { getChampions, resolveContext } from "@/lib/ddragon";
 import { adviseItems, writeItemSet } from "@/lib/itemAdvice";
@@ -58,6 +58,18 @@ export function useAutomationEngine() {
     let runesTimer: ReturnType<typeof setTimeout> | undefined;
     /** Whether the app wrote a page in this champion select (later writes follow only while it stays selected). */
     let runesWroteIn: number | null = null;
+    /** The page in use when this champion select began: another one, or other runes on it, are the player's. */
+    let startPage: { game: number; page: Promise<RunePage | null> } | null = null;
+    const currentPage = () => lcu.get<RunePage>("/lol-perks/v1/currentpage").catch(() => null);
+    /** Runes chosen or edited by hand for this champion stay, however they were made. */
+    async function runesAreMine(championId: number, gameKey: number): Promise<boolean> {
+      if (lastRunes.byHand === championId) return true;
+      const wrote = runesWroteIn === gameKey;
+      const [now, start, pages] = await Promise.all([currentPage(), wrote ? null : startPage?.page, wrote ? [] : lcu.get<RunePage[]>("/lol-perks/v1/pages").catch(() => [] as RunePage[])]);
+      if (!chosenByHand(now, championId, wrote, start ?? null, pages.map((p) => p.id))) return false;
+      lastRunes.byHand = championId;
+      return true;
+    }
     let itemSetDoneFor: string | null = null;
     let dodgedFor: number | null = null;
     let chatFor: number | null = null;
@@ -101,21 +113,14 @@ export function useAutomationEngine() {
       if (!now) return;
       const gameKey = now.gameId ?? 0;
       if (myChampion(now).id !== championId) return;
-      // Runes picked by hand for this champion stay.
-      if (lastRunes.byHand === championId) return;
+      if (await runesAreMine(championId, gameKey)) return;
       runesDoneFor = key;
       const flow = await lcu.get<GameflowSession>("/lol-gameflow/v1/session").catch(() => null);
       if (!modeHasRunes(flow?.gameData?.queue?.id ?? session.queueId, flow?.gameData?.queue?.gameMode ?? flow?.map?.gameMode, flow?.map?.id)) return;
-      // After the first page of this champion select, follow-ups only while the app's page is still
-      // the selected one: a page you picked yourself is left alone.
-      if (runesWroteIn === gameKey) {
-        const current = await lcu.get<{ id?: number; name?: string }>("/lol-perks/v1/currentpage").catch(() => null);
-        if (current && current.id !== lastRunes.pageId && current.name !== APP_RUNE_PAGE) return;
-      }
       try {
-        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, opponentId, ...teams });
-        runesWroteIn = gameKey;
+        const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, opponentId, ...teams }, async () => settings().autoRunes && !(await runesAreMine(championId, gameKey)));
         if (!res.wrote) return;
+        runesWroteIn = gameKey;
         // A toast when it matters (locked in, or set against the opponent), not for every hover.
         if (locked || res.opponentId) {
           const champ = await nameOf(championId);
@@ -261,6 +266,7 @@ export function useAutomationEngine() {
         // and it follows your changes (another champion, your lane opponent picking). Hovering
         // waits a moment, so browsing champions doesn't write a page for each.
         if (s.autoRunes) {
+          if (startPage?.game !== gameKey) startPage = { game: gameKey, page: currentPage() };
           const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
           const { id: championId, locked } = myChampion(session);
           const opponentId = championId ? await laneOpponent(session, me?.assignedPosition) : undefined;
@@ -482,6 +488,7 @@ export function useAutomationEngine() {
           runesDoneFor = null;
           runesPendingFor = null;
           runesWroteIn = null;
+          startPage = null;
           lastRunes.byHand = null;
           lastRunes.perkIds = null;
           clearTimeout(runesTimer);
@@ -499,6 +506,7 @@ export function useAutomationEngine() {
       if (now.autoRunes && !before.autoRunes) {
         runesDoneFor = null;
         runesWroteIn = null;
+        startPage = null;
         lastRunes.byHand = null;
       }
       if (now.autoItemSet && !before.autoItemSet) itemSetDoneFor = null;

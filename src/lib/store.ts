@@ -11,6 +11,7 @@
 //    with POST /lol-shoppefront/v1/purchases { storeId, catalogEntryId,
 //    quantity, paymentOptions: <payment option key>, purchaseTimeOut }.
 import { lcu, LcuError } from "./lcu";
+import { letClientRest, readWallet } from "./purchasePace";
 
 export type StoreCategory = "CHAMPION" | "CHAMPION_SKIN" | "RECOLOR" | "SUMMONER_ICON" | "WARD_SKIN" | "EMOTE" | "STATSTONE" | "MYTHIC" | "LOOT" | "EMPORIUM" | "BUNDLE" | "BOOST" | "CLASH" | "RUNE_PAGE";
 /** IP = Blue Essence, RP = Riot Points, ME = Mythic Essence. */
@@ -601,6 +602,9 @@ export function fetchOffer(item: StoreItem): Promise<PurchasableItem> {
   return lcu.get<PurchasableItem>(`/lol-purchase-widget/v1/purchasable-item?inventoryType=${encodeURIComponent(item.inventoryType)}&itemId=${item.itemId}`);
 }
 
+/** The store changed since the item was picked, or didn't say what it asks for it; nothing was sent. */
+class NotForSaleError extends Error {}
+
 /** Buys one item; the server checks the balance (the client's own pre-checks are unreliable on 16.23). */
 export async function buyItem(line: CartLine): Promise<void> {
   const m = line.item.mythic;
@@ -617,10 +621,12 @@ export async function buyItem(line: CartLine): Promise<void> {
     // options, tested 2026-11-26). Take the item key and prices exactly as the
     // widget gives them (bundles report originalPrice 0), and stop if it no
     // longer offers the item or the price changed.
-    const offer = await fetchOffer(line.item);
+    const offer = await fetchOffer(line.item).catch((e) => {
+      throw e instanceof LcuError ? e : new NotForSaleError(typeof e === "string" ? e : (e as Error).message);
+    });
     const detail = offer.purchaseOptions?.flatMap((o) => o.priceDetails ?? []).find((d) => d.price.currencyType === line.currency);
-    if (!detail) throw new Error("This item can't be bought with this currency any more.");
-    if (detail.price.price !== line.price) throw new Error(`The price changed to ${detail.price.price} ${line.currency}; reopen the Store.`);
+    if (!detail) throw new NotForSaleError("This item can't be bought with this currency any more.");
+    if (detail.price.price !== line.price) throw new NotForSaleError(`The price changed to ${detail.price.price} ${line.currency}; reopen the Store.`);
     key = { ...detail.itemKey, subInventoryType: detail.itemKey.subInventoryType ?? "" };
     price = detail.price.price;
     originalPrice = detail.price.originalPrice;
@@ -691,22 +697,56 @@ export interface PurchasableItem {
   }[];
 }
 
+const WALLET_KEY: Record<Currency, string> = { IP: "lol_blue_essence", RP: "RP", ME: "lol_mythic_essence" };
+/** What has to be owned first goes first: a champion before its skin, a skin before its chroma. */
+const ORDER: Partial<Record<StoreCategory, number>> = { CHAMPION: 0, CHAMPION_SKIN: 1, RECOLOR: 2 };
+
 /**
- * Buys one after another, reporting each result. A line with a quantity is
- * bought one unit at a time (each a normal single purchase, checked by the
- * client), and stops at the first failure so a missing balance isn't retried.
+ * How a run ended: "done"; "stopped" by the user; "behind", the client no longer keeps up; "unclear",
+ * it never said whether the last item was bought.
  */
-export async function buyAll(lines: CartLine[], onResult: (l: CartLine, error: unknown | null) => void): Promise<void> {
-  for (const l of lines) {
+export type BuyEnd = "done" | "stopped" | "behind" | "unclear";
+
+/**
+ * Buys one after another, reporting each result, at the client's pace (lib/purchasePace). A line
+ * with a quantity is bought one unit at a time, up to its first refusal. A purchase that got no
+ * answer may have gone through: the wallet tells, and it is never sent again.
+ */
+export async function buyAll(lines: CartLine[], onResult: (l: CartLine, error: unknown | null) => void, shouldStop: () => boolean = () => false): Promise<BuyEnd> {
+  let wallet = await readWallet().catch(() => null);
+  let errors = 0;
+  let first = true;
+  for (const l of [...lines].sort((a, b) => (ORDER[a.item.category] ?? 3) - (ORDER[b.item.category] ?? 3))) {
+    const key = WALLET_KEY[l.currency];
     for (let n = 0; n < lineQuantity(l); n++) {
+      if (!first) {
+        wallet = await letClientRest();
+        if (!wallet) return "behind";
+      }
+      if (shouldStop()) return "stopped";
+      first = false;
       try {
         await buyItem(l);
+        errors = 0;
         onResult(l, null);
       } catch (e) {
+        const status = e instanceof LcuError ? (e.status ?? 0) : 0;
+        // Our own checks throw plain errors before anything is sent; no status otherwise means no answer.
+        const refused = (status >= 400 && status < 500) || e instanceof NotForSaleError;
+        const before = wallet?.[key];
+        const after = refused ? null : await letClientRest();
+        if (after && before !== undefined && before - (after[key] ?? 0) >= l.price && l.price > 0) {
+          errors = 0;
+          onResult(l, null);
+          continue;
+        }
         onResult(l, e);
+        if (!refused && !status) return "unclear";
+        errors = refused && status !== 429 ? 0 : errors + 1;
+        if (errors >= 2 || status === 429 || (!refused && !after)) return "behind";
         break;
       }
-      await new Promise((r) => setTimeout(r, 400));
     }
   }
+  return "done";
 }

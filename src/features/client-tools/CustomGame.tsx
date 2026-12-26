@@ -17,10 +17,10 @@ import { EASE, useReduceMotion } from "@/components/motion";
 import { Modal } from "@/components/Modal";
 import { ArrowFooter } from "@/components/ArrowFooter";
 import { LobbyChat } from "./LobbyChat";
-import { LobbyNotes, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
+import { LobbyNotes, useInvited, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
 import { profileIconUrl } from "@/lib/assets";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, Select, Spinner } from "@/components/ui";
-import { useChampions, useSummoners } from "@/hooks/useGameData";
+import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
@@ -1136,8 +1136,7 @@ export function CustomLobbyTeams({
 
   // The lobby's own owner shows up as an accepted invitation; the client leaves them out.
   const pending = lobby.invitations.filter((i) => (i.state === "Pending" || i.state === "Accepted") && i.toSummonerId !== lobby.localMember.summonerId);
-  // The client often sends invitations without the name: it is looked up by summoner id.
-  const inviteeNames = useSummoners(pending.map((i) => i.toSummonerId ?? 0));
+  const invitee = useInvited(pending).nameOf;
   const spectators = lobby.gameConfig.customSpectators ?? [];
   const maxSpectators = lobby.gameConfig.maxLobbySpectatorCount ?? 4;
   const watching = spectators.some((s) => s.summonerId === lobby.localMember.summonerId);
@@ -1231,7 +1230,7 @@ export function CustomLobbyTeams({
           {pending.map((i) => (
             <div key={i.invitationId ?? i.toSummonerId} className="flex h-[30px] items-center gap-[10px] px-[14px] text-[14px] text-gold-1">
               {i.state === "Accepted" ? <Check size={15} className="shrink-0" /> : <Spinner size={12} />}
-              <span className="truncate">{i.toSummonerName || inviteeNames.get(i.toSummonerId ?? 0)?.gameName || t("Summoner {id}", { id: i.toSummonerId ?? "?" })}</span>
+              <span className="truncate">{invitee(i)}</span>
             </div>
           ))}
         </div>

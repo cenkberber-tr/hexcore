@@ -2,12 +2,12 @@
 // `Hands`, so the same script runs on the client, in practice (nothing is sent) and in the tests.
 //
 // The limits are part of the pranks, not of the UI: one friend at a time, so many messages or
-// invites and no more, and it ends the moment the friend writes that they have had enough: then there
-// are no more pranks on them that day, also when they wrote it after the prank was over. Strangers never feel any of it: the bench dance needs a
+// invites and no more, and it ends the moment the friend writes that they have had enough. Another can be
+// started then (the lock for the rest of the day went in 0.3.1). Strangers never feel any of it: the bench dance needs a
 // team of friends. Everyone can use them, so these limits are the
 // outermost: the player sets their own within them (`TUNING`).
 import { choosePick, myOpenPick } from "./champSelectLogic";
-import type { ChampSelectSession, Lobby } from "./types";
+import type { ChampSelectSession, Friend, Lobby } from "./types";
 import { t, tk } from "@/i18n";
 
 export const LIMITS = {
@@ -63,9 +63,9 @@ export function tuned(set: Partial<Tuning> = {}): Tuning {
   return { messages: Math.floor(one("messages")), invites: Math.floor(one("invites")), messageGap: one("messageGap"), inviteGap: one("inviteGap"), parrot: one("parrot"), danceRounds: Math.floor(one("danceRounds")), danceGap: one("danceGap"), hoverGap: one("hoverGap") };
 }
 
-export type TrollKind = "repeat" | "parrot" | "words" | "news" | "invites" | "bench" | "undecided";
+export type TrollKind = "repeat" | "parrot" | "words" | "backwards" | "countdown" | "news" | "invites" | "bench" | "undecided";
 /** Those done to one friend; the others happen in champion select. */
-export const FRIEND_TROLLS = ["repeat", "parrot", "words", "news", "invites"] as const satisfies readonly TrollKind[];
+export const FRIEND_TROLLS = ["repeat", "words", "backwards", "countdown", "parrot", "news", "invites"] as const satisfies readonly TrollKind[];
 export type FriendTroll = (typeof FRIEND_TROLLS)[number];
 
 export interface Heard {
@@ -81,6 +81,11 @@ export interface Target {
   name: string;
 }
 
+/** Whether a prank can reach a friend: in a game too, messages and invites come through. */
+export type Whereabouts = "here" | "offline";
+export const whereIs = (f: Pick<Friend, "availability"> | undefined): Whereabouts =>
+  !f || f.availability === "offline" || f.availability === "mobile" ? "offline" : "here";
+
 /** What a script can do. `on` turns false when it is stopped; `wait` resolves early then. */
 export interface Hands {
   on: () => boolean;
@@ -88,8 +93,11 @@ export interface Hands {
   now: () => number;
   progress: (done: number, total: number) => void;
   say: (text: string) => Promise<void>;
-  /** The friend's messages since the prank began, each told once. */
-  heard: () => Promise<Heard[]>;
+  /** The friend's messages since the prank began, each told once. `idle`: just listening, so the chat is read only when something came. */
+  heard: (idle?: boolean) => Promise<Heard[]>;
+  where: () => Promise<Whereabouts>;
+  /** Waits until the client has caught up; false when it doesn't. */
+  settled: () => Promise<boolean>;
   phase: () => Promise<string>;
   lobby: () => Promise<Lobby | null>;
   openLobby: (queueId: number) => Promise<void>;
@@ -129,6 +137,18 @@ export function inWords(text: string, most: number = LIMITS.messages): string[] 
   return Array.from({ length: Math.ceil(words.length / each) }, (_, i) => words.slice(i * each, (i + 1) * each).join(" "));
 }
 
+/** Written from its end to its start, a character being what is seen as one. */
+export const reversed = (text: string): string => [...new Intl.Segmenter().segment(text.trim())].map((s) => s.segment).reverse().join("");
+
+/** The sentence backwards, and backwards again however often it is "put right". */
+export const backwardsLines = (text: string): string[] => (text.trim() ? [reversed(text), t("oops, it came out backwards"), reversed(text), t("fixed it, look:"), reversed(text)] : []);
+
+/** Counts down from a number, then says the sentence. */
+export const countdownLines = (text: string, from: number, most: number = LIMITS.messages): string[] => {
+  const n = Math.min(most - 1, Math.max(1, Math.floor(from)));
+  return text.trim() ? [...Array.from({ length: n }, (_, i) => String(n - i)), text.trim()] : [];
+};
+
 /** The big news that never comes; with fewer messages it counts down from less. */
 export const newsLines = (most: number = LIMITS.messages): string[] => [
   t("I have something very important to tell you"),
@@ -138,17 +158,6 @@ export const newsLines = (most: number = LIMITS.messages): string[] => [
 ];
 
 export const repeated = (text: string, times: number): string[] => Array.from({ length: Math.min(LIMITS.messages, Math.max(0, Math.floor(times))) }, () => text.trim());
-
-/** Whether a friend who said "enough" at `asked` is left alone now: for the rest of that day. */
-export const leftAlone = (asked: number | undefined, now: number) => asked !== undefined && new Date(asked).toDateString() === new Date(now).toDateString();
-
-/** Whether the friend wrote, today and after the last prank reached them (`since`), that it is enough. */
-export const askedSince = (theirs: { body: string; timestamp?: string }[], since: number | undefined, now: number) =>
-  since !== undefined &&
-  theirs.some((m) => {
-    const at = Date.parse(m.timestamp ?? "");
-    return at >= since && leftAlone(at, now) && isEnough(m.body);
-  });
 
 /** Whether every teammate is a friend of yours, and known to be: a hidden name is a stranger. */
 export function onlyFriends(session: ChampSelectSession, friends: ReadonlySet<string>): boolean {
@@ -160,9 +169,10 @@ export function onlyFriends(session: ChampSelectSession, friends: ReadonlySet<st
 /* To one friend                                                       */
 /* ------------------------------------------------------------------ */
 
-async function listen(h: Hands): Promise<Heard[]> {
-  const got = await h.heard();
+async function listen(h: Hands, idle = false): Promise<Heard[]> {
+  const got = await h.heard(idle);
   if (got.some((m) => isEnough(m.body))) throw new HadEnough();
+  if ((await h.where()) === "offline") throw new TrollOver(t("Your friend went offline."));
   return got;
 }
 
@@ -190,7 +200,7 @@ export async function parrot(h: Hands, set?: Partial<Tuning>): Promise<number> {
   let n = 0;
   h.progress(0, messages);
   while (h.on() && n < messages && h.now() < until) {
-    for (const m of await listen(h)) {
+    for (const m of await listen(h, true)) {
       if (!h.on() || n >= messages) break;
       if (!m.body.trim()) continue;
       await h.wait(messageGap * 1000);
@@ -216,7 +226,11 @@ export async function inviteRain(h: Hands, target: Target, times: number, set?: 
   let n = 0;
   h.progress(0, total);
   while (n < total) {
-    if (n) await h.wait(inviteGap * 1000);
+    if (n) {
+      await h.wait(inviteGap * 1000);
+      // Every lobby makes the client build its screens again.
+      if (h.on() && !(await h.settled()) && h.on()) throw new TrollOver(t("The client can't keep up."));
+    }
     if (!h.on()) break;
     await listen(h);
     const phase = await h.phase();
@@ -352,6 +366,8 @@ export const TROLLS: Record<TrollKind, { label: string; detail: string }> = {
   repeat: { label: tk("Same message"), detail: tk("Your message, sent over and over.") },
   parrot: { label: tk("Parrot"), detail: tk("Whatever your friend writes comes back as \"wHaT dO yOu wAnT\".") },
   words: { label: tk("Word by word"), detail: tk("Every word of your sentence as a message of its own.") },
+  backwards: { label: tk("Backwards"), detail: tk("Sends your message backwards, says sorry, and does it again.") },
+  countdown: { label: tk("Countdown"), detail: tk("Counts down from the number you choose and ends with your message.") },
   news: { label: tk("Big news"), detail: tk("Says there is something very important, counts down, and forgets it.") },
   invites: { label: tk("Invite rain"), detail: tk("Closes and opens your lobby and invites your friend each time, so the invite sound never ends.") },
   bench: { label: tk("Bench dance"), detail: tk("ARAM: takes every champion of the bench in turn, over and over, and ends on yours.") },

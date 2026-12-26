@@ -26,7 +26,7 @@
 // No exit animations on content that swaps in place: when the window is
 // hidden (the client opening) a paused exit kept the old content on screen, so
 // new content simply fades in over nothing. Dialogs and popovers do exit.
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, MotionGlobalConfig, type HTMLMotionProps, type Transition } from "framer-motion";
 import { useSettings } from "@/stores/settings";
 import { GateContext, useGate } from "./ready";
@@ -120,6 +120,24 @@ function FadeIn({ children, className }: { children: ReactNode; className: strin
 }
 
 /** A section that slides open and closed (its height from 0 to its own). */
+/** Longer than any screen's own fade. */
+const GONE_MS = 900;
+
+/**
+ * AnimatePresence for the screens that cover the window. A fade can stall (the window in the
+ * background as a phase ends) and then never says it is over: the screen stayed behind the pages
+ * unseen, asking the client and ticking its clock. Closed, it is taken down after a moment anyway.
+ */
+export function ScreenPresence({ shown, initial, children }: { shown: boolean; /** False: one already there at the start simply is. */ initial?: boolean; children: ReactNode }) {
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (shown) return;
+    const id = window.setTimeout(() => setRound((n) => n + 1), GONE_MS);
+    return () => window.clearTimeout(id);
+  }, [shown]);
+  return <AnimatePresence key={round} initial={initial}>{children}</AnimatePresence>;
+}
+
 export function Collapse({ open, children, className = "" }: { open: boolean; children: ReactNode; className?: string }) {
   const reduceMotion = useReduceMotion();
   return (

@@ -14,6 +14,7 @@ import { fillOther, liveGameOf, type LiveTarget } from "@/stores/liveGames";
 import { useNav } from "@/stores/navigation";
 import { t } from "@/i18n";
 import { LiveGameBoard } from "./LiveGameBoard";
+import { LiveScopeBar } from "./liveScope";
 
 type Answer = { state: "asking" } | { state: "none" } | { state: "error"; message: string } | { state: "game"; game: LiveGame };
 
@@ -90,7 +91,8 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
                 </>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-[14px] pt-[4px]">
+            <div className="flex shrink-0 items-center gap-[14px] pt-[1px]">
+              {game && <LiveScopeBar game={game} />}
               <button type="button" className="text-grey-1 transition-colors hover:text-gold-1 disabled:opacity-40" disabled={answer.state === "asking"} onClick={() => void ask(true, () => true)} title={t("Refresh")} aria-label={t("Refresh")}>
                 <RefreshCw size={16} />
               </button>

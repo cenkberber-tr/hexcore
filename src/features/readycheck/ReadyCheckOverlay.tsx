@@ -14,9 +14,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { create } from "zustand";
-import { DURATION, EASE, useReduceMotion } from "@/components/motion";
+import { DURATION, EASE, useReduceMotion, ScreenPresence } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
@@ -70,7 +70,7 @@ export function ReadyCheckOverlay() {
   const show = !!sample || (live && !!check && check.state === "InProgress" && !check.suppressUx);
 
   return createPortal(
-    <AnimatePresence>
+    <ScreenPresence shown={show && !!shownCheck}>
       {show && shownCheck && (
         <motion.div
           key="ready-check"
@@ -86,7 +86,7 @@ export function ReadyCheckOverlay() {
           <Ring check={shownCheck} session={session} onReply={sample?.reply} />
         </motion.div>
       )}
-    </AnimatePresence>,
+    </ScreenPresence>,
     document.body,
   );
 }

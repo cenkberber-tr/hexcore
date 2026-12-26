@@ -7,7 +7,7 @@ import { ConfirmDialog, GameImage, InlineError, Notice, Panel, Select, Spinner }
 import { useChampions } from "@/hooks/useGameData";
 import { lcuAssetUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
-import { duration, errorMessage, kda, timeAgo } from "@/lib/format";
+import { duration, errorMessage, formatRank, kda, timeAgo } from "@/lib/format";
 import { lcu, onEvent } from "@/lib/lcu";
 import { fetchSgpPage, getCachedMatchDetail, getMatchDetail, hasSgpRunes, type MatchSource } from "@/lib/matchAnalytics";
 import {
@@ -20,6 +20,8 @@ import {
   hasUggMatchMeta,
   sameExternalMatch,
   type PlayerBuildDeepDive,
+  lpByGame,
+  type LpTimelineEntry,
 } from "@/lib/externalProfile";
 import { computeGameInsights, matchesQueueFilter, type QueueFilterId, type TagTone } from "@/lib/playerProfileAnalytics";
 import { archiveSpecialMatches } from "@/lib/specialMatchCache";
@@ -808,7 +810,8 @@ function BuildDeepDivePanel({
   return (
     <div className="flex flex-col gap-3">
       {/* 10-player selector strip */}
-      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+      {/* A team in a row of its own: side by side there was no room for the names. */}
+      <div className="flex flex-col gap-1.5">
         {[
           { list: blueTeam, label: t("Blue side"), border: "border-l-win" },
           { list: redTeam, label: t("Red side"), border: "border-l-loss" },
@@ -832,7 +835,7 @@ function BuildDeepDivePanel({
                     }`}
                   >
                     <ChampionIcon id={p.championId} size={20} />
-                    <span className="min-w-0 flex-1 truncate text-[11px]">{who?.gameName || "—"}</span>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-[11px] leading-[13px] [overflow-wrap:anywhere]">{who?.gameName || "—"}</span>
                   </button>
                 );
               })}
@@ -1597,6 +1600,8 @@ interface RowProps {
   focusPuuid?: string;
   queue: string;
   champion: string;
+  /** What a ranked match did to the rank, when it is known. */
+  lp?: LpTimelineEntry;
   /** Set where the match has a replay to watch. */
   replay: ReplayConfiguration | null;
   reduceMotion: boolean;
@@ -1609,7 +1614,7 @@ const MatchRow = memo(function MatchRow(props: RowProps) {
   return near ? <MatchRowContent {...props} /> : <div ref={box} id={`match-${props.g.gameId}`} className="scroll-mt-4 border-b border-hex-line last:border-b-0" style={{ height: ROW_H }} />;
 });
 
-function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, queue, champion, replay, reduceMotion, onDetailLoaded }: RowProps) {
+function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, queue, champion, lp, replay, reduceMotion, onDetailLoaded }: RowProps) {
   const p = g.participants[0]!;
   const s = p.stats;
   const remake = isRemake(g);
@@ -1650,6 +1655,13 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
             <span className="text-grey-3">·</span>
             <span className="text-grey-1">{queue}</span>
             <span className="text-grey-3">·</span>
+            {lp && !remake && (
+              <>
+                {lp.lpDelta !== undefined && <span className={`font-bold tabular-nums ${lp.lpDelta > 0 ? "text-win" : "text-loss"}`}>{`${lp.lpDelta > 0 ? "+" : ""}${lp.lpDelta} LP`}</span>}
+                {lp.promotedTo && <span className="text-gold-2">{t("Up to {rank}", { rank: formatRank(lp.promotedTo.tier, lp.promotedTo.division) })}</span>}
+                <span className="text-grey-3">·</span>
+              </>
+            )}
             <span className="text-grey-faint">{duration(g.gameDuration)}</span>
             {g.gameCreation > 0 && (
               <>
@@ -1808,6 +1820,7 @@ function MatchListView({
   queueFilter: queueFilterProp = "all",
   sinceMs: sinceMsProp,
   focusRequest,
+  lpTimeline,
 }: {
   games: MatchGame[];
   loading: boolean;
@@ -1825,7 +1838,10 @@ function MatchListView({
   sinceMs?: number;
   /** Expand and scroll to this match once it is loaded (a new `seq` asks again). */
   focusRequest?: MatchFocusRequest | null;
+  /** The player's ranked matches with their LP (U.GG). */
+  lpTimeline?: LpTimelineEntry[];
 }) {
+  const lpOf = useMemo(() => lpByGame(games, lpTimeline), [games, lpTimeline]);
   const champs = useChampions();
   const queueLabel = useQueueName();
   const reduceMotion = useReduceMotion();
@@ -2160,6 +2176,7 @@ function MatchListView({
           focusPuuid={focusPuuid}
           queue={queueLabel(g.queueId, g.gameMode, g.gameType)}
           champion={champs?.get(g.participants[0]!.championId)?.name ?? ""}
+          lp={lpOf.get(g.gameId)}
           replay={replaysOn && regionOf(g.platformId) === clientRegion!.region.toUpperCase() && replayEligible(g, replayConfig!.gameVersion) ? replayConfig! : null}
           reduceMotion={reduceMotion}
           onDetailLoaded={bumpDetailRev}

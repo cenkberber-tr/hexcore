@@ -334,7 +334,8 @@ export function ConfirmDialog({
       <div className="px-6 pb-5 pt-6 text-center">
         <h3 className="lol-title text-[18px]">{name ? withEnglishName(title, name) : english(title)}</h3>
         <div className="lol-divider mx-auto my-4 w-40" />
-        <div className="text-[13px] leading-relaxed text-grey-muted">{children}</div>
+        {/* However long, the buttons stay on screen. */}
+        <div className="max-h-[calc(100vh-240px)] overflow-y-auto text-[13px] leading-relaxed text-grey-muted">{children}</div>
       </div>
       <div className="flex justify-center gap-3 border-t border-gold-5 bg-hex-bg px-6 py-4">
         <button className="lol-btn-ghost" onClick={onCancel} disabled={busy}>

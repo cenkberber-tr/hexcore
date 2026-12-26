@@ -15,6 +15,37 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.1",
+    notes: [
+      tk("Runes you choose or edit yourself stay. Automatic runes no longer write over them later in champion select."),
+      tk("With many items in the cart, the question before buying shows them as a list and its buttons stay on screen."),
+      tk("The cart buys at the client's pace: one item at a time with a pause, and it can be stopped. What couldn't be bought stays in the cart, and nothing is sent twice when the client is slow to answer."),
+      tk("The queue's time goes on when a match isn't accepted, instead of starting over, and the estimated time shows again."),
+      tk("Your turn to ban or pick is hard to miss: the edge of the screen lights up, and on another page a notice says so."),
+      tk("Find Match says when your second position is missing, and why the client refuses a queue instead of always speaking of a penalty."),
+      tk("Where the client hides names, as in ARAM: Mayhem, teammates have the client's stand-in names in the list and the chat."),
+      tk("Invited players are shown by name in the lobby."),
+      tk("A player who joins the lobby arrives as in the client: light falls on their banner and their rank's wings unfold. Empty banners show only while searching, no longer for each invitation."),
+      tk("Watching a friend's game works as in the client, and the menu says why when it can't be watched."),
+      tk("Two new pranks, Backwards and Countdown, and a friend's right-click menu opens Trolls with them chosen. Pranks end when a friend goes offline, and invites wait for the client. After \"stop\" only the running prank ends; the others can still be started."),
+      tk("Your own profile opens at once from the top right, also after you looked at another player: it no longer loads from the start or shows their background and mastery score for a moment. It opens from another player's profile too."),
+      tk("The live game panel counts everyone's games in all modes or only this one, over the last 30 days or the whole season. The last games, which often didn't come while you were in a game, are there again."),
+      tk("When Rose closes, Hexcore goes back into the client by itself; Windows only asks for your approval. In a game it waits until the game is over."),
+      tk("Ranked matches in Profile Analysis show the LP they won or lost, where U.GG knows it. In \"Build & runes\" the players' names fit."),
+      tk("Notices can also be closed by holding one and pushing it out to the right."),
+      tk("Quit works while you watch a friend's champion select: it leaves at once, without the question about dodging."),
+      tk("The end-of-game screen comes after every game, also when the client has the stats a little later."),
+      tk("A swap request opens beside the player it is with, on the red side too. Swap buttons and bench cards are greyed while they are closed, and notices no longer cover the Quit button in champion select."),
+      tk("The rank history in Profile Analysis opens on this season; it can be switched to all history."),
+      tk("While the cart is bought, a bar at the bottom right shows how far it is on every page. Closed, it goes on in the notifications."),
+      tk("ARAM and ARAM: Mayhem have a button beside the reroll die that starts and stops the bench dance."),
+      tk("Champion select is really gone once you leave it: its clock no longer goes on ticking behind the other pages."),
+      tk("In ARAM: Mayhem the champions others left stay grey with a countdown until everyone has picked. Click one early and it is taken the moment they open. Before, the wait could end without the champion."),
+      tk("The Play and Party buttons open the lobby sooner while another page is still loading or the client answers slowly."),
+      tk("Pictures on the honor screen and in the Store are drawn in one piece, so no part of them stays empty."),
+    ],
+  },
+  {
     version: "0.3.0",
     notes: [
       tk("The live game panel: switch back from the game and see every player's rank, record on their champion, last games and who queued together."),

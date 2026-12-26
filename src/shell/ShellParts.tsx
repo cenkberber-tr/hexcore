@@ -14,6 +14,8 @@ import { t } from "@/i18n";
 import { backendMessage } from "@/components/league";
 import { timeAgo } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
+import { useStoreCart } from "@/stores/storeCart";
+import { PurchaseBar } from "./PurchaseProgress";
 import { useNotifications } from "@/stores/notifications";
 import { openSettings, useSettingsDialog } from "@/stores/settingsDialog";
 
@@ -108,6 +110,9 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const unread = items.filter((i) => !i.read).length;
+  const buying = useStoreCart((s) => !!s.buying);
+  // Put away, a running purchase is told by the bell.
+  const away = useStoreCart((s) => !!s.buying && s.away);
 
   useEffect(() => {
     if (!open) return;
@@ -128,7 +133,7 @@ export function NotificationCenter() {
       >
         {/* The client's bell: filled, in #5b5a56. */}
         <Bell size={15} fill="currentColor" />
-        {unread > 0 && <span className="notify-dot absolute right-1 top-0.5 h-[6px] w-[6px]" />}
+        {(unread > 0 || away) && <span className="notify-dot absolute right-1 top-0.5 h-[6px] w-[6px]" />}
       </button>
       <AnimatePresence>
         {open && (
@@ -147,6 +152,11 @@ export function NotificationCenter() {
                 </button>
               )}
             </div>
+            {buying && (
+              <div className="border-b border-gold-5 px-4 py-3">
+                <PurchaseBar />
+              </div>
+            )}
             <div className="max-h-80 overflow-y-auto">
               {items.length === 0 ? (
                 <div className="px-4 py-6 text-center text-[12px] text-grey-faint">{t("Nothing new.")}</div>

@@ -38,6 +38,7 @@ export function AllyColumn({
   players,
   local,
   nameOf,
+  shortNameOf,
   spellOf,
   mutes,
   reports,
@@ -47,6 +48,8 @@ export function AllyColumn({
   players: ChampSelectPlayer[];
   local: number;
   nameOf: (p: ChampSelectPlayer) => string;
+  /** Without the stand-in in brackets, for the large line beside the clock: both don't fit there. */
+  shortNameOf: (p: ChampSelectPlayer) => string;
   spellOf: (id: number) => SpellInfo | undefined;
   mutes: Mutes;
   reports: Reports;
@@ -63,9 +66,10 @@ export function AllyColumn({
         const champId = p.championId || p.championPickIntent || 0;
         const champ = champId ? c.champs?.get(champId)?.name : undefined;
         const intentOnly = !p.championId && !!p.championPickIntent;
-        const name = nameOf(p);
+        // Beside the clock there is only room for the name itself.
+        const name = acting && mine ? shortNameOf(p) : nameOf(p);
         const muted = !mine && mutes.isMuted(p);
-        const shownName = name || p.playerAlias || champ || laneName(p.assignedPosition) || t("Teammate");
+        const shownName = name || champ || laneName(p.assignedPosition) || t("Teammate");
         const lookup = p.gameName && p.tagLine ? () => useNav.getState().go("player-lookup", { lookupRiotId: `${p.gameName}#${p.tagLine}`, lookupPuuid: p.puuid }) : undefined;
         return (
           <Row key={p.cellId} index={i} acting={!!acting} side="left">
@@ -99,9 +103,9 @@ export function AllyColumn({
                 title={lookup ? t("Open in Profile Analysis") : undefined}
                 className={`mt-[3px] block max-w-full truncate text-left font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] ${mine ? "text-gold-1" : intentOnly ? "text-[#a09b8c]" : "text-gold-1"} ${lookup ? "hover:text-gold-1" : "cursor-default"}`}
               >
-                {champ ?? (mine ? name : name || "")}
+                {champ ?? shortNameOf(p)}
               </button>
-              {/* The player under their champion; empty where the client hides teammates' names. */}
+              {/* The player under their champion; a stand-in where the client hides teammates' names. */}
               {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-gold-2" : "text-[#a09b8c]"}`}>{name}</div>}
               {(mutes.can(p) || reports.can(p)) && (
                 // The client's mute and report buttons: over the row's end while the pointer is on the row, or on focus.

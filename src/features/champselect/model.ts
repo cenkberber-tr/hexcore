@@ -369,8 +369,10 @@ export function useSampleMayhem(): { session: ChampSelectSession; calls: ChampSe
       spell1Id: i === local ? mine.spells[0] : 32,
       spell2Id: i === local ? mine.spells[1] : 4,
       selectedSkinId: i === local ? mine.skin : 0,
-      gameName: i === local ? "Hexcore" : "",
-      tagLine: i === local ? "DEV" : "",
+      // As the client sends it: your party by name, the names of the others hidden.
+      gameName: i === local ? "Hexcore" : i === 0 ? "Hextech" : "",
+      tagLine: i === local ? "DEV" : i === 0 ? "TR1" : "",
+      nameVisibilityType: i <= local ? "UNHIDDEN" : "HIDDEN",
       team: 1,
     }));
     const theirTeam: ChampSelectPlayer[] = MAYHEM_ENEMIES.map((c, i) => ({ cellId: 5 + i, championId: c, assignedPosition: "", team: 2 }));

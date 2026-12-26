@@ -13,6 +13,7 @@ import { PageBackdropSlot } from "@/components/PageBackdrop";
 import { applyReduceMotion } from "@/components/motion";
 import { MotionConfig } from "framer-motion";
 import { TopNav } from "@/shell/TopNav";
+import { PurchaseProgress } from "@/shell/PurchaseProgress";
 import { TrollCard } from "@/shell/TrollCard";
 import { SubNav } from "@/shell/SubNav";
 import { SocialPanel } from "@/shell/SocialPanel";
@@ -26,6 +27,7 @@ import { useLcuBridge } from "@/hooks/useLcuBridge";
 import { useFirstAttach } from "@/hooks/useFirstAttach";
 import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
+import { useTurnNotice } from "@/hooks/useTurnNotice";
 import { useQueueTimerEngine, useQueueTimerResults } from "@/hooks/useQueueTimer";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay, loadChampSelectScreen, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
@@ -203,6 +205,7 @@ const drawPage = (id: PageId) => <Page id={id} />;
  */
 function Engine() {
   useAutomationEngine();
+  useTurnNotice();
   useQueueTimerEngine();
   useKeepChatIcon();
   useAutoBackground();
@@ -404,6 +407,7 @@ export default function App() {
         <PlayerHoverLayer />
         <DebugDialog />
         <TrollCard />
+        <PurchaseProgress />
         <ObjectivesDialog />
         <SettingsDialog />
         <HonorPanel />

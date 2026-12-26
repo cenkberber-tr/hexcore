@@ -88,6 +88,8 @@ export const rankedWingsUrl = (tier: string) => `${STATIC}/images/ranked-emblem/
 export const WINGS_GEOMETRY = { holeWidth: 0.333, centerY: 0.6, aspect: 554 / 717 } as const;
 /** The wings without their glow: the client draws these under the looping "magic" video. */
 export const rankedWingsPlateUrl = (tier: string) => `${STATIC}/images/ranked-emblem/wings/wings_${tier.toLowerCase()}_plate.png`;
+/** The wings unfolding (a Lottie film), as the client shows them on a crest that has just come. */
+export const rankedWingsUnfoldUrl = (tier: string) => `${STATIC}/lottie/ranked/ranked-wing-${tier.toLowerCase()}.json`;
 /** The crest's looping glow and bottom gem (played with mix-blend-mode: screen). */
 export const rankedWingsMagicUrl = (tier: string) => `${STATIC}/videos/ranked/emblem-wings-magic-${tier.toLowerCase()}.webm`;
 /** The small plate holding the division (I–IV) on top of the crest; tiers with divisions only. */

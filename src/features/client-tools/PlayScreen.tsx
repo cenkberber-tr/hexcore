@@ -33,7 +33,7 @@ import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
 import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, useCustomGame } from "./CustomGame";
 import { QuickPicks, QuickPlayPicker } from "./QuickPlaySlots";
 import { JoinCustomList, useJoinCustom } from "./JoinCustom";
-import { autofillNote, canWatch, isFull, lockReason, longestPenalty, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
+import { autofillNote, canStartQueue, canWatch, isFull, lockReason, longestPenalty, missingPositions, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
 import { HoverTip } from "@/components/HoverTip";
 import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
 import { LobbyChat } from "./LobbyChat";
@@ -1144,6 +1144,7 @@ function PositionPicker({
   other,
   small = false,
   disabled = false,
+  needed = false,
   scarce,
 }: {
   value: string;
@@ -1155,6 +1156,8 @@ function PositionPicker({
   /** The party lobby's footer size (the client's 30px round buttons by Find Match). */
   small?: boolean;
   disabled?: boolean;
+  /** Nothing chosen here, and the queue can't start without it: its ring glows. */
+  needed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
@@ -1214,10 +1217,11 @@ function PositionPicker({
         type="button"
         aria-expanded={open}
         disabled={disabled}
-        className={`flex items-center justify-center rounded-full border border-gold-4 bg-hex-black/70 transition-colors hover:border-gold-2 disabled:opacity-50 ${small ? "h-[32px] w-[32px]" : "h-10 w-10"}`}
+        className={`relative flex items-center justify-center rounded-full border bg-hex-black/70 transition-colors hover:border-gold-2 disabled:opacity-50 ${needed ? "border-gold-2" : "border-gold-4"} ${small ? "h-[32px] w-[32px]" : "h-10 w-10"}`}
         onClick={() => setOpen((o) => !o)}
         title={POSITION_LABEL[value] ? t(POSITION_LABEL[value]!) : t("Choose a position")}
       >
+        {needed && <span aria-hidden className="absolute inset-[-1px] animate-pulse rounded-full shadow-[0_0_8px_2px_rgb(var(--gold-2)/0.7)] motion-reduce:animate-none" />}
         <PositionIcon position={value} size={small ? 18 : 22} />
       </button>
       {open &&
@@ -1661,10 +1665,6 @@ export function PartyLobby({
   // The local player sits in the middle when <= 5, or first when > 5 (e.g. Arena 16/18 players).
   const others = lobby.members.filter((m) => m.summonerId !== lobby.localMember.summonerId);
   const ordered = compact ? [lobby.localMember, ...others, ...Array.from({ length: Math.max(0, size - lobby.members.length) }, () => null)] : centredOrder(lobby.localMember, others, size);
-  // Open places fill from the middle out, as the client orders its banners: which of them this one is.
-  const emptyPlace = (i: number) => ordered.slice(0, size).filter((m, j) => !m && (Math.abs(j - middle) < Math.abs(i - middle) || (Math.abs(j - middle) === Math.abs(i - middle) && j < i))).length;
-  const middle = Math.floor((size - 1) / 2);
-  const pendingInvites = lobby.invitations.filter((x) => x.state === "Pending").length;
   const searching = search?.searchState === "Searching";
   // Who the search waits for, as the client names them (back from a game, still loading…).
   const nameById = (id: number) => {
@@ -1675,7 +1675,10 @@ export function PartyLobby({
   const penaltyLeft = useCountdown(penalty?.penaltyTimeRemaining);
   const lowPriority = useCountdown(searching ? search?.lowPriorityData?.penaltyTimeRemaining : 0);
   const why = searching ? [] : whyNotStart(lobby, nameById);
-  const canFind = lobby.canStartActivity && lobby.localMember.allowedStartActivity && penaltyLeft <= 0;
+  const ready = canStartQueue(lobby);
+  const canFind = ready && penaltyLeft <= 0;
+  const missing = missingPositions(lobby);
+  const lacks = (who: LobbyMember[]) => !searching && who.some((m) => m.summonerId === lobby.localMember.summonerId);
   const menu = useMemberMenu(lobby);
   const isQuickPlay = !!(lobby.gameConfig.showQuickPlaySlotSelection || lobby.gameConfig.queueId === 480 || lobby.gameConfig.queueId === 490);
   const [picker, setPicker] = useState<{ open: boolean; start: 0 | 1 }>({ open: false, start: 0 });
@@ -1695,7 +1698,7 @@ export function PartyLobby({
     // A penalty with a clock is over when it runs out; one without lasts while the client says so.
     if (penalty && (penaltyLeft > 0 || penalty.penaltyTimeRemaining <= 0)) notes.push({ key: "penalty", icon: "clock", title: penaltyText(penalty, nameById, lobby.localMember.summonerId), text: penaltyLeft > 0 ? t("Time left: {time}", { time: penaltyClock(penaltyLeft) }) : undefined });
     // That only the owner can start is no news to the others: it stays on the button.
-    if (!lobby.canStartActivity && why.length) notes.push({ key: "why", icon: "warn", title: why[0]!, text: why.length > 1 ? why.slice(1).join("\n") : undefined });
+    if ((!lobby.canStartActivity || missing.first.length > 0 || missing.second.length > 0) && why.length) notes.push({ key: "why", icon: "warn", title: why[0]!, text: why.length > 1 ? why.slice(1).join("\n") : undefined });
     for (const w of partyWarnings(lobby, nameById)) notes.push({ key: w.key, icon: w.key === "voice" ? "voice" : "warn", title: w.title, text: w.text });
     const fill = showPositions ? autofillNote(lobby, Array.isArray(autofill) ? autofill.find((a) => a.queueId === lobby.gameConfig.queueId) : undefined, rankedLobby) : null;
     if (fill) notes.push({ key: "autofill", icon: fill.state === "protected" ? "shield" : "fill", title: fill.title, text: fill.text });
@@ -1892,11 +1895,12 @@ export function PartyLobby({
                     rankQueue={rankQueue}
                     rankedLobby={rankedLobby}
                     quickPlay={isQuickPlay}
+                    arriving={!returning.current}
                     menu={menu}
                     onOpenPicks={(i) => setPicker({ open: true, start: i })}
                   />
                 ) : (
-                  <EmptyBanner invited={searching || pendingInvites > emptyPlace(i)} canInvite={lobby.localMember.allowedInviteOthers} onInvite={onInvite} />
+                  <EmptyBanner searching={searching} canInvite={lobby.localMember.allowedInviteOthers} onInvite={onInvite} />
                 )}
               </motion.div>
             ))}
@@ -1938,8 +1942,8 @@ export function PartyLobby({
             <div className="flex w-[150px] items-center gap-[8px] pl-[15px]">
               {showPositions && (
                 <>
-                  <PositionPicker small scarce={scarce} value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
-                  {first !== "FILL" && <PositionPicker small scarce={scarce} value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
+                  <PositionPicker small needed={lacks(missing.first)} scarce={scarce} value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
+                  {first !== "FILL" && <PositionPicker small needed={lacks(missing.second)} scarce={scarce} value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
                 </>
               )}
             </div>
@@ -2043,18 +2047,19 @@ function useMemberLook(member: LobbyMember, rankQueue: string | null): MemberLoo
  * your own banner, 88px on the others; the icon fills 78 % of it, and a level frame is twice the
  * box, 49 % out to the left and 43 % above.
  */
-function MemberCrest({ iconId, crest, box, still }: { iconId: number; crest: CrestLook; box: number; still?: boolean }) {
+function MemberCrest({ iconId, crest, box, still, unfold }: { iconId: number; crest: CrestLook; box: number; still?: boolean; unfold?: "wait" | "play" }) {
   const icon = <GameImage src={profileIconUrl(iconId)} alt={t("Summoner icon")} className="h-full w-full rounded-full bg-hex-black" />;
   if (crest?.kind === "ranked")
     return (
-      <RankedCrest box={box} tier={crest.tier} division={crest.division} still={still}>
+      <RankedCrest box={box} tier={crest.tier} division={crest.division} still={still} unfold={unfold}>
         {icon}
       </RankedCrest>
     );
   return (
     <div className="relative flex shrink-0 items-center justify-center" style={{ width: box, height: box }}>
       <div style={{ width: box * CREST_ICON_SHARE, height: box * CREST_ICON_SHARE }}>{icon}</div>
-      {!crest && <img src={PLAIN_RING} alt="" draggable={false} className="pointer-events-none absolute left-[2.5%] top-[2.5%] h-[95%] w-[95%]" />}
+      {/* Not on a banner that is only coming: what its player shows may not be known yet. */}
+      {!crest && unfold !== "wait" && <img src={PLAIN_RING} alt="" draggable={false} className="pointer-events-none absolute left-[2.5%] top-[2.5%] h-[95%] w-[95%]" />}
       {crest?.kind === "prestige" && (
         <img
           src={levelFrameUrl(crest.level)}
@@ -2108,7 +2113,7 @@ function CrestCrystal({ src, box, local }: { src: string; box: number; local: bo
   );
 }
 
-/** The client's light over a banner whose player comes back from the last game. */
+/** The client's light over a banner whose player joins, or comes back from the last game. */
 const RETURN_VIDEO = "challenges/lobby-banner-intro.webm";
 const RETURN_CREST_VIDEO = "lobby-crystal-intro-member.webm";
 
@@ -2124,10 +2129,32 @@ function useReturned(away: boolean): boolean {
     before.current = away;
     setReturned(back);
     if (!back) return;
-    const id = window.setTimeout(() => setReturned(false), 1300);
+    const id = window.setTimeout(() => setReturned(false), LIGHT_MS);
     return () => window.clearTimeout(id);
   }, [away]);
   return returned;
+}
+
+/** How long the light falls, and when a crest's wings unfold: on the others the light on the crest is over first. */
+const LIGHT_MS = 1300;
+const WINGS_MS = { local: 400, other: 1300 };
+
+/**
+ * A member who has just joined, or a party just opened (`arriving` as the banner appears): the light
+ * falls, then the wings unfold, as in the client. `unfold` is undefined for a banner that was there.
+ */
+function useArrival(arriving: boolean, local: boolean): { light: boolean; unfold?: "wait" | "play" } {
+  const [arrival] = useState(arriving);
+  const [light, setLight] = useState(arriving);
+  const [unfold, setUnfold] = useState<"wait" | "play">("wait");
+  useEffect(() => {
+    if (!arrival) return;
+    const ids = [window.setTimeout(() => setLight(false), LIGHT_MS), window.setTimeout(() => setUnfold("play"), local ? WINGS_MS.local : WINGS_MS.other)];
+    return () => ids.forEach((id) => window.clearTimeout(id));
+    // Whose banner it is doesn't change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrival]);
+  return { light, unfold: arrival ? unfold : undefined };
 }
 
 /** A party member's banner: crest (their rank or chosen crest), name with the leader's crown, title, tokens, positions. */
@@ -2140,6 +2167,7 @@ function LobbyBanner({
   rankQueue,
   rankedLobby,
   quickPlay,
+  arriving,
   onOpenPicks,
   menu,
 }: {
@@ -2152,6 +2180,8 @@ function LobbyBanner({
   rankedLobby: boolean;
   /** Swiftplay: the member's two picks go under the banner. */
   quickPlay: boolean;
+  /** Read as the banner appears: the player has just joined, not merely come into view. */
+  arriving: boolean;
   /** The local player's picks open the picker. */
   onOpenPicks?: (index: 0 | 1) => void;
   menu: MemberMenu;
@@ -2176,6 +2206,8 @@ function LobbyBanner({
   // Not back from the last game yet: as in the client no banner and a dim crest, until they return.
   const away = !!member.showGhostedBanner;
   const returned = useReturned(away) && !reduceMotion;
+  const arrival = useArrival(arriving && !away && !reduceMotion, local);
+  const light = returned || arrival.light;
   // Swiftplay lifts everything 25px to make room for the two picks.
   const up = quickPlay ? 25 : 0;
   return (
@@ -2187,14 +2219,14 @@ function LobbyBanner({
         menu.open(e, member);
       }}
     >
-      {/* The banner itself comes 0.2 s into the light of a return. */}
-      <motion.div initial={false} animate={{ opacity: away ? 0 : 1 }} transition={{ duration: 0.3, ease: EASE, delay: returned ? 0.2 : 0 }} className="absolute inset-0">
+      {/* The banner itself comes 0.2 s into the light. */}
+      <motion.div initial={arrival.light ? { opacity: 0 } : false} animate={{ opacity: away ? 0 : 1 }} transition={{ duration: 0.3, ease: EASE, delay: light ? 0.2 : 0 }} className="absolute inset-0">
         <BannerBack key={look.banner} art={look.banner} layout={at.art} />
       </motion.div>
       <AnimatePresence initial={false}>
-        {returned && (
+        {light && (
           <motion.video
-            key="back"
+            key="light"
             src={`${STATIC_VIDEOS}/${RETURN_VIDEO}`}
             autoPlay
             muted
@@ -2246,10 +2278,10 @@ function LobbyBanner({
       <div className="pointer-events-none absolute inset-x-0 flex justify-center" style={{ top: at.crest.top - up }}>
         <div ref={box} onMouseEnter={hover.onMouseEnter} onMouseLeave={hover.onMouseLeave} className="pointer-events-auto relative" style={{ width: at.crest.box, height: at.crest.box }}>
           <motion.div initial={false} animate={{ opacity: away ? 0.5 : 1 }} transition={{ duration: 0.3, ease: EASE }} className="absolute inset-0">
-            <MemberCrest iconId={member.summonerIconId} crest={look.crest} box={at.crest.box} still={away || returned} />
+            <MemberCrest iconId={member.summonerIconId} crest={look.crest} box={at.crest.box} still={away || returned} unfold={arrival.unfold} />
             {look.crystal && <CrestCrystal src={look.crystal} box={at.crest.box} local={local} />}
           </motion.div>
-          {returned && (
+          {(returned || (arrival.light && !local)) && (
             <video src={`${STATIC_VIDEOS}/${RETURN_CREST_VIDEO}`} autoPlay muted playsInline className="pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 mix-blend-screen" />
           )}
         </div>
@@ -2422,16 +2454,16 @@ function ArenaMember({ member, name, local, menu }: { member: LobbyMember; name?
 }
 
 /**
- * An open place, as the client's banner-placeholder draws it: its invite button, or the invited
- * banner (a looping video; its still picture with Reduce motion) while searching and for each
- * invitation still waiting for an answer.
+ * An open place, as the client's banner-placeholder draws it: its invite button, or while searching
+ * an empty banner (a looping video; its still picture with Reduce motion). Someone invited gets no
+ * banner: the client's code means to draw one too, but in its lobby none ever shows.
  */
-function EmptyBanner({ invited, canInvite, onInvite }: { invited: boolean; canInvite: boolean; onInvite: () => void }) {
+function EmptyBanner({ searching, canInvite, onInvite }: { searching: boolean; canInvite: boolean; onInvite: () => void }) {
   const reduceMotion = useReduceMotion();
   return (
     <div className="relative" style={{ height: BANNER_LAYOUT.other.height }}>
       <AnimatePresence initial={false}>
-        {invited ? (
+        {searching ? (
           <motion.span key="banner" className="pointer-events-none absolute inset-x-0 top-[-82px] h-[592px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
             {reduceMotion ? (
               <span className="block h-full w-full bg-contain bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/invited-banner.png)`, backgroundPositionY: -1 }} />

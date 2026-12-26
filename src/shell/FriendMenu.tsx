@@ -1,6 +1,6 @@
 // The client's right-click menu on a friend, in its order: Invite to Game,
 // Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report. Hexcore adds
-// "Open in Profile Analysis", "Notify me when available" and "Row color" after View Profile.
+// "Open in Profile Analysis", "Notify me when available", "Row color" and "Prank" after View Profile.
 // What doesn't apply now (inviting someone offline, watching someone not in a game) isn't
 // listed, as in the client; sizes and icons are the client's (.context-menu in its UI kit).
 // Gift needs the client's own store screen: dimmed. Report sends the chat with them to Riot, once they have written to you
@@ -12,19 +12,25 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, Palette, UserSearch } from "lucide-react";
+import { Bell, BellOff, Laugh, Palette, UserSearch } from "lucide-react";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
+import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { wholePixel } from "@/lib/wholePixel";
 import { openInAnalysis } from "@/lib/links";
 import { openProfile } from "@/lib/openProfile";
+import { spectateRequest, whyNotSpectate, type SpectateConfig } from "@/lib/spectate";
 import type { Friend } from "@/lib/types";
 import { openChatWith } from "@/stores/chat";
 import { notify } from "@/stores/notifications";
 import { useFriendAlerts } from "@/stores/friendAlerts";
+import { openPanel } from "@/stores/panel";
+import { setSessionValue } from "@/stores/sessionState";
+import { useTrolls } from "@/stores/trolls";
+import { whereIs } from "@/lib/trolls";
 import { toggleFriendAlert } from "./friends";
 import { ChatReportDialog, chatReportHint, sendChatReport, useChatReport } from "@/features/report/DirectReport";
 import { FriendColorPicker } from "./FriendColorPicker";
@@ -131,7 +137,20 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
     }
   }
 
-  const playing = f?.lol?.gameStatus === "inGame";
+  const { data: spectating } = useLcuQuery<SpectateConfig>("/lol-spectator/v1/spectate/config", { retry: false, keep: true });
+  const { phase } = useGameflow();
+  const noWatching = f ? whyNotSpectate(f, spectating, !lobby && (!phase || phase === "None")) : null;
+
+  async function watch(friend: Friend) {
+    try {
+      const who = await lcu.get<{ privacy?: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(friend.puuid)}`).catch(() => null);
+      if (who?.privacy === "PRIVATE") return notify.info(t("This player's profile is private, so their games can't be watched."));
+      await lcu.post("/lol-spectator/v1/spectate/launch", spectateRequest(friend));
+      notify.info(t("Opening the game to watch"), friend.gameName);
+    } catch (e) {
+      notify.error(t("Couldn't start spectating"), errorMessage(e));
+    }
+  }
   const watched = useFriendAlerts((s) => !!f && s.watched.includes(f.puuid));
   const canInvite = !!f && !!lobby && inLeague(f) && !f.lol?.gameStatus?.match(/inGame|championSelect|inQueue/);
 
@@ -160,18 +179,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                 />
               )}
               <Item icon={<MaskIcon name="message" />} label={t("Send Message")} onClick={run(() => void openChatWith(f.id))} />
-              {playing && (
-                <Item
-                  icon={<MaskIcon name="spectate" />}
-                  label={t("Spectate")}
-                  onClick={run(
-                    () =>
-                      void lcu
-                        .post("/lol-spectator/v1/spectate/launch", { allowObserveMode: "ALL", dropInSpectateGameId: f.gameName, gameQueueType: "", puuid: f.puuid })
-                        .catch((e) => notify.error(t("Couldn't start spectating"), errorMessage(e))),
-                  )}
-                />
-              )}
+              {noWatching !== null && <Item icon={<MaskIcon name="spectate" />} label={t("Spectate")} disabled={!!noWatching} hint={noWatching} onClick={run(() => void watch(f))} />}
               <Item
                 icon={<MaskIcon name="profile" />}
                 label={t("View Profile")}
@@ -187,6 +195,17 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                 onClick={run(() => toggleFriendAlert(f))}
               />
               <Item icon={<Palette size={15} />} label={t("Row color")} onClick={run(() => setColorAt(at))} />
+              {whereIs(f) !== "offline" && (
+                <Item
+                  icon={<Laugh size={15} />}
+                  label={t("Prank")}
+                  onClick={run(() => {
+                    // One is running: its friend stays chosen beside the Stop button.
+                    if (!useTrolls.getState().run) setSessionValue("trolls.friend", f.puuid);
+                    openPanel("trolls");
+                  })}
+                />
+              )}
               <Item icon={<MaskIcon name="gift" />} label={t("Gift")} disabled onClick={onClose} />
               <Item
                 icon={<MaskIcon name="add-note" />}

@@ -9,6 +9,8 @@ import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu } from "@/lib/lcu";
+import { canStartQueue } from "@/lib/lobbyRules";
+import { startQueue } from "@/lib/startQueue";
 import type { Lobby } from "@/lib/types";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { notify } from "@/stores/notifications";
@@ -25,7 +27,7 @@ export function useTrayShortcuts() {
   const { data: lobby } = useLcuQuery<Lobby>(inLobby ? "/lol-lobby/v2/lobby" : null, { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
   const searching = phase === "Matchmaking";
   // Only a matchmade lobby has a queue to join; customs start from the lobby page.
-  const canQueue = searching || (phase === "Lobby" && !!lobby && !lobby.gameConfig.isCustom && lobby.canStartActivity);
+  const canQueue = searching || (phase === "Lobby" && !!lobby && !lobby.gameConfig.isCustom && canStartQueue(lobby));
   const canLobby = !!lastLobby && !!phase && CAN_MAKE_LOBBY.has(phase);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function useTrayShortcuts() {
         const searchingNow = (await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null)) === "Matchmaking";
         try {
           if (searchingNow) await lcu.del("/lol-lobby/v2/lobby/matchmaking/search");
-          else await lcu.post("/lol-lobby/v2/lobby/matchmaking/search");
+          else await startQueue();
           if (!document.hasFocus()) desktopNotify(searchingNow ? t("Left the queue") : t("Looking for a match"));
         } catch (e) {
           fail(searchingNow ? t("Could not leave queue") : t("Could not start queue"), e);

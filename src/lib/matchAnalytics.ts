@@ -7,6 +7,7 @@ import { errorMessage } from "./format";
 import { lcu } from "./lcu";
 import { regionOf } from "./riotIdSuggest";
 import { recordSeenPlayers } from "./seenPlayers";
+import type { HistoryRow } from "./liveHistory";
 import type { MatchDetail, MatchGame, MatchHistory } from "./types";
 
 const detailCache = new Map<number, MatchDetail>();
@@ -425,6 +426,21 @@ export async function fetchSgpPage(puuid: string, startIndex: number, count: num
     games.push(parsed.game);
   }
   return { games, rawCount: batch.length };
+}
+
+/**
+ * One page of a history with only what a player's own numbers need (lib/liveHistory): ten players'
+ * seasons as whole scoreboards would fill the memory. `raw`: how many games the service gave.
+ */
+export async function fetchSgpRows(puuid: string, startIndex: number, count: number): Promise<{ rows: HistoryRow[]; raw: number }> {
+  const games = (await sgpHistory(puuid, startIndex, count))?.games ?? [];
+  const rows = games.flatMap((g): HistoryRow[] => {
+    const me = g.json?.participants?.find((p) => p.puuid === puuid);
+    if (!g.json?.gameId || !me) return [];
+    const { gameId, gameCreation = 0, gameDuration = 0, queueId = 0 } = g.json;
+    return [{ id: gameId, at: gameCreation, queueId, championId: me.championId ?? 0, seconds: gameDuration, win: !!me.win, kills: me.kills ?? 0, deaths: me.deaths ?? 0, assists: me.assists ?? 0 }];
+  });
+  return { rows, raw: games.length };
 }
 
 export interface SeasonScanResult {

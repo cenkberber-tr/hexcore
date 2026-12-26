@@ -19,10 +19,14 @@ import type { ChampSelectSession } from "./types";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const inChampSelect = async () => (await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null)) === "ChampSelect";
 
+/** You only watch it: leaving costs nothing and needs no question. */
+export const isWatching = (s: ChampSelectSession | null | undefined): boolean =>
+  !!s && (!!s.isSpectating || (s.myTeam.length + s.theirTeam.length > 0 && !s.myTeam.some((p) => p.cellId === s.localPlayerCellId)));
+
 /** How this champion select is left: the client's quit call, or closing the client ("hidden": no quit button). */
 export type DodgeMethod = "quit" | "hidden";
 export const dodgeMethod = (s: ChampSelectSession | null | undefined): DodgeMethod =>
-  !s || s.showQuitButton !== false || s.isCustomGame ? "quit" : "hidden";
+  !s || s.showQuitButton !== false || s.isCustomGame || isWatching(s) ? "quit" : "hidden";
 
 /** Runs one way of leaving; true once champion select is over. */
 async function attempt(run: () => Promise<unknown>, tries = 5): Promise<{ left: boolean; error?: unknown }> {
@@ -66,8 +70,13 @@ export async function dodgeChampSelect(): Promise<DodgeResult> {
   const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
   const hidden = dodgeMethod(session) === "hidden";
 
-  const steps: (() => Promise<unknown>)[] = [() => lcu.post("/lol-lobby-team-builder/champ-select/v1/session/quit")];
-  if (session?.isCustomGame) steps.push(() => lcu.del("/lol-lobby/v2/lobby"));
+  const quit = () => lcu.post("/lol-lobby-team-builder/champ-select/v1/session/quit");
+  const watching = isWatching(session);
+  // Watching: the call of the client's own button there, then the one that ends watching a game.
+  const steps: (() => Promise<unknown>)[] = watching
+    ? [() => lcu.post("/lol-lobby/v1/lobby/custom/cancel-champ-select"), () => lcu.post("/lol-gameflow/v1/spectate/quit"), quit]
+    : [quit];
+  if (session?.isCustomGame && !watching) steps.push(() => lcu.del("/lol-lobby/v2/lobby"));
 
   let lastError: unknown = new Error(t("Champion select didn't end."));
   for (const step of steps) {

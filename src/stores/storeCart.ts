@@ -13,11 +13,19 @@ interface StoreCartState {
   confirm: boolean;
   /** Progress while buying. */
   buying: { done: number; total: number } | null;
+  /** Its progress card was closed: the notifications show it. */
+  away: boolean;
+  putAway: () => void;
+  /** Asked to stop: the item under way is finished, the rest stay in the cart. */
+  stopping: boolean;
+  stop: () => void;
   /** Click on a tile: add it; again removes it, or for stackable items (chests, keys…) adds one more. */
   toggle: (item: StoreItem, label: string) => void;
   /** Ctrl/Shift multi-select: put these items in the cart (once each) or take them out. */
   setMany: (items: { item: StoreItem; label: string }[], on: boolean) => void;
   setQuantity: (key: string, quantity: number) => void;
+  /** One unit bought: it leaves the cart. */
+  takeOne: (key: string) => void;
   /** Blue Essence ↔ RP, when the item has both prices. */
   switchCurrency: (key: string) => void;
   /** Brings the lines in step with a newer catalogue: prices, and what is owned by now leaves. */
@@ -37,6 +45,10 @@ export const useStoreCart = create<StoreCartState>((set) => ({
   lines: new Map(),
   confirm: false,
   buying: null,
+  away: false,
+  putAway: () => set({ away: true }),
+  stopping: false,
+  stop: () => set((s) => (s.buying ? { stopping: true } : s)),
   toggle: (i, label) =>
     set(({ lines }) => {
       const n = new Map(lines);
@@ -62,6 +74,15 @@ export const useStoreCart = create<StoreCartState>((set) => ({
       if (!l) return {};
       if (q <= 0) n.delete(key);
       else n.set(key, { ...l, quantity: Math.min(MAX_QUANTITY, q) });
+      return { lines: n };
+    }),
+  takeOne: (key) =>
+    set(({ lines }) => {
+      const l = lines.get(key);
+      if (!l) return {};
+      const n = new Map(lines);
+      if (lineQuantity(l) > 1) n.set(key, { ...l, quantity: lineQuantity(l) - 1 });
+      else n.delete(key);
       return { lines: n };
     }),
   switchCurrency: (key) =>
@@ -93,7 +114,8 @@ export const useStoreCart = create<StoreCartState>((set) => ({
     }),
   clear: () => set({ lines: new Map() }),
   setConfirm: (confirm) => set({ confirm }),
-  setBuying: (buying) => set({ buying }),
+  // Every run begins with its card shown.
+  setBuying: (buying) => set((s) => (buying ? (s.buying ? { buying } : { buying, away: false }) : { buying, stopping: false, away: false })),
 }));
 
 /** Totals per currency and the number of units in the cart. */

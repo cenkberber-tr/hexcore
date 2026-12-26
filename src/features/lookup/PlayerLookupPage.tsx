@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ToolbarPopover } from "@/components/Popover";
+import { WhileShown } from "@/components/PageActive";
 import { useNav, useNavState } from "@/stores/navigation";
 import { create } from "zustand";
 import { ArrowLeft, Check, ChevronRight, Globe, History, RefreshCw, Search, Star, UserRound, Users, X } from "lucide-react";
@@ -1231,6 +1232,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
   }, [statsScope, teammatePreloaded, teammateGames.length, queueFilter]);
 
   return (
+    <WhileShown>
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* When the rank cards beside it are taller, the identity takes the free height (centered)
@@ -1362,6 +1364,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
           sources={effectiveSources}
           queueFilter={queueFilter}
           sinceMs={activeSinceMs}
+          lpTimeline={lpTimeline}
         />
         <FrequentTeammates
           games={teammateGames}
@@ -1377,6 +1380,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
         />
       </div>
     </div>
+    </WhileShown>
   );
 }
 
@@ -1907,6 +1911,7 @@ function ExternalPlayerResult({
   if (!profile) return null;
 
   return (
+    <WhileShown>
     <FadeSwitch id={`ext-profile:${profile.puuid}`}>
     <div className="flex flex-col gap-5">
       {/* The kept profile stays below: only bringing it up to date failed. */}
@@ -2048,6 +2053,7 @@ function ExternalPlayerResult({
           sources={resolvedExtSources}
           queueFilter={queueFilter}
           sinceMs={activeSinceMs}
+          lpTimeline={lpTimeline}
         />
         <FrequentTeammates
           games={teammateGames}
@@ -2064,6 +2070,7 @@ function ExternalPlayerResult({
       </div>
     </div>
     </FadeSwitch>
+    </WhileShown>
   );
 }
 
@@ -2282,6 +2289,7 @@ function TeamOverview({
   }, [idsKey, platformId, connectedPlatform, effReload]);
 
   return (
+    <WhileShown>
     <Panel
       title={t("Team overview")}
       actions={
@@ -2398,6 +2406,7 @@ function TeamOverview({
         })}
       </div>
     </Panel>
+    </WhileShown>
   );
 }
 

@@ -2,9 +2,9 @@
 // phase, up to the window's top (the top bar keeps only the player card); the social column stays. Going to another page (a
 // profile from a row's menu) puts it away, the Play button brings it back, and × or Play Again
 // end the phase in the client, which closes it.
-import { lazy, Suspense, useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { EASE } from "@/components/motion";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { EASE, ScreenPresence } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isTauri, subscribe } from "@/lib/lcu";
 import { lpChange, type LpNotification } from "@/lib/lpChange";
@@ -16,6 +16,7 @@ import { SOCIAL_W } from "@/shell/metrics";
 import { useNav } from "@/stores/navigation";
 import { usePostGame, type PostGamePlace } from "@/stores/postGame";
 
+const BLOCK = "/lol-end-of-game/v1/eog-stats-block";
 const LP_CHANGE = "/lol-ranked/v1/current-lp-change-notification";
 const Screen = lazy(() => import("./PostGameScreen"));
 
@@ -35,10 +36,23 @@ function placeOf(session: GameflowSession | undefined, won: boolean): PostGamePl
   };
 }
 
+/** From the end of the game on: the block can come before the screen's own phase, or well after it began. */
+const ENDING = new Set<GameflowPhase>(["WaitingForStats", "PreEndOfGame", "EndOfGame"]);
+
+/**
+ * The game's stats, asked for until the client has them (it answers 404 before). Mounted anew for
+ * every game, so the last one's are never taken for this one's.
+ */
+function BlockFeed({ tell }: { tell: (b: EogBlock | undefined) => void }) {
+  const { data } = useLcuQuery<EogBlock>(BLOCK, { refetchOn: [BLOCK] });
+  useEffect(() => tell(data), [data, tell]);
+  return null;
+}
+
 export function PostGameOverlay() {
   const { data: phase } = useLcuQuery<GameflowPhase>("/lol-gameflow/v1/gameflow-phase", { refetchOn: ["/lol-gameflow/v1/gameflow-phase"] });
   const over = phase === "EndOfGame";
-  const { data: block } = useLcuQuery<EogBlock>(over ? "/lol-end-of-game/v1/eog-stats-block" : null, { refetchOn: ["/lol-end-of-game/v1/eog-stats-block"], retry: false });
+  const [block, setBlock] = useState<EogBlock | undefined>(undefined);
   const { data: session } = useLcuQuery<GameflowSession>(over ? "/lol-gameflow/v1/session" : null, { refetchOn: ["/lol-gameflow/v1/session"], retry: false });
   const { data: lp } = useLcuQuery<LpNotification>(over ? LP_CHANGE : null, { refetchOn: [LP_CHANGE], retry: false });
   const sample = usePostGame((s) => s.sample);
@@ -52,9 +66,9 @@ export function PostGameOverlay() {
   const place = sample?.place ?? placeOf(session, game?.result === "victory");
   const mapName = mapNameOf(maps, place.mapId, sample ? undefined : block?.gameMutators) ?? place.mapName;
 
-  // The LP arrives a little after the screen does.
+  // Listened to from the start: news from before the screen opens counts too.
   useEffect(() => {
-    if (isTauri()) void subscribe([LP_CHANGE]).catch(() => undefined);
+    if (isTauri()) void subscribe([BLOCK, LP_CHANGE]).catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -73,7 +87,9 @@ export function PostGameOverlay() {
   }, [gameId]);
 
   return (
-    <AnimatePresence>
+    <>
+    {!!phase && ENDING.has(phase) && <BlockFeed tell={setBlock} />}
+    <ScreenPresence shown={show}>
       {show && game && (
         <motion.div
           key={gameId}
@@ -89,6 +105,7 @@ export function PostGameOverlay() {
           </Suspense>
         </motion.div>
       )}
-    </AnimatePresence>
+    </ScreenPresence>
+    </>
   );
 }

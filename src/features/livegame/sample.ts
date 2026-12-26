@@ -1,8 +1,25 @@
 // Made-up players for the game screen's sample in the Debug window: nobody's real numbers.
 import type { LiveGame, LivePlayer, LiveRank } from "@/lib/liveGame";
+import type { LiveHistory } from "@/lib/liveHistory";
 
 const rank = (tier: string, division: string, lp: number, wins: number, losses: number): LiveRank => ({ queue: "solo", tier, division, lp, wins, losses });
 const wins = (pattern: string) => [...pattern].map((c) => c === "W");
+
+/** A season of made-up games, so the panel's choices have something to count. */
+function games(i: number, championId: number, form: string): LiveHistory {
+  const rows = Array.from({ length: 90 + i * 25 }, (_, n) => ({
+    id: n + 1,
+    at: Date.now() - n * (0.6 + i * 0.12) * 86_400_000,
+    queueId: [420, 420, 450, 400, 2400][(n * 7 + i) % 5]!,
+    championId: (n * 5 + i) % (i === 2 ? 60 : 4) === 0 ? championId : 1 + (n % 60),
+    seconds: 1800,
+    win: form[n % form.length] === "W",
+    kills: 3 + ((n * 3 + i) % 9),
+    deaths: 2 + ((n + i) % 7),
+    assists: 4 + ((n * 2) % 11),
+  }));
+  return { rows, since: 0 };
+}
 
 function player(i: number, championId: number, gameName: string, more: Partial<LivePlayer> & { form?: string }): LivePlayer {
   const { form, ...rest } = more;
@@ -18,6 +35,7 @@ function player(i: number, championId: number, gameName: string, more: Partial<L
     keystone: [8010, 8112, 8112, 8005, 8465][i % 5]!,
     subStyle: 8300,
     level: 60 + i * 47,
+    ...(form ? { history: games(i, championId, form) } : {}),
     ...(results.length ? { recent: { games: results.length, wins: results.filter(Boolean).length, kills: 90 + i * 9, deaths: 80 - i * 3, assists: 110 + i * 11, results, onChampion: 6, championWins: 3 } } : {}),
     ...rest,
   };

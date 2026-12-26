@@ -181,7 +181,9 @@ export interface LobbyMember {
 
 export interface LobbyInvitation {
   invitationId?: string;
+  /** Not always a real id: a waiting invitation can say 1. `toPuuid` is the one to go by. */
   toSummonerId?: number;
+  toPuuid?: string;
   toSummonerName?: string;
   state?: string;
 }
@@ -225,10 +227,9 @@ export interface Lobby {
   popularChampions?: number[];
 }
 
+/** /lol-lobby/v2/lobby/matchmaking/search-state. The times are only in the search itself (hooks/useQueueSearch). */
 export interface SearchState {
   searchState: string; // Invalid | Searching | Found | ...
-  estimatedQueueTime?: number;
-  timeInQueue?: number;
   /** What holds party members back (penalties, levels). */
   errors?: SearchError[];
   lowPriorityData?: { penalizedSummonerIds?: number[]; penaltyTime?: number; penaltyTimeRemaining?: number; reason?: string };
@@ -280,6 +281,8 @@ export interface ChampSelectPlayer {
   obfuscatedSummonerId?: number;
   obfuscatedPuuid?: string;
   playerAlias?: string;
+  /** HIDDEN: the client keeps the name from you; UNHIDDEN: your party, in a queue that hides the others. */
+  nameVisibilityType?: "VISIBLE" | "HIDDEN" | "UNHIDDEN" | "";
 }
 
 export interface ChampSelectAction {
@@ -307,6 +310,8 @@ export interface ChampSelectSession {
   };
   gameId?: number;
   isCustomGame?: boolean;
+  /** Watching someone else's: you play in neither team. */
+  isSpectating?: boolean;
   /** False where the client offers no way to leave champion select (e.g. ARAM). */
   showQuitButton?: boolean;
   benchEnabled?: boolean;

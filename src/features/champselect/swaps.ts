@@ -34,7 +34,7 @@ export interface OngoingSwap {
   id: number;
   state: string;
   initiatedByLocalPlayer?: boolean;
-  /** The other player's cell. */
+  /** The other player's place in your team (`swapPartner`). */
   otherSummonerIndex?: number;
   requestorIndex?: number;
   responderIndex?: number;
@@ -42,6 +42,15 @@ export interface OngoingSwap {
   responderChampionName?: string;
   requesterPosition?: string;
   responderPosition?: string;
+}
+
+/**
+ * The row of the player a request is with, or -1. The client counts places in the team, from 0 on
+ * either side (cells start at 5 on the red one); in Arena, whose teams are smaller, it says the cell.
+ */
+export function swapPartner(team: { cellId: number }[], s: Pick<OngoingSwap, "otherSummonerIndex">): number {
+  const at = s.otherSummonerIndex ?? -1;
+  return at >= 0 && at < team.length ? at : team.findIndex((p) => p.cellId === at);
 }
 
 export const OPEN_STATES = new Set(["SENT", "RECEIVED"]);
@@ -119,7 +128,7 @@ function useSampleSwaps(on: boolean, phase: string, local: number, cells: number
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const calls: SwapCalls = {
     async request(type, id) {
-      const other = id % 100;
+      const other = cells.indexOf(id % 100);
       setOngoing({ type, swap: { id, state: "SENT", initiatedByLocalPlayer: true, otherSummonerIndex: other } });
       timer.current = window.setTimeout(() => setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "ACCEPTED" } } : o)), 2000);
     },

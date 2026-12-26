@@ -24,6 +24,7 @@ import { PageBackdrop } from "@/components/PageBackdrop";
 import { DURATION, EASE, useTransition } from "@/components/motion";
 import { InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
+import { usePageActive } from "@/components/PageActive";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
 import { errorMessage, tierName } from "@/lib/format";
@@ -64,10 +65,14 @@ interface ApexDivision {
 /** Re-renders every second, for the countdowns. */
 function useNow(): number {
   const [now, setNow] = useState(Date.now());
+  const active = usePageActive();
   useEffect(() => {
+    // Not behind another page.
+    if (!active) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [active]);
   return now;
 }
 

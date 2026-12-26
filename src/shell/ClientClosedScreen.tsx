@@ -16,7 +16,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronUp, LogIn, UsersRound } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { QuickSignInList } from "@/components/QuickSignIn";
-import { Collapse, DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
+import { Collapse, DURATION, EASE, useReduceMotion, useTransition, ScreenPresence } from "@/components/motion";
 import { Checkbox, Spinner } from "@/components/ui";
 import { useDialogEscape } from "@/components/Modal";
 import { isTauri } from "@/lib/lcu";
@@ -69,7 +69,7 @@ export function ClientClosedScreen() {
     void getCurrentWindow().startDragging();
   };
   return (
-    <AnimatePresence initial={false}>
+    <ScreenPresence shown={shown} initial={false}>
       {shown && (
         <motion.div
           key="client-closed"
@@ -84,7 +84,7 @@ export function ClientClosedScreen() {
           <SignInScreen />
         </motion.div>
       )}
-    </AnimatePresence>
+    </ScreenPresence>
   );
 }
 

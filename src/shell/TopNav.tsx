@@ -28,6 +28,7 @@ import { lcu, subscribe, isTauri } from "@/lib/lcu";
 import { openPayments, usePayments } from "@/lib/payments";
 import type { CurrentSummoner } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
+import { openProfile } from "@/lib/openProfile";
 import { useNav, type PageId } from "@/stores/navigation";
 import { YOUR_SHOP_ICON, useYourShop } from "@/lib/yourShop";
 import { t } from "@/i18n";
@@ -539,9 +540,10 @@ function PlayerCard() {
   });
   const hoverTo = (on: boolean) => (on ? hoverMe.onMouseEnter() : hoverMe.onMouseLeave());
   const hover = hoverMe.active;
-  const openProfile = () => {
+  const openMine = () => {
     hoverMe.close();
-    useNav.getState().go("profile");
+    // Also back from another player's, on the same page.
+    void openProfile();
   };
   // No line between the wallet and the player card: the social column's border starts under the bar.
   return (
@@ -564,13 +566,13 @@ function PlayerCard() {
             className="flex min-w-0 flex-1 items-center gap-[12px] pl-[11px] pt-[2px] text-left"
           >
             {/* The icon and the name open the profile; the status line below has its own menu. */}
-            <button type="button" onClick={openProfile} onMouseEnter={() => hoverTo(true)} onMouseLeave={() => hoverTo(false)} aria-label={t("View profile")}>
+            <button type="button" onClick={openMine} onMouseEnter={() => hoverTo(true)} onMouseLeave={() => hoverTo(false)} aria-label={t("View profile")}>
               <LevelIcon me={me} />
             </button>
             <div className="min-w-0 flex-1 pr-[50px]">
               <button
                 type="button"
-                onClick={openProfile}
+                onClick={openMine}
                 onMouseEnter={() => hoverTo(true)}
                 onMouseLeave={() => hoverTo(false)}
                 className="block max-w-full truncate font-display text-[14px] font-bold text-gold-1"

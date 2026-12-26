@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { create } from "zustand";
+import { usePageActive } from "@/components/PageActive";
 
 /** Every page, in no particular order (`src/shell/sections.ts` places them in the shell). */
 export const PAGE_IDS = [
@@ -140,11 +141,24 @@ export const useNav = create<NavStore>((set, get) => ({
 }));
 
 /**
+ * A sub-view value of the page this is in. `view` belongs to the open page, and pages left stay
+ * mounted behind it (PageCache): a hidden one keeps what it had, or it would follow the open page's
+ * player or match and load all over again when you come back.
+ */
+export function usePageView<T>(key: string): T | undefined {
+  const active = usePageActive();
+  const last = useRef<unknown>(undefined);
+  const value = useNav((s) => (active ? s.view[key] : last.current));
+  last.current = value;
+  return value as T | undefined;
+}
+
+/**
  * Like useState, but the value lives in navigation history: setting it adds a
  * Back step, and coming back to the page restores it.
  */
 export function useNavState<T>(key: string, initial: T): [T, (v: T, opts?: { push?: boolean }) => void] {
-  const raw = useNav((s) => s.view[key]);
+  const raw = usePageView<unknown>(key);
   const value = (raw === undefined ? initial : raw) as T;
   const set = useCallback((v: T, opts?: { push?: boolean }) => useNav.getState().setView(key, v, opts?.push ?? true), [key]);
   return [value, set];

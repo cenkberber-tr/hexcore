@@ -115,7 +115,9 @@ export function EssenceHelper() {
     const failed: string[] = [];
     let lastError = "";
     setBuying({ done: 0, total: plans.length });
-    await unlockChampions(plans, (p, err) => {
+    const left = new Set(plans.map((p) => p.itemId));
+    const finished = await unlockChampions(plans, (p, err) => {
+      left.delete(p.itemId);
       if (err) {
         failed.push(p.name);
         lastError = errorMessage(err);
@@ -123,8 +125,9 @@ export function EssenceHelper() {
       setBuying((b) => (b ? { ...b, done: b.done + 1 } : b));
     });
     setBuying(null);
-    setPicked(new Set());
-    await Promise.all([catalogQ.refetch(), walletQ.refetch(), lootQ.refetch()]);
+    setPicked(left);
+    if (!finished) notify.info(t("Stopped: the client can't keep up"), t("The rest are still selected. Try again in a minute."));
+    for (const q of [walletQ, catalogQ, lootQ]) await q.refetch();
     if (ok.length) notify.success(t("Unlocked {n} champions", { n: ok.length }), ok.join(", "));
     if (failed.length) notify.error(t("Could not unlock {n} champions", { n: failed.length }), `${failed.join(", ")}: ${lastError}`);
   }

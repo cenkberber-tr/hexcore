@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWaiting } from "@/components/ready";
 import { lcu } from "@/lib/lcu";
 import { loadGameData } from "@/lib/gameData";
@@ -52,37 +52,60 @@ export function useChampions(): Map<number, ChampionSummary> | null {
 /* Summoner names by id (lobby members don't carry their Riot ID)    */
 /* ---------------------------------------------------------------- */
 
-const summonerCache = new Map<number, SummonerById>();
-const inflight = new Map<number, Promise<void>>();
+/** Asked again after so long when the client doesn't answer: it often can't for a moment (a match found, a game ending). */
+const NAME_RETRIES = [1000, 3000, 8000];
 
-export function useSummoners(ids: number[]): Map<number, SummonerById> {
-  const [, force] = useState(0);
-  const key = ids.filter((i) => i > 0).sort().join(",");
+/** A lookup of summoners that keeps every answer and asks for each only once at a time. */
+function summonerLookup<K extends string | number>(pathOf: (key: K) => string) {
+  const cache = new Map<K, SummonerById>();
+  const inflight = new Map<K, Promise<void>>();
 
-  useEffect(() => {
-    if (!key) return;
-    let alive = true;
-    const missing = key
-      .split(",")
-      .map(Number)
-      .filter((id) => !summonerCache.has(id));
-    const jobs = missing.map((id) => {
-      let job = inflight.get(id);
-      if (!job) {
-        job = lcu
-          .get<SummonerById>(`/lol-summoner/v1/summoners/${id}`)
-          .then((s) => void summonerCache.set(id, s))
-          .catch(() => undefined)
-          .finally(() => inflight.delete(id));
-        inflight.set(id, job);
+  async function load(key: K) {
+    for (let i = 0; ; i++) {
+      try {
+        cache.set(key, await lcu.get<SummonerById>(pathOf(key)));
+        return;
+      } catch {
+        if (i >= NAME_RETRIES.length) return;
+        await new Promise((r) => setTimeout(r, NAME_RETRIES[i]));
       }
-      return job;
-    });
-    if (jobs.length) void Promise.all(jobs).then(() => alive && force((n) => n + 1));
-    return () => {
-      alive = false;
-    };
-  }, [key]);
+    }
+  }
 
-  return summonerCache;
+  return function useLookup(keys: K[]): Map<K, SummonerById> {
+    const [, force] = useState(0);
+    // One key per line; Riot's ids and PUUIDs have none in them.
+    const key = [...new Set(keys)].sort().join("\n");
+    const wanted = useRef(keys);
+    wanted.current = keys;
+    useEffect(() => {
+      if (!key) return;
+      let alive = true;
+      let told: number | undefined;
+      // Those that come together are drawn together; one that takes long holds back none.
+      const tell = () => {
+        if (alive && told === undefined) told = window.setTimeout(() => ((told = undefined), force((n) => n + 1)), 20);
+      };
+      for (const k of new Set(wanted.current)) {
+        if (cache.has(k)) continue;
+        let job = inflight.get(k);
+        if (!job) {
+          job = load(k).finally(() => inflight.delete(k));
+          inflight.set(k, job);
+        }
+        void job.then(tell);
+      }
+      return () => {
+        alive = false;
+        window.clearTimeout(told);
+      };
+    }, [key]);
+    return cache;
+  };
 }
+
+const useById = summonerLookup<number>((id) => `/lol-summoner/v1/summoners/${id}`);
+const useByPuuid = summonerLookup<string>((puuid) => `/lol-summoner/v2/summoners/puuid/${encodeURIComponent(puuid)}`);
+
+export const useSummoners = (ids: number[]) => useById(ids.filter((i) => i > 0));
+export const useSummonersByPuuid = (puuids: (string | undefined)[]) => useByPuuid(puuids.filter((p): p is string => !!p));

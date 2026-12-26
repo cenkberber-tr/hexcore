@@ -1955,7 +1955,8 @@ function RankHistoryChart({
   const morph = useMorph();
   const lang = useLang();
   const reduceMotion = useReduceMotion();
-  const [selectedSeason, setSelectedSeason] = useState("all");
+  /** This season in detail, or every season. */
+  const [view, setView] = useState<"current" | "all">("current");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   // Zoomed window over the x axis, in the axis' own units (time in ms, or point index). Tied to a
   // key so it resets on its own when the season or the series changes.
@@ -2181,8 +2182,9 @@ function RankHistoryChart({
     return [...pastPoints, ...expandedCurrent];
   }, [allPoints, previousSeasons, currentRank, otherQueueRank, currentSeasonHigh, lpHistory, lpTimeline, games, queueId]);
 
-  const effectiveSelected =
-    selectedSeason !== "all" && allPoints.some((p) => p.key === selectedSeason) ? selectedSeason : "all";
+  // Unranked this season: only the seasons before it.
+  const ranksNow = allPoints.some((p) => p.key === "current");
+  const effectiveSelected = view === "current" && ranksNow ? "current" : "all";
   const selectedAllPt =
     effectiveSelected !== "all" ? allPoints.find((p) => p.key === effectiveSelected) ?? null : null;
 
@@ -2209,16 +2211,13 @@ function RankHistoryChart({
   const isSingleCheckpoint = isSeasonView && detailedPts.length <= 1;
 
   const selectOptions = [
-    { value: "all", label: t("All seasons") },
-    ...allPoints.map((p) => ({
-      value: p.key,
-      label: `${p.xLabel} · ${formatRank(p.tier, p.division)}`,
-    })),
+    ...(ranksNow ? [{ value: "current", label: t("This season") }] : []),
+    { value: "all", label: t("All history") },
   ];
 
   const handleSelectChange = (val: string) => {
     setHoveredIdx(null);
-    setSelectedSeason(val);
+    setView(val === "all" ? "all" : "current");
   };
 
   const singleCheckpoint = isSingleCheckpoint ? detailedPts[0] : null;
@@ -2744,17 +2743,14 @@ function RankHistoryChart({
                         width={Math.max(1, Math.min(W, rightEdge) - Math.max(0, leftEdge))}
                         height={H}
                         fill="transparent"
-                        className="cursor-pointer"
+                        className={!isSeasonView && p.rawKey === "current" ? "cursor-pointer" : undefined}
                         onMouseEnter={() => setHoveredIdx(i)}
                         onClick={() => {
                           if (suppressClickRef.current) {
                             suppressClickRef.current = false;
                             return;
                           }
-                          if (!isSeasonView) {
-                            setHoveredIdx(null);
-                            setSelectedSeason(p.rawKey);
-                          }
+                          if (!isSeasonView && p.rawKey === "current") handleSelectChange("current");
                         }}
                       />
                     );
@@ -2796,28 +2792,23 @@ function RankHistoryChart({
         </FadeSwitch>
       </ChartBody>
 
-      {/* The highest rank reached in each season, oldest first, in the tier's colour; one opens that season above. */}
+      {/* The highest rank reached in each season, oldest first, in the tier's colour. */}
       {seasonPeaks.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {seasonPeaks.map((sp) => {
             const active = effectiveSelected === sp.key;
             return (
-              <button
+              <span
                 key={sp.key}
-                type="button"
-                disabled={passive}
-                onClick={() => handleSelectChange(active ? "all" : sp.key)}
                 title={`${sp.label} · ${t("Peak")}: ${formatRank(sp.tier, sp.division)} ${sp.lp} LP`}
-                className={`flex items-center gap-1 border px-1.5 py-[3px] text-[10.5px] leading-none transition-colors disabled:cursor-default ${
-                  active ? "bg-hex-raised" : "hover:bg-hex-raised/60"
-                }`}
+                className="flex items-center gap-1 border px-1.5 py-[3px] text-[10.5px] leading-none transition-colors"
                 style={{ borderColor: `${sp.color}${active ? "cc" : "59"}`, backgroundColor: active ? `${sp.color}26` : `${sp.color}12` }}
               >
                 <span className="tabular-nums text-grey-2">{sp.label}</span>
                 <span className="font-semibold" style={{ color: sp.color }}>
                   {formatRank(sp.tier, sp.division)}
                 </span>
-              </button>
+              </span>
             );
           })}
         </div>

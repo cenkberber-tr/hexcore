@@ -14,6 +14,7 @@ import { useQueueName } from "@/components/league";
 import { FadeSwitch, useReduceMotion } from "@/components/motion";
 import { GameImage, Spinner } from "@/components/ui";
 import { LiveGameBoard } from "@/features/livegame/LiveGameBoard";
+import { LiveScopeBar } from "@/features/livegame/liveScope";
 import { sampleLiveGame } from "@/features/livegame/sample";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
@@ -281,6 +282,7 @@ export default function InGameScreen({
                 <p className="text-[12px] leading-[15px] text-[#a09b8c]">{mode === "loading" ? t("Game is loading") : mapLabel}</p>
               </div>
               <div className="ml-auto flex h-[30px] items-center gap-[14px] text-[13px] tabular-nums text-gold-soft">
+                <LiveScopeBar game={players} />
                 {live && (
                   <>
                     <span>{t("Lv {level}", { level: live.level })}</span>

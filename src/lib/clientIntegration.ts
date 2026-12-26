@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
+import type { RoseStatus } from "@/lib/rose";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -104,6 +105,38 @@ export async function detachFromClient(): Promise<boolean> {
   }
 }
 
+/** How long after Rose was last seen a lost Pengu still counts as Rose's doing. */
+const ROSE_JUST_CLOSED_MS = 30_000;
+
+/** Whether Pengu left the client because Rose closed: it was here a moment ago and isn't any more. */
+export const roseTookPengu = (seenAt: number, running: boolean, now: number) => !running && seenAt > 0 && now - seenAt < ROSE_JUST_CLOSED_MS;
+
+/**
+ * Rose hooks its own Pengu in while it runs and takes the hook away as it closes, Hexcore's with it.
+ * Hexcore hooks its own back in and returns to the client; Windows asks for approval. Not in a
+ * game, where that question would take the screen: then once it is over. Asked once per time.
+ */
+async function comeBackAfterRose(): Promise<void> {
+  const wanted = async () => {
+    const s = await readClientIntegration().catch(() => null);
+    return !!s && s.view && !isAttached(s);
+  };
+  if (!(await wanted())) return;
+  const phase = useConnection.getState().status.state === "connected" ? await lcu.get<string>(PHASE).catch(() => "None") : "None";
+  if (!BUSY_PHASES.has(phase)) {
+    notify.info(t("Rose closed and took Pengu Loader along"), t("Hexcore goes back into the client. Approve Windows' question."));
+    await attachToClient();
+    return;
+  }
+  stopWaiting?.();
+  stopWaiting = useConnection.getState().addListener((e) => {
+    if (e.uri !== PHASE || typeof e.data !== "string" || BUSY_PHASES.has(e.data)) return;
+    stopWaiting?.();
+    stopWaiting = null;
+    void comeBackAfterRose();
+  });
+}
+
 /**
  * Another app hooked its own Pengu in over the one Hexcore was in (Rose does when it starts) and
  * the app put Hexcore's plugin into it (pengu.rs, `watch`). That app usually restarts the client's
@@ -144,7 +177,24 @@ export function followClientPengu(): () => void {
       compatibilityTimer = 0;
     }
   }, 3000);
+  // Rose, for telling why Pengu left.
+  let rose = { running: false, seenAt: 0 };
+  const seeRose = (s: RoseStatus) => {
+    rose = { running: s.running, seenAt: s.running || rose.running ? Date.now() : rose.seenAt };
+  };
+  void invoke<RoseStatus>("rose_status").then(seeRose, () => undefined);
+  const lost = async () => {
+    // Whether Rose runs is looked up now: its own news can come after this.
+    for (let i = 0; i < 4; i++) {
+      await invoke<RoseStatus>("rose_status").then(seeRose, () => undefined);
+      if (!rose.running) break;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (roseTookPengu(rose.seenAt, rose.running, Date.now())) return comeBackAfterRose();
+    notify.info(t("Hexcore left the client"), t("Another app took Pengu Loader out of the client. Attach again in Settings › Client and data."));
+  };
   const offs = [
+    listen<RoseStatus>("rose://status", (e) => seeRose(e.payload)),
     listen("pengu://moved", () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
@@ -153,7 +203,7 @@ export function followClientPengu(): () => void {
           .catch(() => undefined);
       }, 6000);
     }),
-    listen("pengu://lost", () => notify.info(t("Hexcore left the client"), t("Another app took Pengu Loader out of the client. Attach again in Settings › Client and data."))),
+    listen("pengu://lost", () => void lost()),
   ];
   return () => {
     window.clearTimeout(timer);

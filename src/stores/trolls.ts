@@ -4,9 +4,11 @@ import { create } from "zustand";
 import { choosePick } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
+import { untilQuick } from "@/lib/purchasePace";
+import { useConnection } from "@/stores/connection";
 import {
-  benchDance, FRIEND_TROLLS, HadEnough, inviteRain, inWords, askedSince, leftAlone, newsLines, onlyFriends, parrot, repeated, sendLines, tuned, TrollOver, TROLLS, undecided,
-  type DraftHands, type FriendTroll, type Hands, type Target, type TrollKind, type Tuning,
+  backwardsLines, benchDance, countdownLines, FRIEND_TROLLS, HadEnough, inviteRain, inWords, newsLines, onlyFriends, parrot, repeated, sendLines, tuned, TrollOver, TROLLS, undecided, whereIs,
+  type DraftHands, type FriendTroll, type Hands, type Target, type TrollKind, type Tuning, type Whereabouts,
 } from "@/lib/trolls";
 import type { ChampSelectSession, Friend, Lobby } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -38,10 +40,6 @@ interface TrollStore {
   lines: string[];
   /** The Trolls section is on screen, with a Stop button of its own. */
   tabOpen: boolean;
-  /** When a prank last reached each friend, by puuid: a "stop" written after it still counts. */
-  last: Record<string, number>;
-  /** When each friend last said "enough": no more that day. Kept, so a reload doesn't forget it. */
-  enough: Record<string, number>;
   /** The limits the player set (lib/trolls.ts, `tuned` holds them to the bounds). */
   limits: Tuning;
   setLimits: (change: Partial<Tuning>) => void;
@@ -85,9 +83,22 @@ const wait = (ms: number) =>
 
 const chatOf = (target: Target) => `/lol-chat/v1/conversations/${encodeURIComponent(target.id)}/messages`;
 
-function clientHands(target: Target): Omit<Hands, "on" | "progress"> & { theirs: () => Promise<Message[]> } {
+/** What the client's events keep current is read again this often all the same, in case one was missed. */
+const CHAT_MS = 5000;
+const FRIENDS_MS = 15_000;
+
+function clientHands(target: Target, on: () => boolean): Omit<Hands, "on" | "progress"> & { close: () => void } {
   const told = new Set<string>();
+  const since = Date.now();
   let begun = false;
+  let readAt = 0;
+  let news = true;
+  let seenAt = 0;
+  let where: Whereabouts = "here";
+  const close = useConnection.getState().addListener((e) => {
+    if (e.uri.startsWith("/lol-chat/v1/conversations")) news = true;
+    else if (e.uri.startsWith("/lol-chat/v1/friends")) seenAt = 0;
+  });
   const messages = async () => {
     const list = await lcu.get<Message[]>(chatOf(target)).catch((e: unknown) => {
       // The two never talked yet.
@@ -96,16 +107,27 @@ function clientHands(target: Target): Omit<Hands, "on" | "progress"> & { theirs:
     });
     return Array.isArray(list) ? list : [];
   };
+  /** From before the prank, loaded late: an earlier "stop" must not end this one. A minute for clocks that differ. */
+  const old = (m: Message) => Date.parse(m.timestamp ?? "") < since - 60_000;
   const isTheirs = (m: Message) => (m.fromId ? m.fromId === target.id : m.fromSummonerId === target.summonerId);
   return {
-    /** Everything they wrote, the past too. */
-    theirs: async () => (await messages()).filter(isTheirs),
+    close,
+    where: async () => {
+      if (Date.now() - seenAt < FRIENDS_MS) return where;
+      seenAt = Date.now();
+      const friends = await lcu.get<Friend[]>("/lol-chat/v1/friends");
+      return (where = whereIs(friends.find((f) => f.puuid === target.puuid)));
+    },
+    settled: async () => (await untilQuick(() => lcu.get<string>("/lol-gameflow/v1/gameflow-phase"), wait, on)) !== null,
     wait,
     now: () => Date.now(),
     say: async (body) => {
       await lcu.post(chatOf(target), { body, type: "chat" });
     },
-    heard: async () => {
+    heard: async (idle) => {
+      if (idle && !news && Date.now() - readAt < CHAT_MS) return [];
+      news = false;
+      readAt = Date.now();
       const list = await messages();
       const fresh = list.filter((m) => !told.has(m.id));
       for (const m of fresh) told.add(m.id);
@@ -114,7 +136,7 @@ function clientHands(target: Target): Omit<Hands, "on" | "progress"> & { theirs:
         begun = true;
         return [];
       }
-      return fresh.filter((m) => !m.isHistorical && isTheirs(m)).map(({ id, body }) => ({ id, body }));
+      return fresh.filter((m) => !m.isHistorical && !old(m) && isTheirs(m)).map(({ id, body }) => ({ id, body }));
     },
     phase: () => lcu.get<string>("/lol-gameflow/v1/gameflow-phase"),
     lobby: () => lcu.get<Lobby>("/lol-lobby/v2/lobby").catch(() => null),
@@ -149,6 +171,8 @@ function practiceHands(show: (line: string) => void): Omit<Hands, "on" | "progre
       show(`› ${body}`);
       return [{ id: String(asked), body }];
     },
+    where: async () => "here",
+    settled: async () => true,
     phase: async () => "None",
     lobby: async () => (open ? ({ members: [{ summonerId: 0 }], gameConfig: { queueId: 450, isCustom: false } } as unknown as Lobby) : null),
     openLobby: async () => {
@@ -168,6 +192,10 @@ async function toFriend(kind: FriendTroll, hands: Hands, target: Target, order: 
       return sendLines(hands, repeated(order.text ?? "", order.times ?? 10), set);
     case "words":
       return sendLines(hands, inWords(order.text ?? "", set.messages), set);
+    case "backwards":
+      return sendLines(hands, backwardsLines(order.text ?? ""), set);
+    case "countdown":
+      return sendLines(hands, countdownLines(order.text ?? "", order.times ?? 10, set.messages), set);
     case "news":
       return sendLines(hands, newsLines(set.messages), set);
     case "parrot":
@@ -184,6 +212,8 @@ async function inDraft(kind: "bench" | "undecided", hands: Pick<Hands, "on" | "p
   if (kind === "bench") {
     const { session } = here.now();
     if (!session.benchEnabled) throw new TrollOver(t("This mode has no bench."));
+    // The cards the others left open only once everyone has picked.
+    if (session.timer?.phase === "BAN_PICK") throw new TrollOver(t("Not yet: your team is still picking."));
     if (!here.sample) {
       const friends = await lcu.get<Friend[]>("/lol-chat/v1/friends");
       if (!onlyFriends(session, new Set(friends.map((f) => f.puuid)))) throw new TrollOver(t("There is someone in your team who isn't your friend."));
@@ -205,8 +235,6 @@ export const useTrolls = create<TrollStore>()(
       run: null,
       lines: [],
       tabOpen: false,
-      last: {},
-      enough: {},
       limits: tuned(),
       setLimits: (change) => set((s) => ({ limits: tuned({ ...s.limits, ...change }) })),
       stop: () => {
@@ -220,7 +248,6 @@ export const useTrolls = create<TrollStore>()(
         const { target, practice = false } = order;
         const friendly = (FRIEND_TROLLS as readonly TrollKind[]).includes(kind);
         if (friendly && !target) return;
-        if (friendly && !practice && leftAlone(get().enough[target!.puuid], Date.now())) return;
         const id = ++counter;
         working = true;
         set({ run: { id, kind, who: target?.name ?? null, done: 0, total: 0, practice }, lines: [] });
@@ -230,38 +257,34 @@ export const useTrolls = create<TrollStore>()(
           progress: (done: number, total: number) => set((s) => (s.run?.id === id ? { run: { ...s.run, done, total } } : s)),
         };
         const label = t(TROLLS[kind].label);
-        const felt = () => !practice && set((s) => ({ last: { ...s.last, [target!.puuid]: Date.now() } }));
+        let real: ReturnType<typeof clientHands> | null = null;
         try {
           let n: number;
           if (friendly) {
-            const real = practice ? null : clientHands(target!);
+            real = practice ? null : clientHands(target!, mine);
             const hands = real ?? practiceHands((line) => mine() && set((s) => ({ lines: [...s.lines, line] })));
             if (real) {
               // The chat exists only once it was opened.
               await lcu.post("/lol-chat/v1/conversations", { id: target!.id, type: "chat" }).catch(() => undefined);
               await hands.heard();
-              // Written after the last prank was over, when nothing listened.
-              if (askedSince(await real.theirs(), get().last[target!.puuid], Date.now())) throw new HadEnough();
             }
-            const say = hands.say;
-            const invite = hands.invite;
-            n = await toFriend(kind as FriendTroll, { ...hands, ...base, say: (x) => (felt(), say(x)), invite: () => (felt(), invite()) }, target!, order);
+            n = await toFriend(kind as FriendTroll, { ...hands, ...base }, target!, order);
           } else n = await inDraft(kind as "bench" | "undecided", base, order);
           if (mine() && !practice) notify.success(t("{prank} is over", { prank: label }), n > 0 ? t("Done {n} times.", { n }) : undefined);
         } catch (e) {
           if (e instanceof HadEnough) {
             if (practice) return;
-            set((s) => ({ enough: { ...s.enough, [target!.puuid]: Date.now() } }));
-            notify.info(t("{prank} stopped", { prank: label }), t("{name} asked you to stop: no more pranks on them today.", { name: target?.name ?? "" }));
+            notify.info(t("{prank} stopped", { prank: label }), t("{name} asked you to stop.", { name: target?.name ?? "" }));
           } else if (e instanceof TrollOver) notify.info(t("{prank} stopped", { prank: label }), e.message);
           else notify.error(t("{prank} stopped", { prank: label }), errorMessage(e));
         } finally {
+          real?.close();
           working = false;
           if (mine()) set({ run: null });
           wake = [];
         }
       },
     }),
-    { name: "hexcore.trolls", version: 1, partialize: (s) => ({ last: s.last, enough: s.enough, limits: s.limits }) as TrollStore },
+    { name: "hexcore.trolls", version: 1, partialize: (s) => ({ limits: s.limits }) as TrollStore },
   ),
 );

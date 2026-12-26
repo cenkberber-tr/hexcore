@@ -115,7 +115,7 @@ const PageView = memo(function PageView({ id, visible, render }: { id: PageId; v
           <div ref={inner} className={full ? "h-full" : ""}>
             <ErrorBoundary>
               <Suspense fallback={<LateSpinner />}>
-                <Entrance className={`${full ? "h-full" : ""} ${reduceMotion ? "" : FULL_BLEED.has(id) ? "animate-page-fade" : "animate-page-in"}`}>{render(id)}</Entrance>
+                <Entrance limit={id === "lobby" ? LOBBY_LIMIT : PAGE_LIMIT} className={`${full ? "h-full" : ""} ${reduceMotion ? "" : FULL_BLEED.has(id) ? "animate-page-fade" : "animate-page-in"}`}>{render(id)}</Entrance>
               </Suspense>
             </ErrorBoundary>
           </div>
@@ -127,15 +127,17 @@ const PageView = memo(function PageView({ id, visible, render }: { id: PageId; v
 
 /** The longest a page stays unseen for its first answers, in ms. */
 const PAGE_LIMIT = 700;
+/** The Play and Party button is pressed to go on at once: what comes later fills in. */
+const LOBBY_LIMIT = 300;
 
 /**
  * Plays the page's entrance once its code is here and its first answers are in, so the page comes
  * in whole (components/ready.tsx). Inside the Suspense: outside it, the entrance ran over the
  * spinner and the page popped in after it.
  */
-function Entrance({ className, children }: { className: string; children: ReactNode }) {
+function Entrance({ className, limit, children }: { className: string; limit: number; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const { ready, gate } = useGate(PAGE_LIMIT, box);
+  const { ready, gate } = useGate(limit, box);
   return (
     <>
       {!ready && (

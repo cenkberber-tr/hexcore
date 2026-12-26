@@ -3034,6 +3034,24 @@ export function uggSummariesToLpTimeline(summaries: UggMatchSummary[]): LpTimeli
   return out.sort((a, b) => a.timestamp - b.timestamp);
 }
 
+/** Each ranked match of a list with what it did to the rank, by game id; only what U.GG really knows. */
+export function lpByGame(games: MatchGame[], timeline: LpTimelineEntry[] | undefined): Map<number, LpTimelineEntry> {
+  const out = new Map<number, LpTimelineEntry>();
+  const known = (timeline ?? []).filter((e) => e.lpDelta !== undefined || e.promotedTo);
+  if (!known.length) return out;
+  for (const g of games) {
+    if (g.queueId !== 420 && g.queueId !== 440) continue;
+    const won = g.participants[0]?.stats.win;
+    let best: LpTimelineEntry | undefined;
+    for (const e of known) {
+      if (e.win !== won || !sameExternalMatch(g, { gameId: 0, gameCreation: e.timestamp, gameDuration: e.durationSec, queueId: e.queueId })) continue;
+      if (!best || Math.abs(e.timestamp - g.gameCreation) < Math.abs(best.timestamp - g.gameCreation)) best = e;
+    }
+    if (best) out.set(g.gameId, best);
+  }
+  return out;
+}
+
 /** A ranked LP timeline; `complete` when no page of it is missing. */
 export interface LpTimeline {
   timeline: LpTimelineEntry[];

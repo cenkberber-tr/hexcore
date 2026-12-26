@@ -1,7 +1,7 @@
 // The running game's players, a team in a row: who queued together, everyone's rank, how they do on the
 // champion they play and in their last games, and beside each team what it adds up to. Drawn for the game
 // screen (InGameScreen) and for another player's game (LiveGameDialog).
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { EyeOff, Users } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
@@ -14,9 +14,11 @@ import { rankMiniCrestUrl } from "@/lib/assets";
 import { recordTone, standsOut, TEAM_NOTES, teamProfile } from "@/lib/enemyIntel";
 import { formatNumber, formatRank } from "@/lib/format";
 import { byLane, kdaOf, missingFrom, rateOf, tagsOf, teamNumbers, type LiveGame, type LivePlayer, type LiveTag } from "@/lib/liveGame";
+import { lastGames, numbersOf, type LiveScope, type ScopedNumbers } from "@/lib/liveHistory";
 import { formatPercent } from "@/lib/statNames";
 import type { MatchParticipantStats } from "@/lib/types";
 import { localeTag, t, tk } from "@/i18n";
+import { useHistories, useLiveScope } from "./liveScope";
 
 const TONE = { good: "text-[#0acbe6]", bad: "text-[#e84057]", none: "text-gold-1" };
 const FAINT = "text-[11px] leading-[14px] text-[#a09b8c]";
@@ -50,13 +52,17 @@ function Rate({ games, wins }: { games: number; wins: number }) {
   return rate === null ? <Dash /> : <span className={`font-bold tabular-nums ${TONE[recordTone(games, rate)]}`}>{formatPercent(Math.round(rate))}</span>;
 }
 
-function Champion({ p }: { p: LivePlayer }) {
+/** What a record without games says, by what was counted. */
+const NONE: Record<LiveScope["mode"], Record<LiveScope["period"], string>> = {
+  all: { month: tk("Not in the last 30 days"), season: tk("First time this season") },
+  this: { month: tk("Not in this mode for 30 days"), season: tk("First time in this mode this season") },
+};
+
+/** `numbers`: from their own games, in the chosen modes and period; without them OP.GG's, of this mode's season. */
+function Champion({ p, numbers, scope }: { p: LivePlayer; numbers?: ScopedNumbers; scope: LiveScope }) {
   const champions = useChampions();
-  const c = p.champion;
-  // Without the season's record, the last games on it say something too.
-  const lately = !c && p.recent ? { games: p.recent.onChampion, wins: p.recent.championWins } : null;
-  const shown = c ?? lately;
-  const kda = kdaOf(c);
+  const shown = numbers?.champion ?? p.champion;
+  const kda = kdaOf(shown);
   return (
     <div className="h-[84px]">
       <div className="flex gap-[8px]">
@@ -82,7 +88,7 @@ function Champion({ p }: { p: LivePlayer }) {
                   <Rate {...shown} /> <span className={FAINT}>{t("{n} games", { n: shown.games })}</span>
                 </>
               ) : (
-                <span className={FAINT}>{lately ? t("Not in the last {n}", { n: p.recent!.games }) : t("First time this season")}</span>
+                <span className={FAINT}>{numbers && !numbers.whole ? <Dash /> : t(numbers ? NONE[scope.mode][scope.period] : NONE.this.season)}</span>
               )
             ) : (
               <Dash />
@@ -100,7 +106,7 @@ function Rank({ p }: { p: LivePlayer }) {
   const games = r ? r.wins + r.losses : 0;
   const last = p.lastSeason ? t("Last season: {rank}", { rank: formatRank(p.lastSeason.tier, p.lastSeason.division) }) : "";
   return (
-    <div className="h-[36px]" title={r ? [`${t(QUEUE[r.queue])}: ${t("{w}W {l}L", { w: r.wins, l: r.losses })}`, last].filter(Boolean).join("\n") : last || undefined}>
+    <div className="h-[36px]" title={r ? [games > 0 ? `${t(QUEUE[r.queue])}: ${t("{w}W {l}L", { w: r.wins, l: r.losses })}` : t(QUEUE[r.queue]), last].filter(Boolean).join("\n") : last || undefined}>
       <Late ready={r !== undefined}>
         <div className="flex h-[36px] items-center gap-[8px]">
           <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center">
@@ -127,10 +133,10 @@ function Rank({ p }: { p: LivePlayer }) {
 }
 
 const DOTS = 10;
-function Recent({ p }: { p: LivePlayer }) {
+function Recent({ p, numbers }: { p: LivePlayer; numbers?: ScopedNumbers }) {
   // OP.GG's games come without the last ones: the season's numbers stand in.
   const r = p.recent;
-  const base: { games: number; wins?: number; kills: number; deaths: number; assists: number } | undefined = r ?? (p.season?.games ? p.season : undefined);
+  const base: { games: number; wins?: number; kills: number; deaths: number; assists: number } | undefined = numbers?.all ?? r ?? (p.season?.games ? p.season : undefined);
   const kda = kdaOf(base);
   return (
     <div className="h-[36px]">
@@ -142,7 +148,7 @@ function Recent({ p }: { p: LivePlayer }) {
             ))}
           </div>
         ) : (
-          <div className={`${FAINT} mb-[5px] h-[8px] leading-[8px]`}>{base ? t("This season") : ""}</div>
+          <div className={`${FAINT} mb-[5px] h-[8px] leading-[8px]`}>{base && !numbers ? t("This season") : ""}</div>
         )}
         <div className="flex items-baseline justify-between gap-[4px] text-[12px] leading-[16px]">
           <span className="min-w-0 truncate">
@@ -161,9 +167,10 @@ function Recent({ p }: { p: LivePlayer }) {
   );
 }
 
-function PlayerCard({ p, focus, onOpen }: { p: LivePlayer; focus: boolean; onOpen?: (p: LivePlayer) => void }) {
+function PlayerCard({ p, focus, scope, now, queueId, onOpen }: { p: LivePlayer; focus: boolean; scope: LiveScope; now: number; queueId: number; onOpen?: (p: LivePlayer) => void }) {
   const hidden = !p.gameName && !p.puuid && !p.bot;
-  const tags = tagsOf(p).slice(0, 2);
+  const numbers = useMemo(() => (p.history ? numbersOf(p.history, p.championId, queueId, scope, now) : undefined), [p.history, p.championId, queueId, scope, now]);
+  const tags = tagsOf(p, numbers?.champion, numbers?.all).slice(0, 2);
   const open = p.gameName && onOpen ? () => onOpen(p) : undefined;
   return (
     <article className={`group relative h-[270px] min-w-0 border bg-hex-panel/85 transition-colors duration-150 ${focus ? "border-gold-3" : "border-hex-line"} ${open ? "hover:border-gold-4" : ""}`}>
@@ -184,7 +191,7 @@ function PlayerCard({ p, focus, onOpen }: { p: LivePlayer; focus: boolean; onOpe
             </span>
           )}
         </header>
-        <Champion p={p} />
+        <Champion p={p} numbers={numbers} scope={scope} />
         {hidden ? (
           <p className={`${FAINT} mt-[10px] flex items-start gap-[6px] border-t border-hex-line pt-[10px]`}>
             <EyeOff size={13} className="mt-[1px] shrink-0" /> {t("This player hides their name, so nothing else is shown.")}
@@ -195,7 +202,7 @@ function PlayerCard({ p, focus, onOpen }: { p: LivePlayer; focus: boolean; onOpe
               <Rank p={p} />
             </div>
             <div className="border-t border-hex-line pt-[9px]">
-              <Recent p={p} />
+              <Recent p={p} numbers={numbers} />
             </div>
             <div className="mt-[6px] flex flex-col items-start gap-[3px]">
               {tags.map(({ tag, n }) => (
@@ -258,7 +265,23 @@ function TeamCard({ name, teamId, players, bans, side }: { name: string; teamId:
   );
 }
 
-export function LiveGameBoard({ game, focus, onOpen }: { game: LiveGame; /** Whose game it is, when it isn't yours. */ focus?: string; onOpen?: (p: LivePlayer) => void }) {
+export function LiveGameBoard({ game: given, focus, onOpen }: { game: LiveGame; /** Whose game it is, when it isn't yours. */ focus?: string; onOpen?: (p: LivePlayer) => void }) {
+  const mode = useLiveScope((s) => s.mode);
+  const period = useLiveScope((s) => s.period);
+  const scope = useMemo<LiveScope>(() => ({ mode, period }), [mode, period]);
+  const histories = useHistories(given);
+  // The period is counted back from when the game was opened: nothing changes under your eyes.
+  const [now] = useState(() => Date.now());
+  const game = useMemo<LiveGame>(
+    () => ({
+      ...given,
+      players: given.players.map((p) => {
+        const history = (p.puuid && p.gameName && histories.get(p.puuid)) || p.history;
+        return history ? { ...p, history, recent: lastGames(history, p.championId) } : p;
+      }),
+    }),
+    [given, histories],
+  );
   const isFocus = (p: LivePlayer) => p.me || (!!focus && !!p.gameName && `${p.gameName}#${p.tagLine}`.toLocaleLowerCase("en") === focus.toLocaleLowerCase("en"));
   const mine = game.players.find((p) => p.me)?.teamId;
   const first = game.players.find(isFocus)?.teamId ?? 100;
@@ -275,7 +298,7 @@ export function LiveGameBoard({ game, focus, onOpen }: { game: LiveGame; /** Who
             {players.map((p, i) => (
               // Past five (Arena) the next row starts under the first card, clear of the team's own.
               <div key={p.key} style={i >= 5 && i % 5 === 0 ? { gridColumnStart: 2 } : undefined} className="min-w-0">
-                <PlayerCard p={p} focus={isFocus(p)} onOpen={onOpen} />
+                <PlayerCard p={p} focus={isFocus(p)} scope={scope} now={now} queueId={game.queueId} onOpen={onOpen} />
               </div>
             ))}
             {/* Whoever the public game leaves out: only that they are there. */}

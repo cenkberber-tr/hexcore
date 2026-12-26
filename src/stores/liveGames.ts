@@ -4,9 +4,9 @@ import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { canonicalPlatform, platformToOpggRegion, resolveOpggPuuid } from "@/lib/externalProfile";
-import { fromOpgg, fromSession, mergeLive, rankFromClient, recentOf, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { fromOpgg, fromSession, mergeLive, rankFromClient, withGames, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
 import { isTauri, lcu } from "@/lib/lcu";
-import type { CurrentSummoner, GameflowSession, MatchHistory, RankedStats, RegionLocale } from "@/lib/types";
+import type { CurrentSummoner, GameflowSession, RankedStats, RegionLocale } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 
 interface LiveGames {
@@ -33,19 +33,17 @@ export async function clientPlatform(): Promise<string | null> {
   return id ? canonicalPlatform(id) : null;
 }
 
-/** What the client knows of a player of its own server. Each part comes on its own: one missing doesn't take the rest. */
-async function askClient(p: LivePlayer, puuid: string, queueId: number): Promise<Partial<LivePlayer>> {
+/** What the client knows of a player of its own server; their games come apart (lib/liveHistory). Each part comes on its own: one missing doesn't take the rest. */
+async function askClient(puuid: string, queueId: number): Promise<Partial<LivePlayer>> {
   const id = encodeURIComponent(puuid);
-  const [who, ranked, history] = await Promise.all([
+  const [who, ranked] = await Promise.all([
     lcu.get<CurrentSummoner>(`/lol-summoner/v2/summoners/puuid/${id}`).catch(() => null),
     lcu.get<RankedStats>(`/lol-ranked/v1/ranked-stats/${id}`).catch(() => null),
-    lcu.get<MatchHistory>(`/lol-match-history/v1/products/lol/${id}/matches?begIndex=0&endIndex=19`).catch(() => null),
   ]);
   return {
     puuid,
     ...(who?.gameName ? { gameName: who.gameName, tagLine: who.tagLine, icon: who.profileIconId, level: who.summonerLevel } : {}),
     ...(ranked?.queues ? { rank: rankFromClient(queueId, ranked.queues) } : {}),
-    ...(history?.games?.games ? { recent: recentOf(history.games.games, p.championId) } : {}),
   };
 }
 
@@ -55,12 +53,12 @@ async function fillFromClient(game: LiveGame, find: (p: LivePlayer) => Promise<s
     game.players.map(async (p) => {
       if (p.bot) return;
       const puuid = p.puuid ?? (await find(p));
-      if (puuid) tell(p.key, await askClient(p, puuid, game.queueId));
+      if (puuid) tell(p.key, await askClient(puuid, game.queueId));
     }),
   );
 }
 
-const update = (game: LiveGame, key: string, more: Partial<LivePlayer>): LiveGame => ({ ...game, players: game.players.map((p) => (p.key === key ? { ...p, ...more } : p)) });
+const update = (game: LiveGame, key: string, more: Partial<LivePlayer>): LiveGame => ({ ...game, players: game.players.map((p) => (p.key === key ? { ...p, ...more, ...(more.rank ? { rank: withGames(more.rank, p.rank) } : {}) } : p)) });
 
 async function laned(game: LiveGame): Promise<LiveGame> {
   if (!game.rift || game.players.every((p) => p.lane)) return game;

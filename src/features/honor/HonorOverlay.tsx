@@ -1,8 +1,8 @@
 // Honor voting ceremony overlay: shown over the full window during PreEndOfGame when the
 // sequence is "honor-vote" (or unset) and the client's ballot has candidates.
 import { lazy, Suspense, useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { EASE } from "@/components/motion";
+import { motion } from "framer-motion";
+import { EASE, ScreenPresence } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import {
   normalizeBallot,
@@ -72,7 +72,7 @@ export function HonorOverlay() {
   }, [active]);
 
   return (
-    <AnimatePresence>
+    <ScreenPresence shown={!!active}>
       {active && (
         <motion.div
           key={sample ? `sample-${active.gameId}` : `live-${active.gameId}`}
@@ -88,6 +88,6 @@ export function HonorOverlay() {
           </Suspense>
         </motion.div>
       )}
-    </AnimatePresence>
+    </ScreenPresence>
   );
 }

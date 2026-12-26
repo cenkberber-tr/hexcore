@@ -88,6 +88,13 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
   const addListener = useConnection((s) => s.addListener);
   const [data, setData] = useState<T | undefined>(() => (keep && enabled ? keptAnswer<T>(path) : undefined));
   const [error, setError] = useState<string | null>(null);
+  // The path `data` and `error` are the answer for.
+  const [answerOf, setAnswerOf] = useState(path);
+  const answerRef = useRef(path);
+  const belongsTo = useCallback((p: string) => {
+    answerRef.current = p;
+    setAnswerOf(p);
+  }, []);
   const [loading, setLoading] = useState(false);
   const reqId = useRef(0);
   // When the last change we care about happened: a shared request that started
@@ -120,6 +127,7 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
         const body = pick ? (pick(raw) as T) : raw;
         if (id === reqId.current) {
           setData(body);
+          belongsTo(path);
           answered.current = path;
           if (keep) keepAnswer(path, body, pick);
           if (disk) {
@@ -148,6 +156,8 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
           // Still failing: keep what was shown and try again now and then. Dropping it, as
           // before, left the player card on "The client is closed" after a game until the
           // next event for that path, which may never come.
+          if (answerRef.current !== path) setData(undefined);
+          belongsTo(path);
           setError(errorMessage(e));
           window.clearTimeout(healTimer.current);
           healTimer.current = window.setTimeout(() => {
@@ -158,12 +168,13 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
         // Drop stale data so a vanished resource (left lobby, ended game) isn't shown.
         if (keep) kept.delete(path);
         setData(undefined);
+        belongsTo(path);
         setError(errorMessage(e));
         break;
       }
     }
     if (id === reqId.current) setLoading(false);
-  }, [active, path, retry, keep, disk, pick, echo]);
+  }, [active, path, retry, keep, disk, pick, echo, belongsTo]);
   // The path the client has answered: what was kept on disk no longer counts for it.
   const answered = useRef<string | null>(null);
   const fromDisk = useRef<{ path: string; json: string; body: unknown } | null>(null);
@@ -177,12 +188,13 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
         const body = JSON.parse(hit.json) as T;
         fromDisk.current = { path, json: hit.json, body };
         setData(body);
+        belongsTo(path);
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [disk, active, path, epoch]);
+  }, [disk, active, path, epoch, belongsTo]);
   const loadRef = useRef(load);
   loadRef.current = load;
   const refetch = useCallback(() => load(true), [load]);
@@ -216,5 +228,8 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
     };
   }, [active, key, addListener, load, debounce, echo]);
 
+  // Another path (another player, champion, tier): the last one's answer is never shown as this one's.
+  // Switched off (null), the last answer stays, for what is on its way out.
+  if (path !== null && answerOf !== path) return { data: keep && enabled ? keptAnswer<T>(path) : undefined, error: null, loading: loading || active, refetch };
   return { data, error, loading, refetch };
 }

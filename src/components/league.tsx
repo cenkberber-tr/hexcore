@@ -14,6 +14,8 @@ import { openAccounts } from "@/stores/accountsDialog";
 import { useAccountLogin } from "@/stores/accountLogin";
 import { DURATION, useReduceMotion, useTransition } from "./motion";
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { loadWingsUnfold, WingsUnfold } from "./WingsUnfold";
 
 /** Share of the crest box the icon fills in the client's crest (lol-regalia-crest). */
 export const CREST_ICON_SHARE = 0.78;
@@ -47,6 +49,7 @@ export function RankedCrest({
   crystal,
   still = false,
   crystalTop,
+  unfold,
   children,
 }: {
   box: number;
@@ -57,9 +60,16 @@ export function RankedCrest({
   still?: boolean;
   /** How far down the crystal's box starts: 58px on the profile's banner. */
   crystalTop?: number;
+  /** For a crest that has just come: its wings stay away ("wait"), then unfold ("play"). Without it they are there. */
+  unfold?: "wait" | "play";
   children: React.ReactNode;
 }) {
   const reduceMotion = useReduceMotion() || still;
+  const [wings, setWings] = useState<"away" | "moving" | "there">(unfold && !reduceMotion ? "away" : "there");
+  const folded = wings !== "there" && !reduceMotion;
+  useEffect(() => {
+    if (folded) void loadWingsUnfold(tier).catch(() => undefined);
+  }, [folded, tier]);
   const w = box * 2.28;
   const h = box * 2.95;
   const plate = division ? rankedDivisionPlateUrl(tier) : null;
@@ -67,7 +77,7 @@ export function RankedCrest({
   const scale = box / 100;
   return (
     <div className="relative flex shrink-0 items-center justify-center" style={{ width: box, height: box }}>
-      {!reduceMotion && (
+      {!reduceMotion && wings !== "away" && (
         <video
           key={tier}
           src={rankedWingsMagicUrl(tier)}
@@ -75,7 +85,7 @@ export function RankedCrest({
           muted
           loop
           playsInline
-          className="pointer-events-none absolute max-w-none mix-blend-screen"
+          className={`pointer-events-none absolute max-w-none mix-blend-screen ${unfold ? "wings-glow-in" : ""}`}
           style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.21 - h / 2 }}
         />
       )}
@@ -87,8 +97,11 @@ export function RankedCrest({
         alt=""
         draggable={false}
         className="pointer-events-none absolute max-w-none"
-        style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.2 - h / 2 }}
+        style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.2 - h / 2, opacity: folded ? 0 : 1 }}
       />
+      {folded && unfold !== "wait" && (
+        <WingsUnfold tier={tier} style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.2 - h / 2 }} onStart={() => setWings("moving")} onDone={() => setWings("there")} />
+      )}
       {plate && (
         <span
           className="pointer-events-none absolute left-1/2 top-0 flex h-[18px] w-[30px] items-center justify-center bg-cover pl-px font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-gold-1"

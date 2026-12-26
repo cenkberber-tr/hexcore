@@ -1,8 +1,8 @@
 // In-game / Reconnect / Waiting-for-Stats overlay: lies over the page column left of
 // SocialPanel (TopNav keeps only the player card). Yields to HonorOverlay during PreEndOfGame.
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { EASE } from "@/components/motion";
+import { motion } from "framer-motion";
+import { EASE, ScreenPresence } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import type { PreEndOfGameSequenceEvent } from "@/lib/honor";
 import { inGameModeOf, type InGameMode } from "@/lib/inGame";
@@ -79,7 +79,7 @@ export function InGameOverlay() {
   }, [show]);
 
   return (
-    <AnimatePresence>
+    <ScreenPresence shown={show && !!activeMode}>
       {show && activeMode && (
         <motion.div
           key={sample ? "sample" : "live"}
@@ -104,6 +104,6 @@ export function InGameOverlay() {
           </Suspense>
         </motion.div>
       )}
-    </AnimatePresence>
+    </ScreenPresence>
   );
 }
