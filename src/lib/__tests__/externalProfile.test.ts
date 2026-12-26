@@ -672,7 +672,8 @@ LolGetSummonerProfile(Data(Summoner("p-1","Tester","TR1","",120,[LpHistory("2026
       "SILVER I 90",
       "GOLD IV 10",
     ]);
-    expect(recon.points[2]?.deltaLp).toBe(20);
+    // Guessed from win or loss: not told as if it were known.
+    expect(recon.points[2]?.deltaLp).toBeUndefined();
     expect(recon.points[2]?.win).toBe(true);
 
     // Master+ demote/uncapped LP wrapping:

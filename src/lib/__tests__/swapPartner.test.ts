@@ -29,6 +29,6 @@ it("counts a card as taken only once it is yours", async () => {
   expect([await got, await never]).toEqual([true, false]);
 });
 
-it("closes the bench as the client does", () => {
-  expect([benchLocked("BAN_PICK", 0, false), benchLocked("FINALIZATION", 22, true), benchLocked("GAME_STARTING", 22, false), benchLocked("FINALIZATION", 22, false)]).toEqual([true, true, true, false]);
+it("closes the bench without a champion of your own and as the game starts, not after a swap", () => {
+  expect([benchLocked("BAN_PICK", 0), benchLocked("GAME_STARTING", 22), benchLocked("FINALIZATION", 22)]).toEqual([true, true, false]);
 });

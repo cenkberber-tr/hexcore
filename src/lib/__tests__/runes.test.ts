@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lcu } from "@/lib/lcu";
 import { myChampion } from "@/lib/champSelectLogic";
-import { chosenByHand, lastRunes, writeRunes, type RunePage } from "@/lib/runes";
+import { chosenByHand, lastRunes, markRunesByHand, runesByHand, takenByClient, writeRunes, type RunePage } from "@/lib/runes";
 import type { ChampSelectSession } from "@/lib/types";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -41,6 +41,14 @@ describe("putting runes on", () => {
     expect(c.current()).toMatchObject({ isTemporary: true, name: "Hexcore", selectedPerkIds: RUNES.perkIds });
     expect(c.pages.slice(0, 2).map((p) => p.selectedPerkIds)).toEqual([[], []]);
   });
+  it("goes on a page of its own when a slot is free: the client writes over temporary ones", async () => {
+    const c = client({ pages: [{ name: "Mine" }], free: true });
+    const id = await writeRunes(RUNES, 238);
+    expect(c.current()).toMatchObject({ id, name: "Hexcore", selectedPerkIds: RUNES.perkIds });
+    expect(c.current().isTemporary).toBeFalsy();
+    await writeRunes({ ...RUNES, perkIds: [9, 8, 7, 6, 5, 4, 3, 2, 1] }, 86);
+    expect(c.pages).toHaveLength(2);
+  });
   it("writes over a kept page named after the app", async () => {
     const c = client({ pages: [{ name: "Mine" }, { name: "Hexcore" }], free: true });
     expect(await writeRunes(RUNES)).toBe(2);
@@ -79,10 +87,49 @@ describe("the champion you will play", () => {
   });
 });
 
+describe("the mark on runes chosen by hand", () => {
+  const saved = new Map<string, string>();
+  beforeEach(() => {
+    saved.clear();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is in the saved state, where Hexcore's own window sees what was chosen inside the client", () => {
+    markRunesByHand(238);
+    expect(runesByHand()).toBe(238);
+    expect([...saved.keys()]).toEqual(["hexcore.runes-by-hand"]);
+    markRunesByHand(null);
+    expect(runesByHand()).toBeNull();
+  });
+  it("counts where the page alone says nothing: Hexcore's page replaced by another of its own", () => {
+    // The last game's temporary page was in use at the start; choosing runes put a new one in its place.
+    const start = { id: 7, name: "Hexcore", selectedPerkIds: [1] };
+    expect(chosenByHand({ id: 8, name: "Hexcore", selectedPerkIds: [2] }, 238, false, start, [2, 8])).toBe(false);
+    markRunesByHand(238);
+    expect(runesByHand()).toBe(238);
+  });
+  it("knows a temporary page the client turned into its own pick, and nothing else", async () => {
+    vi.restoreAllMocks();
+    client({ pages: [{ name: "Mine" }], free: false });
+    const id = await writeRunes(RUNES, 238);
+    const page = { id, name: "Zed - First Strike", isTemporary: true, selectedPerkIds: [8369, 2, 3, 4, 5, 6, 7, 8, 9] };
+    expect(takenByClient(page)).toMatchObject({ pageId: id, perkIds: RUNES.perkIds });
+    expect(takenByClient({ ...page, name: "Hexcore" })).toBeNull();
+    expect(takenByClient({ ...page, id: id + 1 })).toBeNull();
+    expect(takenByClient({ ...page, isTemporary: false })).toBeNull();
+    expect(takenByClient({ ...page, selectedPerkIds: RUNES.perkIds })).toBeNull();
+  });
+  it("ends by itself", () => {
+    markRunesByHand(238);
+    expect(runesByHand(Date.now() + 21 * 60_000)).toBeNull();
+  });
+});
+
 describe("runes made by hand", () => {
   const page = (id: number, name: string, selectedPerkIds: number[]) => ({ id, name, selectedPerkIds });
   const app = [1, 2, 3];
-  beforeEach(() => Object.assign(lastRunes, { pageId: 7, perkIds: app.join(), championId: 103, byHand: null }));
+  beforeEach(() => Object.assign(lastRunes, { pageId: 7, perkIds: app.join(), championId: 103 }));
 
   it("are kept when Hexcore's own page was edited", () => {
     expect(chosenByHand(page(7, "Hexcore", [1, 2, 4]), 103, true, null, [])).toBe(true);

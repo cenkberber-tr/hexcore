@@ -15,7 +15,7 @@ import { lcuAssetUrl } from "@/lib/assets";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { lastRunes, setCurrentPage, type RunePage } from "@/lib/runes";
+import { markRunesByHand, setCurrentPage, type RunePage } from "@/lib/runes";
 import type { ChampSelectPlayer } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useChat } from "@/stores/chat";
@@ -242,7 +242,7 @@ function Loadout({ me, championId, queueId, gameMode, mapId, laneOpponentId, all
             onChange={(v) => {
               setChosen(Number(v));
               // Yours now: auto runes leaves this champion alone.
-              lastRunes.byHand = championId;
+              markRunesByHand(championId);
               void run(
                 "page",
                 async () => {

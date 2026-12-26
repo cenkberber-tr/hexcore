@@ -11,6 +11,7 @@ import { GameImage } from "@/components/ui";
 import { useTraits } from "@/hooks/useChampionTraits";
 import { useChampions } from "@/hooks/useGameData";
 import { rankMiniCrestUrl } from "@/lib/assets";
+import { modeHasRunes } from "@/lib/champSelectLogic";
 import { recordTone, standsOut, TEAM_NOTES, teamProfile } from "@/lib/enemyIntel";
 import { formatNumber, formatRank } from "@/lib/format";
 import { byLane, kdaOf, missingFrom, rateOf, tagsOf, teamNumbers, type LiveGame, type LivePlayer, type LiveTag } from "@/lib/liveGame";
@@ -59,7 +60,7 @@ const NONE: Record<LiveScope["mode"], Record<LiveScope["period"], string>> = {
 };
 
 /** `numbers`: from their own games, in the chosen modes and period; without them OP.GG's, of this mode's season. */
-function Champion({ p, numbers, scope }: { p: LivePlayer; numbers?: ScopedNumbers; scope: LiveScope }) {
+function Champion({ p, numbers, scope, runes }: { /** The mode has rune pages. */ runes: boolean; p: LivePlayer; numbers?: ScopedNumbers; scope: LiveScope }) {
   const champions = useChampions();
   const shown = numbers?.champion ?? p.champion;
   const kda = kdaOf(shown);
@@ -69,7 +70,7 @@ function Champion({ p, numbers, scope }: { p: LivePlayer; numbers?: ScopedNumber
         <span title={champions?.get(p.championId)?.name}>
           <ChampionIcon id={p.championId} size={44} />
         </span>
-        <SpellsRunes size={21} spell1Id={p.spells[0]} spell2Id={p.spells[1]} stats={{ perk0: p.keystone, perkSubStyle: p.subStyle } as MatchParticipantStats} />
+        <SpellsRunes runes={runes} size={21} spell1Id={p.spells[0]} spell2Id={p.spells[1]} stats={{ perk0: p.keystone, perkSubStyle: p.subStyle } as MatchParticipantStats} />
         <div className="min-w-0 flex-1 text-right" title={p.mastery ? t("Mastery {level}, {points} points", { level: p.mastery.level, points: formatNumber(p.mastery.points) }) : undefined}>
           {p.mastery && (
             <Late ready>
@@ -167,7 +168,7 @@ function Recent({ p, numbers }: { p: LivePlayer; numbers?: ScopedNumbers }) {
   );
 }
 
-function PlayerCard({ p, focus, scope, now, queueId, onOpen }: { p: LivePlayer; focus: boolean; scope: LiveScope; now: number; queueId: number; onOpen?: (p: LivePlayer) => void }) {
+function PlayerCard({ p, focus, scope, now, queueId, runes, onOpen }: { runes: boolean; p: LivePlayer; focus: boolean; scope: LiveScope; now: number; queueId: number; onOpen?: (p: LivePlayer) => void }) {
   const hidden = !p.gameName && !p.puuid && !p.bot;
   const numbers = useMemo(() => (p.history ? numbersOf(p.history, p.championId, queueId, scope, now) : undefined), [p.history, p.championId, queueId, scope, now]);
   const tags = tagsOf(p, numbers?.champion, numbers?.all).slice(0, 2);
@@ -191,7 +192,7 @@ function PlayerCard({ p, focus, scope, now, queueId, onOpen }: { p: LivePlayer; 
             </span>
           )}
         </header>
-        <Champion p={p} numbers={numbers} scope={scope} />
+        <Champion p={p} numbers={numbers} scope={scope} runes={runes} />
         {hidden ? (
           <p className={`${FAINT} mt-[10px] flex items-start gap-[6px] border-t border-hex-line pt-[10px]`}>
             <EyeOff size={13} className="mt-[1px] shrink-0" /> {t("This player hides their name, so nothing else is shown.")}
@@ -282,6 +283,7 @@ export function LiveGameBoard({ game: given, focus, onOpen }: { game: LiveGame; 
     }),
     [given, histories],
   );
+  const runes = modeHasRunes(game.queueId, game.gameMode);
   const isFocus = (p: LivePlayer) => p.me || (!!focus && !!p.gameName && `${p.gameName}#${p.tagLine}`.toLocaleLowerCase("en") === focus.toLocaleLowerCase("en"));
   const mine = game.players.find((p) => p.me)?.teamId;
   const first = game.players.find(isFocus)?.teamId ?? 100;
@@ -298,17 +300,16 @@ export function LiveGameBoard({ game: given, focus, onOpen }: { game: LiveGame; 
             {players.map((p, i) => (
               // Past five (Arena) the next row starts under the first card, clear of the team's own.
               <div key={p.key} style={i >= 5 && i % 5 === 0 ? { gridColumnStart: 2 } : undefined} className="min-w-0">
-                <PlayerCard p={p} focus={isFocus(p)} scope={scope} now={now} queueId={game.queueId} onOpen={onOpen} />
+                <PlayerCard p={p} focus={isFocus(p)} scope={scope} now={now} queueId={game.queueId} runes={runes} onOpen={onOpen} />
               </div>
             ))}
-            {/* Whoever the public game leaves out: only that they are there. */}
-            {!mine &&
-              Array.from({ length: missingFrom(game, id) }, (_, i) => (
-                <div key={`hidden:${i}`} className="flex h-[270px] flex-col items-center justify-center gap-[8px] border border-dashed border-hex-line bg-hex-black/50 px-[14px] text-center">
-                  <EyeOff size={18} className="text-[#5b5a56]" />
-                  <p className={FAINT}>{t("This player hides their name, so nothing else is shown.")}</p>
-                </div>
-              ))}
+            {/* Whoever is left out of the list: only that they are there. */}
+            {Array.from({ length: missingFrom(game, id) }, (_, i) => (
+              <div key={`hidden:${i}`} className="flex h-[270px] flex-col items-center justify-center gap-[8px] border border-dashed border-hex-line bg-hex-black/50 px-[14px] text-center">
+                <EyeOff size={18} className="text-[#5b5a56]" />
+                <p className={FAINT}>{t("This player hides their information.")}</p>
+              </div>
+            ))}
           </div>
         );
       })}

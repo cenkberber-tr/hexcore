@@ -423,9 +423,11 @@ const KEY_Y = 257;
 const ROW_Y = [354, 442, 530];
 const SUB_Y = [228, 306, 384];
 const SHARD_Y = [443, 487, 531];
-const KEY_X = [136, 187, 235, 284];
-const ROW_X = [145, 211, 276];
-const SUB_X = [469, 536, 601];
+const ROW_X = [146, 211, 276];
+const SUB_X = [470, 535, 600];
+/** Four keystones, or three in the columns of the runes below: either way round the rows' middle. */
+const KEY_X = [137, 186, 236, 285];
+const keyX = (i: number, count: number) => (count === 3 ? ROW_X : KEY_X)[i] ?? KEY_X[0]! + i * 49;
 
 /** Runs what it is given, after asking when there are changes to lose; null while there is no editor. */
 export type LeaveGuard = MutableRefObject<((go: () => void) => void) | null>;
@@ -440,6 +442,12 @@ interface InWindow {
   locked?: boolean;
   /** Saves a new page when there is no free slot for it. */
   create?: (draft: Draft) => Promise<void>;
+  /** Saves an edited temporary page where it stays. */
+  keep?: (draft: Draft) => Promise<void>;
+  /** Runes just chosen outside the editor (a new `n` each time): shown at once, before the client has them. */
+  chosen?: { n: number } & Pick<Draft, "primaryStyleId" | "subStyleId" | "selectedPerkIds">;
+  /** Goes around every other save: champion select notes that the runes are the player's own. */
+  save?: <T>(write: () => Promise<T>) => Promise<T>;
 }
 
 export function RuneEditor({
@@ -483,6 +491,23 @@ export function RuneEditor({
   // Load the page when switching pages (not on every refetch).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setDraft(fresh()), [pageId]);
+  const chosen = inWindow?.chosen;
+  const chosenN = useRef(chosen?.n);
+  useEffect(() => {
+    if (!chosen || chosen.n === chosenN.current) return;
+    chosenN.current = chosen.n;
+    setDraft((d) => ({ ...d, primaryStyleId: chosen.primaryStyleId, subStyleId: chosen.subStyleId, selectedPerkIds: [...chosen.selectedPerkIds] }));
+  }, [chosen]);
+  // The same page with other runes (automatic runes write over Hexcore's page): followed, unless something was changed here.
+  const runesOf = (x: Pick<Draft, "primaryStyleId" | "subStyleId" | "selectedPerkIds">) => [x.primaryStyleId, x.subStyleId, ...x.selectedPerkIds].join();
+  const saved = page ? runesOf(page) : "";
+  const lastSaved = useRef({ pageId, saved });
+  useEffect(() => {
+    const last = lastSaved.current;
+    lastSaved.current = { pageId, saved };
+    if (page && last.pageId === pageId && last.saved !== saved) setDraft((d) => (runesOf(d) === last.saved ? { ...d, primaryStyleId: page.primaryStyleId, subStyleId: page.subStyleId, selectedPerkIds: [...page.selectedPerkIds] } : d));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageId, saved]);
   const cup = useId();
   const locked = inWindow?.locked ?? false;
   const [saving, setSaving] = useState(false);
@@ -546,7 +571,8 @@ export function RuneEditor({
     setSaving(true);
     try {
       const name = draft.name.trim() || t("New rune page");
-      const res = pageId === "new" && inWindow?.create ? await inWindow.create({ ...draft, name }) : await savePage({ ...draft, name });
+      // The client writes over its temporary page as champion select ends: what is made of one goes on Hexcore's.
+      const res = draft.isTemporary && inWindow?.keep ? await inWindow.keep({ ...draft, name }) : pageId === "new" && inWindow?.create ? await inWindow.create({ ...draft, name }) : await (inWindow?.save ?? ((write) => write()))(() => savePage({ ...draft, name }));
       notify.success(t("Rune page saved"), name);
       // Kept without the spaces around it: the page isn't changed any more.
       setDraft((d) => (d.name === draft.name ? { ...d, name } : d));
@@ -858,7 +884,7 @@ export function RuneEditor({
         {[KEY_Y, ...ROW_Y].map((y) => (
           <span key={y}>{node(P_X, y, pc, y === KEY_Y ? 24 : 18)}</span>
         ))}
-        {p.keystones.map((id, i) => rune(id, KEY_X[i] ?? KEY_X[0]! + i * 49, KEY_Y, 38, sel[0] === id, () => set(0, id), pc, "keystone"))}
+        {p.keystones.map((id, i) => rune(id, keyX(i, p.keystones.length), KEY_Y, 38, sel[0] === id, () => set(0, id), pc, "keystone"))}
         {p.rows.map((row, ri) => row.map((id, i) => rune(id, ROW_X[i] ?? ROW_X[0]! + i * 65, ROW_Y[ri]!, 38, sel[ri + 1] === id, () => set(ri + 1, id), pc, "rune")))}
 
         {/* Secondary path, then the shards */}

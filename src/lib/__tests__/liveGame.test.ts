@@ -75,6 +75,8 @@ describe("OP.GG's game", () => {
     const of = (blue: number, red: number, game_map = "SUMMONERS_RIFT") => fromOpgg({ game_map, participants: [...Array(blue).fill({ team_key: "BLUE" }), ...Array(red).fill({ team_key: "RED" })] })!;
     expect([missingFrom(of(4, 5), 100), missingFrom(of(4, 5), 200), missingFrom(of(2, 4), 100)]).toEqual([1, 0, 3]);
     expect([missingFrom(of(1, 1), 100), missingFrom(of(6, 2, "CHERRY"), 200)]).toEqual([0, 0]);
+    expect(missingFrom({ ...of(4, 4), custom: true }, 100)).toBe(0);
+    expect([missingFrom(of(4, 4), 100), missingFrom(of(4, 4), 200)]).toEqual([1, 1]);
   });
   it("is nothing when nobody is in it", () => {
     expect(fromOpgg(null)).toBeNull();

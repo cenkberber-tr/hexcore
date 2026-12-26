@@ -1,10 +1,11 @@
 // Game invites on top of the social panel, as in the client (rcp-fe-lol-social game-panel and
 // game-invite): over the panel's blue video, a "Game invites" heading (with a decline-all X
 // when there are several) and a 72px row for each invite: the map badge, who invites you, the
-// map and the game type. The tick and X slide in on hover, as in the client.
+// map and the game type. The tick and X slide in on hover, as in the client. An invite slides open in
+// the client's time (its "slide": 250 ms); ours is the light that then passes over a new one, once.
 
 import { ClientBackground } from "@/components/layout/ClientBackground";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Spinner } from "@/components/ui";
 import { useReduceMotion } from "@/components/motion";
@@ -13,6 +14,7 @@ import { useSummoners } from "@/hooks/useGameData";
 import { errorMessage } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
+import { restrictionText, trimRestrictions, type Restriction } from "@/lib/lobbyRules";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
 import { usePartyLock } from "./partyLock";
@@ -25,6 +27,8 @@ interface ReceivedInvite {
   invitationId: string;
   state: string;
   canAcceptInvitation?: boolean;
+  /** Why it can't be accepted, as for a lobby's queue. */
+  restrictions?: Restriction[] | null;
   fromSummonerId?: number;
   fromSummonerName?: string;
   gameConfig?: { queueId?: number; mapId?: number; gameMode?: string; isCustom?: boolean; inviteGameType?: string };
@@ -43,6 +47,18 @@ function mapName(mapId: number | undefined): string {
   return "";
 }
 
+/** Invites already shown: the light is for a new one, not for the panel drawn again. */
+const shown = new Set<string>();
+
+/** A band of the client's teal light that crosses the row as the invite arrives. */
+function ArrivalLight({ id }: { id: string }) {
+  const [fresh] = useState(() => !shown.has(id));
+  useEffect(() => void shown.add(id), [id]);
+  if (!fresh) return null;
+  // By CSS: under the panel's AnimatePresence the first row's own framer animations are skipped.
+  return <span aria-hidden className="invite-light pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,transparent,rgb(var(--cool-lit)/0.1)_30%,rgb(var(--cool-lit)/0.5)_50%,rgb(var(--cool-lit)/0.1)_70%,transparent)]" />;
+}
+
 export function ReceivedInvites() {
   const connected = useConnection((s) => s.status.state === "connected");
   const { data } = useLcuQuery<ReceivedInvite[]>(connected ? "/lol-lobby/v2/received-invitations" : null, {
@@ -57,8 +73,7 @@ export function ReceivedInvites() {
   const queues = useQueueNames();
   const lock = usePartyLock();
   const reduceMotion = useReduceMotion();
-  // Quick: an invite is answered, not watched.
-  const ease = { duration: 0.1, ease: [0.22, 1, 0.36, 1] as const };
+  const ease = { duration: 0.25, ease: "easeInOut" as const };
 
   async function answer(inv: ReceivedInvite, action: "accept" | "decline") {
     setBusy(inv.invitationId);
@@ -119,6 +134,9 @@ export function ReceivedInvites() {
                   const custom = cfg.isCustom || queueId <= 0;
                   const type = custom ? t("Custom") : (queues?.get(queueId)?.name ?? "");
                   const canAccept = inv.canAcceptInvitation !== false && !lock.accept;
+                  // As the client: why it can't be accepted stands where the mode would.
+                  const held = trimRestrictions(inv.restrictions)[0];
+                  const why = canAccept ? "" : lock.accept ? t("On hold##invite") : held ? restrictionText(held, () => undefined, held.summonerIds?.[0] ?? 0) : t("The client doesn't allow this right now.");
                   const mine = busy === inv.invitationId;
                   return (
                     <motion.div
@@ -129,6 +147,7 @@ export function ReceivedInvites() {
                       transition={ease}
                       className="group relative flex shrink-0 items-center overflow-hidden hover:bg-gradient-to-r hover:from-[rgb(var(--cool-lit)/0.2)] hover:to-[rgb(var(--cool-lit)/0)]"
                     >
+                      {!reduceMotion && <ArrivalLight id={inv.invitationId} />}
                       <span
                         aria-hidden
                         className="mx-[10px] h-[32px] w-[34px] shrink-0 bg-[length:auto_64px] bg-no-repeat"
@@ -136,10 +155,11 @@ export function ReceivedInvites() {
                       />
                       <div className="min-w-0 flex-1 overflow-hidden leading-[16px]">
                         <div className="truncate text-[14px] leading-[20px] tracking-[0.025em] text-gold-1">{name}</div>
-                        {mapName(cfg.mapId) && (
+                        {why && <div title={[type, why].filter(Boolean).join(" · ")} className="line-clamp-2 text-[12px] leading-[14px] tracking-[0.025em] text-[#a09b8c]">{why}</div>}
+                        {!why && mapName(cfg.mapId) && (
                           <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{mapName(cfg.mapId)}</div>
                         )}
-                        {type && <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{type}</div>}
+                        {!why && type && <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{type}</div>}
                       </div>
                       {mine ? (
                         <span className="mr-[8px] flex w-[30px] justify-center">

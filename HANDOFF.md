@@ -1,4 +1,4 @@
-# HANDOFF — where Hexcore stands (2026-12-25)
+# HANDOFF — where Hexcore stands (2026-12-26)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "At a glance" is the
 whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work.
@@ -9,7 +9,7 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.0** (2026-12-25, tag `v0.3.0` at `dd6948e`). In work: **0.3.1** (bug fixes, on `main`).
+- Published: **0.3.1** (2026-12-26, tag `v0.3.1` at `04d7fd7`). In work: **0.3.2** (bug fixes, on `main`).
 - All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
@@ -44,7 +44,27 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 ## Start here
 
-### 0.3.1 (in work since 2026-12-26; reports from the maintainer and friends)
+### 0.3.2 (in work since 2026-12-26)
+- The installed 0.3.1 was restarted without the graphics card on 2026-12-26 13:29 UTC (`Hexcore.log`). No error stands before it, so it was the tray's switch, not the watchdog: ask what was seen.
+- **Runes replaced in the last seconds: it is the client.** Log of the maintainer's custom game (2026-12-26 13:40:42 UTC, some 6 s before the end): Hexcore's temporary page became "Zed - İlk Vuruş", the client's own
+  pick, without a request of ours. `writeRunes` now uses a real page named Hexcore when a slot is free (it takes one slot, and is written over from then on), a temporary one only without. That one is put back
+  (`takenByClient`, `keepRunes` in the engine, three times at most, only while Hexcore covers the client). An edited temporary page is saved on Hexcore's page too. The putting back was not seen for real.
+- **"Chosen by hand" reaches auto runes:** it was a variable of the UI inside the client, while they run in Hexcore's own window; it is in the saved state now (`markRunesByHand`, `runesByHand`), set before the write.
+  In champion select the log has a `runes:` line for every change of the page.
+- **Bench dance** goes with any team (the maintainer's wish), and takes turns with your own card when the bench has only one (it stood still after one swap: log of a custom Mayhem); messages and invites still go to one friend, with their limits and "stop".
+- **Live game panel:** who hides their information is in neither list; `missingFrom` fills the row in your own game too, not in custom ones.
+- **Bench cards:** the client's 3 s after each swap are its screen's own; the server takes the next at once (log, custom Mayhem), so ours has none: ten swaps in 3 s, all taken (custom Mayhem, 14:05 UTC). Own cards while the team still picks: retried every 0.4 s, and the last known
+  list of them counts while the client's is missing. The maintainer said no card could be had: only a custom game without teammates was in the log, so BAN_PICK with a team is still to be seen (`Bench` lines).
+- **Modes without runes** (`modeHasRunes`) show none anywhere: `SpellsRunes runes={false}` puts the spells one above the other.
+- **Rune editor:** three keystones stand in the columns of the runes below (`keyX`); the places of four were used for them.
+- **Sign-in videos' volume** follows the ear (`lib/loudness.ts`): the slider squared, 0.6 at most. YouTube's player takes whole numbers only, so its quietest is 1 of 100. Not yet judged by ear.
+- **Champion grid's sort** is kept (`stores/gridSort.ts`); it went back to Hexcore's picks whenever the grid was drawn again.
+- **LP under a penalty** (maintainer: a win that brought nothing still shows LP won): the rank chart gave its own guess (win = about +20) as the match's LP; `deltaLp` is set only where U.GG knows it now.
+  The match list shows U.GG's number as it is. The example given (a Solo/Duo win of 2026-12-26 03:57 UTC, +30 and promoted) holds: OP.GG had Gold II 27 LP before the last three wins, the client says Gold I 17 LP after them, so 3 x 30. Nothing changed there.
+- **Invites** slide open in the client's 250 ms (it was 100, not to be seen) and `.invite-light` passes over a new one. Seen in Chrome with made-up invites.
+- **Invites:** one that can't be accepted says why (`restrictions` of the invitation; field name from the client's API, not seen with a real one).
+
+### 0.3.1 (published 2026-12-26; reports from the maintainer and friends)
 - **Automatic runes wrote over runes made by hand:** an edit of Hexcore's own page wasn't noticed, and the check came before OP.GG's answer, not after. `chosenByHand` in `lib/runes.ts`, asked
   again right before writing. The rune window and page list are no longer locked while automatic runes are on. Tests only; not tried in a real draft.
 - Lobby banners: someone invited gets no empty banner (the client's code means to draw one, but its

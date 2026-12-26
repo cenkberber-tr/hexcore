@@ -5,7 +5,8 @@ import { ConfirmDialog, Panel } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { useUpdate } from "@/stores/update";
-import { t } from "@/i18n";
+import { parseNotes } from "@/lib/updateNotes";
+import { t, useLang } from "@/i18n";
 
 /** Settings → Updates: installed version, check state, and the install button when a new version is out. */
 export function UpdatePanel() {
@@ -16,6 +17,7 @@ export function UpdatePanel() {
     if (isTauri()) void getVersion().then(setVersion);
   }, []);
 
+  const notes = parseNotes(update?.body, useLang());
   const ready = !!update && (status === "available" || status === "downloading");
   const downloading = status === "downloading";
   const pct = progress !== null ? Math.round(progress * 100) : null;
@@ -30,9 +32,10 @@ export function UpdatePanel() {
 
   return (
     <Panel title={t("Updates")} bodyClassName="flex flex-col gap-3 p-4">
-      <div className="flex items-center gap-3">
+      {/* The buttons go under the text where both don't fit. */}
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <span className="shrink-0">{state.icon}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_240px]">
           <div className={`break-words text-[13px] ${state.tone}`}>{state.text}</div>
           <div className="text-[12px] text-grey-faint">
             {t("Installed")}: v{version || "—"}
@@ -49,7 +52,16 @@ export function UpdatePanel() {
         </button>
       </div>
 
-      {ready && update?.body && <p className="max-h-40 overflow-y-auto whitespace-pre-line bg-hex-black/30 px-3 py-2 text-[12px] text-grey-1">{update.body}</p>}
+      {ready && notes.length > 0 && (
+        <ul className="max-h-40 space-y-[6px] overflow-y-auto bg-hex-black/30 px-3 py-2 text-[12px] leading-[17px] text-grey-1">
+          {notes.map((n) => (
+            <li key={n} className="flex gap-[9px]">
+              <span aria-hidden className="mt-[7px] h-[4px] w-[4px] shrink-0 rotate-45 bg-gold-3" />
+              {n}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {downloading && (
         <div className="h-1.5 w-full overflow-hidden bg-hex-black/60">

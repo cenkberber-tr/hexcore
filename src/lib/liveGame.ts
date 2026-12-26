@@ -73,6 +73,8 @@ export interface LiveGame {
   id: string;
   queueId: number;
   gameMode: string;
+  /** A custom game: its teams can be of any size. */
+  custom?: boolean;
   /** Summoner's Rift, where players have lanes. */
   rift: boolean;
   startedAt: number | null;
@@ -109,7 +111,7 @@ interface SessionPick {
   spell2Id?: number;
 }
 type LiveSession = GameflowSession & {
-  gameData?: { gameId?: number; teamOne?: SessionPlayer[]; teamTwo?: SessionPlayer[]; playerChampionSelections?: SessionPick[] };
+  gameData?: { gameId?: number; isCustomGame?: boolean; teamOne?: SessionPlayer[]; teamTwo?: SessionPlayer[]; playerChampionSelections?: SessionPick[] };
 };
 
 /** The runes a player of the session carries, when the client tells them. */
@@ -156,6 +158,7 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
     id: String(data.gameId ?? ""),
     queueId: num(data.queue?.id),
     gameMode: data.queue?.gameMode ?? s?.map?.gameMode ?? "",
+    ...(data.isCustomGame ? { custom: true } : {}),
     rift: mapId === 11,
     startedAt: null,
     players: withParties(players),
@@ -373,9 +376,9 @@ export function withLanes(players: LivePlayer[], guess: (ids: number[], taken: L
   return players.map((p) => ({ ...p, lane: p === jungler ? "jungle" : (lanes.get(p.championId) ?? null) }));
 }
 
-/** Players a team of five is short of: the public game leaves out who hides their name. */
+/** Players a team of five is short of: the client and the public game leave out who hides their information. */
 export const missingFrom = (game: LiveGame, teamId: 100 | 200): number => {
-  if (game.gameMode === "CHERRY") return 0;
+  if (game.gameMode === "CHERRY" || game.custom) return 0;
   const team = game.players.filter((p) => p.teamId === teamId).length;
   const other = game.players.length - team;
   // Only where the other team, or this one's size, says it is a five: a small custom game isn't.

@@ -1,6 +1,6 @@
 # CLAUDE.md — Hexcore
 
-**Hexcore**, v0.3.1 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
+**Hexcore**, v0.3.2 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
 lean core client: the original client is heavy, Hexcore is the light one. Hexcore is its only name:
 no earlier name appears anywhere (code, UI, docs, import formats).
 Tauri v2 (Rust) + React + Vite + Tailwind CSS + TypeScript. It talks to the League client (LCU) and the
@@ -74,7 +74,7 @@ Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm
 `cargo check` after Rust changes), and report what each run actually returned.
 
 pnpm is pinned to 12.26.0 (`packageManager`); another pnpm version rebuilds `node_modules`.
-The version (0.3.1) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
+The version (0.3.2) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
 `src-tauri/tauri.conf.json`.
 
 Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one, the lower

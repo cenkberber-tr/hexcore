@@ -5,6 +5,7 @@ import { ToolbarPopover } from "@/components/Popover";
 import { ChampionIcon, useQueueName } from "@/components/league";
 import { ConfirmDialog, GameImage, InlineError, Notice, Panel, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
+import { modeHasRunes } from "@/lib/champSelectLogic";
 import { lcuAssetUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
 import { duration, errorMessage, formatRank, kda, timeAgo } from "@/lib/format";
@@ -802,7 +803,8 @@ function BuildDeepDivePanel({
   const maxOrder = useMemo(() => (build?.skillPath.length ? computeMaxOrder(build.skillPath) : ""), [build]);
   const playerAugments = build?.augments?.length ? build.augments : (activeParticipant?.stats.augments ?? []);
   const hasAugments = playerAugments.length > 0;
-  const hasRunesOrShards = !!build && (build.runes.length > 0 || build.statShards.length > 0);
+  const runes = modeHasRunes(game.queueId, game.gameMode);
+  const hasRunesOrShards = runes && !!build && (build.runes.length > 0 || build.statShards.length > 0);
   const hasSkillPath = !!build && build.skillPath.length > 0;
   const hasTimeline = timelineGroups.length > 0;
   const hasAnyBuildData = hasAugments || hasRunesOrShards || hasSkillPath || hasTimeline;
@@ -901,7 +903,7 @@ function BuildDeepDivePanel({
           )}
 
           {/* Runes & Stat Shards */}
-          {(hasRunesOrShards || !hasAugments) && (
+          {runes && (hasRunesOrShards || !hasAugments) && (
           <div className={`border border-hex-line bg-hex-bg p-3 ${!hasSkillPath && !hasTimeline ? "lg:col-span-2" : ""}`}>
             <div className="mb-2.5 flex items-center justify-between border-b border-hex-line pb-1.5">
               <span className="font-display text-[11px] uppercase tracking-client text-gold-2">
@@ -1269,6 +1271,7 @@ export function GameDetailView({
     hasSgpRunes(gameId) ||
     game.participants.some((p) => (p.stats.augments?.length ?? 0) > 0) ||
     (!!game.platformId && gameId > 0);
+  const runes = modeHasRunes(game.queueId, game.gameMode);
   const cols = detailCols(hasVision);
 
   return (
@@ -1295,7 +1298,7 @@ export function GameDetailView({
                 : "border-hex-line bg-hex-bg text-grey-2 hover:text-gold-1"
             }`}
           >
-            {t("Build & runes")}
+            {runes ? t("Build & runes") : t("Build")}
           </button>
         </div>
       )}
@@ -1362,7 +1365,7 @@ export function GameDetailView({
                             <span className="absolute -bottom-1 -right-1 min-w-[16px] bg-hex-black px-0.5 text-center text-[9px] leading-[14px] text-gold-2 ring-1 ring-hex-line">{s.champLevel}</span>
                           )}
                         </div>
-                        <SpellsRunes stats={s} spell1Id={p.spell1Id} spell2Id={p.spell2Id} />
+                        <SpellsRunes runes={runes} stats={s} spell1Id={p.spell1Id} spell2Id={p.spell2Id} />
                         <div className="min-w-0">
                           <div title={who?.gameName ? `${who.gameName}${who.tagLine ? `#${who.tagLine}` : ""}` : undefined} className={`truncate text-[12px] ${focus ? "text-gold-1" : "text-grey-1"}`}>
                             <PlayerName gameName={who?.gameName} tagLine={who?.tagLine} puuid={who?.puuid} className="hover:text-gold-1">
@@ -1707,7 +1710,7 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
                     </span>
                   )}
                 </div>
-                <SpellsRunes stats={s} spell1Id={p.spell1Id} spell2Id={p.spell2Id} size={26} />
+                <SpellsRunes runes={modeHasRunes(g.queueId, g.gameMode)} stats={s} spell1Id={p.spell1Id} spell2Id={p.spell2Id} size={26} />
               </div>
               <div className="min-w-[92px] shrink-0">
                 <div className="whitespace-nowrap text-[15px] font-bold tabular-nums text-gold-1">

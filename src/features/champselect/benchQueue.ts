@@ -1,5 +1,6 @@
 // Taking a champion from the bench. The client's own screen locks bench cards for a while (your
-// own card isn't chosen yet, or the few seconds after a swap). Here a click asks for the card at
+// own card isn't chosen yet, or 3 s after every swap). The pause after a swap is only its screen's: the
+// server takes the next swap at once (1.2 s apart in the log of 2026-12-26), so there is none here. A click asks for the card at
 // once; if the client refuses, the card waits its turn and is asked for again until it can be had
 // (Hexcore Settings › Champion select › Take bench cards early). A second click, or the card leaving the
 // bench, ends the wait. What the client answers goes to the log, so it can be told when it allows
@@ -18,15 +19,14 @@ import { notify } from "@/stores/notifications";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
 
-/** How long until the next try: often once the cards are dealt, seldom before. Null: too late. */
+/** How long until the next try. Null: too late. */
 export function retryDelay(phase: string | undefined): number | null {
   if (phase === "GAME_STARTING") return null;
-  return phase === "FINALIZATION" ? 400 : 1500;
+  return 400;
 }
 
-/** The client's own pause after a swap (CHAMPION_BENCH_SWAP_COOLDOWN_MS). */
-const REST_MS = 3000;
-export const benchLocked = (phase: string | undefined, mine: number, resting: boolean) => !isChoice(mine) || resting || phase === "GAME_STARTING";
+/** Closed whatever is clicked: no champion of your own yet, or the game starts. */
+export const benchLocked = (phase: string | undefined, mine: number) => !isChoice(mine) || phase === "GAME_STARTING";
 /** Someone else's card while the team still picks (the client's waitingOnFinalizationPhase). */
 export const waitsForTeam = (phase: string | undefined, championId: number, dealt: number[] | null) => phase === "BAN_PICK" && !dealt?.includes(championId);
 
@@ -54,13 +54,12 @@ export function useBenchQueue(session: ChampSelectSession, dealt: number[] | nul
   const mine = session.myTeam.find((p) => p.cellId === session.localPlayerCellId)?.championId ?? 0;
   now.current.mine = mine;
 
-  // As the client's own cards: closed until you have a champion, for 3 s after a swap, and as the game starts.
-  const [resting, setResting] = useState(false);
-  const rest = useRef(0);
-  useEffect(() => () => window.clearTimeout(rest.current), []);
-  const locked = benchLocked(phase, mine, resting);
+  const locked = benchLocked(phase, mine);
+  // The list of your own cards can be missing for a moment while the draft goes on: the last one counts then.
+  const known = useRef(dealt);
+  if (dealt?.length) known.current = dealt;
   /** Closed until everyone has picked. */
-  const teamPicks = (id: number) => waitsForTeam(phase, id, dealt);
+  const teamPicks = (id: number) => waitsForTeam(phase, id, known.current);
 
   /** Asks once; true when the card is yours. */
   async function ask(id: number): Promise<string | null> {
@@ -69,11 +68,7 @@ export function useBenchQueue(session: ChampSelectSession, dealt: number[] | nul
     let refused: string | null = null;
     try {
       await swap(id);
-      if (await comes(() => now.current.mine === id)) {
-        setResting(true);
-        window.clearTimeout(rest.current);
-        rest.current = window.setTimeout(() => setResting(false), REST_MS);
-      } else refused = at === "BAN_PICK" ? t("Not yet: your team is still picking.") : t("Someone else may have taken it.");
+      if (!(await comes(() => now.current.mine === id))) refused = at === "BAN_PICK" ? t("Not yet: your team is still picking.") : t("Someone else may have taken it.");
     } catch (e) {
       refused = errorMessage(e) || "?";
     } finally {
@@ -90,6 +85,7 @@ export function useBenchQueue(session: ChampSelectSession, dealt: number[] | nul
     if (now.current.queued === id) return setQueued(null);
     if (busy !== null) return;
     if (teamPicks(id)) {
+      logInfo(`Bench card waits for the team: ${known.current?.length ?? 0} own cards known`);
       if (early) setQueued(id);
       return;
     }

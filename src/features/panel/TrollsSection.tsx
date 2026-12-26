@@ -150,7 +150,7 @@ function LimitsPanel({ limits, disabled }: { limits: Tuning; disabled: boolean }
     <Item id="trollLimits" flush>
       <Group
         title={t("Limits##trolls")}
-        note={t("These can't be set: a prank ends when your friend writes \"stop\", and the bench dance needs a team of friends.")}
+        note={t("This can't be set: a prank ends when your friend writes \"stop\".")}
         actions={
           <button type="button" disabled={disabled || !changed} onClick={() => set(tuned())} className="text-[12px] text-grey-1 transition-[color,opacity] duration-150 hover:text-gold-1 disabled:opacity-0">
             {t("Reset")}

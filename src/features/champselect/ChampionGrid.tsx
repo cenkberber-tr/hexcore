@@ -19,6 +19,7 @@ import { errorMessage } from "@/lib/format";
 import { loadChampionSounds, playChampionVoice, playSound } from "@/lib/sounds";
 import type { ChampionSummary } from "@/lib/types";
 import { BRAVERY_ID } from "@/lib/champSelectLogic";
+import { useGridSort, type GridSort } from "@/stores/gridSort";
 import { notify } from "@/stores/notifications";
 import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
@@ -31,11 +32,10 @@ import { useHeldOrder, type OrderSource } from "./heldOrder";
 import { useClockValue, type ChampSelectCalls, type DraftClock, type DraftView } from "./model";
 import { laneName } from "./TeamColumn";
 
-type Sort = "name" | "mastery" | "recommended" | "favorite";
 const COLUMNS = 6;
 /** How long the pointer rests on a champion before its card, as in the client. */
 const CARD_DELAY = 700;
-const SORTS: { value: Sort; label: string }[] = [
+const SORTS: { value: GridSort; label: string }[] = [
   { value: "recommended", label: tk("Sort by Hexcore's picks") },
   { value: "name", label: tk("Sort By Name") },
   { value: "favorite", label: tk("Sort By Favorite") },
@@ -107,7 +107,7 @@ export function ChampionGrid({
   const points = useMemo(() => new Map((mastery ?? []).map((m) => [m.championId, m])), [mastery]);
 
   const [lane, setLane] = useState<Lane | null>(null);
-  const [sort, setSort] = useState<Sort>("recommended");
+  const { sort, setSort } = useGridSort();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -283,7 +283,7 @@ export function ChampionGrid({
           })}
         </div>
         <div className="flex-1" />
-        <Select size="sm" className="mr-[3px] w-[170px]" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} />
+        <Select size="sm" className="mr-[3px] w-[170px]" value={sort} onChange={(v) => setSort(v as GridSort)} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} />
         <label className="relative flex h-[24px] w-[195px] items-center border border-[#1e2328] bg-hex-black/80 focus-within:border-gold-4">
           <Search size={12} className="ml-[8px] shrink-0 text-[#5b5a56]" />
           <input

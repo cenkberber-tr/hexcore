@@ -202,8 +202,32 @@ export async function runeOptions(championId: number, target: RuneTarget): Promi
   });
 }
 
-/** The runes written last: the page they are on, and whether they were picked by hand (auto runes then leave that champion alone). */
-export const lastRunes: { pageId: number | null; byHand: number | null; perkIds: string | null; championId: number | null } = { pageId: null, byHand: null, perkIds: null, championId: null };
+/** The runes written last by this window, and the page they are on. */
+export const lastRunes: { pageId: number | null; perkIds: string | null; championId: number | null } = { pageId: null, perkIds: null, championId: null };
+
+const HAND_KEY = "hexcore.runes-by-hand";
+/** Longer than any champion select: a mark left behind by a crash doesn't count in the next one. */
+const HAND_MS = 20 * 60_000;
+/**
+ * The champion whose runes the player chose or edited: auto runes leave it alone. In the saved state, not
+ * in a variable: the choice is made in the UI inside the client, auto runes run in Hexcore's own window.
+ */
+export function runesByHand(now = Date.now()): number | null {
+  try {
+    const mark = JSON.parse(localStorage.getItem(HAND_KEY) ?? "null") as { championId?: number; at?: number } | null;
+    return mark?.championId && now - (mark.at ?? 0) < HAND_MS ? mark.championId : null;
+  } catch {
+    return null;
+  }
+}
+/** Marked before the runes are written, so auto runes can't come in between. The time makes every mark a change, which is what the other window hears of. */
+export function markRunesByHand(championId: number | null) {
+  try {
+    localStorage.setItem(HAND_KEY, JSON.stringify({ championId, at: Date.now() }));
+  } catch {
+    /* storage unavailable: chosenByHand still looks at the page itself */
+  }
+}
 
 type PageNow = Pick<RunePage, "id" | "name" | "selectedPerkIds">;
 const samePerks = (a: number[] | undefined, b: number[]) => a?.length === b.length && b.every((p) => a.includes(p));
@@ -253,16 +277,45 @@ async function inUse(id: number, perkIds: number[]): Promise<boolean> {
   return false;
 }
 
+const PUT_KEY = "hexcore.runes-put";
+type Runes = Pick<RuneOption, "primaryStyleId" | "subStyleId" | "perkIds">;
+interface PutRunes extends Runes {
+  pageId: number;
+  at: number;
+}
+/** The runes put on last, by whichever window did it: in the saved state, as the mark above. */
+function runesPut(now = Date.now()): PutRunes | null {
+  try {
+    const put = JSON.parse(localStorage.getItem(PUT_KEY) ?? "null") as PutRunes | null;
+    return put?.pageId && now - put.at < HAND_MS ? put : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Put runes on without needing a free page slot, the client's own way: its recommended runes go on
- * a temporary page, which takes no slot and which the next one replaces. A page named after the app
- * that you kept is written over instead, and a page of its own is made only if the client refuses a
- * temporary one. Your own pages are never written over. Each way counts only once the client says
- * the page in use has these runes; when none does, it throws (NO_FREE_PAGE when that is why).
+ * The runes to put back when the client wrote over them. It takes a temporary page for one of its own
+ * recommendations and, some 6 s before champion select ends, turns it into its own pick for the champion,
+ * under its own name (seen in the log of 2026-12-26). Null when the page is as it was left.
  */
-export async function writeRunes(runes: Pick<RuneOption, "primaryStyleId" | "subStyleId" | "perkIds">, championId?: number): Promise<number> {
+export function takenByClient(page: Pick<RunePage, "id" | "name" | "isTemporary" | "selectedPerkIds"> | null): PutRunes | null {
+  if (!page?.isTemporary || page.name === APP_RUNE_PAGE) return null;
+  const put = runesPut();
+  return put && put.pageId === page.id && !samePerks(page.selectedPerkIds, put.perkIds) ? put : null;
+}
+export const putBack = (put: PutRunes) =>
+  savePage({ id: put.pageId, name: APP_RUNE_PAGE, isTemporary: true, primaryStyleId: put.primaryStyleId, subStyleId: put.subStyleId, selectedPerkIds: put.perkIds });
+
+/**
+ * Put runes on: on the page named after the app, which is made when a page slot is free and written over
+ * from then on. Without a free slot they go on a temporary page, the client's own way for recommended runes;
+ * the client may write over that one (`takenByClient`), so it comes second. Your own pages are never written
+ * over. Each way counts only once the client says the page in use has these runes; when none does, it
+ * throws (NO_FREE_PAGE when that is why).
+ */
+export async function writeRunes(runes: Runes, championId?: number): Promise<number> {
   const body = { name: APP_RUNE_PAGE, primaryStyleId: runes.primaryStyleId, subStyleId: runes.subStyleId, selectedPerkIds: runes.perkIds };
-  const pages = await lcu.get<RunePage[]>("/lol-perks/v1/pages");
+  const [pages, inventory] = await Promise.all([lcu.get<RunePage[]>("/lol-perks/v1/pages"), lcu.get<RuneInventory>("/lol-perks/v1/inventory").catch(() => null)]);
   const kept = pages.find((p) => p.isEditable && !p.isTemporary && p.name === APP_RUNE_PAGE);
   const ways: (() => Promise<number | null>)[] = [];
   if (kept) {
@@ -270,15 +323,10 @@ export async function writeRunes(runes: Pick<RuneOption, "primaryStyleId" | "sub
       await savePage({ ...body, id: kept.id });
       return kept.id;
     });
-  }
+  } else if (inventory?.canAddCustomPage) ways.push(async () => ((await savePage(body)) as RunePage)?.id ?? null);
   ways.push(async () => {
     const made = await lcu.post<RunePage>("/lol-perks/v1/pages", { ...body, isTemporary: true, order: pages.length, ...(championId ? { recommendationChampionId: championId } : {}) });
     return made?.id ?? null;
-  });
-  ways.push(async () => {
-    const inv = await lcu.get<RuneInventory>("/lol-perks/v1/inventory");
-    if (!inv.canAddCustomPage) throw new Error("NO_FREE_PAGE");
-    return (await savePage(body) as RunePage)?.id ?? null;
   });
   let failure: unknown = null;
   for (const way of ways) {
@@ -290,11 +338,17 @@ export async function writeRunes(runes: Pick<RuneOption, "primaryStyleId" | "sub
         lastRunes.pageId = id;
         lastRunes.perkIds = runes.perkIds.join();
         lastRunes.championId = championId ?? null;
+        try {
+          localStorage.setItem(PUT_KEY, JSON.stringify({ pageId: id, primaryStyleId: runes.primaryStyleId, subStyleId: runes.subStyleId, perkIds: runes.perkIds, at: Date.now() } satisfies PutRunes));
+        } catch {
+          /* storage unavailable: nothing is put back then */
+        }
         return id;
       }
     } catch (e) {
       failure = e;
     }
   }
+  if (!kept && inventory && !inventory.canAddCustomPage) throw new Error("NO_FREE_PAGE");
   throw failure ?? new Error("The client did not take the runes");
 }

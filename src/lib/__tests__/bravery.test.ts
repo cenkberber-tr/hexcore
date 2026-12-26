@@ -5,7 +5,7 @@ import type { ChampSelectSession } from "@/lib/types";
 
 it("counts Bravery as chosen, and nothing else below zero", () => {
   expect([22, BRAVERY_ID, 0, -1, -2, undefined].map(isChoice)).toEqual([true, true, false, false, false, false]);
-  expect([benchLocked("FINALIZATION", BRAVERY_ID, false), benchLocked("FINALIZATION", 0, false)]).toEqual([false, true]);
+  expect([benchLocked("FINALIZATION", BRAVERY_ID), benchLocked("FINALIZATION", 0)]).toEqual([false, true]);
 });
 
 it("is locked in once its pick is done", () => {

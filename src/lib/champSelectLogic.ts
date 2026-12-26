@@ -114,11 +114,11 @@ export function actionsToHandle(session: ChampSelectSession, isHandled: (a: Cham
   return allActions(session).filter((a) => a.actorCellId === session.localPlayerCellId && a.isInProgress && !a.completed && !isHandled(a));
 }
 
-/** False for augment-only modes that don't use rune pages (ARAM: Mayhem and Arena). */
+/** False for modes without rune pages (ARAM: Mayhem, Arena, Swarm): nothing shows runes there, whatever the client or OP.GG still tells. */
 export function modeHasRunes(queueId?: number, gameMode?: string, mapId?: number): boolean {
   const mode = (gameMode ?? "").toUpperCase();
   if (queueId === 2400 || queueId === 3270 || mode === "KIWI") return false;
-  if (queueId === 1700 || mode === "CHERRY" || mapId === 30) return false;
+  if (queueId === 1700 || mode === "CHERRY" || mapId === 30 || mode === "STRAWBERRY") return false;
   return true;
 }
 

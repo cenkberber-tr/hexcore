@@ -2,6 +2,7 @@
 // names its stats in capitals; they are read into match history's names here, so the scoreboard
 // and the advanced details work on one shape (and the dev app can show a finished match as a
 // sample). The stat groups, their order and what ARAM hides are the client's own.
+import { modeHasRunes } from "./champSelectLogic";
 import { tk } from "@/i18n";
 import type { XpBlock } from "@/lib/progression";
 
@@ -152,8 +153,7 @@ export interface EogBlock extends XpBlock {
 }
 
 /** Modes without rune pages: their rows show no keystone (augments where there are any). */
-const NO_RUNES = new Set(["CHERRY", "STRAWBERRY", "KIWI"]);
-export const showsRunes = (mode: string) => !NO_RUNES.has(mode);
+export const showsRunes = (mode: string) => modeHasRunes(undefined, mode);
 
 const readStats = (raw: Record<string, unknown> | undefined): Stats => {
   const out: Stats = {};

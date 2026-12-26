@@ -142,6 +142,7 @@ export interface LpHistoryPoint {
   lp: number;
   seasonId?: number;
   seasonLabel?: string;
+  /** What the match really did, only where the source tells. A guess draws the line, it is never given as a number: a win under a penalty can bring nothing. */
   deltaLp?: number;
   win?: boolean;
   estimated?: boolean;
@@ -930,7 +931,7 @@ function reconstructLpCurve(opts: {
       lp: r.lp,
       seasonId: opts.seasonId,
       seasonLabel: opts.seasonLabel,
-      deltaLp: e.lpDelta ?? (i > 0 ? abs[i]! - abs[i - 1]! : deltas[i]!),
+      ...(e.lpDelta !== undefined ? { deltaLp: e.lpDelta } : {}),
       win: e.win,
       estimated: !isPeak && !e.promotedTo,
       ...(isPeak ? { isPeak: true } : {}),
@@ -968,7 +969,7 @@ function reconstructLpCurve(opts: {
         decay: true,
       });
     }
-    points.push({ ...live, deltaLp: currentAbs - abs[n - 1]!, ...(isDecay ? { decay: true } : {}) });
+    points.push({ ...live, ...(isDecay ? { deltaLp: currentAbs - abs[n - 1]! } : {}), ...(isDecay ? { decay: true } : {}) });
   }
   return points;
 }
@@ -1143,7 +1144,6 @@ export function buildSeasonLpSeries(opts: {
         lp: rank.lp,
         seasonId: badge?.seasonId,
         seasonLabel: badge?.label ?? "Current",
-        deltaLp,
         win,
         estimated: true,
       });

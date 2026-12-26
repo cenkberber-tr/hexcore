@@ -928,3 +928,14 @@ html.reduce-motion .working-line::after {
   opacity: 0.35;
   animation: turn-light 0.7s ease-in-out 3;
 }
+
+/* The light that passes over a game invite as it arrives (shell/ReceivedInvites.tsx). */
+.invite-light {
+  opacity: 0;
+  animation: invite-light 0.8s ease-in-out 0.15s;
+}
+@keyframes invite-light {
+  0% { transform: translateX(-100%); opacity: 0; }
+  30%, 70% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}

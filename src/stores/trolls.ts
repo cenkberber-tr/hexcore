@@ -7,7 +7,7 @@ import { lcu, LcuError } from "@/lib/lcu";
 import { untilQuick } from "@/lib/purchasePace";
 import { useConnection } from "@/stores/connection";
 import {
-  backwardsLines, benchDance, countdownLines, FRIEND_TROLLS, HadEnough, inviteRain, inWords, newsLines, onlyFriends, parrot, repeated, sendLines, tuned, TrollOver, TROLLS, undecided, whereIs,
+  backwardsLines, benchDance, countdownLines, FRIEND_TROLLS, HadEnough, inviteRain, inWords, newsLines, parrot, repeated, sendLines, tuned, TrollOver, TROLLS, undecided, whereIs,
   type DraftHands, type FriendTroll, type Hands, type Target, type TrollKind, type Tuning, type Whereabouts,
 } from "@/lib/trolls";
 import type { ChampSelectSession, Friend, Lobby } from "@/lib/types";
@@ -214,10 +214,6 @@ async function inDraft(kind: "bench" | "undecided", hands: Pick<Hands, "on" | "p
     if (!session.benchEnabled) throw new TrollOver(t("This mode has no bench."));
     // The cards the others left open only once everyone has picked.
     if (session.timer?.phase === "BAN_PICK") throw new TrollOver(t("Not yet: your team is still picking."));
-    if (!here.sample) {
-      const friends = await lcu.get<Friend[]>("/lol-chat/v1/friends");
-      if (!onlyFriends(session, new Set(friends.map((f) => f.puuid)))) throw new TrollOver(t("There is someone in your team who isn't your friend."));
-    }
     return benchDance(draft, order.keep, useTrolls.getState().limits);
   }
   const { session } = here.now();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backwardsLines, benchDance, countdownLines, HadEnough, inviteRain, inWords, isEnough, LIMITS, mocked, newsLines, onlyFriends, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
+import { backwardsLines, benchDance, countdownLines, HadEnough, inviteRain, inWords, isEnough, LIMITS, mocked, newsLines, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
 import type { ChampSelectSession, Lobby } from "@/lib/types";
 
 const target = { id: "a@x", puuid: "a", summonerId: 7, name: "A" };
@@ -208,6 +208,13 @@ describe("bench dance", () => {
     expect(w.log).toEqual([...Array.from({ length: LIMITS.danceRounds }, () => [10, 11, 12]).flat(), 1]);
     expect(w.mine).toBe(1);
   });
+  it("goes to and fro between a single card and yours", async () => {
+    const { w, hands } = draft();
+    w.bench = [10];
+    await benchDance(hands);
+    expect(w.log).toEqual(Array.from({ length: LIMITS.danceRounds }, () => [10, 1]).flat());
+    expect(w.mine).toBe(1);
+  });
   it("comes home when stopped, refused for a while, or short of time", async () => {
     const a = draft();
     const swap = a.hands.swap;
@@ -233,14 +240,6 @@ describe("bench dance", () => {
       w.bench = w.bench.filter((b) => b !== 1);
     };
     await expect(benchDance(hands)).rejects.toBeInstanceOf(TrollOver);
-  });
-  it("is only for a team of friends", () => {
-    const team = (puuids: (string | undefined)[]) => ({ localPlayerCellId: 0, myTeam: [{ cellId: 0, championId: 1 }, ...puuids.map((puuid, i) => ({ cellId: i + 1, championId: 1, puuid }))], theirTeam: [] }) as ChampSelectSession;
-    const friends = new Set(["a", "b"]);
-    expect(onlyFriends(team(["a", "b"]), friends)).toBe(true);
-    expect(onlyFriends(team(["a", "stranger"]), friends)).toBe(false);
-    expect(onlyFriends(team(["a", undefined]), friends)).toBe(false);
-    expect(onlyFriends(team([]), friends)).toBe(false);
   });
 });
 

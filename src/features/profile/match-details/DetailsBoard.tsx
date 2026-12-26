@@ -10,6 +10,7 @@ import { openItemInCatalog, Slot, useLookup } from "@/components/Loadout";
 import { DURATION, useTransition } from "@/components/motion";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { showsRunes } from "@/lib/postGame";
 import { championIconUrl } from "@/lib/assets";
 import type { ClientAugment } from "@/lib/augments";
 import { formatNumber } from "@/lib/format";
@@ -128,7 +129,7 @@ function Side({ raw, team, mapId, gameMode, color, timeline, ids }: { raw: RawTe
 /** A player of the scoreboard, back to the timeline's participant. */
 export const playerKey = (p: Pick<PostPlayer, "puuid" | "championId">) => `${p.puuid}:${p.championId}`;
 
-function Row({ player, index, minions, withAugments, augments, banned, mapId, onMenu }: { player: PostPlayer; mapId: number; index: number; minions: boolean; withAugments: boolean; augments: Map<number, ClientAugment> | null; banned: boolean; onMenu: (at: ActionsAt) => void }) {
+function Row({ runes, player, index, minions, withAugments, augments, banned, mapId, onMenu }: { /** The mode has rune pages. */ runes: boolean; player: PostPlayer; mapId: number; index: number; minions: boolean; withAugments: boolean; augments: Map<number, ClientAugment> | null; banned: boolean; onMenu: (at: ActionsAt) => void }) {
   const champs = useChampions();
   const perks = useLookup("perks.json");
   const spells = useLookup("summoner-spells.json");
@@ -165,7 +166,7 @@ function Row({ player, index, minions, withAugments, augments, banned, mapId, on
       }}
       className="relative h-[35px] w-[730px] transition-colors duration-100 hover:bg-[linear-gradient(90deg,transparent,rgb(var(--teal-1)/.06)_10%,rgb(var(--teal-1)/.06)_90%,transparent)]"
     >
-      <span className="absolute left-0 top-[6px] h-[24px] w-[24px] [&_img]:border-0">{s.perk0 ? <Slot entry={perks?.get(s.perk0)} size={24} /> : null}</span>
+      <span className="absolute left-0 top-[6px] h-[24px] w-[24px] [&_img]:border-0">{runes && s.perk0 ? <Slot entry={perks?.get(s.perk0)} size={24} /> : null}</span>
       <span className="absolute left-[26px] top-[5px] flex flex-col gap-px">
         {player.spells.map((id, i) => (
           <Slot key={i} entry={id ? spells?.get(id) : undefined} size={13} />
@@ -282,7 +283,7 @@ export function DetailsBoard({ game, raw, mapId, startedAt, timeline, ids, trans
               </span>
             </header>
             {team.players.map((p) => (
-              <Row key={playerKey(p)} player={p} mapId={mapId} index={index++} minions={minions} withAugments={withAugments} augments={augments} banned={transgressors.has(playerKey(p))} onMenu={openMenu} />
+              <Row key={playerKey(p)} runes={showsRunes(game.gameMode)} player={p} mapId={mapId} index={index++} minions={minions} withAugments={withAugments} augments={augments} banned={transgressors.has(playerKey(p))} onMenu={openMenu} />
             ))}
             {side && <Side raw={side} team={team} mapId={mapId} gameMode={game.gameMode} color={color} timeline={timeline} ids={ids} />}
           </section>

@@ -4,7 +4,8 @@ import { ArrowRight, Download, Sparkles } from "lucide-react";
 import { Spinner } from "./ui";
 import { useGameflow } from "@/hooks/useGameflow";
 import { useUpdate } from "@/stores/update";
-import { t, useLang, type Lang } from "@/i18n";
+import { parseNotes } from "@/lib/updateNotes";
+import { t, useLang } from "@/i18n";
 
 /** Don't interrupt champion select or a game; the dialog waits until it's over. */
 const BUSY_PHASES = new Set(["ChampSelect", "GameStart", "InProgress", "Reconnect"]);
@@ -90,18 +91,4 @@ export function UpdatePrompt({ installed }: { installed: string }) {
       </div>
     </Modal>
   );
-}
-
-/** The manifest's notes: {"en": [...], "tr": [...]} from scripts/release.mjs, or plain lines. */
-function parseNotes(body: string | undefined, lang: Lang): string[] {
-  if (!body?.trim()) return [];
-  try {
-    const o = JSON.parse(body) as Partial<Record<Lang, string[]>>;
-    return (o[lang] ?? o.en ?? []).filter(Boolean);
-  } catch {
-    return body
-      .split("\n")
-      .map((l) => l.replace(/^[-*•]\s*/, "").trim())
-      .filter(Boolean);
-  }
 }

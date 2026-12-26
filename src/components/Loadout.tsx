@@ -152,8 +152,8 @@ export function Slot({
   );
 }
 
-/** Spells on top, keystone and secondary tree below: a 2×2 block next to the champion. */
-export function SpellsRunes({ stats, spell1Id, spell2Id, size = 16 }: { stats: MatchParticipantStats; spell1Id?: number; spell2Id?: number; size?: number }) {
+/** Spells on top, keystone and secondary tree below: a 2×2 block next to the champion. Without `runes` (modes that have none) the spells stand one above the other, as high as before. */
+export function SpellsRunes({ stats, spell1Id, spell2Id, size = 16, runes = true }: { runes?: boolean; stats: MatchParticipantStats; spell1Id?: number; spell2Id?: number; size?: number }) {
   const perks = useLookup("perks.json");
   const styles = useLookup("perkstyles.json");
   const spells = useLookup("summoner-spells.json");
@@ -178,11 +178,15 @@ export function SpellsRunes({ stats, spell1Id, spell2Id, size = 16 }: { stats: M
 
   return (
     <>
-      <div className="grid shrink-0 grid-cols-2 gap-0.5">
+      <div className={`grid shrink-0 gap-0.5 ${runes ? "grid-cols-2" : ""}`}>
         <Slot entry={spell1Id ? spells?.get(spell1Id) : undefined} size={size} />
         <Slot entry={spell2Id ? spells?.get(spell2Id) : undefined} size={size} />
-        <Slot entry={keystone} size={size} round onContextMenu={keystone ? (e) => openRuneMenu(e, keystone) : undefined} />
-        <Slot entry={subTree} size={size} round onContextMenu={subTree ? (e) => openRuneMenu(e, subTree) : undefined} />
+        {runes && (
+          <>
+            <Slot entry={keystone} size={size} round onContextMenu={keystone ? (e) => openRuneMenu(e, keystone) : undefined} />
+            <Slot entry={subTree} size={size} round onContextMenu={subTree ? (e) => openRuneMenu(e, subTree) : undefined} />
+          </>
+        )}
       </div>
       <LoadoutContextMenu menu={menu} onClose={() => setMenu(null)} />
     </>

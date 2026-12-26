@@ -3,8 +3,8 @@
 //
 // The limits are part of the pranks, not of the UI: one friend at a time, so many messages or
 // invites and no more, and it ends the moment the friend writes that they have had enough. Another can be
-// started then (the lock for the rest of the day went in 0.3.1). Strangers never feel any of it: the bench dance needs a
-// team of friends. Everyone can use them, so these limits are the
+// started then (the lock for the rest of the day went in 0.3.1). Those of champion select go with any team
+// since 0.3.2 (the maintainer's wish), and always leave the last seconds alone. Everyone can use them, so these limits are the
 // outermost: the player sets their own within them (`TUNING`).
 import { choosePick, myOpenPick } from "./champSelectLogic";
 import type { ChampSelectSession, Friend, Lobby } from "./types";
@@ -159,12 +159,6 @@ export const newsLines = (most: number = LIMITS.messages): string[] => [
 
 export const repeated = (text: string, times: number): string[] => Array.from({ length: Math.min(LIMITS.messages, Math.max(0, Math.floor(times))) }, () => text.trim());
 
-/** Whether every teammate is a friend of yours, and known to be: a hidden name is a stranger. */
-export function onlyFriends(session: ChampSelectSession, friends: ReadonlySet<string>): boolean {
-  const others = session.myTeam.filter((p) => p.cellId !== session.localPlayerCellId);
-  return others.length > 0 && others.every((p) => !!p.puuid && friends.has(p.puuid));
-}
-
 /* ------------------------------------------------------------------ */
 /* To one friend                                                       */
 /* ------------------------------------------------------------------ */
@@ -278,6 +272,8 @@ export async function benchDance(h: DraftHands, keep?: number, set?: Partial<Tun
   if (!home) throw new TrollOver(t("Choose your champion first."));
   const cards = (start.session.benchChampions ?? []).map((b) => b.championId);
   if (cards.length === 0) throw new TrollOver(t("The bench is empty."));
+  // A single card can only be taken again once it was given back: yours takes turns with it.
+  if (cards.length === 1 && cards[0] !== home) cards.push(home);
   const total = cards.length * danceRounds;
   let steps = 0;
   let swaps = 0;
@@ -313,7 +309,7 @@ export async function benchDance(h: DraftHands, keep?: number, set?: Partial<Tun
   }
   // Back to the champion you play, stopped or not.
   if (swaps) await h.wait(LIMITS.retryGap);
-  if (h.draft() && !(await take(home, () => true, true)) && h.draft()) throw new TrollOver(t("A friend was faster: your champion is taken."));
+  if (h.draft() && !(await take(home, () => true, true)) && h.draft()) throw new TrollOver(t("A teammate was faster: your champion is taken."));
   return swaps;
 }
 

@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.2",
+    notes: [
+      tk("Runes you choose or edit in champion select stay until the game starts. In the last seconds the client replaced them with its own recommendation; they now go on a rune page named Hexcore, or are put back when you have no free page."),
+      tk("The bench dance works with any team, not only with friends, and with a single card on the bench too: before, it took that card once and stood still."),
+      tk("The live game panel shows a card for a player who hides their information, so the row is full."),
+      tk("ARAM and ARAM: Mayhem: cards can be taken one right after the other. The client's three seconds of waiting after each swap are gone, and cards are grey only while they can't be taken."),
+      tk("Champion select remembers how you sort the champions, by name or by Hexcore's picks, in every draft from then on."),
+      tk("The rank chart in Profile Analysis shows the LP of a match only where it is really known. Before, a win was given about +20 LP even when a penalty let it bring nothing."),
+      tk("A game invite slides open as in the client, and a light passes over it as it arrives."),
+      tk("A game invite that can't be accepted says why, as in the client."),
+      tk("Settings show an update's notes as a list in your language."),
+      tk("Modes without runes, such as ARAM: Mayhem and Arena, no longer show runes in the live game panel, the match lists and match details."),
+      tk("A recommended page picked at the bottom of champion select's rune editor shows its runes at once."),
+      tk("The sign-in screen's videos are much quieter, above all at the low end of the volume slider."),
+      tk("The rune editor's keystones and small runes stand in the middle of their rows."),
+    ],
+  },
+  {
     version: "0.3.1",
     notes: [
       tk("Runes you choose or edit yourself stay. Automatic runes no longer write over them later in champion select."),

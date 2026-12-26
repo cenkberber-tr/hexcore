@@ -10,11 +10,12 @@
 import { useEffect } from "react";
 import { dodgeChampSelect } from "@/lib/dodge";
 import { notifyDodge } from "@/features/client-tools/DodgeDialog";
-import { lcu, type LcuEvent } from "@/lib/lcu";
+import { isTauri, lcu, subscribe, type LcuEvent } from "@/lib/lcu";
 import { loadGameData } from "@/lib/gameData";
 import { currentLang } from "@/i18n";
 import { errorMessage } from "@/lib/format";
-import { applyBestRunes, chosenByHand, lastRunes, type RunePage } from "@/lib/runes";
+import { applyBestRunes, APP_RUNE_PAGE, chosenByHand, lastRunes, markRunesByHand, putBack, runesByHand, takenByClient, type RunePage } from "@/lib/runes";
+import { logInfo } from "@/lib/log";
 import { fetchBuild } from "@/lib/champBuild";
 import { getChampions, resolveContext } from "@/lib/ddragon";
 import { adviseItems, writeItemSet } from "@/lib/itemAdvice";
@@ -26,6 +27,7 @@ import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, mo
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
 import { forLane } from "@/lib/automationRules";
 import { useAutomation } from "@/stores/automation";
+import { useClientBridge } from "@/lib/clientBridge";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -68,14 +70,32 @@ export function useAutomationEngine() {
     let runesWroteIn: number | null = null;
     /** The page in use when this champion select began: another one, or other runes on it, are the player's. */
     let startPage: { game: number; page: Promise<RunePage | null> } | null = null;
+    /** Runes the client wrote over are put back a few times, not for ever. */
+    let puttingBack = false;
+    let putBacks = 0;
+    async function keepRunes(page: RunePage | null) {
+      const put = takenByClient(page);
+      // Only while Hexcore covers the client: on the client's own screen the player may have picked its page.
+      if (!put || puttingBack || putBacks >= 3 || useClientBridge.getState().connected === 0) return;
+      puttingBack = true;
+      putBacks++;
+      try {
+        await putBack(put);
+        logInfo("runes: the client wrote over them, put back");
+      } catch (e) {
+        logInfo(`runes: the client wrote over them, not put back: ${errorMessage(e)}`);
+      } finally {
+        puttingBack = false;
+      }
+    }
     const currentPage = () => lcu.get<RunePage>("/lol-perks/v1/currentpage").catch(() => null);
     /** Runes chosen or edited by hand for this champion stay, however they were made. */
     async function runesAreMine(championId: number, gameKey: number): Promise<boolean> {
-      if (lastRunes.byHand === championId) return true;
+      if (runesByHand() === championId) return true;
       const wrote = runesWroteIn === gameKey;
       const [now, start, pages] = await Promise.all([currentPage(), wrote ? null : startPage?.page, wrote ? [] : lcu.get<RunePage[]>("/lol-perks/v1/pages").catch(() => [] as RunePage[])]);
       if (!chosenByHand(now, championId, wrote, start ?? null, pages.map((p) => p.id))) return false;
-      lastRunes.byHand = championId;
+      markRunesByHand(championId);
       return true;
     }
     let itemSetDoneFor: string | null = null;
@@ -129,6 +149,7 @@ export function useAutomationEngine() {
         const res = await applyBestRunes(championId, { position: position?.toUpperCase() ?? "", mapId: flow?.map?.id ?? 11, opponentId, ...teams }, async () => settings().autoRunes && !(await runesAreMine(championId, gameKey)));
         if (!res.wrote) return;
         runesWroteIn = gameKey;
+        logInfo(`runes: set by themselves for champion ${championId}${locked ? ", locked in" : ""}`);
         // A toast when it matters (locked in, or set against the opponent), not for every hover.
         if (locked || res.opponentId) {
           const champ = await nameOf(championId);
@@ -488,9 +509,16 @@ export function useAutomationEngine() {
       }
     }, 1500);
 
+    if (isTauri()) void subscribe(["/lol-perks/v1/currentpage"]).catch(() => undefined);
     const off = addListener((e: LcuEvent) => {
       if (e.uri === "/lol-gameflow/v1/gameflow-phase") phase = typeof e.data === "string" ? e.data : null;
       if (e.uri === "/lol-lobby/v2/received-invitations" && e.eventType !== "Delete") void onInvites(e.data as Parameters<typeof onInvites>[0]);
+      else if (e.uri === "/lol-perks/v1/currentpage" && phase === "ChampSelect") {
+        // Who changed the runes can only be told from the order of these lines (ours, by hand, or somebody else).
+        const page = e.data as (RunePage & { recommendationChampionId?: number }) | null;
+        if (page?.id) logInfo(`runes: page ${page.id}${page.name === APP_RUNE_PAGE ? " (Hexcore)" : ""}${page.isTemporary ? " temporary" : ""}, recommended for ${page.recommendationChampionId ?? 0}, by hand for ${runesByHand() ?? 0}: ${page.selectedPerkIds?.join()}`);
+        void keepRunes(page);
+      }
       else if (e.uri === "/lol-matchmaking/v1/ready-check") onReadyCheck(e.eventType === "Delete" ? null : (e.data as ReadyCheck));
       else if (e.uri === "/lol-champ-select/v1/session") {
         if (e.eventType === "Delete") {
@@ -500,13 +528,14 @@ export function useAutomationEngine() {
           handled.clear();
           nothingFor.clear();
           spellTries = 0;
+          putBacks = 0;
           chatFor = null;
           spellsDoneFor = null;
           runesDoneFor = null;
           runesPendingFor = null;
           runesWroteIn = null;
           startPage = null;
-          lastRunes.byHand = null;
+          markRunesByHand(null);
           lastRunes.perkIds = null;
           clearTimeout(runesTimer);
           itemSetDoneFor = null;
@@ -524,7 +553,7 @@ export function useAutomationEngine() {
         runesDoneFor = null;
         runesWroteIn = null;
         startPage = null;
-        lastRunes.byHand = null;
+        markRunesByHand(null);
       }
       if (now.autoItemSet && !before.autoItemSet) itemSetDoneFor = null;
       clearTimeout(kick);

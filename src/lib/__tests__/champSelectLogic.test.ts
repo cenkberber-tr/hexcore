@@ -126,6 +126,7 @@ describe("modeHasRunes", () => {
     expect(modeHasRunes(undefined, "kiwi", 12)).toBe(false);
     expect(modeHasRunes(1700, "CHERRY", 30)).toBe(false);
     expect(modeHasRunes(undefined, "cherry", undefined)).toBe(false);
+    expect(modeHasRunes(undefined, "STRAWBERRY")).toBe(false);
     expect(modeHasRunes(undefined, undefined, 30)).toBe(false);
   });
 

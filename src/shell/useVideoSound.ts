@@ -2,6 +2,7 @@
 // while the opening plays or the window is out of sight. Where the webview refuses sound before
 // a click, the video goes on without it and the first click brings it.
 import { useEffect, useRef, type RefObject } from "react";
+import { gainOf } from "@/lib/loudness";
 import { useSettings } from "@/stores/settings";
 import { useOpening } from "./splash/opening";
 
@@ -10,7 +11,7 @@ const FADE_MS = 700;
 /** How loud what is `heard` should be now, 0 to 1. */
 export function useSoundLevel(heard: boolean): number {
   const on = useSettings((s) => s.loginSound);
-  const loud = useSettings((s) => s.loginVolume) / 100;
+  const loud = gainOf(useSettings((s) => s.loginVolume));
   const over = useOpening((s) => s.over);
   return heard && on && over ? loud : 0;
 }

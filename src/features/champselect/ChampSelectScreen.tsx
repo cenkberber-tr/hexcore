@@ -312,7 +312,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
       {/* Yours counts what you and your teammates only show so far, too. */}
       <TeamSummary side="ally" ids={allyIds} />
 
-      {session.benchEnabled && <Bench session={session} clock={clock} calls={calls} champs={champs} dealt={offered} dance={!watching && <BenchDanceButton session={session} sample={sample} />} />}
+      {session.benchEnabled && <Bench session={session} clock={clock} calls={calls} champs={champs} dealt={offered} dance={!watching && <BenchDanceButton session={session} />} />}
 
       <SwapPrompt swaps={swaps} team={session.myTeam} actions={view.actions} champs={champs} nameOf={(p) => nameOf(p) || shownNameOf(p)} />
 
@@ -455,6 +455,7 @@ function Bench({ session, clock, calls, champs, dealt, dance }: { clock: DraftCl
           const b = session.benchChampions?.[i];
           const waits = !!b && teamPicks(b.championId);
           const locked = closed || waits;
+          const grey = queued !== b?.championId && locked;
           return b ? (
             <motion.button
               key={b.championId}
@@ -464,7 +465,7 @@ function Bench({ session, clock, calls, champs, dealt, dance }: { clock: DraftCl
               onClick={() => void click(b.championId)}
               title={waits && queued !== b.championId ? (early ? t("Opens once everyone has picked. Click to take it right then.") : t("Opens once everyone has picked.")) : locked && !early ? t("Cards can't be taken right now.") : queued === b.championId || locked ? t("Taken as soon as the client allows it. Click to cancel.") : t("Click to switch your selection to {champion}.", { champion: b.championId === BRAVERY_ID ? t("Bravery") : (champs?.get(b.championId)?.name ?? "") })}
               aria-pressed={queued === b.championId}
-              className={`relative h-[50px] w-[50px] overflow-hidden border transition-[filter,border-color,box-shadow] duration-200 ${locked && queued !== b.championId ? (waits ? "grayscale" : "opacity-50 grayscale") : "hover:brightness-125"} ${
+              className={`relative h-[50px] w-[50px] overflow-hidden border transition-[filter,border-color,box-shadow] duration-200 ${grey ? (waits ? "grayscale" : "opacity-50 grayscale") : "hover:brightness-125"} ${
                 queued === b.championId ? "border-teal-2 shadow-[0_0_10px_rgb(var(--teal-2)/0.65)]" : "border-gold-4"
               }`}
             >

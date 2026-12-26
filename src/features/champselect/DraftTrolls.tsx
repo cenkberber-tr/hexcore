@@ -1,11 +1,10 @@
 // The pranks of champion select (lib/trolls.ts), in the Draft Assistant under Automation.
 // They go on with its window closed; the card at the bottom stops them. The bench dance has a
 // button of its own at the end of the bench, too.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Laugh, Square } from "lucide-react";
-import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { onlyFriends, TROLLS } from "@/lib/trolls";
-import type { ChampSelectSession, Friend } from "@/lib/types";
+import { TROLLS } from "@/lib/trolls";
+import type { ChampSelectSession } from "@/lib/types";
 import { setDraftPort, useTrolls } from "@/stores/trolls";
 import { t } from "@/i18n";
 import { phaseTimeLeft, type ChampSelectCalls } from "./model";
@@ -37,22 +36,18 @@ export function useDraftPort(session: ChampSelectSession, calls: ChampSelectCall
 }
 
 /** Starts and stops the bench dance in one click, beside the reroll die; greyed, with the reason, when it can't go now. */
-export function BenchDanceButton({ session, sample }: { session: ChampSelectSession; sample: boolean }) {
+export function BenchDanceButton({ session }: { session: ChampSelectSession }) {
   const run = useTrolls((s) => s.run);
-  const { data: friends } = useLcuQuery<Friend[]>(sample ? null : "/lol-chat/v1/friends", { retry: false, keep: true, refetchOn: ["/lol-chat/v1/friends"] });
-  const known = useMemo(() => new Set((Array.isArray(friends) ? friends : []).map((f) => f.puuid)), [friends]);
   const on = run?.kind === "bench";
   const mine = session.myTeam.find((p) => p.cellId === session.localPlayerCellId)?.championId ?? 0;
   const why = on
     ? null
-    : !sample && !onlyFriends(session, known)
-      ? t("There is someone in your team who isn't your friend.")
-      : !mine
-        ? t("Choose your champion first.")
-        : !session.benchChampions?.length
-          ? t("The bench is empty.")
-          : session.timer?.phase === "BAN_PICK"
-            ? t("Not yet: your team is still picking.")
+    : !mine
+      ? t("Choose your champion first.")
+      : !session.benchChampions?.length
+        ? t("The bench is empty.")
+        : session.timer?.phase === "BAN_PICK"
+          ? t("Not yet: your team is still picking.")
           : session.timer?.phase === "GAME_STARTING"
             ? t("Cards can't be taken right now.")
             : null;
@@ -85,9 +80,7 @@ export function DraftTrolls({ session }: { session: ChampSelectSession }) {
         <Laugh size={18} className="shrink-0 text-gold-3" />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] text-gold-1">{t(TROLLS[kind].label)}</span>
-          <span className="block text-[12px] text-grey-faint">
-            {t(TROLLS[kind].detail)} {kind === "bench" && t("Only when your whole team are friends.")}
-          </span>
+          <span className="block text-[12px] text-grey-faint">{t(TROLLS[kind].detail)}</span>
         </span>
         <button type="button" className="lol-btn-ghost lol-btn-sm w-[84px] shrink-0 !px-0" disabled={!!run && !mine} onClick={() => (mine ? useTrolls.getState().stop() : void start(kind))}>
           {mine ? t("Stop") : t("Start")}

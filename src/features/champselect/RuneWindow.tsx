@@ -4,7 +4,7 @@
 // Hexcore adds up to three pages for this very draft next to the client's own: this patch's best, the
 // one against the lane opponent and the one for both teams (lib/runeScenarios.ts).
 //
-// A page picked here takes no rune page slot (see writeRunes in lib/runes.ts), and it stays: auto
+// A page picked here goes on Hexcore's own rune page (see writeRunes in lib/runes.ts), and it stays: auto
 // runes then leaves this champion alone.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Sparkles, X } from "lucide-react";
@@ -19,7 +19,7 @@ import { stripTags } from "@/lib/ddragon";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { LANES, type Lane } from "@/lib/laneMeta";
-import { APP_RUNE_PAGE, defaultPerks, deletePage, lastRunes, runeOptions, setCurrentPage, writeRunes, type Perk, type PerkStyle, type RuneInventory, type RuneOption, type RunePage, type RuneTarget } from "@/lib/runes";
+import { APP_RUNE_PAGE, defaultPerks, deletePage, markRunesByHand, runeOptions, runesByHand, setCurrentPage, writeRunes, type Perk, type PerkStyle, type RuneInventory, type RuneOption, type RunePage, type RuneTarget } from "@/lib/runes";
 import type { ReasonCode } from "@/lib/runeScenarios";
 import { useAutomation } from "@/stores/automation";
 import { notify } from "@/stores/notifications";
@@ -201,13 +201,28 @@ function Body({
   const spellsOf = (o: RuneOption) => spellsFor(o.spellIds ?? clientSpells, lane, spellAllowed, swapped === "1");
 
   const [busy, setBusy] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<{ n: number; primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] }>();
   const onNow = current?.selectedPerkIds?.join();
+  /** Runs what puts runes on for the player: auto runes keep off from before it starts, unless it fails. */
+  const byHand = useCallback(
+    async <T,>(write: () => Promise<T>): Promise<T> => {
+      const before = runesByHand();
+      if (!sample) markRunesByHand(championId);
+      try {
+        return await write();
+      } catch (e) {
+        if (!sample) markRunesByHand(before);
+        throw e;
+      }
+    },
+    [championId, sample],
+  );
   async function choose(o: RuneOption) {
     if (busy !== null || sample) return;
     setBusy(o.perkIds.join());
+    setChosen((c) => ({ n: (c?.n ?? 0) + 1, primaryStyleId: o.primaryStyleId, subStyleId: o.subStyleId, selectedPerkIds: o.perkIds }));
     try {
-      await writeRunes(o, championId);
-      lastRunes.byHand = championId;
+      await byHand(() => writeRunes(o, championId));
       const spells = withSpells === "1" ? spellsOf(o) : null;
       if (spells) await onSpells(...spells).catch((e) => notify.error(t("Could not change summoner spells"), errorMessage(e)));
       await refetch();
@@ -240,10 +255,9 @@ function Body({
   const create = useCallback(
     async (draft: { primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] }) => {
       if (sample) return;
-      await writeRunes({ primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, perkIds: draft.selectedPerkIds }, championId);
-      lastRunes.byHand = championId;
+      await byHand(() => writeRunes({ primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, perkIds: draft.selectedPerkIds }, championId));
     },
-    [sample, championId],
+    [sample, championId, byHand],
   );
 
   const header = (
@@ -318,8 +332,7 @@ function Body({
             onSwitch={(id) => {
               setPicked(id);
               // As in the client, opening one of your pages here puts it on.
-              if (id !== "new" && !sample) lastRunes.byHand = championId;
-              if (id !== "new" && !sample) void setCurrentPage(id).then(refetch).catch((e) => notify.error(t("Could not change the active page"), errorMessage(e)));
+              if (id !== "new" && !sample) void byHand(() => setCurrentPage(id)).then(refetch).catch((e) => notify.error(t("Could not change the active page"), errorMessage(e)));
             }}
             onClose={onClose}
             onDelete={setDeleting}
@@ -328,7 +341,7 @@ function Body({
               setPicked(null);
             }}
             refetch={async () => void (await refetch())}
-            inWindow={{ guard, locked: false, seed: current, newName: APP_RUNE_PAGE, create: canAdd ? undefined : create }}
+            inWindow={{ guard, locked: false, save: byHand, chosen, seed: current, newName: APP_RUNE_PAGE, create: canAdd ? undefined : create, keep: create }}
           />
         )}
       </FadeSwitch>

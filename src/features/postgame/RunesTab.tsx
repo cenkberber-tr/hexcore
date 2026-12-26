@@ -10,6 +10,7 @@ import { Slot, useLookup } from "@/components/Loadout";
 import { RoundChampionIcon } from "@/components/league";
 import { DURATION, useTransition } from "@/components/motion";
 import { GameImage } from "@/components/ui";
+import { showsRunes } from "@/lib/postGame";
 import { lcuAssetUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
 import { formatNumber } from "@/lib/format";
@@ -29,7 +30,7 @@ interface Perk {
 const SLOTS = [0, 1, 2, 3, 4, 5];
 
 /** Whether the game's players have rune pages to show. */
-export const hasRunes = (g: PostGame) => g.teams.some((x) => x.players.some((p) => (p.stats.perk0 ?? 0) > 0));
+export const hasRunes = (g: PostGame) => showsRunes(g.gameMode) && g.teams.some((x) => x.players.some((p) => (p.stats.perk0 ?? 0) > 0));
 
 /** "Total healing: @eogvar1@" with the numbers in, drawn bright as the client does. */
 function statLine(desc: string, player: PostPlayer, slot: number): ReactNode[] {

@@ -6,6 +6,7 @@
 // The player writes its title and buttons over a video's first seconds, and again whenever it is
 // sent back or stops to load, so a video counts as ready only once they are gone, and one that
 // stalls goes out of sight (the picture is under it) until they are gone again.
+import { youtubeVolume } from "@/lib/loudness";
 import { useSettings } from "@/stores/settings";
 
 const HOST = "https://www.youtube-nocookie.com";
@@ -306,7 +307,7 @@ class Player {
       const next = this.volume + step;
       const done = step > 0 ? next >= goal : next <= goal;
       this.volume = done ? goal : next;
-      this.command("setVolume", Math.round(this.volume));
+      this.command("setVolume", youtubeVolume(this.volume));
       if (!done) return;
       window.clearInterval(this.fading);
       if (goal === 0) this.command("mute");
