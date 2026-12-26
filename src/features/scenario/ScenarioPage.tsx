@@ -188,7 +188,7 @@ export default function ScenarioPage() {
 
   // The other scenario, for comparing.
   const otherScn = store.list[store.active === 0 ? 1 : 0];
-  const otherMode: GameMode = otherScn?.mode ?? mode;
+  const otherMode: GameMode = otherScn ? (otherScn.mode ?? "sr") : mode;
   const otherItems = useItems(otherMode);
   const otherBinQ = useAsync(otherScn?.champ ? `bin.${otherScn.champ}` : null, () => loadChampionBin(otherScn!.champ!));
   const otherTargetQ = useAsync(otherScn?.target.champ ? `bin.${otherScn.target.champ}` : null, () => loadChampionBin(otherScn!.target.champ!));

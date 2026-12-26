@@ -10,6 +10,7 @@ import { english } from "@/components/EnglishWords";
 import { itemIconUrl, wordDiff, type Item, type ItemCategory, type ItemChange, type StatKey } from "@/lib/items";
 import { formatStat, statLabel, STAT_ORDER } from "@/lib/statNames";
 import { formatNumber } from "@/lib/format";
+import { fold } from "@/lib/searchText";
 import { t, tk } from "@/i18n";
 
 export const CATEGORY_LABEL: Record<ItemCategory, string> = {
@@ -116,7 +117,7 @@ export function ItemIcon({
 }
 
 export function matchesSearch(item: Item, q: string) {
-  const s = q.trim().toLocaleLowerCase("tr");
+  const s = fold(q.trim());
   return !s || item.search.includes(s) || item.id === s;
 }
 

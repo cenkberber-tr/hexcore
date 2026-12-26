@@ -1,8 +1,8 @@
 // The client's own settings, read and saved where the client's Settings window does it. A change
 // shows at once and what the client then holds takes over.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { gameDefaults, mergeGame, type GameKey, type GameSchema, type GameSettings } from "@/lib/clientSettings";
+import { gameDefaults, mergeGame, settleGame, type GameKey, type GameSchema, type GameSettings } from "@/lib/clientSettings";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { notify } from "@/stores/notifications";
@@ -54,6 +54,10 @@ export function useGameSettings(): GamePrefs {
   const { data, refetch } = useLcuQuery<GameSettings>(GAME, { retry: false, keep: true, refetchOn: [GAME] });
   const { data: schema } = useLcuQuery<GameSchema>(`${GAME}-schema`, { retry: false, keep: true });
   const [draft, setDraft] = useState<GameSettings>({});
+  // Once the client holds a change, its word counts: the game (or the client) can change it again.
+  useEffect(() => {
+    if (data) setDraft((d) => settleGame(d, data));
+  }, [data]);
   const save = useCallback(
     async (change: GameSettings) => {
       setDraft((d) => mergeGame(d, change));

@@ -10,6 +10,8 @@
 // Item history compares the same file across Data Dragon versions (one per
 // patch): price, stats, recipe and the passive/active text.
 
+import { fold } from "@/lib/searchText";
+
 export type StatKey =
   | "ad"
   | "ap"
@@ -229,7 +231,7 @@ export interface Item {
   name: string;
   plaintext: string;
   description: string;
-  /** Lowercased name and nicknames, for search. */
+  /** Name and nicknames, folded for search. */
   search: string;
   gold: { total: number; base: number; sell: number };
   stats: StatLine[];
@@ -275,7 +277,7 @@ export function toItem(id: string, i: DDItem, data?: Record<string, DDItem>): It
     name: decode(i.name),
     plaintext: decode(i.plaintext ?? ""),
     description: i.description,
-    search: `${i.name} ${i.colloq ?? ""}`.toLocaleLowerCase("tr"),
+    search: fold(`${i.name} ${i.colloq ?? ""}`),
     gold: { total: i.gold.total, base: i.gold.base, sell: i.gold.sell },
     stats,
     totals: sumStats(stats),

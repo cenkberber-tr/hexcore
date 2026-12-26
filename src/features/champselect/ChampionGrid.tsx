@@ -20,6 +20,7 @@ import { loadChampionSounds, playChampionVoice, playSound } from "@/lib/sounds";
 import type { ChampionSummary } from "@/lib/types";
 import { BRAVERY_ID } from "@/lib/champSelectLogic";
 import { notify } from "@/stores/notifications";
+import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 import { CS_ART } from "./art";
 import { ChampionCard, type Mastery } from "./ChampionCard";
@@ -136,9 +137,9 @@ export function ChampionGrid({
       return list.length ? new Set(list) : null;
     };
     const allowed = offered ? new Set(offered) : banning ? real(bannable) : real(pickable);
-    const q = query.trim().toLocaleLowerCase(localeTag());
+    const q = fold(query.trim());
     const shown = all.filter(
-      (c) => (!allowed || allowed.has(c.id)) && (!lane || aliasFitsLane(c.alias, lane, c.roles) || grid.favourite(c.id, lane)) && (!q || c.name.toLocaleLowerCase(localeTag()).includes(q)),
+      (c) => (!allowed || allowed.has(c.id)) && (!lane || aliasFitsLane(c.alias, lane, c.roles) || grid.favourite(c.id, lane)) && (!q || fold(c.name).includes(q)),
     );
     const byName = (a: ChampionSummary, b: ChampionSummary) => a.name.localeCompare(b.name, localeTag());
     if (sort === "mastery") return shown.sort((a, b) => (points.get(b.id)?.championPoints ?? 0) - (points.get(a.id)?.championPoints ?? 0) || byName(a, b));

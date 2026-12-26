@@ -14,7 +14,7 @@ import { GameImage } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { accounts, type SavedAccount } from "@/lib/accounts";
 import { profileIconUrl } from "@/lib/assets";
-import { extractIconFromUrl, platformToOpggRegion, searchExternalPlayers, type ExternalSearchHit } from "@/lib/externalProfile";
+import { extractIconFromUrl, opggPlayer, platformToOpggRegion, searchExternalPlayers, type ExternalSearchHit } from "@/lib/externalProfile";
 import { tierName } from "@/lib/format";
 import { isTauri, lcu, LcuError } from "@/lib/lcu";
 import { completionOf, DEFAULT_TAGS, fold, rankSuggestions, regionOf, splitRiotId, type Suggestion, type SuggestionSource } from "@/lib/riotIdSuggest";
@@ -429,9 +429,9 @@ export function useRiotIdSuggestions({
       const key = `${s.region}:${s.id.toLocaleLowerCase()}`;
       const [gameName, tagLine] = s.id.split("#");
       try {
-        const raw = await invoke<unknown>("opgg_v3_profile", { region: platformToOpggRegion(s.region!), gameName, tagLine });
+        const raw = await opggPlayer(platformToOpggRegion(s.region!), gameName ?? "", tagLine ?? "");
         suggestionRankCache.set(key, rankFromProfile(raw));
-        const icon = extractIconFromUrl((raw as { profile_image_url?: string } | null)?.profile_image_url);
+        const icon = raw ? extractIconFromUrl(raw.profile_image_url) : 0;
         if (icon) webIcons.set(key, icon);
       } catch {
         suggestionRankCache.set(key, null);

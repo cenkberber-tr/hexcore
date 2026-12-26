@@ -231,6 +231,8 @@ export default function HonorScreen({
   const [timeRemainingMs, setTimeRemainingMs] = useState(initialMs);
   const delayTimer = useRef<number>();
   const finishedRef = useRef(false);
+  /** The time ran out and the vote was sent for it: once, a refusal isn't tried again every moment. */
+  const timedOut = useRef(false);
 
   // Reset local vote state when a new game's ballot arrives.
   useEffect(() => {
@@ -238,6 +240,7 @@ export default function HonorScreen({
     setSubmitting(false);
     setTimeRemainingMs(initialMs);
     finishedRef.current = false;
+    timedOut.current = false;
     return () => window.clearTimeout(delayTimer.current);
   }, [ballot.gameId, initialMs]);
 
@@ -284,6 +287,8 @@ export default function HonorScreen({
   useEffect(() => {
     if (submitting) return;
     if (timeRemainingMs <= 0) {
+      if (timedOut.current) return;
+      timedOut.current = true;
       finish();
       return;
     }

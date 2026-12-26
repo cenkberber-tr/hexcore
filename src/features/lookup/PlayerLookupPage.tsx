@@ -384,6 +384,10 @@ function freshQueueSummary(key: string): SeasonSummary | null | undefined {
   const c = queueSummaryCache.get(key);
   return c && Date.now() - c.at < 5 * 60_000 ? c.data : undefined;
 }
+/** Refreshed: this player's summaries are read again, whichever queue is looked at next. */
+function forgetQueueSummaries(puuid: string) {
+  for (const key of queueSummaryCache.keys()) if (key.startsWith(`${puuid}:`)) queueSummaryCache.delete(key);
+}
 
 const LOOKUP_VIEW_TTL_MS = 5 * 60_000;
 
@@ -1099,7 +1103,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
     let alive = true;
     // An older one stays on screen while the new one loads.
     setEnrichmentLoading(!enrichmentCache.has(puuid));
-    void fetchProfileEnrichment(s.gameName, s.tagLine, effectivePlatform, puuid)
+    void fetchProfileEnrichment(s.gameName, s.tagLine, effectivePlatform, puuid, forced)
       .then((res) => {
         if (!alive) return;
         enrichmentCache.set(puuid, { at: Date.now(), data: res });
@@ -1118,7 +1122,11 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [found.puuid, s.gameName, s.tagLine, effectivePlatform, refreshSeq]);
 
+  const summarySeq = useRef(refreshSeq);
   useEffect(() => {
+    const refreshed = summarySeq.current !== refreshSeq;
+    summarySeq.current = refreshSeq;
+    if (refreshed) forgetQueueSummaries(seasonPuuid);
     const gt = mapFilterToOpggGameType(queueFilter);
     if (queueFilter === "all") {
       setQueueSeasonLoading(false);
@@ -1138,9 +1146,11 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
     }
     let alive = true;
     const filter = queueFilter;
-    setQueueSeasonLoading(true);
-    void fetchExternalSeasonSummary(seasonPuuid, effectivePlatform, gt)
+    // On a refresh what is on screen stays until the new one is there.
+    if (!refreshed) setQueueSeasonLoading(true);
+    void fetchExternalSeasonSummary(seasonPuuid, effectivePlatform, gt, true)
       .then((res) => {
+        if (refreshed && !res) return;
         queueSummaryCache.set(key, { at: Date.now(), data: res });
         if (alive) setQueueSeason({ filter, data: res });
       })
@@ -1150,7 +1160,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer }: { found
     return () => {
       alive = false;
     };
-  }, [queueFilter, seasonPuuid, effectivePlatform]);
+  }, [queueFilter, seasonPuuid, effectivePlatform, refreshSeq]);
 
   // A summary is only used under the queue it was fetched for, so another queue's numbers never
   // show for a moment while this one loads.
@@ -1505,6 +1515,7 @@ function ExternalPlayerResult({
         const prof = await fetchExternalProfile(gameName, tagLine, platform, puuidHint);
         if (!alive) return;
         setProfile(prof);
+        if (forced) forgetQueueSummaries(prof.puuid);
         recordSeenPlayers([
           {
             id: `${prof.gameName}#${prof.tagLine}`,
@@ -1517,7 +1528,7 @@ function ExternalPlayerResult({
         onProfileLoaded?.(searchedId, prof);
         const [page, season] = await Promise.all([
           fetchExternalMatchesFirstPage(prof),
-          fetchExternalSeasonSummary(prof.puuid, platform),
+          fetchExternalSeasonSummary(prof.puuid, platform, undefined, forced),
         ]);
         if (!alive) return;
         const mergedGames = mergeArchivedGames(prof.puuid, page.games);
@@ -1642,7 +1653,7 @@ function ExternalPlayerResult({
     }
     let alive = true;
     setSummaryLoading(true);
-    void fetchExternalSeasonSummary(profile.puuid, platform, gt)
+    void fetchExternalSeasonSummary(profile.puuid, platform, gt, true)
       .then((res) => {
         queueSummaryCache.set(key, { at: Date.now(), data: res });
         if (!alive) return;
@@ -2216,7 +2227,7 @@ function TeamOverview({
                 flex: lcuFlex,
               });
               const [enrichRes, sgpRes] = await Promise.allSettled([
-                fetchProfileEnrichment(s.gameName, s.tagLine, effPlatform, res.puuid),
+                fetchProfileEnrichment(s.gameName, s.tagLine, effPlatform, res.puuid, effReload > 0),
                 fetchSgpPage(res.puuid, 0, 20),
               ]);
               if (!alive) return;
@@ -2258,7 +2269,7 @@ function TeamOverview({
           });
           const [pageRes, seasonRes] = await Promise.allSettled([
             fetchExternalMatchesFirstPage(prof),
-            fetchExternalSeasonSummary(prof.puuid, effPlatform),
+            fetchExternalSeasonSummary(prof.puuid, effPlatform, undefined, effReload > 0),
           ]);
           if (!alive) return;
           const games = pageRes.status === "fulfilled" ? pageRes.value.games : [];

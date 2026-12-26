@@ -14,11 +14,11 @@ describe("collection groups", () => {
 
   it("filters: owned, then available, then everything", () => {
     const all = [item(1, { owned: true }), item(2, { available: true }), item(3)];
-    const ids = (u: boolean, x: boolean) => filterItems(all, "", u, x, "en").map((i) => i.id);
+    const ids = (u: boolean, x: boolean) => filterItems(all, "", u, x).map((i) => i.id);
     expect(ids(false, true)).toEqual([1]);
     expect(ids(true, false)).toEqual([1, 2]);
     expect(ids(true, true)).toEqual([1, 2, 3]);
-    expect(filterItems([item(1, { owned: true, champion: { id: 1, name: "Annie" } })], "ann", false, false, "en")).toHaveLength(1);
+    expect(filterItems([item(1, { owned: true, champion: { id: 1, name: "Annie" } })], "ann", false, false)).toHaveLength(1);
   });
 
   it("groups by purchase year, newest first, undated last", () => {

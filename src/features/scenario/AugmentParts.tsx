@@ -9,6 +9,7 @@ import type { AbilitySlot, Augment, AugmentMode, AugmentStat, Rarity } from "@/l
 import type { CalcStats } from "@/lib/championBin";
 import type { StatKey } from "@/lib/items";
 import { formatPercent, formatStat, statLabel, STAT_ORDER } from "@/lib/statNames";
+import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 import { Stepper } from "./ScenarioParts";
 
@@ -350,12 +351,12 @@ function AugmentPickerDialog({
     [augments, champId],
   );
   const loc = localeTag();
-  const s = q.trim().toLocaleLowerCase(loc);
+  const s = fold(q.trim());
   const list = useMemo(() => {
     return augments.filter((a) => {
       if (s) {
         return (
-          a.name.toLocaleLowerCase(loc).includes(s) ||
+          fold(a.name).includes(s) ||
           a.key.toLowerCase().includes(s) ||
           (a.amId?.replace(/_/g, " ").includes(s) ?? false)
         );

@@ -21,6 +21,7 @@ import { pickSales, toStoreItems, type CatalogItem, type Sale } from "@/lib/stor
 import { useEmoteWheels } from "@/stores/emoteWheels";
 import { notify } from "@/stores/notifications";
 import { useSessionState } from "@/stores/sessionState";
+import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 import { ItemTip } from "./InfoCards";
 import { Loading, useOwned } from "./parts";
@@ -143,10 +144,10 @@ export function EmotesTab() {
   }, [catalog, storeQ.data, salesQ.data, champions, owned.map]);
   const list = useMemo(() => {
     const locale = localeTag();
-    const q = query.trim().toLocaleLowerCase(locale);
+    const q = fold(query.trim());
     const byName = (a: Emote, b: Emote) => a.name.localeCompare(b.name, locale);
     return (items ?? [])
-      .filter((i) => (showUnowned || i.owned) && (!q || [i.name, ...i.champions].some((n) => n.toLocaleLowerCase(locale).includes(q))))
+      .filter((i) => (showUnowned || i.owned) && (!q || [i.name, ...i.champions].some((n) => fold(n).includes(q))))
       .sort((a, b) => (sort === "purchase" ? Number(b.owned) - Number(a.owned) || b.bought - a.bought || byName(a, b) : byName(a, b)));
   }, [items, query, showUnowned, sort]);
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items]);

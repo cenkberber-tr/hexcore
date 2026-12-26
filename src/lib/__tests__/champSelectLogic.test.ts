@@ -62,6 +62,8 @@ describe("auto-pick choice", () => {
   });
   it("needs the champion to be pickable (an empty list means none)", () => {
     expect(choosePick(session(), [1], [])).toBeUndefined();
+    // "Any champion", as the client says it.
+    expect(choosePick(session(), [1], [-1])).toBe(1);
   });
 });
 

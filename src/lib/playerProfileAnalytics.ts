@@ -184,7 +184,10 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
     if (s.firstBloodKill !== undefined) fbKnown++;
     if (s.gameEndedInSurrender) surrenderGames++;
 
-    if (s.teamId === 100) {
+    // Arena has no sides.
+    if (g.gameMode === "CHERRY") {
+      /* neither */
+    } else if (s.teamId === 100) {
       blueGames++;
       if (win) blueWins++;
     } else if (s.teamId === 200) {
@@ -409,11 +412,14 @@ function resolveDetailMetrics(
           (x) => x.championId === p.championId && x.stats.kills === s.kills && x.stats.deaths === s.deaths,
         )?.participantId;
     const myPart = myId ? detail.participants.find((x) => x.participantId === myId) : undefined;
-    if (myPart) {
+    // Arena's "teams" here are halves of the lobby, not the two or three who play together.
+    if (myPart && detail.gameMode !== "CHERRY") {
       const teamKills = detail.participants
         .filter((x) => x.teamId === myPart.teamId)
         .reduce((acc, x) => acc + x.stats.kills, 0);
       if (teamKills > 0) kp = Math.min(100, Math.round(((s.kills + s.assists) / teamKills) * 100));
+    }
+    if (myPart) {
       const maxDmg = Math.max(...detail.participants.map((x) => x.stats.totalDamageDealtToChampions));
       if (maxDmg > 0 && myPart.stats.totalDamageDealtToChampions >= maxDmg) isTopDmg = true;
     }

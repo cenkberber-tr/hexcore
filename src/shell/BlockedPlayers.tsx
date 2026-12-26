@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { notify } from "@/stores/notifications";
+import { fold } from "@/lib/searchText";
 import { localeTag, t } from "@/i18n";
 
 export const BLOCKED = "/lol-chat/v1/blocked-players";
@@ -41,9 +42,9 @@ export function BlockedPlayers({
   const [filter, setFilter] = useState("");
   const [working, setWorking] = useState<string | null>(null);
   const reduce = useReduceMotion();
-  const wanted = filter.trim().toLocaleLowerCase(localeTag());
+  const wanted = fold(filter.trim());
   const shown = players
-    .filter((p) => `${nameOf(p)}#${p.gameTag}`.toLocaleLowerCase(localeTag()).includes(wanted))
+    .filter((p) => fold(`${nameOf(p)}#${p.gameTag}`).includes(wanted))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b), localeTag()));
 
   async function unblock(p: BlockedPlayer) {

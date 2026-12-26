@@ -32,7 +32,8 @@ export function useDiscordApp(clientId: string): DiscordApp | null | undefined {
           cache.set(clientId, found);
           if (alive) setApp(found);
         })
-        .catch(() => (cache.set(clientId, null), alive && setApp(null)));
+        // Not kept: without a connection the ID may still be a good one.
+        .catch(() => alive && setApp(null));
     }, 500);
     return () => {
       alive = false;

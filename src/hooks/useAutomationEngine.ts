@@ -51,7 +51,15 @@ export function useAutomationEngine() {
     const handled = new Map<string, string>();
     const signature = (s: ReturnType<typeof useAutomation.getState>, type: string) =>
       type === "ban" ? `ban:${s.autoBan}:${s.banChampions.join(",")}` : `pick:${s.autoPick}:${s.pickChampions.join(",")}:${s.lockIn}`;
+    /** Turns with nothing to choose, told once: they are looked at again, as a teammate may still let go of a champion. */
+    const nothingFor = new Set<string>();
+    const tellOnce = (key: string, title: string, detail: string) => {
+      if (nothingFor.has(key)) return;
+      nothingFor.add(key);
+      notify.info(title, detail);
+    };
     let spellsDoneFor: number | null = null;
+    let spellTries = 0;
     let runesDoneFor: string | null = null;
     /** A rune write waiting for the hovered champion to settle, and the one it is for. */
     let runesPendingFor: string | null = null;
@@ -226,6 +234,8 @@ export function useAutomationEngine() {
           // Re-check: the match may have been accepted manually or cancelled meanwhile.
           const now = await lcu.get<ReadyCheck>("/lol-matchmaking/v1/ready-check");
           if (now.state !== "InProgress" || now.playerResponse !== "None") return;
+          // Turned off while it waited.
+          if (!settings().autoAccept) return;
           await lcu.post("/lol-matchmaking/v1/ready-check/accept");
           notify.success(t("Match accepted automatically"));
         } catch (e) {
@@ -259,7 +269,10 @@ export function useAutomationEngine() {
 
         if (s.autoSpells && spellsDoneFor !== gameKey) {
           spellsDoneFor = gameKey;
-          await lcu.patch("/lol-champ-select/v1/session/my-selection", { spell1Id: s.spell1, spell2Id: s.spell2 }).catch(() => undefined);
+          await lcu.patch("/lol-champ-select/v1/session/my-selection", { spell1Id: s.spell1, spell2Id: s.spell2 }).catch(() => {
+            // The client can be busy as champion select opens: a few tries more, then the mode doesn't take them.
+            if (++spellTries < 5) spellsDoneFor = null;
+          });
         }
 
         // Auto runes: the champion you hover or locked in gets this patch's best page right away,
@@ -342,10 +355,10 @@ export function useAutomationEngine() {
           if (action.type === "ban" && s.autoBan && s.banChampions.length) {
             const bannable = await lcu.get<number[]>("/lol-champ-select/v1/bannable-champion-ids").catch(() => [] as number[]);
             const choice = chooseBan(session, s.banChampions, bannable);
-            handled.set(`${gameKey}:${action.id}`, signature(s, "ban"));
             if (!choice) {
-              notify.info(t("Auto-ban skipped"), t("None of your champions can be banned."));
+              tellOnce(`${gameKey}:${action.id}:${signature(s, "ban")}`, t("Auto-ban skipped"), t("None of your champions can be banned."));
             } else {
+              handled.set(`${gameKey}:${action.id}`, signature(s, "ban"));
               try {
                 await completeAction(action.id, choice, true);
                 notify.success(t("Banned automatically"), await nameOf(choice));
@@ -355,10 +368,12 @@ export function useAutomationEngine() {
               }
             }
           } else if (action.type === "pick" && s.autoPick && s.pickChampions.length) {
-            const pickable = await lcu.get<number[]>("/lol-champ-select/v1/pickable-champion-ids").catch(() => [] as number[]);
+            const pickable = await lcu.get<number[]>("/lol-champ-select/v1/pickable-champion-ids").catch(() => null);
+            // No answer isn't "none": asked again with the next update.
+            if (!pickable) continue;
             const choice = choosePick(session, s.pickChampions, pickable);
-            handled.set(`${gameKey}:${action.id}`, signature(s, "pick"));
             if (choice) {
+              handled.set(`${gameKey}:${action.id}`, signature(s, "pick"));
               try {
                 await completeAction(action.id, choice, s.lockIn);
                 notify.success(s.lockIn ? t("Locked in automatically") : t("Hovered automatically"), await nameOf(choice));
@@ -367,7 +382,7 @@ export function useAutomationEngine() {
                 throw err;
               }
             } else {
-              notify.info(t("Auto-pick skipped"), t("None of your champions are available."));
+              tellOnce(`${gameKey}:${action.id}:${signature(s, "pick")}`, t("Auto-pick skipped"), t("None of your champions are available."));
             }
           }
         }
@@ -483,6 +498,8 @@ export function useAutomationEngine() {
           // game id, which can be 0 in some modes, so without this the next
           // champion select would look already handled.
           handled.clear();
+          nothingFor.clear();
+          spellTries = 0;
           chatFor = null;
           spellsDoneFor = null;
           runesDoneFor = null;

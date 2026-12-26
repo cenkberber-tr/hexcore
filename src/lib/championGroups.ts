@@ -1,5 +1,6 @@
 // The Collection's Champions: the client's groupings (position, role, ownership) and sorts, by its
 // own keys, since the choice is kept on the account. No React here, so the rules can be tested.
+import { fold } from "@/lib/searchText";
 import type { ItemGroup } from "./collectionGroups";
 
 export const CHAMPION_GROUPS = ["allChampions", "position", "role", "ownership"] as const;
@@ -111,9 +112,9 @@ export function groupChampions<T extends ChampionCard>(
   { query = "", unowned = false, locale }: { query?: string; unowned?: boolean; locale: string },
   labels: ChampionLabels,
 ): ItemGroup<T>[] {
-  const q = query.trim().toLocaleLowerCase(locale);
+  const q = fold(query.trim());
   const list = sortChampions(
-    cards.filter((c) => (unowned || by === "ownership" || usable(c)) && (!q || c.name.toLocaleLowerCase(locale).includes(q))),
+    cards.filter((c) => (unowned || by === "ownership" || usable(c)) && (!q || fold(c.name).includes(q))),
     sort,
     locale,
   );

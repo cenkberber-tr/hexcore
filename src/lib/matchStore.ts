@@ -8,8 +8,8 @@ import type { MatchDetail } from "./types";
 
 const DB = "hexcore-matches";
 const STORE = "season";
-/** Bump when the saved shape changes, so old entries are ignored. */
-const VERSION = 1;
+/** Bump when the saved shape changes, so old entries are ignored. 2: `complete` could be set on a season with a gap in it. */
+const VERSION = 2;
 const MAX_OTHERS = 5;
 const INDEX_KEY = "st:matchStore:index";
 /** localStorage key of the kept profiles' index (profileStore writes it). */
@@ -23,6 +23,8 @@ export interface StoredSeason {
   seasonStart: number;
   /** True when the load that saved it went all the way back to the season start. */
   complete: boolean;
+  /** The client's own history did: every game newer than a saved one is new, none older is missing. OP.GG and U.GG don't have every mode. */
+  clientComplete?: boolean;
   details: MatchDetail[];
   sources: ServiceSource[];
   opggPuuid?: string;

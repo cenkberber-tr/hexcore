@@ -11,6 +11,8 @@ import { useGameflow } from "./useGameflow";
 import { useConnection } from "@/stores/connection";
 
 const EVERY_MS = 10 * 60 * 1000;
+/** The last one was finished a little after its beat: without this every other beat came too early. */
+const SLACK_MS = 60_000;
 
 /**
  * A hand-added account that hasn't been linked yet (no PUUID) gets linked when
@@ -46,7 +48,7 @@ export function useAccountSnapshot() {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
     const run = async () => {
-      if (last.current?.puuid === me.puuid && Date.now() - last.current.at < EVERY_MS) return;
+      if (last.current?.puuid === me.puuid && Date.now() - last.current.at < EVERY_MS - SLACK_MS) return;
       try {
         await linkHandAdded(me);
         const prev = (await accounts.list()).find((a) => a.puuid === me.puuid)?.snapshot;

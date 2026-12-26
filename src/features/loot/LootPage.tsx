@@ -21,6 +21,7 @@ import type { LootItem, LootRecipe } from "@/lib/types";
 import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { useSessionState } from "@/stores/sessionState";
+import { fold } from "@/lib/searchText";
 import { t, tk } from "@/i18n";
 import { forceLootRefresh, lootApi, lootChange, LootError, useLootSample, type CraftResult, type LootErrorType } from "./api";
 import { CHEST_ICON, LOOT_ASSETS, LootHoverCard, LootTileArt } from "./art";
@@ -196,8 +197,8 @@ function Loot() {
       counts.set(c, { all: was.all + 1, fresh: was.fresh + Number(isNew(i)) });
     }
   const items = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("tr");
-    const list = shown.filter((i) => category === "all" || categoryOf(i) === category).filter((i) => !q || nameOf(i).toLocaleLowerCase("tr").includes(q));
+    const q = fold(query.trim());
+    const list = shown.filter((i) => category === "all" || categoryOf(i) === category).filter((i) => !q || fold(nameOf(i)).includes(q));
     return sortLoot(list, sort, {
       name: nameOf,
       champion: (i) => champions?.get(i.parentStoreItemId && i.parentStoreItemId > 0 ? i.parentStoreItemId : i.type.startsWith("CHAMPION") ? (i.storeItemId ?? 0) : 0)?.name ?? "",

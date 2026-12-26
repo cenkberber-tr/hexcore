@@ -19,6 +19,8 @@ export type StepStatus = "waiting" | "running" | "done" | "failed" | "skipped";
 export interface RefreshStep {
   id: string;
   name: string;
+  /** Its nickname, all that shows of it while account info is hidden. */
+  label: string;
   status: StepStatus;
   error?: string;
 }
@@ -327,8 +329,8 @@ export async function refreshAllShops(list: SavedAccount[], currentPuuid: string
     finishedAt: null,
     returnTo: current?.id ?? null,
     steps: [
-      ...order.map((a) => ({ id: a.id, name: nameOf(a), status: "waiting" as const })),
-      ...list.filter((a) => !usable.includes(a)).map((a) => ({ id: a.id, name: nameOf(a), status: "skipped" as const, error: "NO_SIGN_IN" })),
+      ...order.map((a) => ({ id: a.id, name: nameOf(a), label: a.label, status: "waiting" as const })),
+      ...list.filter((a) => !usable.includes(a)).map((a) => ({ id: a.id, name: nameOf(a), label: a.label, status: "skipped" as const, error: "NO_SIGN_IN" })),
     ],
   });
   try {

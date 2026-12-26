@@ -9,6 +9,7 @@ import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { SET_MAPS } from "@/lib/itemSets";
 import { useOwned } from "@/features/collection/parts";
+import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 
 export const COLLECTIONS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default";
@@ -115,8 +116,8 @@ export function ChampionPicker({ selected, onToggle, onClear, single }: { select
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [query, setQuery] = useState("");
   const all = useMemo(() => [...(champions?.values() ?? [])].filter((c) => c.id > 0 && c.id < 66600).sort((a, b) => a.name.localeCompare(b.name, localeTag())), [champions]);
-  const q = query.trim().toLocaleLowerCase(localeTag());
-  const shown = all.filter((c) => (!roles.length || roles.some((r) => c.roles.includes(r))) && (!ownedOnly || owned.map.has(c.id)) && (!q || c.name.toLocaleLowerCase(localeTag()).includes(q)));
+  const q = fold(query.trim());
+  const shown = all.filter((c) => (!roles.length || roles.some((r) => c.roles.includes(r))) && (!ownedOnly || owned.map.has(c.id)) && (!q || fold(c.name).includes(q)));
   const recent = useMemo(
     () =>
       [...(mastery ?? [])]

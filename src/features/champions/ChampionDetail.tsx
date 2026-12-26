@@ -432,7 +432,9 @@ export function ChampionDetail({
 }) {
   // Its own name for each mount: a new mount never slides in from where an old one was.
   const rail = useId();
-  const [detail, setDetail] = useState<DDChampionDetail | null>(null);
+  // Kept with the champion it is of: right after a switch the last one's abilities never show.
+  const [loaded, setDetail] = useState<DDChampionDetail | null>(null);
+  const detail = loaded?.id === champ.id ? loaded : null;
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(initialSkinNum ? "skins" : "abilities");
   // The skin whose splash is behind everything (picked in the Skins tab).
@@ -489,6 +491,7 @@ export function ChampionDetail({
   if (shownFor !== champ.id) {
     setShownFor(champ.id);
     setSkinNum(0);
+    setChromaSkin(null);
     setPanelHidden(false);
   }
   const fav = favs.includes(champ.id);

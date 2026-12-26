@@ -15,6 +15,7 @@ import { notify } from "@/stores/notifications";
 import { useConnection } from "@/stores/connection";
 import { lcu } from "@/lib/lcu";
 import type { InventoryItem } from "@/lib/types";
+import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 
 /** Section order and names as in the client. */
@@ -302,8 +303,8 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shoppeQ.data, content, ownedContent, boughtTick],
   );
-  const q = query.trim().toLocaleLowerCase(localeTag());
-  const shown = items.filter((i) => !q || i.name.toLocaleLowerCase(localeTag()).includes(q));
+  const q = fold(query.trim());
+  const shown = items.filter((i) => !q || fold(i.name).includes(q));
   const groups = SECTIONS.map((s) => ({ ...s, list: shown.filter((i) => i.mythic?.section === s.id) })).filter((g) => g.list.length > 0);
 
   // Highlight the section at the top of the list while scrolling, as the client does.

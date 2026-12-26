@@ -15,6 +15,7 @@ import { useSessionState } from "@/stores/sessionState";
 import { usePatchSeen } from "@/stores/patchSeen";
 import { localeTag, t } from "@/i18n";
 import { fmtDate, useEntityOpeners, usePatchDoc, usePatchList } from "./usePatches";
+import { fold } from "@/lib/searchText";
 import { useMyPlay } from "@/hooks/useMyPlay";
 import { LightboxProvider, ZoomImage } from "./Lightbox";
 
@@ -102,12 +103,11 @@ function Reader({ list }: { list: PatchEntry[] }) {
   const favNames = useFavoriteNames();
   const openerFor = useEntityOpeners();
 
-  const s = entityKey(q);
+  const s = foldKey(q);
   const filterBlock = (b: ChangeBlock) =>
-    (!s || entityKey(b.title).includes(s)) && (!onlyFavs || favNames.has(entityKey(b.title))) && (!onlyMine || myNames.has(entityKey(b.title)));
+    (!s || foldKey(b.title).includes(s)) && (!onlyFavs || favNames.has(entityKey(b.title))) && (!onlyMine || myNames.has(entityKey(b.title)));
   const filtering = !!s || onlyFavs || onlyMine;
-  const loc = localeTag();
-  const shownList = list.filter((p) => !listQ || p.patch.includes(listQ) || p.title.toLocaleLowerCase(loc).includes(listQ.toLocaleLowerCase(loc)));
+  const shownList = list.filter((p) => !listQ || p.patch.includes(listQ.trim()) || fold(p.title).includes(fold(listQ.trim())));
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
@@ -267,7 +267,7 @@ function LineView({ line }: { line: ChangeLine }) {
       )}
       <span>
         {line.label && <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-gold-3">{line.label}:</span>}
-        {line.tag ? line.text.replace(/^(\s*(yeni|new|silindi|kaldırıldı|removed)\s*-?\s*)/i, "") : line.text}
+        {line.text}
       </span>
     </div>
   );
@@ -514,8 +514,8 @@ function Compare({ list }: { list: PatchEntry[] }) {
     return [...m.entries()].map(([key, v]) => ({ key, ...v }));
   }, [dOld.doc, dNew.doc]);
 
-  const s = entityKey(q);
-  const searched = (rows ?? []).filter((r) => (!s || r.key.includes(s)) && (!section || r.section === section));
+  const s = foldKey(q);
+  const searched = (rows ?? []).filter((r) => (!s || foldKey(r.title).includes(s)) && (!section || r.section === section));
   const counts: Record<CompareFilter, number> = {
     all: searched.length,
     both: searched.filter((r) => r.old && r.new).length,
@@ -636,7 +636,7 @@ function Compare({ list }: { list: PatchEntry[] }) {
                     {r.icon ? <GameImage src={r.icon} alt="" className="h-8 w-8 shrink-0 border border-gold-5" /> : <span className="h-8 w-8 shrink-0" />}
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-semibold text-gold-1">{r.title}</span>
-                      <span className="block truncate text-[11px] text-grey-faint">{summary ?? r.section}</span>
+                      <span className="block truncate text-[11px] text-grey-faint">{summary || r.section}</span>
                     </span>
                   </span>
                   {mark(!!r.old, pOld?.patch)}
@@ -678,11 +678,7 @@ function Side({ label, patch, block, icon }: { label: string; patch?: string; bl
 /** How many patches back to look; 0 is every patch the site lists (back to 2019). */
 const DEPTHS = [12, 24, 50, 100, 0];
 
-const foldKey = (s: string) =>
-  entityKey(s)
-    .replace(/ı/g, "i")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "");
+const foldKey = (s: string) => fold(entityKey(s));
 
 function NameSuggestInput({
   names,

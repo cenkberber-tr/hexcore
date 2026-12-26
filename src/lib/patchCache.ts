@@ -7,7 +7,7 @@ import { changeBlocks, getPatch, type ChangeBlock } from "./patchNotes";
 const DB = "hexcore";
 const STORE = "patch-changes";
 /** Bump when the article parser changes, so cards are read again. */
-const VERSION = "v4";
+const VERSION = "v5";
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 function db(): Promise<IDBDatabase | null> {

@@ -24,6 +24,7 @@ import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
+import { addBots } from "@/lib/lobbyBots";
 import { botWarnings, customStartError, restrictionText, trimRestrictions } from "@/lib/lobbyRules";
 import { useGameData, useQueueNames } from "@/lib/gameData";
 import { planBotsByLane } from "@/lib/laneMeta";
@@ -1104,14 +1105,7 @@ export function CustomLobbyTeams({
             })
             .catch(() => undefined);
         }
-        for (const b of botSnapshot) {
-          await lcu
-            .post("/lol-lobby/v1/lobby/custom/bots", {
-              ...b,
-              botUuid: crypto.randomUUID(),
-            })
-            .catch(() => undefined);
-        }
+        await addBots(botSnapshot);
       }
 
       notify.success(t("Lobby settings updated"), trimmedName);
@@ -1599,17 +1593,7 @@ export function SavedLobbiesPanel() {
             })
             .catch(() => undefined);
         }
-        for (const b of saved.bots) {
-          await lcu
-            .post("/lol-lobby/v1/lobby/custom/bots", {
-              championId: b.championId,
-              botDifficulty: b.difficulty || "MEDIUM",
-              teamId: b.teamId,
-              position: b.position || "MIDDLE",
-              botUuid: crypto.randomUUID(),
-            })
-            .catch(() => undefined);
-        }
+        await addBots(saved.bots.map((b) => ({ championId: b.championId, botDifficulty: b.difficulty || "MEDIUM", teamId: String(b.teamId), position: b.position || "MIDDLE" })));
       }
 
       notify.success(t("Lobby created"), saved.presetName);

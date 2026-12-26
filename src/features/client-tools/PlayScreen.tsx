@@ -39,9 +39,10 @@ import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberHover, 
 import { LobbyChat } from "./LobbyChat";
 import { VideoLayers } from "@/components/VideoLayers";
 import { ArrowFooter } from "@/components/ArrowFooter";
-import { localeTag, t, tk, useLang } from "@/i18n";
+import { t, tk, useLang } from "@/i18n";
 import { useNav } from "@/stores/navigation";
 import { AnimatePresence, motion } from "framer-motion";
+import { fold } from "@/lib/searchText";
 import { EASE, FadeSwitch, Pop, useReduceMotion } from "@/components/motion";
 
 /* ------------------------------------------------------------------ */
@@ -789,10 +790,10 @@ function AdvancedQueuePanel({
 
   // One search for the box, the counts and the quick-select list: ID, name, description, mode code or readable mode.
   const matching = useMemo(() => {
-    const term = trimmed.toLocaleLowerCase(localeTag());
+    const term = fold(trimmed);
     if (!term) return sortedQueues;
     return sortedQueues.filter((q) =>
-      [String(q.id), queueLabel(q), q.name, q.description, q.gameMode, queuePlace(q)].some((x) => (x ?? "").toLocaleLowerCase(localeTag()).includes(term)),
+      [String(q.id), queueLabel(q), q.name, q.description, q.gameMode, queuePlace(q)].some((x) => fold(x ?? "").includes(term)),
     );
   }, [sortedQueues, trimmed, names]);
 

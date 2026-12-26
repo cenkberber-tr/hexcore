@@ -32,6 +32,7 @@ import { useGameData } from "@/lib/gameData";
 import { cutoffs, fetchApexLadder, leagueRows, resolveLadderNames, type ApexTier, type LadderEntry, type LadderQueue, type OwnLeague } from "@/lib/leaderboards";
 import { useNav } from "@/stores/navigation";
 import { useSessionState } from "@/stores/sessionState";
+import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 
 const QUEUES: { value: LadderQueue; label: string; own: string }[] = [
@@ -353,8 +354,8 @@ function Ranked() {
       if (!name) return;
       if (!tag) {
         // Without a tag only the names on screen so far can be searched.
-        const low = name.toLocaleLowerCase();
-        const row = rows?.find((r) => nameOf(r)?.split("#")[0]?.toLocaleLowerCase().startsWith(low));
+        const low = fold(name);
+        const row = rows?.find((r) => fold(nameOf(r) ?? "").startsWith(low));
         return row ? show(row.puuid, name) : void notify.info(t("No such name in the rows loaded so far"), t("Write it with the tag to search the whole ladder: Name#TAG"));
       }
       const found = await lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(name)}&tagLine=${encodeURIComponent(tag)}`);

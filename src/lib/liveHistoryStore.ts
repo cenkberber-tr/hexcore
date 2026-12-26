@@ -52,7 +52,7 @@ async function onStore<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) =>
 /** A season Profile Analysis keeps, as rows; only the client's own games, whose ids are the service's. */
 async function fromSeason(puuid: string, seasonStart: number): Promise<SavedHistory | null> {
   const season = await readSeason(puuid, seasonStart).catch(() => null);
-  if (!season?.complete || season.sources.some((s) => s !== "client")) return null;
+  if (!season?.clientComplete || season.sources.some((s) => s !== "client")) return null;
   const rows = season.details.flatMap((d): HistoryRow[] => {
     const id = d.participantIdentities.find((x) => x.player.puuid === puuid)?.participantId;
     const p = d.participants.find((x) => x.participantId === id);

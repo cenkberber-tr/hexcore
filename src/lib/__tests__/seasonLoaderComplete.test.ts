@@ -28,8 +28,9 @@ const game = (d: MatchDetail): MatchGame => ({ gameId: d.gameId, gameCreation: d
 
 const cache = new Map<number, MatchDetail>();
 const sgpPages: ({ games: MatchGame[]; rawCount: number } | Error)[] = [];
+let fallback: { games: MatchGame[]; source: string; whole: boolean } = { games: [], source: "lcu", whole: false };
 const writes: { complete: boolean; count: number }[] = [];
-let stored: { complete: boolean; details: MatchDetail[] } | null = null;
+let stored: { complete: boolean; clientComplete?: boolean; details: MatchDetail[] } | null = null;
 
 vi.mock("../matchAnalytics", () => ({
   fetchSgpPage: vi.fn(async () => {
@@ -37,7 +38,7 @@ vi.mock("../matchAnalytics", () => ({
     if (next instanceof Error) throw next;
     return next;
   }),
-  fetchSeasonGamesDetailed: vi.fn(async () => ({ games: [], source: "lcu" })),
+  fetchSeasonGamesDetailed: vi.fn(async () => fallback),
   getCachedMatchDetail: (id: number) => cache.get(id) ?? null,
   getMatchDetail: async (id: number) => cache.get(id) ?? null,
   seedMatchDetails: (list: MatchDetail[]) => list.forEach((d) => cache.set(d.gameId, d)),
@@ -80,7 +81,7 @@ describe("season loader: complete flag", () => {
   });
 
   it("does not save complete when a page failed halfway, even if the earlier save was complete", async () => {
-    stored = { complete: true, details: [detail(1, 30)] };
+    stored = { complete: true, clientComplete: true, details: [detail(1, 30)] };
     // First page: new games, none saved yet; then the next page fails.
     sgpPages.push(page([detail(5, 1), detail(4, 2)]), new Error("network"));
     await loadPlayerSeasonDetails({ puuid: "me" });
@@ -89,7 +90,7 @@ describe("season loader: complete flag", () => {
   });
 
   it("stops at a saved game and saves complete", async () => {
-    stored = { complete: true, details: [detail(2, 10), detail(1, 20)] };
+    stored = { complete: true, clientComplete: true, details: [detail(2, 10), detail(1, 20)] };
     sgpPages.push(page([detail(3, 1), detail(2, 10)]), page([detail(99, 15)]));
     await loadPlayerSeasonDetails({ puuid: "me" });
     expect(writes).toEqual([{ complete: true, count: 3 }]);
@@ -97,8 +98,24 @@ describe("season loader: complete flag", () => {
     expect(sgpPages).toHaveLength(1);
   });
 
-  it("refreshes from the saved games too, and asks for a small page first", async () => {
+  it("does not take the client's short list for the season", async () => {
+    sgpPages.push(new Error("no token yet"));
+    fallback = { ...page([detail(5, 1), detail(4, 2)]), source: "lcu", whole: false };
+    await loadPlayerSeasonDetails({ puuid: "me" });
+    fallback = { games: [], source: "lcu", whole: false };
+    expect(writes).toEqual([{ complete: false, count: 2 }]);
+  });
+
+  it("goes on past a saved game when only OP.GG or U.GG got to the end before", async () => {
     stored = { complete: true, details: [detail(2, 10), detail(1, 20)] };
+    // Between them a game of a mode they don't have.
+    sgpPages.push(page([detail(3, 1), detail(2, 10)]), page([detail(9, 15), detail(1, 20)]), { games: [], rawCount: 0 });
+    await loadPlayerSeasonDetails({ puuid: "me" });
+    expect(writes).toEqual([{ complete: true, count: 4 }]);
+  });
+
+  it("refreshes from the saved games too, and asks for a small page first", async () => {
+    stored = { complete: true, clientComplete: true, details: [detail(2, 10), detail(1, 20)] };
     sgpPages.push(page([detail(3, 1), detail(2, 10)]), page([detail(99, 15)]));
     const { fetchSgpPage } = await import("../matchAnalytics");
     vi.mocked(fetchSgpPage).mockClear();
@@ -109,7 +126,7 @@ describe("season loader: complete flag", () => {
 
   it("does not write the season again when nothing is new", async () => {
     const d = detail(2, 10);
-    stored = { complete: true, details: [d] };
+    stored = { complete: true, clientComplete: true, details: [d] };
     sgpPages.push({ games: [game(d)], rawCount: 1 });
     const snap = await loadPlayerSeasonDetails({ puuid: "me" }, { force: true });
     expect(snap.details).toHaveLength(1);

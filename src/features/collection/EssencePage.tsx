@@ -178,14 +178,14 @@ export function EssenceHelper() {
            )}
            <button
              className="lol-btn lol-btn-sm"
-             disabled={!!buying || picked.size === 0 || pickedCost > be}
+             disabled={!!buying || pickedRows.length === 0 || pickedCost > be}
              title={pickedCost > be ? t("{n} short", { n: formatNumber(pickedCost - be) }) : undefined}
              onClick={() => setConfirm(true)}
            >
              {buying ? <Spinner size={12} /> : <ShoppingCart size={13} />}{" "}
              {buying
                ? t("Unlocking {done}/{total}…", buying)
-               : t("Unlock {n} · {cost} Blue Essence", { n: picked.size, cost: formatNumber(pickedCost) })}
+               : t("Unlock {n} · {cost} Blue Essence", { n: pickedRows.length, cost: formatNumber(pickedCost) })}
            </button>
            <label className="flex items-center gap-2 text-[12px] text-grey-muted">
              <input type="checkbox" checked={onlyAffordable} onChange={(e) => setOnlyAffordable(e.target.checked)} />

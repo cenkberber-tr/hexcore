@@ -212,6 +212,18 @@ export function gameDefaults(schema: GameSchema, keys: GameKey[]): GameSettings 
 }
 
 /** `change` over `base`, one level down. */
+/** The changes the client doesn't hold yet; the same object when nothing was taken over. */
+export function settleGame(draft: GameSettings, held: GameSettings): GameSettings {
+  let taken = false;
+  const out: GameSettings = {};
+  for (const [section, values = {}] of Object.entries(draft)) {
+    const left = Object.entries(values).filter(([k, v]) => JSON.stringify(held[section]?.[k]) !== JSON.stringify(v));
+    if (left.length < Object.keys(values).length) taken = true;
+    if (left.length) out[section] = Object.fromEntries(left);
+  }
+  return taken ? out : draft;
+}
+
 export function mergeGame(base: GameSettings, change: GameSettings): GameSettings {
   const out = { ...base };
   for (const [section, values] of Object.entries(change)) out[section] = { ...out[section], ...values };

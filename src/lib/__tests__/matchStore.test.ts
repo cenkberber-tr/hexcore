@@ -53,7 +53,7 @@ describe("matchStore", () => {
 
     const hit = await readSeason("puuid-1", 5000);
     expect(hit).not.toBeNull();
-    expect(hit?.v).toBe(1);
+    expect(hit?.v).toBe(2);
     expect(hit?.seasonStart).toBe(5000);
     expect(hit?.complete).toBe(true);
     expect(hit?.details).toEqual(details);

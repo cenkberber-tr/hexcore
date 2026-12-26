@@ -12,6 +12,7 @@ import { useFavorites } from "@/stores/favorites";
 import { useNavState } from "@/stores/navigation";
 import { returnFromChampion } from "@/lib/links";
 import { t, tk, useLang } from "@/i18n";
+import { fold } from "@/lib/searchText";
 import { useSessionState } from "@/stores/sessionState";
 
 const ROLES = ["Assassin", "Fighter", "Mage", "Marksman", "Support", "Tank"] as const;
@@ -101,7 +102,8 @@ export default function ChampionsPage() {
     if (c) {
       setOrigin(null);
       setInitialSkinNum(skin);
-      setSelected(c, { push: false });
+      // A new object: the card of this same champion, if it is open, opens anew on that skin.
+      setSelected({ ...c }, { push: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openKey, champions]);
@@ -123,10 +125,10 @@ export default function ChampionsPage() {
   );
 
   const list = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
+    const q = fold(query.trim());
     return (champions ?? []).filter(
       (c) =>
-        (!q || c.name.toLocaleLowerCase().includes(q) || c.id.toLowerCase().includes(q) || c.key === q) &&
+        (!q || fold(c.name).includes(q) || c.id.toLowerCase().includes(q) || c.key === q) &&
         (!role || c.tags.includes(role)) &&
         (difficulty === "all" || difficultyOf(champDifficulty(c)) === difficulty) &&
         (!onlyFavs || favs.includes(c.id)),

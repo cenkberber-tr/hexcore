@@ -447,6 +447,8 @@ export interface SeasonScanResult {
   games: MatchGame[];
   source: MatchSource;
   sgpError?: string;
+  /** The pages went back to `sinceMs`, or to the end of the history: nothing is missing. */
+  whole: boolean;
 }
 
 /**
@@ -466,6 +468,7 @@ export async function fetchSeasonGamesDetailed(
   // 1. Riot SGP Match History (100 games/page, all modes including ARAM: Mayhem & Arena).
   let sgpWorked = false;
   let sgpError: string | undefined;
+  let whole = false;
   const sgpPage = 100;
   for (let start = 0; start < maxGames; ) {
     let page: { games: MatchGame[]; rawCount: number };
@@ -476,7 +479,7 @@ export async function fetchSeasonGamesDetailed(
       break;
     }
     if (page.rawCount === 0) {
-      if (start > 0) sgpWorked = true;
+      if (start > 0) sgpWorked = whole = true;
       break;
     }
     sgpWorked = true;
@@ -495,9 +498,12 @@ export async function fetchSeasonGamesDetailed(
       }
     }
     onProgress?.(out.length);
-    if (reachedCutoff || added === 0) break;
+    if (reachedCutoff || added === 0) {
+      whole = true;
+      break;
+    }
   }
-  if (sgpWorked) return { games: out, source: "sgp" };
+  if (sgpWorked) return { games: out, source: "sgp", whole };
 
   // 2. Fallback to LCU match-history proxy.
   const step = 20;
@@ -524,9 +530,11 @@ export async function fetchSeasonGamesDetailed(
       }
     }
     onProgress?.(out.length);
+    // The client's own list just stops after a while: only a game from before is proof.
+    if (reachedCutoff) whole = true;
     if (reachedCutoff || added === 0) break;
   }
-  return { games: out, source: "lcu", sgpError };
+  return { games: out, source: "lcu", sgpError, whole };
 }
 
 /** Backwards-compatible helper returning only the matched games array. */

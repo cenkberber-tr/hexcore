@@ -2,6 +2,7 @@
 // because of whom, penalties, autofill, Swiftplay's rules, bot warnings, joining an open custom
 // game. Codes and rules are the client's own (rcp-fe-lol-parties, patch 16.24). Pure.
 import { t, tk } from "@/i18n";
+import { fold } from "@/lib/searchText";
 import type { Lobby, LobbyMember } from "@/lib/types";
 
 /* Restrictions: lobby.restrictions, lobby.warnings and /lol-lobby/v2/eligibility/{self,party}. */
@@ -374,7 +375,7 @@ export const canWatch = (g: OpenGame) => g.maxSpectatorSlots > g.filledSpectator
 export const isFull = (g: OpenGame) => g.filledPlayerSlots >= g.maxPlayerSlots;
 
 export function openGames(list: OpenGame[], query: string, only: { watchable: boolean; locked: boolean }, sort: OpenGameSort, mapName: (id: number) => string, locale: string): OpenGame[] {
-  const q = query.trim().toLocaleLowerCase(locale);
+  const q = fold(query.trim());
   const way = sort.down ? -1 : 1;
   const compare = (a: OpenGame, b: OpenGame) =>
     sort.by === "players"
@@ -384,7 +385,7 @@ export function openGames(list: OpenGame[], query: string, only: { watchable: bo
         : a[sort.by].localeCompare(b[sort.by], locale);
   return list
     .filter((g) => (!only.watchable || canWatch(g)) && (!only.locked || g.hasPassword))
-    .filter((g) => !q || [g.lobbyName, g.ownerDisplayName, mapName(g.mapId)].some((x) => x.toLocaleLowerCase(locale).includes(q)))
+    .filter((g) => !q || [g.lobbyName, g.ownerDisplayName, mapName(g.mapId)].some((x) => fold(x).includes(q)))
     .sort((a, b) => compare(a, b) * way || a.lobbyName.localeCompare(b.lobbyName, locale));
 }
 

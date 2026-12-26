@@ -59,6 +59,16 @@ const SAMPLE_MODES: { mode: InGameMode; label: string }[] = [
   { mode: "waiting-stats", label: "Waiting for Stats" },
 ];
 
+/** The match's clock: it alone is drawn every second, not the whole screen with everyone's numbers. */
+function MatchClock({ from, readAt }: { from: number; readAt: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <>{formatElapsed(from + Math.max(0, (performance.now() - readAt) / 1000))}</>;
+}
+
 export default function InGameScreen({
   mode,
   session,
@@ -92,19 +102,18 @@ export default function InGameScreen({
 
   // Live game stats via Riot's local Live Client Data API (127.0.0.1:2999), polled every 5 s.
   const [live, setLive] = useState<LiveGameStats | null>(sample && mode === "in-progress" ? SAMPLE_LIVE : null);
-  const [tickOffset, setTickOffset] = useState(0);
+  /** When `live` was read (performance.now). */
+  const [readAt, setReadAt] = useState(0);
 
   useEffect(() => {
     if (mode !== "in-progress") {
       setLive(null);
-      setTickOffset(0);
       return;
     }
     if (sample) {
       setLive(SAMPLE_LIVE);
-      setTickOffset(0);
-      const id = window.setInterval(() => setTickOffset((s) => s + 1), 1000);
-      return () => window.clearInterval(id);
+      setReadAt(performance.now());
+      return;
     }
     if (!isTauri()) return;
     let alive = true;
@@ -113,17 +122,15 @@ export default function InGameScreen({
         .then((res) => {
           if (!alive) return;
           setLive(res);
-          setTickOffset(0);
+          setReadAt(performance.now());
         })
         .catch(() => undefined);
     };
     poll();
     const pollId = window.setInterval(poll, 5000);
-    const tickId = window.setInterval(() => setTickOffset((s) => s + 1), 1000);
     return () => {
       alive = false;
       window.clearInterval(pollId);
-      window.clearInterval(tickId);
     };
   }, [mode, sample]);
 
@@ -290,7 +297,7 @@ export default function InGameScreen({
                       {live.kills} / {live.deaths} / {live.assists}
                     </span>
                     <span>{t("{cs} CS", { cs: live.creepScore })}</span>
-                    <span className="font-display text-[18px] font-bold text-gold-1">{formatElapsed(live.gameTime + tickOffset)}</span>
+                    <span className="font-display text-[18px] font-bold text-gold-1"><MatchClock from={live.gameTime} readAt={readAt} /></span>
                   </>
                 )}
                 {spectating && (
@@ -380,7 +387,7 @@ export default function InGameScreen({
             {live && (
               <div className="mt-5 flex items-center gap-4 border border-gold-4/70 bg-hex-black/85 px-4 py-2 text-[12px] text-gold-soft tabular-nums">
                 <span className="font-display font-bold text-gold-1">
-                  {formatElapsed(live.gameTime + tickOffset)}
+                  <MatchClock from={live.gameTime} readAt={readAt} />
                 </span>
                 <span className="h-3 w-px bg-[#3c3c41]" />
                 <span>{t("Lv {level}", { level: live.level })}</span>

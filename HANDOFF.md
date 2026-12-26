@@ -83,6 +83,17 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **Bravery** (champion id -3, `BRAVERY_ID` in `champSelectLogic.ts`; the client has its tile in Arena's grid): it was missing there, and a chosen one counted as nothing chosen. It stays -3 until the loading screen. Not seen in a real Arena.
 - **The bridge's queue** (`bridge.rs`) held 64 messages and dropped the rest without a word, answers to Hexcore's UI inside the client included; it holds 8192 now, and an answer goes only to the frame it names, no longer to the client's own page.
 - **Profile parts loading again:** `usePlayer` (ProfileOverview) waits for all its answers, 0.7 s at most; the banner's picture, in the shell's slot, no longer unrolls on every return; what a page draws there waits for the page (`PageShownContext`).
+- **Chat:** as the client does, closing the window DELETEs `/lol-chat/v1/conversations/active` (else that friend's later messages count as read) and a chat's X DELETEs the conversation.
+- **Automation:** a ban or pick with nothing to choose is no longer put aside for the whole turn; `pickable-champion-ids` not answering, or `[-1]`, isn't "none".
+- **Seasons with a gap:** one failed first page made the client's short list count as the whole season, kept so. `clientComplete` (matchStore, version 2: every kept season is read anew once) tells it from OP.GG's and U.GG's word.
+- **Outside profiles (OP.GG, U.GG):** `opggPlayer` refuses a search result that is somebody else; U.GG's
+  last-season ranks are no fallback for today's; a match without the player in it is skipped;
+  `yearOfSeason` keeps January in the old season; season summaries live 5 minutes and Refresh skips them.
+- **Smaller ones:** honor vote sent once when time is up, the Scenario comparison uses each side's own
+  mode, a Discord app that couldn't be read is asked for again.
+- **Searching:** every search box folds text with `fold` (`lib/searchText.ts`); Turkish lowercase alone turns "Irelia" into "ırelia". A test refuses `toLocaleLowerCase(...).includes(`.
+- **Patch notes:** `changeTag` reads "YENİ"/"KALDIRILDI" too; the kept cards are version v5, so old patches are downloaded once more.
+- **Champion Info, Accounts:** a card's content is tied to its champion, chromas close on the next one; hidden account info covers the refresh list. Left as it is: Stop during "Refresh all content" doesn't sign back in to the account it began on.
 - **Bench cards in Mayhem:** others' cards open at FINALIZATION (client's `waitingOnFinalizationPhase`). A swap asked for before seems to be answered without an error and without the card (installed app's
   log, 2026-12-25 19:08); `benchQueue.ts` shows a countdown on closed cards, asks for a clicked one the moment the phase changes, and counts it as taken only when it is yours. Not seen in a real game yet.
 - **The queue's time** started over after a match that wasn't accepted; it is read during the ready check too. Whether the client's own count goes on then is not seen yet.

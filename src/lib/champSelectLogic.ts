@@ -41,19 +41,25 @@ export function chooseBan(session: ChampSelectSession, banList: number[], bannab
   return banList.map(baseChampionId).find((id) => !taken.has(id) && !allies.has(id) && id !== mine && (allowed.size === 0 || allowed.has(id)));
 }
 
+/** Whether the client lets you pick a champion: it names them, or sends only [-1] where any will do. */
+function pickables(pickable: number[]): (id: number) => boolean {
+  const ok = new Set(pickable.filter(isRealChampionId));
+  return (id) => ok.has(id) || (ok.size === 0 && pickable.length > 0);
+}
+
 /** First champion of the pick list you can pick: pickable, not taken, not wanted by a teammate. */
 export function choosePick(session: ChampSelectSession, pickList: number[], pickable: number[]): number | undefined {
   const taken = takenChampions(allActions(session));
   const allies = allyChampions(session);
-  const ok = new Set(pickable);
-  return pickList.map(baseChampionId).find((id) => !taken.has(id) && !allies.has(id) && ok.has(id));
+  const ok = pickables(pickable);
+  return pickList.map(baseChampionId).find((id) => !taken.has(id) && !allies.has(id) && ok(id));
 }
 
 /** The champion to show as your intent in planning (nothing is taken yet then). */
 export function chooseIntent(session: ChampSelectSession, pickList: number[], pickable: number[]): number | undefined {
   const allies = allyChampions(session);
-  const ok = new Set(pickable);
-  return pickList.map(baseChampionId).find((id) => !allies.has(id) && ok.has(id));
+  const ok = pickables(pickable);
+  return pickList.map(baseChampionId).find((id) => !allies.has(id) && ok(id));
 }
 
 /** Bravery, the client's champion picked for you: it stands in every id's place until the game says who it is. */

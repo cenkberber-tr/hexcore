@@ -116,7 +116,8 @@ export function useDiscordPresence() {
   });
   const { data: game } = useLcuQuery<{ gameData?: { playerChampionSelections?: { championId: number; puuid?: string }[] } }>(
     active && inGame ? "/lol-gameflow/v1/session" : null,
-    { retry: false },
+    // Who plays what can come a moment after the game starts.
+    { retry: false, refetchOn: ["/lol-gameflow/v1/session"] },
   );
 
   // The game's own match data (KDA, CS, clock), polled while a game runs.

@@ -21,6 +21,7 @@ import { useGameData } from "@/lib/gameData";
 import { clearAutoModified, defaultPerks, deletePage, reorderPage, savePage, setCurrentPage, styleRows, type Perk, type PerkStyle, type RuneInventory as Inventory, type RunePage } from "@/lib/runes";
 import { notify } from "@/stores/notifications";
 import { usePageActive } from "@/components/PageActive";
+import { fold } from "@/lib/searchText";
 import { t } from "@/i18n";
 import { useRuneDetailsPref, type Draft } from "./RunesPage";
 
@@ -89,8 +90,8 @@ export function RuneInventory() {
     void lcu.post("/lol-perks/v1/show-auto-modified-pages-notification").catch(() => undefined);
   }, []);
   const shown = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    return pages.filter((p) => (filter === "all" || p.primaryStyleId === filter) && (!q || p.name.toLocaleLowerCase().includes(q)));
+    const q = fold(query.trim());
+    return pages.filter((p) => (filter === "all" || p.primaryStyleId === filter) && (!q || fold(p.name).includes(q)));
   }, [pages, filter, query]);
 
   // A card is dragged to another's place; the others make room as it goes.

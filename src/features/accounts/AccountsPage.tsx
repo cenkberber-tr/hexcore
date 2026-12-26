@@ -32,6 +32,7 @@ import { notify } from "@/stores/notifications";
 import { localeTag, t, tk } from "@/i18n";
 import { AutoHeight, Collapse } from "@/components/motion";
 import { useSessionState } from "@/stores/sessionState";
+import { fold } from "@/lib/searchText";
 import { explainAccountError as explain } from "@/lib/accountErrors";
 
 /** "29 Kasım 18:36" for a tooltip. */
@@ -250,9 +251,6 @@ function SavedLootView({ loot, takenAt }: { loot: SavedLoot[] | undefined; taken
     </div>
   );
 }
-
-/** Folded for matching: case, Turkish dotted/dotless i and accents don't matter ("küre" finds "Küresi"). */
-const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFKD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
 
 type HitKind = "champion" | "skin" | "chroma" | "loot" | "shop";
 const HIT_KIND_LABEL: Record<HitKind, string> = {
@@ -822,6 +820,7 @@ function AccountForm({ account, onClose, onSaved }: { account: SavedAccount | nu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editing = !!account;
+  const hidden = useSettings((s) => s.hideAccountInfo);
   const needsPassword = !editing || !account.hasPassword;
 
   async function submit(e?: FormEvent) {
@@ -831,7 +830,7 @@ function AccountForm({ account, onClose, onSaved }: { account: SavedAccount | nu
     setError(null);
     try {
       await accounts.saveManual(account?.id ?? null, { label: v.label, username: v.username, password: v.password, gameName: gameName.trim(), tagLine: tagLine.trim() });
-      notify.success(editing ? t("Account updated") : t("Account added"), v.label || v.riotId || v.username);
+      notify.success(editing ? t("Account updated") : t("Account added"), v.label || (hidden ? undefined : v.riotId || v.username));
       onSaved();
       onClose();
     } catch (err) {
@@ -904,6 +903,7 @@ const STEP_LABEL: Record<StepStatus, string> = {
 /** Progress of "Refresh all shops". */
 function RefreshProgress() {
   const { running, steps, finishedAt, cancelled } = useRefreshShops();
+  const hidden = useSettings((s) => s.hideAccountInfo);
   if (!running && !finishedAt) return null;
   const done = steps.filter((s) => s.status === "done").length;
   return (
@@ -935,7 +935,7 @@ function RefreshProgress() {
               <span className="block h-1.5 w-1.5 rotate-45 bg-grey-3" />
             )}
           </span>
-          <span className="min-w-0 flex-1 truncate text-gold-1">{s.name}</span>
+          <span className="min-w-0 flex-1 truncate text-gold-1">{hidden ? s.label || MASK : s.name}</span>
           <span className={`shrink-0 text-[12px] ${s.status === "failed" ? "text-loss" : "text-grey-muted"}`} title={s.error}>
             {s.error === "NO_SIGN_IN" ? t("No saved password") : s.status === "failed" && s.error ? s.error : t(STEP_LABEL[s.status])}
           </span>
@@ -1258,6 +1258,7 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       document.documentElement.style.cursor = "";
       saveOrder();
       const slot = document.querySelector<HTMLElement>(`[data-account-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
@@ -1268,6 +1269,7 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<{ account: SavedAccount | null } | null>(null);

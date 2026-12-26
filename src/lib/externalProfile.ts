@@ -18,6 +18,7 @@ import {
   type PastNameSource,
 } from "./matchAnalytics";
 import type { ChampRowStat } from "./playerProfileAnalytics";
+import { seasonStartMs } from "./season";
 import { findSeenPuuid } from "./seenPlayers";
 import type { MatchDetail, MatchGame, RankedQueue } from "./types";
 
@@ -590,6 +591,9 @@ function seasonCalendarYear(label: string): number | null {
   return raw >= 2000 ? raw : 2010 + raw;
 }
 
+/** The first days of January still belong to the season before. */
+const yearOfSeason = (ms: number) => new Date(seasonStartMs(ms)).getUTCFullYear();
+
 function getSeasonWindow(
   label: string,
   isCurrent: boolean,
@@ -605,10 +609,10 @@ function getSeasonWindow(
     // Previous-season badges can be years old (e.g. last ranked in 2019), so the newest
     // ranked game also bounds the current season's start year.
     const newestGameYear = rankedGames.length
-      ? new Date(Math.max(...rankedGames.map((g) => g.gameCreation))).getUTCFullYear()
+      ? yearOfSeason(Math.max(...rankedGames.map((g) => g.gameCreation)))
       : null;
     if (year === null) {
-      year = newestGameYear ?? new Date().getUTCFullYear();
+      year = newestGameYear ?? yearOfSeason(Date.now());
     } else if (newestGameYear !== null && newestGameYear > year) {
       year = newestGameYear;
     }
@@ -1638,7 +1642,8 @@ export function parseOpggMatches(
       });
     });
 
-    if (!participants.length) continue;
+    // Without the player in it, the first row would be somebody else's numbers.
+    if (!participants.length || (focusIndex < 0 && participants.length > 1)) continue;
     const mine = participants[focusIndex >= 0 ? focusIndex : 0]!;
     const detail: MatchDetail = {
       gameId,
@@ -1700,7 +1705,6 @@ interface UggProfilePayload {
     lp?: number;
   }[];
   ranksCurrent?: { rankScores?: UggRankScore[] };
-  ranksPrev?: { rankScores?: UggRankScore[] };
 }
 
 function mapUggRank(rs: UggRankScore | undefined): RankedQueue | undefined {
@@ -1731,10 +1735,8 @@ export function normalizeUggProfile(
   const gameName = info?.riotUserName || fallback.gameName;
   const tagLine = info?.riotTagLine || fallback.tagLine;
   const platformId = canonicalPlatform(info?.regionId || fallback.platformId);
-  const scores = [
-    ...(data.ranksCurrent?.rankScores ?? []),
-    ...(data.ranksPrev?.rankScores ?? []),
-  ];
+  // Only this season's: last season's rank is a badge of its own, never today's rank.
+  const scores = data.ranksCurrent?.rankScores ?? [];
   let soloQueue: RankedQueue | undefined;
   let flexQueue: RankedQueue | undefined;
   for (const rs of scores) {
@@ -2538,6 +2540,19 @@ interface OpggV3ProfileJson {
   }[];
 }
 
+/** Riot IDs alike but for their case and spaces ("I" and "ı" count as one letter). */
+const sameName = (a: string, b: string) => {
+  const plain = (x: string) => x.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
+  return plain(a) === plain(b);
+};
+
+/** OP.GG's profile of a Riot ID; null when its search only knows others with a similar name. */
+export async function opggPlayer(region: string, gameName: string, tagLine: string): Promise<OpggV3ProfileJson | null> {
+  const raw = await invoke<OpggV3ProfileJson | null>("opgg_v3_profile", { region, gameName, tagLine });
+  if (raw?.game_name && !(sameName(raw.game_name, gameName) && sameName(raw.tagline ?? "", tagLine))) return null;
+  return raw;
+}
+
 export function normalizeOpggV3Profile(
   raw: unknown,
   fallback: { gameName: string; tagLine: string; platformId: string },
@@ -2772,7 +2787,8 @@ export function normalizeOpggV3Games(
       });
     });
 
-    if (!participants.length) continue;
+    // Without the player in it, the first row would be somebody else's numbers.
+    if (!participants.length || (focusIndex < 0 && participants.length > 1)) continue;
     const mine = participants[focusIndex >= 0 ? focusIndex : 0]!;
     const detail: MatchDetail = {
       gameId,
@@ -2848,11 +2864,7 @@ export async function fetchExternalProfile(
   }
 
   const [opV3Res, opMcpRes, ugRes] = await Promise.allSettled([
-    invoke<unknown>("opgg_v3_profile", {
-      region: opggRegion,
-      gameName: targetName,
-      tagLine: targetTag,
-    }).then((raw) => normalizeOpggV3Profile(raw, { gameName: targetName, tagLine: targetTag, platformId })),
+    opggPlayer(opggRegion, targetName, targetTag).then((raw) => normalizeOpggV3Profile(raw, { gameName: targetName, tagLine: targetTag, platformId })),
     invoke<string>("opgg_mcp_call", {
       tool: "lol_get_summoner_profile",
       region: opggRegion,
@@ -3124,11 +3136,7 @@ export async function resolveOpggPuuid(
   const cached = opggPuuidCache.get(key);
   if (cached) return cached;
   try {
-    const raw = await invoke<OpggV3ProfileJson | null>("opgg_v3_profile", {
-      region: opggRegion,
-      gameName: gName,
-      tagLine: tLine,
-    });
+    const raw = await opggPlayer(opggRegion, gName, tLine);
     if (raw?.puuid && !raw.puuid.startsWith("ext:") && !LCU_UUID_RE.test(raw.puuid)) {
       recordKnownOpggPuuid(opggRegion, gName, tLine, raw.puuid);
       return raw.puuid;
@@ -3372,11 +3380,7 @@ export async function resolveExternalIdentities(
             : findSeenPuuid(`${tm.gameName}#${tm.tagLine}`);
         const raw = resolvedPuuid
           ? await invoke<OpggV3ProfileJson | null>("opgg_v3_by_puuid", { region: opggRegion, puuid: resolvedPuuid })
-          : await invoke<OpggV3ProfileJson | null>("opgg_v3_profile", {
-              region: opggRegion,
-              gameName: tm.gameName,
-              tagLine: tm.tagLine,
-            });
+          : await opggPlayer(opggRegion, tm.gameName, tm.tagLine);
         if (!raw) return;
         const icon = extractIconFromUrl(raw.profile_image_url);
         const identity: LiveIdentity = {
@@ -3500,7 +3504,8 @@ export function normalizeOpggV3SeasonSummary(raw: unknown): SeasonSummary | null
   };
 }
 
-const seasonSummaryCache = new Map<string, SeasonSummary | null>();
+const SEASON_SUMMARY_TTL_MS = 5 * 60_000;
+const seasonSummaryCache = new Map<string, { at: number; data: SeasonSummary }>();
 
 export async function fetchExternalSeasonSummary(
   puuid: string,
@@ -3511,9 +3516,8 @@ export async function fetchExternalSeasonSummary(
   if (!puuid || puuid.startsWith("ext:") || LCU_UUID_RE.test(puuid)) return null;
   const opggRegion = platformToOpggRegion(platformOrRegion);
   const key = `${opggRegion}:${puuid}:${gameType || "ALL"}`;
-  if (!forceRefresh && seasonSummaryCache.has(key)) {
-    return seasonSummaryCache.get(key) ?? null;
-  }
+  const kept = seasonSummaryCache.get(key);
+  if (!forceRefresh && kept && Date.now() - kept.at < SEASON_SUMMARY_TTL_MS) return kept.data;
   try {
     const raw = await invoke<unknown>("opgg_v3_summary", {
       region: opggRegion,
@@ -3521,7 +3525,7 @@ export async function fetchExternalSeasonSummary(
       gameType,
     });
     const parsed = normalizeOpggV3SeasonSummary(raw);
-    if (parsed) seasonSummaryCache.set(key, parsed);
+    if (parsed) seasonSummaryCache.set(key, { at: Date.now(), data: parsed });
     return parsed;
   } catch {
     return null;
@@ -3538,6 +3542,8 @@ export async function fetchProfileEnrichment(
   tagLine: string,
   platformOrRegion: string,
   puuid?: string,
+  /** Asked for by the player: nothing kept from before. */
+  fresh = false,
 ): Promise<{
   previousSeasons: PreviousSeasonBadge[];
   flexPreviousSeasons?: PreviousSeasonBadge[];
@@ -3557,11 +3563,7 @@ export async function fetchProfileEnrichment(
   const platformId = canonicalPlatform(platformOrRegion);
 
   const [opV3Res, opProfRes, ugProfRes, opMatchRes] = await Promise.allSettled([
-    invoke<OpggV3ProfileJson | null>("opgg_v3_profile", {
-      region: opggRegion,
-      gameName,
-      tagLine,
-    }),
+    opggPlayer(opggRegion, gameName, tagLine),
     invoke<string>("opgg_mcp_call", {
       tool: "lol_get_summoner_profile",
       region: opggRegion,
@@ -3598,7 +3600,7 @@ export async function fetchProfileEnrichment(
   const resolvedOpggPuuid = v3Puuid || mcpPuuid || hintPuuid;
 
   const seasonSummary = resolvedOpggPuuid
-    ? await fetchExternalSeasonSummary(resolvedOpggPuuid, platformId).catch(() => null)
+    ? await fetchExternalSeasonSummary(resolvedOpggPuuid, platformId, undefined, fresh).catch(() => null)
     : null;
 
   const previousSeasons = deduplicatePreviousSeasons(

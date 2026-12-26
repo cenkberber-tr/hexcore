@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, Search } from "lucide-react";
 import { GameImage, Spinner } from "@/components/ui";
 import { sanctumPath, tableOf, type IsOwned, type Lookup, type SanctumBanner, type SanctumContent, type SanctumOdds, type SanctumReward } from "@/lib/sanctum";
+import { fold } from "@/lib/searchText";
 import { t } from "@/i18n";
 import { clientText } from "../names";
 import { askContent } from "./data";
@@ -85,8 +86,8 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
     const of = (x: SanctumOdds["sTierRewards"]) => ({ odds: x.odds, main: tableOf(x.mainDrops, odds, find, owns), rest: tableOf(x.fallbackDrops, odds, find, owns) });
     return { s: of(odds.sTierRewards), a: of(odds.aTierRewards), b: of(odds.bTierRewards) };
   }, [odds, look, owns, extra]);
-  const wanted = query.trim().toLocaleLowerCase();
-  const rows = useMemo(() => (table ? table.b.main.filter((r) => r.name && (!wanted || r.name.toLocaleLowerCase().includes(wanted))) : []), [table, wanted]);
+  const wanted = fold(query.trim());
+  const rows = useMemo(() => (table ? table.b.main.filter((r) => r.name && (!wanted || fold(r.name).includes(wanted))) : []), [table, wanted]);
   const gem = rarityOf(banner.bannerSkin.rarity).gem;
   const text = clientText;
   return (

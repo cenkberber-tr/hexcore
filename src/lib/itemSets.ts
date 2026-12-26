@@ -2,6 +2,7 @@
 // (rcp-fe-lol-collections, item-sets): the list on the server, changes to one set, the item
 // grid's filters and sorts, and the text a set is shared as. Changes return a new set; nothing
 // is sent until it is saved.
+import { fold } from "@/lib/searchText";
 import { lcu } from "./lcu";
 
 export interface ItemSetItem {
@@ -298,13 +299,13 @@ export type ItemSort = "gold_asc" | "gold_desc" | "name_asc" | "name_desc";
 
 /** The grid's items: every filter that is on must fit; the text is looked for in names and descriptions. */
 export function gridItems(items: ClientItem[], opts: { query: string; filters: string[]; sort: ItemSort; locale: string }): ClientItem[] {
-  const q = opts.query.trim().toLocaleLowerCase(opts.locale);
+  const q = fold(opts.query.trim());
   const on = ITEM_FILTERS.filter((f) => opts.filters.includes(f.id));
   const found = items.filter(
     (i) =>
       isListed(i) &&
       on.every((f) => f.categories.some((c) => i.categories.includes(c))) &&
-      (!q || i.name.toLocaleLowerCase(opts.locale).includes(q) || i.description.replace(/<[^>]+>/g, " ").toLocaleLowerCase(opts.locale).includes(q)),
+      (!q || fold(i.name).includes(q) || fold(i.description.replace(/<[^>]+>/g, " ")).includes(q)),
   );
   const [field, dir] = opts.sort.split("_") as ["gold" | "name", "asc" | "desc"];
   const sign = dir === "desc" ? -1 : 1;

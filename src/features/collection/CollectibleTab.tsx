@@ -212,7 +212,7 @@ function GroupedTab({
     () =>
       items &&
       groupItems(
-        filterItems(legacyOnly ? items.filter((i) => i.legacy) : items, query, showUnowned, showUnavailable, localeTag()),
+        filterItems(legacyOnly ? items.filter((i) => i.legacy) : items, query, showUnowned, showUnavailable),
         by,
         sort,
         {

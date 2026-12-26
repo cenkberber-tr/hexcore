@@ -25,6 +25,7 @@ import { errorMessage } from "@/lib/format";
 import { isTauri, lcu, subscribe } from "@/lib/lcu";
 import type { Friend } from "@/lib/types";
 import { CHAT_MIN_H, useChat, useChatPrefs } from "@/stores/chat";
+import { useIsConnected } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { ChatReportDialog, chatReportHint, useChatReport, type ChatPlayer } from "@/features/report/DirectReport";
 import { t } from "@/i18n";
@@ -183,9 +184,14 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
 
   const dateLines = useChatPrefs((s) => s.dateLines);
 
+  // Down to the newest message, unless older ones are being read; your own always shows.
+  const atEnd = useRef(true);
+  const mineLast = list[list.length - 1]?.fromId === myId;
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && (atEnd.current || mineLast)) el.scrollTop = el.scrollHeight;
+    // Only when a line comes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.length]);
   // The text box growing a line takes it from here: the newest message stays in view.
   useEffect(() => {
@@ -204,7 +210,14 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
   let prevDay = "";
   let prevFrom = "";
   return (
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+    <div
+      ref={scroller}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      }}
+      className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
+    >
       {/* The client's reminder at the top of every conversation. */}
       <p className="mb-2 text-[12px] leading-[16px] text-grey-2">{t("Remember: Riot employees will never ask for your password or account details.")}</p>
       {list.map((m) => {
@@ -459,21 +472,34 @@ export function ChatWindow() {
     el.addEventListener("pointercancel", up);
   }
 
+  /** Chats closed here, with the last message they had then. */
+  const [closed, setClosed] = useState<ReadonlyMap<string, string>>(new Map());
   // The window lists the chats opened in it, then the client's other conversations with messages.
   const list = useMemo(() => {
     const known = new Map(convs.map((c) => [c.id, c]));
     const shown = ids.map((id) => known.get(id) ?? ({ id, type: "chat", gameName: byId.get(id)?.gameName } as Conversation));
-    for (const c of convs) if (((c.unreadMessageCount ?? 0) > 0 || c.lastMessage) && !ids.includes(c.id)) shown.push(c);
+    for (const c of convs) if (((c.unreadMessageCount ?? 0) > 0 || c.lastMessage) && !ids.includes(c.id) && closed.get(c.id) !== (c.lastMessage?.id ?? "")) shown.push(c);
     return shown;
-  }, [convs, ids, byId]);
+  }, [convs, ids, byId, closed]);
   // The chat button opens the window with no chat picked: the newest one shows.
   const current = list.find((c) => c.id === active) ?? list[0] ?? null;
   const friend = current ? byId.get(current.id) : undefined;
 
-  // Reading a chat tells the client, which clears its unread count.
+  // Reading a chat tells the client, which clears its unread count. The window closed, no chat is being
+  // read, and the client is told that too: it took every later message of that friend for read.
+  const connected = useIsConnected();
   useEffect(() => {
-    if (open && current) void lcu.put(`${CONVERSATIONS}/active`, { id: current.id }).catch(() => undefined);
-  }, [open, current?.id]);
+    if (!connected) return;
+    const said = open && current ? lcu.put(`${CONVERSATIONS}/active`, { id: current.id }) : lcu.del(`${CONVERSATIONS}/active`);
+    void said.catch(() => undefined);
+  }, [connected, open, current?.id]);
+
+  /** Closes a chat as the client's X does: off the list, there and here, until something new is written. */
+  function close(c: Conversation) {
+    setClosed((m) => new Map(m).set(c.id, c.lastMessage?.id ?? ""));
+    drop(c.id);
+    void lcu.del(`${CONVERSATIONS}/${encodeURIComponent(c.id)}`).catch(() => undefined);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -503,7 +529,7 @@ export function ChatWindow() {
           />
           <div className="w-[200px] shrink-0 overflow-y-auto border-r border-hex-line">
             {list.map((c) => (
-              <ConversationRow key={c.id} c={c} friend={byId.get(c.id)} active={c.id === current?.id} onClick={() => select(c.id)} onClose={() => drop(c.id)} />
+              <ConversationRow key={c.id} c={c} friend={byId.get(c.id)} active={c.id === current?.id} onClick={() => select(c.id)} onClose={() => close(c)} />
             ))}
           </div>
           {current ? (

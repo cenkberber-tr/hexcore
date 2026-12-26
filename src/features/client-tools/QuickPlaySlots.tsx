@@ -24,6 +24,7 @@ import { swiftplayRules } from "@/lib/lobbyRules";
 import type { RecommendedPage, RunePage } from "@/lib/runes";
 import type { Lobby, LobbyMember, QuickPlaySlot, SkinMinimal } from "@/lib/types";
 import { notify } from "@/stores/notifications";
+import { fold } from "@/lib/searchText";
 import { localeTag, t } from "@/i18n";
 import { InfoMark, POSITION_LABEL, PositionIcon, PriorityMark } from "./PlayScreen";
 
@@ -299,10 +300,10 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
   const other = q.slots[active === 0 ? 1 : 0];
 
   const list = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase(localeTag());
+    const needle = fold(query.trim());
     const loc = localeTag();
     return q.playable
-      .filter((c) => (!lane || aliasFitsLane(c.alias, lane, c.roles)) && (!needle || c.name.toLocaleLowerCase(loc).includes(needle)))
+      .filter((c) => (!lane || aliasFitsLane(c.alias, lane, c.roles)) && (!needle || fold(c.name).includes(needle)))
       .sort((a, b) => (sort === "mastery" ? b.points - a.points : 0) || a.name.localeCompare(b.name, loc));
   }, [q.playable, lane, sort, query]);
 

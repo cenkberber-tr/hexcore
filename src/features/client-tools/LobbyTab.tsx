@@ -19,6 +19,7 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
+import { addBots } from "@/lib/lobbyBots";
 import { startQueue } from "@/lib/startQueue";
 import { useInvited } from "./lobbyParts";
 import { FRIEND_DRAG_TYPE, readDraggedFriend } from "@/lib/friendDrag";
@@ -29,6 +30,7 @@ import { loadChampSelectScreen } from "../champselect/ChampSelectOverlay";
 import { loadPositionIntro } from "../champselect/PositionIntro";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { useNav } from "@/stores/navigation";
+import { fold } from "@/lib/searchText";
 import { t, tk } from "@/i18n";
 
 /** The lobby returns 404 LOBBY_NOT_FOUND when you're not in one; treat that as "no lobby". */
@@ -322,8 +324,8 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
     return () => window.clearTimeout(id);
   }, [open]);
 
-  const q = query.trim().toLocaleLowerCase("tr");
-  const matches = (name: string, tag: string) => `${name}#${tag}`.toLocaleLowerCase("tr").includes(q);
+  const q = fold(query.trim());
+  const matches = (name: string, tag: string) => fold(`${name}#${tag}`).includes(q);
   const filtered = candidates.filter((f) => matches(f.gameName, f.gameTag));
   const recentShown = recentList.filter((p) => matches(p.gameName, p.tagLine));
   // Anyone else by their full Riot ID ("Name#TAG").
@@ -717,37 +719,7 @@ export function LobbyTab() {
         await lcu.put("/lol-lobby/v2/lobby/partyType", partyType).catch(() => undefined);
       }
 
-      // Bots back in, then checked: the client sometimes drops one of a quick series of calls
-      // (seen with "fill with bots"), so whatever isn't there is added again, at most twice more.
-      let toAdd = botSnapshot;
-      for (let pass = 0; pass < 3 && toAdd.length > 0; pass++) {
-        for (let i = 0; i < toAdd.length; i++) {
-          if (i > 0) await new Promise((r) => setTimeout(r, pass === 0 ? 50 : 150));
-          await lcu
-            .post("/lol-lobby/v1/lobby/custom/bots", {
-              ...toAdd[i]!,
-              botUuid: crypto.randomUUID(),
-            })
-            .catch(() => undefined);
-        }
-        await new Promise((r) => setTimeout(r, 300));
-        const now = await lcu.get<Lobby>("/lol-lobby/v2/lobby").catch(() => null);
-        if (!now) break;
-        // How many of each (team, champion) are in the lobby now.
-        const present = new Map<string, number>();
-        for (const [teamId, members] of [["100", now.gameConfig.customTeam100 ?? []], ["200", now.gameConfig.customTeam200 ?? []]] as const)
-          for (const m of members)
-            if (m.isBot && m.botChampionId) present.set(`${teamId}:${m.botChampionId}`, (present.get(`${teamId}:${m.botChampionId}`) ?? 0) + 1);
-        toAdd = botSnapshot.filter((b) => {
-          const key = `${b.teamId}:${b.championId}`;
-          const n = present.get(key) ?? 0;
-          if (n > 0) {
-            present.set(key, n - 1);
-            return false;
-          }
-          return true;
-        });
-      }
+      await addBots(botSnapshot);
 
       await refetchLobby();
       notify.success(t("Lobby recreated"), t("Pending invitations were cleared."));

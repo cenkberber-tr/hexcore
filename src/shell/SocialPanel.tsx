@@ -50,6 +50,7 @@ import { useGameflow } from "@/hooks/useGameflow";
 import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openPatchNotes } from "@/lib/links";
+import { fold } from "@/lib/searchText";
 import { VoiceButton } from "@/features/voice/VoicePanel";
 
 function folderName(g: FriendGroup): string {
@@ -92,8 +93,8 @@ function useFolders(filter: string, draft = false): { folders: Folder[] | undefi
   const alphabetical = useChatSettings().data?.sortBy === "alphabetical";
   const folders = useMemo(() => {
     if (!friends) return undefined;
-    const q = filter.trim().toLocaleLowerCase();
-    const shown = q ? friends.filter((f) => `${f.gameName}#${f.gameTag}`.toLocaleLowerCase().includes(q)) : friends;
+    const q = fold(filter.trim());
+    const shown = q ? friends.filter((f) => fold(`${f.gameName}#${f.gameTag}`).includes(q)) : friends;
     const openFirst = (f: Friend) => (partyOf(f.lol)?.open ? 0 : 1);
     const byName = (a: Friend, b: Friend) => a.gameName.localeCompare(b.gameName);
     const sorted = [...shown].sort(alphabetical ? byName : (a, b) => PRESENCE_ORDER[presenceOf(a)] - PRESENCE_ORDER[presenceOf(b)] || openFirst(a) - openFirst(b) || byName(a, b));

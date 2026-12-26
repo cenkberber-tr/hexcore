@@ -2,6 +2,8 @@
 // (its rcp-fe-lol-collections script): a "group by", the sorts each group allows, and headed
 // groups with "owned / available" counts. No React here, so the rules can be tested.
 
+import { fold } from "@/lib/searchText";
+
 export type CollectibleTab = "skins" | "icons" | "wards" | "chromas" | "finishers";
 export type GroupBy = "mine" | "all" | "champion" | "set" | "esports" | "tier";
 export type GroupSort = "acquired" | "released" | "alpha" | "mastery" | "rarest" | "owned" | "complete" | "event" | "team" | "universe" | "tier";
@@ -92,12 +94,12 @@ export interface GroupLabels {
 }
 
 /** What the filters let through: your own things, then what can still be had, then everything. */
-export function filterItems<T extends GroupItem>(items: T[], query: string, unowned: boolean, unavailable: boolean, locale: string): T[] {
-  const q = query.trim().toLocaleLowerCase(locale);
+export function filterItems<T extends GroupItem>(items: T[], query: string, unowned: boolean, unavailable: boolean): T[] {
+  const q = fold(query.trim());
   return items.filter(
     (i) =>
       (i.owned || (unowned && (unavailable || i.available))) &&
-      (!q || i.name.toLocaleLowerCase(locale).includes(q) || !!i.champion?.name.toLocaleLowerCase(locale).includes(q)),
+      (!q || fold(i.name).includes(q) || fold(i.champion?.name ?? "").includes(q)),
   );
 }
 

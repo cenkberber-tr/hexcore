@@ -9,6 +9,7 @@
 // Page structure checked on patches 25.10 and 26.23 (2026-12-03).
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "./lcu";
+import { fold } from "@/lib/searchText";
 import type { Lang } from "@/i18n";
 
 export interface PatchEntry {
@@ -160,18 +161,25 @@ export function safeImage(src: string | null | undefined): string | null {
 
 const norm = (s: string | null | undefined) => (s ?? "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
 
-const NEW_WORDS = /^(yeni|new)$/i;
-const REMOVED_WORDS = /^(silindi|kaldırıldı|removed|deleted)$/i;
+const NEW_WORDS = new Set(["yeni", "new"]);
+const REMOVED_WORDS = new Set(["silindi", "kaldirildi", "removed", "deleted"]);
+
+/** A line's "NEW" or "REMOVED" ("YENİ", "KALDIRILDI") from its bold words, and its text without that word. */
+export function changeTag(strongs: string[], text: string): { tag: "new" | "removed" | null; rest: string } {
+  const word = strongs.find((s) => REMOVED_WORDS.has(fold(s))) ?? strongs.find((s) => NEW_WORDS.has(fold(s)));
+  if (!word) return { tag: null, rest: text };
+  return { tag: REMOVED_WORDS.has(fold(word)) ? "removed" : "new", rest: text.startsWith(word) ? text.slice(word.length).replace(/^[\s\-–—•:]+/, "") : text };
+}
 
 function parseLine(li: Element, depth: number): ChangeLine[] {
   // Text of this item without nested lists.
   const clone = li.cloneNode(true) as Element;
   clone.querySelectorAll("ul, ol").forEach((n) => n.remove());
-  const text = norm(clone.textContent);
+  const whole = norm(clone.textContent);
   const strongs = Array.from(clone.querySelectorAll("strong, b")).map((s) => norm(s.textContent));
-  let tag: ChangeLine["tag"] = null;
-  if (strongs.some((s) => NEW_WORDS.test(s))) tag = "new";
-  if (strongs.some((s) => REMOVED_WORDS.test(s))) tag = "removed";
+  const { tag, rest } = changeTag(strongs, whole);
+  // "Old ⇒ new" lines have no mark of their own, so the word stays in them.
+  const text = whole.includes("⇒") ? whole : rest;
   let label = "";
   let from: string | null = null;
   let to: string | null = null;
@@ -186,7 +194,7 @@ function parseLine(li: Element, depth: number): ChangeLine[] {
     } else from = left;
   } else {
     const colon = text.indexOf(":");
-    const first = strongs[0];
+    const first = strongs.find((s) => s && text.startsWith(s));
     if (first && text.startsWith(first) && colon === first.length) {
       label = first;
     }

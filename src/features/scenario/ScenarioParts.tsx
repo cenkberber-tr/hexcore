@@ -7,6 +7,7 @@ import { english } from "@/components/EnglishWords";
 import { ddImg, type DDChampion, type DDContext } from "@/lib/ddragon";
 import { lcuAssetUrl } from "@/lib/assets";
 import { styleRows, type Perk, type PerkStyle } from "@/lib/runes";
+import { fold } from "@/lib/searchText";
 import { t } from "@/i18n";
 
 /** The practice tool target dummy's portrait from the game files. */
@@ -30,8 +31,8 @@ export function ChampionPickerDialog({
   allowNone?: string;
 }) {
   const [q, setQ] = useState("");
-  const s = q.trim().toLocaleLowerCase("tr");
-  const list = useMemo(() => champions.filter((c) => !s || c.name.toLocaleLowerCase("tr").includes(s) || c.id.toLowerCase().includes(s)), [champions, s]);
+  const s = fold(q.trim());
+  const list = useMemo(() => champions.filter((c) => !s || fold(c.name).includes(s) || c.id.toLowerCase().includes(s)), [champions, s]);
   return (
     <Modal open={!!(open)} onClose={onClose} label={title} className="flex h-[min(640px,calc(100vh-64px))] w-[760px] max-w-[calc(100vw-32px)] flex-col">
             <div className="flex items-center justify-between border-b border-hex-line px-4 py-3">

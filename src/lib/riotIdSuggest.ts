@@ -2,6 +2,8 @@
 // recent searches, previously seen players) with Riot client alias lookups and
 // live OP.GG v3 tag completion. Kept apart from the UI component so it can be tested.
 
+import { fold } from "@/lib/searchText";
+
 export type SuggestionSource = "friend" | "recent" | "account" | "played" | "seen" | "riot" | "online";
 
 export interface Suggestion {
@@ -40,8 +42,8 @@ export const DEFAULT_TAGS: Record<string, string> = {
   OC1: "OCE", RU: "RU", ME1: "ME1", SG2: "SG2", TW2: "TW2", VN2: "VN2", PH2: "PH2", TH2: "TH2",
 };
 
-/** Lowercase without accents, the way Riot compares names ("Ahmęt" = "ahmet"). */
-export const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFKD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
+/** Names are compared as Riot does it ("Ahmęt" = "ahmet"). */
+export { fold };
 
 /** What names are compared by: folded and without spaces, which Riot ignores too ("ondan koyma" = "ondankoyma"). */
 const keys = new Map<string, string>();

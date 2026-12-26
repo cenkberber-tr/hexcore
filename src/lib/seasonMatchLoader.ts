@@ -87,11 +87,15 @@ export function matchDetailToSummary(detail: MatchDetail, identity: PlayerIdenti
   return game;
 }
 
+/** A match's details don't name its map. Everything not here is played on Summoner's Rift. */
+const MAP_OF_MODE: Record<string, number> = { ARAM: 12, KIWI: 12, KIWI_JADE: 12, CHERRY: 30, BRAWL: 35, NEXUSBLITZ: 21, STRAWBERRY: 33 };
+const MAP_OF_QUEUE: Record<number, number> = { 450: 12, 720: 12, 2400: 12, 3270: 12, 1700: 30, 1710: 30, 1750: 30, 2300: 35 };
+
 function convertDetail(detail: MatchDetail, identity: PlayerIdentity): MatchGame | null {
   const me = findMyParticipantInDetail(detail, identity);
   if (!me) return null;
   const qid = detail.queueId;
-  const mapId = qid === 450 || qid === 2400 ? 12 : qid === 1700 ? 30 : 11;
+  const mapId = MAP_OF_MODE[detail.gameMode] ?? MAP_OF_QUEUE[qid] ?? 11;
   return {
     gameId: detail.gameId,
     gameCreation: detail.gameCreation,
@@ -172,7 +176,7 @@ function mergeSources(current: ServiceSource[], incoming: readonly ServiceSource
 
 const CACHE_TTL_MS = 5 * 60_000;
 const EMIT_GAP_MS = 500;
-const snapshotCache = new Map<string, { at: number; snap: SeasonDetailsSnapshot; complete: boolean }>();
+const snapshotCache = new Map<string, { at: number; snap: SeasonDetailsSnapshot; complete: boolean; clientComplete: boolean }>();
 
 /** Cache key: the current season, or every match the sources still keep (`sinceMs: 0`). */
 const snapshotKey = (puuid: string, sinceMs: number | undefined) => (sinceMs === 0 ? `${puuid}|all` : puuid);
@@ -232,9 +236,12 @@ export async function loadPlayerSeasonDetails(
   // saved; what this session has of it is built on in the same way.
   const useDisk = opts?.sinceMs === undefined;
   const held = cacheable && !useDisk ? snapshotCache.get(cacheKey) : undefined;
-  const stored = useDisk ? await readSeason(identity.puuid, seasonStart).catch(() => null) : held ? { ...held.snap, complete: held.complete } : null;
+  const stored = useDisk ? await readSeason(identity.puuid, seasonStart).catch(() => null) : held ? { ...held.snap, complete: held.complete, clientComplete: held.clientComplete } : null;
   if (isAborted()) return { details: [], sources: [], loading: false, scannedCount: 0 };
   const incremental = !!stored?.complete;
+  // The client's pages may stop at a saved game only if they got to the end before: a season OP.GG or
+  // U.GG completed lacks the modes they don't have.
+  const clientIncremental = !!stored?.clientComplete;
   const knownIds = new Set<number>();
   let newestKnown = 0;
   let fromDisk = false;
@@ -284,7 +291,7 @@ export async function loadPlayerSeasonDetails(
   const clientTask = async () => {
     // A few new games at most since the last look: a small page first, and big ones only when no
     // saved game turned up in it.
-    const firstPage = incremental ? 20 : 100;
+    const firstPage = clientIncremental ? 20 : 100;
     let sgpWorked = false;
     // Set when the pages ran out on their own (season start, end of history, a saved game).
     let sgpReachedEnd = false;
@@ -311,7 +318,7 @@ export async function loadPlayerSeasonDetails(
             reachedCutoff = true;
             continue;
           }
-          if (incremental && knownIds.has(g.gameId)) reachedKnown = true;
+          if (clientIncremental && knownIds.has(g.gameId)) reachedKnown = true;
           if (seenSgpIds.has(g.gameId)) continue;
           seenSgpIds.add(g.gameId);
           newInPage++;
@@ -352,7 +359,9 @@ export async function loadPlayerSeasonDetails(
           };
           await Promise.all(Array.from({ length: 4 }, worker));
           if (!isAborted() && res.games.length > 0) {
-            clientComplete = true;
+            // A short list, or one with matches that didn't open, is no whole season: saved as one, the
+            // games between it and the season's start were never asked for again.
+            clientComplete = res.whole && out.length === res.games.length;
             if (out.length > 0) {
               details = mergeSeasonMatchDetails(details, out, currentIdentity);
               emit(true);
@@ -481,12 +490,12 @@ export async function loadPlayerSeasonDetails(
     // halfway would be saved as complete and leave a gap no later visit fills.
     const complete = clientComplete || externalComplete;
     if (details.length > 0 || sources.length > 0) {
-      if (cacheable) snapshotCache.set(cacheKey, { at: Date.now(), snap: finalSnap, complete });
+      if (cacheable) snapshotCache.set(cacheKey, { at: Date.now(), snap: finalSnap, complete, clientComplete });
     }
     // Nothing new since the save (a season is megabytes): it stays as it is.
-    const same = incremental && complete && stored!.details.length === details.length && details.every((d, i) => d === stored!.details[i]);
+    const same = incremental && complete && (clientIncremental || !clientComplete) && stored!.details.length === details.length && details.every((d, i) => d === stored!.details[i]);
     if (useDisk && details.length > 0 && !same) {
-      void writeSeason(identity.puuid, { seasonStart, complete, details, sources, opggPuuid: currentIdentity.opggPuuid }).catch(() => undefined);
+      void writeSeason(identity.puuid, { seasonStart, complete, clientComplete, details, sources, opggPuuid: currentIdentity.opggPuuid }).catch(() => undefined);
     }
     opts?.onUpdate?.(finalSnap);
   }

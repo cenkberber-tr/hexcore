@@ -50,6 +50,7 @@ import { notify } from "@/stores/notifications";
 import { EssenceHelper } from "./EssencePage";
 import { localeTag, t, tk } from "@/i18n";
 import { DURATION, FadeSwitch, useTransition } from "@/components/motion";
+import { fold } from "@/lib/searchText";
 import { english } from "@/components/EnglishWords";
 
 
@@ -526,7 +527,7 @@ function Store() {
   };
 
   const list = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase(localeTag());
+    const q = fold(query.trim());
     const roles = filters.filter((f) => ROLES.includes(f));
     const base =
       tab === "FEATURED"
@@ -549,7 +550,7 @@ function Store() {
     const price = (i: StoreItem, c: Currency, high: boolean) => i.prices[c] ?? (high ? -1 : Number.MAX_SAFE_INTEGER);
     return base
       .filter((i) => showOwned || !i.owned)
-      .filter((i) => !q || nameOf(i).toLocaleLowerCase(localeTag()).includes(q))
+      .filter((i) => !q || fold(nameOf(i)).includes(q))
       .filter((i) => !filters.includes("sale") || !!i.regular)
       .filter((i) => !filters.includes("limited") || i.tags?.includes("limited availability") || (!!i.saleEnds && !i.regular) || (i.category === "BUNDLE" && !!i.saleEnds))
       .filter((i) => !(filters.includes("legendary") || filters.includes("ultimate")) || (["legendary", "ultimate"] as const).some((x) => filters.includes(x) && i.tags?.includes(x)))

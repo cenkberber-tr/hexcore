@@ -19,7 +19,8 @@ import { appendSets, exportSets, freeTitle, importSets, isListed, MAX_IMPORT, ne
 import { LANES, type Lane } from "@/lib/laneMeta";
 import { notify } from "@/stores/notifications";
 import { useSessionState } from "@/stores/sessionState";
-import { localeTag, t, tk } from "@/i18n";
+import { fold } from "@/lib/searchText";
+import { t, tk } from "@/i18n";
 import { ItemSetEditor } from "./ItemSetEditor";
 import { ChampionPicker, COLLECTIONS, MapMarks, MenuButton, MenuList, RoundButton, type MenuItem } from "./parts";
 import { useClientItems, useItemSets, type ItemSets } from "./useItemSets";
@@ -279,8 +280,8 @@ function SetList({
   menuAnchor.current = menu?.el ?? null;
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  const q = query.trim().toLocaleLowerCase(localeTag());
-  const shown = sets.filter((s) => !q || s.title.toLocaleLowerCase(localeTag()).includes(q));
+  const q = fold(query.trim());
+  const shown = sets.filter((s) => !q || fold(s.title).includes(q));
   const chosen = sets.filter((s) => picked.includes(s.uid));
   const cannotAdd = full || busy;
 
