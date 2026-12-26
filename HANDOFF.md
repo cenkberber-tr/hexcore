@@ -9,7 +9,7 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.1** (2026-12-26, tag `v0.3.1` at `04d7fd7`). In work: **0.3.2** (bug fixes, on `main`).
+- Published: **0.3.2** (2026-12-26, tag `v0.3.2` at `b916e8e`). Nothing in work yet.
 - All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
@@ -24,7 +24,7 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 | "View Abilities" in champion select | Done, the maintainer tried it in the dev app |
 | Sign-in videos with their own switch | Done, seen in the browser; the sound not confirmed by ear |
 
-**Last checks** (2026-12-25): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 753 UI tests, 31 Rust tests, no translation key missing or unused.
+**Last checks** (2026-12-26, for 0.3.2): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 814 UI tests (Rust tests not run again: no Rust code changed), no translation key missing or unused.
 
 **To see in a real game, then fix what the maintainer reports**
 1. The live game panel filling after alt-tab, above all in ARAM: Mayhem and Arena.
@@ -44,7 +44,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 ## Start here
 
-### 0.3.2 (in work since 2026-12-26)
+### 0.3.2 (published 2026-12-26)
 - The installed 0.3.1 was restarted without the graphics card on 2026-12-26 13:29 UTC (`Hexcore.log`). No error stands before it, so it was the tray's switch, not the watchdog: ask what was seen.
 - **Runes replaced in the last seconds: it is the client.** Log of the maintainer's custom game (2026-12-26 13:40:42 UTC, some 6 s before the end): Hexcore's temporary page became "Zed - İlk Vuruş", the client's own
   pick, without a request of ours. `writeRunes` now uses a real page named Hexcore when a slot is free (it takes one slot, and is written over from then on), a temporary one only without. That one is put back
