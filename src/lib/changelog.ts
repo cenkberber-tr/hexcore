@@ -27,6 +27,7 @@ export const CHANGELOG: Release[] = [
       tk("The Add Friend window is laid out as in the client: name and tag in one box, players of your last games in three columns and their card when you rest on them. The blocked players tab stays."),
       tk("Background picker: pictures come from the client's own files instead of the internet, and those further down load ahead, so scrolling no longer meets empty tiles."),
       tk("Game pictures, champion and profile icons come from the client's own files instead of the internet while it is open, so pages fill at once."),
+      tk("Player cards that open to the right show their picture the right way round, as in the client."),
     ],
   },
   {

@@ -302,11 +302,12 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
             client's (390 wide, 15px of the art cut off above). */}
         <div
           aria-hidden
-          className={`absolute inset-0 bg-no-repeat ${skin ? "bg-[length:390px_auto] bg-[position:0_-15px]" : "bg-[length:auto_203px] bg-[position:50%_0]"}`}
-          style={art}
+          className={`absolute inset-0 bg-no-repeat ${skin ? "right-auto w-[390px] bg-[length:390px_auto] bg-[position:0_-15px]" : "bg-[length:auto_203px] bg-[position:50%_0]"}`}
+          // On a mirrored card the art stands the right way round, as in the client.
+          style={{ ...art, ...back }}
         />
         {/* The pointer lies past the art's edge: there the art goes on mirrored. */}
-        {skin && <div aria-hidden className="absolute left-[390px] top-0 h-full w-[390px] -scale-x-100 bg-[length:390px_auto] bg-[position:0_-15px] bg-no-repeat" style={art} />}
+        {skin && <div aria-hidden className={`absolute left-[390px] top-0 h-full w-[390px] ${flip ? "" : "-scale-x-100"} bg-[length:390px_auto] bg-[position:0_-15px] bg-no-repeat`} style={art} />}
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,13,0)_34px,rgba(6,8,13,0.8)_118px,rgba(6,8,13,0.86)_160px,#06080d_203px)]" />
         <div className="relative mr-[12px] h-[137px]" style={back}>
           {lol.legendaryMasteryScore && (
