@@ -2,6 +2,7 @@
 // a 35px row per player (keystone, spells, level, champion, name, items, K/D/A, minions, gold) and,
 // beside each team, its bans and objectives. A row's right click opens the player menu.
 
+import { ClientImg } from "@/components/ui";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { HoverTip } from "@/components/HoverTip";
@@ -80,7 +81,7 @@ function Ban({ id }: { id: number }) {
   const name = champs?.get(id)?.name ?? t("No ban");
   return (
     <span title={name} className="relative block h-[31px] w-[31px] overflow-hidden border-2 border-[#5c5b57] bg-hex-black">
-      {id > 0 && <img src={championIconUrl(id)} alt={name} draggable={false} className="h-full w-full" />}
+      {id > 0 && <ClientImg src={championIconUrl(id)} alt={name} draggable={false} className="h-full w-full" />}
       <span aria-hidden className="absolute left-[12px] top-[-7px] h-[41px] w-[2px] rotate-45 bg-[#5c5b57]" />
     </span>
   );

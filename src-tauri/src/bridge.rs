@@ -387,6 +387,22 @@ fn byte_range(range: &str, len: u64) -> Option<(u64, u64)> {
     (start <= end).then_some((start, end))
 }
 
+/// The client's path and the type of a picture asked for as `/client/<path>`: only jpg and png of its
+/// game data, by plain names. Everything else the client answers stays out of reach here.
+fn client_picture(target: &str) -> Option<(String, &'static str)> {
+    let name = target.strip_prefix("/client/")?;
+    let plain = name.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-./".contains(&c));
+    if !plain || name.starts_with('/') || name.contains("..") || name.contains("//") {
+        return None;
+    }
+    let kind = match name.rsplit_once('.')?.1.to_ascii_lowercase().as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        _ => return None,
+    };
+    Some((format!("/lol-game-data/assets/{name}"), kind))
+}
+
 /// The app's own pages, which may also draw what is served here onto a canvas.
 fn own_page(origin: &str) -> bool {
     origin == "http://tauri.localhost" || (tauri::is_dev() && origin == "http://localhost:1420")
@@ -467,6 +483,22 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
         return;
     }
 
+    // Pictures out of the client's own files, without the internet. Not there, or no client: 404, and
+    // the UI takes it from CommunityDragon.
+    if let Some((path, kind)) = client_picture(target).filter(|_| method == "GET" && host_ok) {
+        let client = app.state::<std::sync::Arc<crate::lcu::manager::LcuManager>>().client();
+        let picture = match client {
+            Some(c) => c.picture(&path).await.ok().flatten(),
+            None => None,
+        };
+        let (status, cache) = if picture.is_some() { ("200 OK", "max-age=3600") } else { ("404 Not Found", "no-store") };
+        let body = picture.unwrap_or_default();
+        let head = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: {cache}\r\nConnection: close\r\n\r\n", body.len());
+        let _ = stream.write_all(&[head.as_bytes(), &body].concat()).await;
+        let _ = stream.shutdown().await;
+        return;
+    }
+
     let respond = |status: &str, kind: &str, extra: String, body: &[u8]| {
         let mut out = format!(
             "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n{extra}\r\n",
@@ -512,7 +544,7 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_range, origin_allowed, Outgoing};
+    use super::{byte_range, client_picture, origin_allowed, Outgoing};
     use serde_json::json;
 
     #[test]
@@ -538,6 +570,15 @@ mod tests {
         // The dev server's page only in development.
         assert!(origin_allowed(Some("http://localhost:1420"), true));
         assert!(!origin_allowed(Some("http://localhost:1420"), false));
+    }
+
+    #[test]
+    fn only_game_pictures_come_from_the_client() {
+        assert_eq!(client_picture("/client/ASSETS/Characters/Lux/lux_splash_tile_7.jpg"), Some(("/lol-game-data/assets/ASSETS/Characters/Lux/lux_splash_tile_7.jpg".into(), "image/jpeg")));
+        assert_eq!(client_picture("/client/v1/a.PNG").map(|p| p.1), Some("image/png"));
+        for bad in ["/client/../../lol-summoner/v1/a.jpg", "/client/v1/skins.json", "/client//a.jpg", "/client/a%2e%2e/b.jpg", "/client/a.jpg?x=1", "/client/a@b.jpg", "/client/", "/own/a.jpg"] {
+            assert_eq!(client_picture(bad), None, "{bad}");
+        }
     }
 
     #[test]

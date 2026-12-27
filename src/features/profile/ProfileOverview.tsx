@@ -29,7 +29,7 @@ import { Pencil, UserSearch } from "lucide-react";
 import { notify } from "@/stores/notifications";
 import { RequiresClient, RoundChampionIcon } from "@/components/league";
 import { RiotIdDialog } from "@/components/RiotIdDialog";
-import { GameImage, PageHeader } from "@/components/ui";
+import { ClientImg, GameImage, PageHeader } from "@/components/ui";
 import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import {
@@ -111,7 +111,7 @@ function MasteryIcon({ m, primary }: { m: Mastery; primary?: boolean }) {
         className="pointer-events-none absolute left-1/2 top-[54%] h-full w-full -translate-x-1/2"
       />
       <span className="absolute inset-0 [mask:url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default/mastery_maskcomplete.png)_50%_50%/100%_100%_no-repeat]">
-        <img src={championIconUrl(m.championId)} alt="" draggable={false} className="absolute left-1/2 top-1/2 h-[80%] w-[80%] -translate-x-1/2 -translate-y-1/2" />
+        <ClientImg src={championIconUrl(m.championId)} alt="" draggable={false} className="absolute left-1/2 top-1/2 h-[80%] w-[80%] -translate-x-1/2 -translate-y-1/2" />
       </span>
       <img src={`${PROFILES}/mastery_framecomplete.png`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
       <span className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 justify-center" style={{ width: primary ? 80 : 60, top: primary ? "50%" : "55%" }}>

@@ -51,6 +51,22 @@ export function lcuAssetUrl(path: string | null | undefined): string | null {
   return null;
 }
 
+/**
+ * Where a picture's address above is in the client's own files, through Hexcore's loopback server
+ * (bridge.rs `client_picture`): the game data's jpg and png, champion and profile icons. Null for the
+ * rest: the client hasn't its interface art there, and splashes still come from CommunityDragon.
+ */
+export function clientCopyUrl(src: string): string | null {
+  let name: string | undefined;
+  if (src.startsWith(`${GAME_DATA}/`)) name = src.slice(GAME_DATA.length + 1);
+  else if (src.startsWith(`${CDN}/`)) {
+    const icon = src.slice(CDN.length).match(/^\/(?:profile-icon\/(\d+)|champion\/(-?\d+)\/square)$/);
+    name = icon?.[1] ? `v1/profile-icons/${icon[1]}.jpg` : icon?.[2] ? `v1/champion-icons/${icon[2]}.png` : undefined;
+  }
+  if (!name || !/^[\w\-./]+\.(?:jpe?g|png)$/.test(name) || /splash_(?:un)?centered|champion-splashes/.test(name)) return null;
+  return `http://127.0.0.1:47311/client/${name}`;
+}
+
 /** Centered splash for a skin id (championId * 1000 + skin number); the client's profile backdrop too. */
 export function skinSplashUrl(skinId: number): string {
   const champ = Math.floor(skinId / 1000);

@@ -10,7 +10,7 @@ import { animate, AnimatePresence, motion } from "framer-motion";
 import { HoverTip } from "@/components/HoverTip";
 import { RoundChampionIcon } from "@/components/league";
 import { DURATION, EASE, useTransition } from "@/components/motion";
-import { Select, Spinner } from "@/components/ui";
+import { ClientImg, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { championIconUrl } from "@/lib/assets";
 import { formatNumber } from "@/lib/format";
@@ -181,7 +181,7 @@ function GoldChart({ data, kind, shown, hover, told, onHover }: { data: Overview
 const FACE = "block h-[36px] w-[36px] shrink-0";
 
 function VictimIcon({ v }: { v: Victim }) {
-  if ("championId" in v) return <img src={championIconUrl(v.championId)} alt="" className={FACE} />;
+  if ("championId" in v) return <ClientImg src={championIconUrl(v.championId)} alt="" className={FACE} />;
   // The nexus has no mark of its own in this set: its building's does.
   const art = v.objective === "nexus" ? `nexus_building_${ART_COLOR[v.side]}` : `${v.objective}-${TEAM[v.side]}`;
   return <span className={`${FACE} bg-contain bg-center bg-no-repeat`} style={{ backgroundImage: `url(${MH}/${art}.png)` }} />;

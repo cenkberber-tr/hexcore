@@ -22,7 +22,7 @@ import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
 /** The rest of the highlighted suggestion, in grey behind the typed text. */
-function Hint({ typed, rest, className }: { typed: string; rest: string; className: string }) {
+export function Hint({ typed, rest, className }: { typed: string; rest: string; className: string }) {
   if (!rest) return null;
   return (
     <span aria-hidden className={`pointer-events-none absolute inset-y-0 right-0 flex items-center overflow-hidden whitespace-pre text-[13px] ${className}`}>

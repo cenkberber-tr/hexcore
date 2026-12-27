@@ -847,7 +847,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       {!draft && <BottomBar />}
       <FriendMenu at={menu} onClose={closeMenu} />
       <SortMenu open={sortOpen && connected} anchor={sortBtn} onClose={closeSort} onRemoveAll={() => setRemovingAll(true)} />
-      <AddFriendDialog open={adding && connected} onClose={() => setAdding(false)} />
+      <AddFriendDialog draft={draft} open={adding && connected} onClose={() => setAdding(false)} />
       <FriendRequestsDialog open={answering && connected} onClose={closeAnswering} />
       <RemoveAllFriendsDialog friends={allFriends ?? []} open={removingAll && connected} onClose={() => setRemovingAll(false)} />
       <FolderDialog open={newFolder} onClose={() => setNewFolder(false)} onDone={refetch} />

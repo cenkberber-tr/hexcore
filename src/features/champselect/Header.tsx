@@ -1,5 +1,6 @@
 // The top of the client's champion select: the phase line, the big timer with its two
 // burning bars, the gold metalwork round it, each team's bans in the corners and "First Pick".
+import { ClientImg } from "@/components/ui";
 import { useRef, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE } from "@/components/motion";
@@ -119,7 +120,7 @@ function Bans({ champs, bans, slots, stepped = false, className }: { champs: Map
             style={{ backgroundImage: `url(${CS_ART.banIcon})`, backgroundSize: "66.7%" }}
           >
             {on && (
-              <img
+              <ClientImg
                 src={championIconUrl(b.championId)}
                 alt=""
                 className={`absolute inset-0 h-full w-full ${before.current!.has(b.id) ? "" : "ban-strip-champion"}`}

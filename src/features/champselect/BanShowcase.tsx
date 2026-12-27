@@ -1,5 +1,6 @@
 // The client's ban showcase: once your own ban is in, your team's bans stand in the middle while
 // the others choose; when every ban is in, the enemy's land one by one. Motion is in the CSS.
+import { ClientImg } from "@/components/ui";
 import { useEffect, type CSSProperties } from "react";
 import { championIconUrl } from "@/lib/assets";
 import { playSound } from "@/lib/sounds";
@@ -58,7 +59,7 @@ function Team({ side, label, bans, champs }: { side: "mine" | "theirs"; label: s
                 <span aria-hidden className="edge" />
                 <span className="thumb">
                   <img src={CS_ART.showcaseBan} alt="" className="empty" />
-                  {on && <img key={b.championId} src={championIconUrl(b.championId)} alt="" className={`art ${b.completed ? "" : "hover"}`} />}
+                  {on && <ClientImg key={b.championId} src={championIconUrl(b.championId)} alt="" className={`art ${b.completed ? "" : "hover"}`} />}
                 </span>
                 {on && <span aria-hidden className="mark" style={{ backgroundImage: `url(${b.completed ? CS_ART.showcaseBan : CS_ART.showcaseBanRed})` }} />}
               </div>

@@ -1,9 +1,10 @@
 // Icon and background galleries shared by Profile Studio and Customization.
 // Both list everything in the game, not just what you own: unowned skins work
 // as profile backgrounds, unowned icons show in chat and the friends list.
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Clapperboard, Lock, Search, Star } from "lucide-react";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { useNear } from "@/hooks/useNear";
 import { lcuAssetUrl, profileIconUrl } from "@/lib/assets";
 import { useGameData, useSkinNames } from "@/lib/gameData";
 import { isRealChampionId } from "@/lib/champions";
@@ -422,8 +423,17 @@ function BackgroundTile({ s, chosen, fav, onFav, onPick }: { s: Background; chos
   const [hover, setHover] = useState(false);
   const [drawn, setDrawn] = useState(false);
   const still = useReduceMotion();
+  // The pictures on screen load first; a moment later the next two screens' do, so scrolling meets no empty tiles.
+  const [ref, near] = useNear<HTMLButtonElement>(false);
+  const [ahead, setAhead] = useState(false);
+  useEffect(() => {
+    if (!near) return;
+    const id = setTimeout(() => setAhead(true), 900);
+    return () => clearTimeout(id);
+  }, [near]);
   return (
     <button
+      ref={ref}
       className="lol-card group relative text-left"
       data-selected={chosen}
       onClick={onPick}
@@ -434,7 +444,7 @@ function BackgroundTile({ s, chosen, fav, onFav, onPick }: { s: Background; chos
       <FavStar on={fav} onToggle={onFav} />
       <div className="relative overflow-hidden">
         {!s.owned && <LockBadge />}
-        <GameImage src={lcuAssetUrl(s.tilePath)} alt={s.name} className="aspect-[16/11] w-full object-cover object-top" />
+        <GameImage src={lcuAssetUrl(s.tilePath)} eager={ahead} alt={s.name} className="aspect-[16/11] w-full object-cover object-top" />
         {s.moving && hover && !still && (
           <video
             src={s.moving.video}

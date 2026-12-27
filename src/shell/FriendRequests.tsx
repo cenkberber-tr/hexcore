@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Ban, Check, X } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { Modal } from "@/components/Modal";
+import { XButton } from "@/components/XButton";
 import { Collapse, EASE, useReduceMotion } from "@/components/motion";
 import { ConfirmDialog, Spinner } from "@/components/ui";
 import { PlayerActions, type ActionsAt } from "@/features/postgame/PlayerActions";
@@ -107,6 +108,20 @@ export function useRequestAnswers(on: boolean) {
   };
 }
 
+/** How the client ends these windows: OK on the lower edge and the round X over the upper right corner. */
+export function DialogEnd({ onClose, focus }: { onClose: () => void; /** OK has the focus, so a stray Enter answers nobody. */ focus?: boolean }) {
+  return (
+    <>
+      <div className="flex shrink-0 justify-center">
+        <button type="button" autoFocus={focus} className="lol-btn !h-[32px] min-w-[92px] !normal-case !tracking-[0.05em]" onClick={onClose}>
+          {t("OK")}
+        </button>
+      </div>
+      <XButton label={t("Close")} size={32} className="!absolute right-[-17px] top-[-17px]" onClick={onClose} />
+    </>
+  );
+}
+
 /** The line under the header. */
 export function FriendRequestsRow({ count, onOpen }: { count: number; onOpen: () => void }) {
   // Its number stays while it folds away.
@@ -176,12 +191,7 @@ export function FriendRequestsDialog({ open, onClose }: { open: boolean; onClose
             ))}
           </AnimatePresence>
         </div>
-        <div className="flex shrink-0 justify-center pb-[16px] pt-[12px]">
-          {/* Has the focus, so a stray Enter never accepts anyone. */}
-          <button type="button" autoFocus className="lol-btn min-w-[92px]" onClick={onClose}>
-            {t("OK")}
-          </button>
-        </div>
+        <DialogEnd onClose={onClose} focus />
       </Modal>
       <PlayerActions at={menu} onClose={closeMenu} onLeave={onClose} />
       <ConfirmDialog

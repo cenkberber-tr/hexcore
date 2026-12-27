@@ -31,6 +31,8 @@ pub struct LcuClient {
     base: String,
     /// One permit per request on its way; shared by the clones.
     turns: Arc<Semaphore>,
+    /// The same for pictures, which take a turn too: some turns are always left for the rest.
+    pictures: Arc<Semaphore>,
     pub creds: Credentials,
 }
 
@@ -53,13 +55,27 @@ impl LcuClient {
             .pool_idle_timeout(Duration::from_secs(30))
             .no_proxy()
             .build()?;
-        Ok(Self { http, base: creds.base_url(), turns: Arc::new(Semaphore::new(MAX_CONNECTIONS)), creds })
+        Ok(Self { http, base: creds.base_url(), turns: Arc::new(Semaphore::new(MAX_CONNECTIONS)), pictures: Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)), creds })
     }
 
     pub async fn request(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<LcuResponse> {
         // Held until the answer is read. Never closed, so waiting for one can't fail.
         let _turn = self.turns.acquire().await.ok();
         self.send(method, path, body).await
+    }
+
+    /// A picture from the client's own files; `None` when it has none there.
+    pub async fn picture(&self, path: &str) -> AppResult<Option<Vec<u8>>> {
+        validate_path(path)?;
+        // Asked for "image/*", the client refuses (406).
+        let _picture = self.pictures.acquire().await.ok();
+        let _turn = self.turns.acquire().await.ok();
+        let res = self.http.get(format!("{}{}", self.base, path)).header(header::ACCEPT, "*/*").send().await?;
+        let is_picture = res.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("image/"));
+        if !res.status().is_success() || !is_picture {
+            return Ok(None);
+        }
+        Ok(Some(res.bytes().await?.to_vec()))
     }
 
     async fn send(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<LcuResponse> {

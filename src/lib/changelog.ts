@@ -22,8 +22,11 @@ export const CHANGELOG: Release[] = [
       tk("Friend requests go to the player's account, not to a name: they arrive even when a friend has changed their name while your client was open, and Hexcore says when one may not have gone out."),
       tk("Your player card: with the pointer on your icon, View Profile slides in from the left over your name and status, as in the client."),
       tk("Friend requests show the player's icon also when the client sends none with them."),
-      tk("Add Friend window: friend requests have the right-click menu too, to accept or decline, invite, view the profile or block."),
+      tk("Friend requests have the right-click menu too, to accept or decline, invite, view the profile or block."),
       tk("Friend requests stand in a line of their own at the top of the Social column, as in the client; it opens a window to accept, decline or block."),
+      tk("The Add Friend window is laid out as in the client: name and tag in one box, players of your last games in three columns and their card when you rest on them. The blocked players tab stays."),
+      tk("Background picker: pictures come from the client's own files instead of the internet, and those further down load ahead, so scrolling no longer meets empty tiles."),
+      tk("Game pictures, champion and profile icons come from the client's own files instead of the internet while it is open, so pages fill at once."),
     ],
   },
   {

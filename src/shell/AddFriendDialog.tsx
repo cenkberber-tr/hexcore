@@ -1,23 +1,22 @@
-// "Add Friend" from the social column's header, like the client's: a Riot ID box and Send, then
-// the requests waiting on either side (received ones to accept or decline, sent ones to cancel), then
-// the players of your last games to add with one press (right-click, on requests too: profile, invite, block).
-// On top of the client's, the box completes names as you type: players you have met, the
-// client's own name lookup and OP.GG's (RiotIdInput), friends left out. A second tab lists the
-// players you blocked (BlockedPlayers).
+// "Add Friend" from the social column's header, laid out like the client's window: name and tag in one box,
+// then the players of your last games in three columns, added with one press; resting on one shows their card.
+// On top of the client's: names complete as you type (friends left out), requests you sent can be cancelled
+// here (received ones have their own window, FriendRequests, except over the draft, where they are answered
+// here), right-click gives the player menu, and a second tab lists the players you blocked (BlockedPlayers).
 //
-// Motion: the dialog is the shared Modal; the tabs crossfade in one height, and requests slide in and
-// out of their list.
+// Motion: the dialog is the shared Modal; the tabs crossfade in one height, and players fade out of
+// their list as they are added.
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Check, UserPlus, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AnimatePresence } from "framer-motion";
+import { Check, Hash, UserPlus, X } from "lucide-react";
 import { RoundChampionIcon, SummonerIcon } from "@/components/league";
 import { Modal } from "@/components/Modal";
-import { EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
+import { FadeSwitch } from "@/components/motion";
 import { Spinner, Tabs } from "@/components/ui";
-import { RiotIdInput } from "@/features/lookup/RiotIdInput";
+import { SuggestionMenu, useRiotIdSuggestions } from "@/features/lookup/RiotIdInput";
 import { PlayerActions, type ActionsAt } from "@/features/postgame/PlayerActions";
-import { useChampions } from "@/hooks/useGameData";
+import { useSummonersByPuuid } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
@@ -25,28 +24,37 @@ import { saySent, sendFriendRequest } from "@/lib/friendRequest";
 import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, FriendRequest } from "@/lib/types";
 import { BLOCKED, BlockedPlayers, type BlockedPlayer } from "@/shell/BlockedPlayers";
-import { useRequestAnswers } from "./FriendRequests";
+import { DialogEnd, useRequestAnswers } from "./FriendRequests";
+import { CellButton, PlayerCell } from "./PlayerCell";
+import { Hint } from "./ProfileSearch";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
-export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+const NO_RECENT: string[] = [];
+const field = "h-full w-full bg-transparent pl-[7px] pr-[4px] text-[13px] text-gold-1 outline-none placeholder:text-[#a09b8c]";
+
+export function AddFriendDialog({ open, onClose, draft = false }: { open: boolean; onClose: () => void; draft?: boolean }) {
   const answers = useRequestAnswers(open);
   const { requestsQ, requests, accept, drop } = answers;
   const incoming = requests.filter((r) => r.direction === "in");
   const outgoing = requests.filter((r) => r.direction === "out");
-  const [riotId, setRiotId] = useState("");
+  const [name, setName] = useState("");
+  const [tag, setTag] = useState("");
+  const [onTag, setOnTag] = useState(false);
+  const tagRef = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // Chosen from the list: found by their id, whatever they are called now.
   const [picked, setPicked] = useState<{ id: string; puuid?: string } | null>(null);
   const [sending, setSending] = useState(false);
   // The request or player being worked on.
   const [adding, setAdding] = useState<string | null>(null);
   const working = adding ?? answers.working;
-  const reduce = useReduceMotion();
-  const champions = useChampions();
   const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
   // Friends and players with a request either way are already somewhere else.
   const known = useMemo(() => new Set([...(friends ?? []), ...(requestsQ.data ?? [])].map((x) => x.puuid)), [friends, requestsQ.data]);
   const recent = useRecentPlayers("friend_finder", open, known);
+  // The list has no profile icons; the hover cards show them.
+  const icons = useSummonersByPuuid(open ? [...recent.honored, ...recent.played].map((p) => p.puuid) : []);
   const [menu, setMenu] = useState<ActionsAt | null>(null);
   const { refetchBlocked } = recent;
   const [tab, setTab] = useState<"add" | "blocked">("add");
@@ -58,22 +66,48 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
   const blocked = Array.isArray(blockedQ.data) ? blockedQ.data : [];
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  async function send(e?: FormEvent, id = riotId) {
-    e?.preventDefault();
-    const raw = id.trim();
-    const hash = raw.lastIndexOf("#");
-    const gameName = hash > 0 ? raw.slice(0, hash).trim() : "";
-    const tagLine = hash > 0 ? raw.slice(hash + 1).trim() : "";
-    if (!gameName || !tagLine) {
-      notify.error(t("Invalid Riot ID"), t("Enter a Riot ID as Name#TAG."));
-      return;
-    }
+  // Both fields read as one Riot ID; the grey rest of a name shows in the field it belongs to.
+  const list = useRiotIdSuggestions({
+    value: tag || (onTag && name.trim()) ? `${name}#${tag}` : name,
+    recent: NO_RECENT,
+    skipFriends: true,
+    onlyMine: true,
+    onPick: (id, puuid) => {
+      const [n = "", g = ""] = id.split("#");
+      setName(n);
+      setTag(g);
+      setPicked({ id, puuid });
+    },
+  });
+  const { setOpen: setSuggesting } = list;
+  const hash = list.hint.indexOf("#");
+  const nameHint = tag || onTag ? "" : hash < 0 ? list.hint : list.hint.slice(0, hash);
+  const tagHint = tag || onTag ? list.hint : hash < 0 ? "" : list.hint.slice(hash + 1);
+
+  /** A whole Riot ID typed or pasted into the name fills both fields. */
+  function onName(v: string) {
+    setSuggesting(true);
+    const i = v.indexOf("#");
+    if (i < 0) return setName(v);
+    setName(v.slice(0, i));
+    setTag(v.slice(i + 1).replace(/#/g, "").trim());
+    tagRef.current?.focus();
+  }
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const gameName = name.trim();
+    const tagLine = tag.trim();
+    if (!gameName || sending) return;
+    if (!tagLine) return tagRef.current?.focus();
+    setSuggesting(false);
     setSending(true);
     try {
-      const r = await sendFriendRequest({ puuid: picked?.id === raw ? picked.puuid : undefined, gameName, tagLine });
-      setRiotId("");
+      const r = await sendFriendRequest({ puuid: picked?.id === `${gameName}#${tagLine}` ? picked.puuid : undefined, gameName, tagLine });
+      setName("");
+      setTag("");
       saySent(r);
-      requestsQ.refetch();
+      void requestsQ.refetch();
     } catch (err) {
       notify.error(t("Could not send friend request"), errorMessage(err));
     } finally {
@@ -93,105 +127,59 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
     }
   }
 
-  const row = (r: FriendRequest) => (
-    <motion.div
-      key={r.puuid}
-      layout={reduce ? false : "position"}
-      initial={{ opacity: 0, x: 8 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -8 }}
-      transition={reduce ? { duration: 0 } : { duration: 0.22, ease: EASE }}
-      // As on the players of your last games, with the request's own answers.
-      onContextMenu={(e) => {
-        e.preventDefault();
-        setMenu(answers.menuOf(r, e));
-      }}
-      className="flex h-[48px] items-center gap-[10px] border-b border-hex-line px-[14px] transition-colors duration-150 last:border-0 hover:bg-[#1e2328]/60"
-    >
-      <SummonerIcon id={answers.iconOf(r)} size={30} />
-      <div className="min-w-0 flex-1 truncate text-[13px] text-gold-1">
-        {r.gameName || r.name || t("Unknown player")}
-        {r.tagLine && <span className="text-[#a09b8c]">#{r.tagLine}</span>}
-      </div>
+  const requestCell = (r: FriendRequest) => (
+    <PlayerCell key={r.puuid} puuid={r.puuid} name={r.gameName || r.name || t("Unknown player")} tag={r.tagLine ?? ""} icon={answers.iconOf(r)} picture={<SummonerIcon id={answers.iconOf(r)} size={30} />} keepActions onMenu={(e) => setMenu(answers.menuOf(r, e))}>
       {r.direction === "in" && (
-        <button
-          type="button"
-          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-teal-2/60 text-teal-2 transition-colors duration-150 hover:bg-teal-2/15 disabled:opacity-50"
-          disabled={working !== null}
-          onClick={() => void accept(r)}
-          title={t("Accept")}
-          aria-label={t("Accept")}
-        >
-          {working === r.puuid ? <Spinner size={12} /> : <Check size={14} />}
-        </button>
+        <CellButton label={t("Accept")} disabled={working !== null} onClick={() => void accept(r)}>
+          {working === r.puuid ? <Spinner size={12} /> : <Check size={15} strokeWidth={2.5} />}
+        </CellButton>
       )}
-      <button
-        type="button"
-        className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-[#3c3c41] text-[#a09b8c] transition-colors duration-150 hover:border-[#e84057]/70 hover:bg-[#e84057]/15 hover:text-[#e84057] disabled:opacity-50"
-        disabled={working !== null}
-        onClick={() => void drop(r)}
-        title={r.direction === "in" ? t("Decline") : t("Cancel request")}
-        aria-label={r.direction === "in" ? t("Decline") : t("Cancel request")}
-      >
-        {working === r.puuid && r.direction !== "in" ? <Spinner size={12} /> : <X size={14} />}
-      </button>
-    </motion.div>
+      <CellButton label={r.direction === "in" ? t("Decline") : t("Cancel request")} danger disabled={working !== null} onClick={() => void drop(r)}>
+        {working === r.puuid && r.direction !== "in" ? <Spinner size={12} /> : <X size={15} strokeWidth={2.5} />}
+      </CellButton>
+    </PlayerCell>
   );
 
-  const recentRow = (p: RecentPlayer) => {
-    const champion = champions?.get(p.championId)?.name;
-    const ago = timeAgo(Date.parse(p.gameCreationDate));
-    return (
-      <motion.div
-        key={p.puuid}
-        layout={reduce ? false : "position"}
-        initial={{ opacity: 0, x: 8 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -8 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.22, ease: EASE }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.tagLine, local: false }, x: e.clientX, y: e.clientY, report: { gameId: p.gameId, from: "history", championId: p.championId, played: true, startedAt: Date.parse(p.gameCreationDate) || undefined } });
-        }}
-        className="flex h-[48px] items-center gap-[10px] border-b border-hex-line px-[14px] transition-colors duration-150 last:border-0 hover:bg-[#1e2328]/60"
-      >
-        <RoundChampionIcon id={p.championId} size={30} ring={1} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] leading-[17px] text-gold-1">
-            {p.gameName}
-            <span className="text-[#a09b8c]">#{p.tagLine}</span>
-          </div>
-          <div className="truncate text-[11px] leading-[14px] text-[#5b5a56]">{champion ? `${champion} · ${ago}` : ago}</div>
+  const recentCell = (p: RecentPlayer) => (
+    <PlayerCell
+      key={p.puuid}
+      puuid={p.puuid}
+      name={p.gameName}
+      tag={p.tagLine}
+      icon={icons.get(p.puuid)?.profileIconId}
+      picture={<RoundChampionIcon id={p.championId} size={30} ring={1} />}
+      detail={timeAgo(Date.parse(p.gameCreationDate))}
+      keepActions={working === p.puuid}
+      onMenu={(e) =>
+        setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.tagLine, local: false }, x: e.clientX, y: e.clientY, report: { gameId: p.gameId, from: "history", championId: p.championId, played: true, startedAt: Date.parse(p.gameCreationDate) || undefined } })
+      }
+    >
+      <CellButton label={t("Add {name} as a friend", { name: p.gameName })} disabled={working !== null} onClick={() => void add(p)}>
+        {working === p.puuid ? <Spinner size={12} /> : <UserPlus size={16} strokeWidth={2.2} />}
+      </CellButton>
+    </PlayerCell>
+  );
+
+  const group = <T,>(title: string, list: T[], draw: (x: T) => ReactNode) =>
+    list.length > 0 && (
+      <section className="mb-[10px]">
+        <h3 className="mb-[2px] flex h-[24px] items-center font-display text-[12px] font-bold tracking-[0.05em] text-[#a09b8c]">
+          {title} ({list.length})
+        </h3>
+        <div className="grid grid-cols-3">
+          <AnimatePresence initial={false}>{list.map(draw)}</AnimatePresence>
         </div>
-        <button
-          type="button"
-          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-gold-4 text-gold-2 transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50"
-          disabled={working !== null}
-          onClick={() => void add(p)}
-          title={t("Add friend")}
-          aria-label={t("Add {name} as a friend", { name: p.gameName })}
-        >
-          {working === p.puuid ? <Spinner size={12} /> : <UserPlus size={14} />}
-        </button>
-      </motion.div>
+      </section>
     );
-  };
-
-  const group = <T,>(title: string, list: T[], draw: (x: T) => ReactNode) => (
-    <div>
-      <div className="flex h-[30px] items-center border-b border-hex-line bg-[#1e2328]/60 px-[14px] font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">
-        {title} ({list.length})
-      </div>
-      <AnimatePresence initial={false}>{list.map(draw)}</AnimatePresence>
-    </div>
-  );
 
   return (
-    <Modal open={open} onClose={onClose} label={t("Add friend")} className="w-[460px] max-w-[calc(100vw-32px)]">
-      <div className="flex justify-center px-6 pb-4 pt-4">
+    <Modal open={open} onClose={onClose} label={t("Add Friend")} className="flex h-[522px] w-[600px] flex-col">
+      <div className="flex shrink-0 justify-center pt-[13px]">
         <Tabs
+          // The client's title, with ours beside it.
+          className="!border-b-0 [&_.lol-tab]:text-[15px] [&_.lol-tab]:font-bold [&_.lol-tab]:normal-case [&_.lol-tab]:tracking-[0.05em]"
           tabs={[
-            { id: "add", label: t("Add friend") },
+            { id: "add", label: t("Add Friend") },
             { id: "blocked", label: blocked.length > 0 ? `${t("Blocked")} (${blocked.length})` : t("Blocked") },
           ]}
           value={tab}
@@ -199,53 +187,69 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
         />
       </div>
       {/* One height for both tabs, however long the lists are: nothing jumps. */}
-      <FadeSwitch id={tab} className="h-[404px]">
-      {tab === "blocked" ? (
-        <BlockedPlayers
-          players={blocked}
-          loading={blockedQ.loading && !blockedQ.data}
-          onMenu={(p, e) => setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.gameTag, local: false }, x: e.clientX, y: e.clientY })}
-          onChanged={async () => {
-            await Promise.all([blockedQ.refetch(), refetchBlocked()]);
-          }}
-        />
-      ) : (
-      <div className="flex h-full flex-col">
-      <div className="px-6 pb-5">
-        <p className="mb-3 text-center text-[12px] text-[#a09b8c]">{t("Type a Riot ID with its tag. Names complete as you type.")}</p>
-        <form onSubmit={(e) => void send(e)} className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <RiotIdInput value={riotId} onChange={setRiotId} onPick={(id, puuid) => (setRiotId(id), setPicked({ id, puuid }))} recent={[]} placeholder={t("Name#TAG")} skipFriends onlyMine />
-          </div>
-          <button type="submit" className="lol-btn h-[34px] shrink-0" disabled={!riotId.includes("#") || sending}>
-            {sending ? <Spinner size={12} /> : (
-              <>
-                <UserPlus size={13} /> {t("Send")}
-              </>
-            )}
-          </button>
-        </form>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-gold-5 [scrollbar-gutter:stable]">
-        {incoming.length > 0 && group(t("Received"), incoming, row)}
-        {outgoing.length > 0 && group(t("Sent"), outgoing, row)}
-        {recent.honored.length > 0 && group(t("Recently honored"), recent.honored, recentRow)}
-        {recent.played.length > 0 && group(t("Recently played with"), recent.played, recentRow)}
-        {recent.honored.length + recent.played.length === 0 && (
-          <div className="flex h-[56px] items-center justify-center gap-2 text-[12px] text-[#5b5a56]">
-            {recent.loading ? <Spinner size={14} /> : t("There is nobody new from your recent games.")}
+      <FadeSwitch id={tab} className="min-h-0 flex-1">
+        {tab === "blocked" ? (
+          <BlockedPlayers
+            players={blocked}
+            loading={blockedQ.loading && !blockedQ.data}
+            onMenu={(p, e) => setMenu({ player: { puuid: p.puuid, summonerId: p.summonerId, name: p.gameName, tag: p.gameTag, local: false }, x: e.clientX, y: e.clientY })}
+            onChanged={async () => {
+              await Promise.all([blockedQ.refetch(), refetchBlocked()]);
+            }}
+          />
+        ) : (
+          <div className="flex h-full flex-col">
+            <p className="ml-[20px] mt-[6px] h-[24px] shrink-0 truncate text-[12px] leading-[16px] text-gold-1/85">{t("Know your friend's Riot ID? Send them a request right away!")}</p>
+            <form onSubmit={(e) => void send(e)} onKeyDown={list.onKeyDown} className="ml-[20px] flex shrink-0 gap-[10px]">
+              <div ref={box} className="flex h-[32px] w-[440px] items-center border border-gold-4 bg-hex-black transition-colors duration-150 focus-within:border-gold-2">
+                <div className="relative h-full min-w-0 flex-1">
+                  <input autoFocus value={name} onChange={(e) => onName(e.target.value)} onFocus={() => setSuggesting(true)} onClick={() => setSuggesting(true)} placeholder={t("Player Name")} aria-label={t("Player Name")} spellCheck={false} autoComplete="off" className={field} />
+                  <Hint typed={name} rest={nameHint} className="left-[7px]" />
+                </div>
+                <Hash size={12} strokeWidth={2.5} className="shrink-0 text-gold-1" />
+                <div className="relative h-full w-[158px] shrink-0">
+                  <input
+                    ref={tagRef}
+                    value={tag}
+                    onChange={(e) => {
+                      setTag(e.target.value.replace(/#/g, ""));
+                      setSuggesting(true);
+                    }}
+                    onFocus={() => {
+                      setOnTag(true);
+                      setSuggesting(true);
+                    }}
+                    onBlur={() => setOnTag(false)}
+                    onClick={() => setSuggesting(true)}
+                    placeholder={tagHint ? "" : t("Tag")}
+                    aria-label={t("Tag")}
+                    maxLength={5}
+                    spellCheck={false}
+                    autoComplete="off"
+                    className={field}
+                  />
+                  <Hint typed={tag} rest={tagHint} className="left-[7px]" />
+                </div>
+              </div>
+              <button type="submit" className="lol-btn !h-[32px] w-[101px] !px-0 !normal-case !tracking-[0.03em]" disabled={!name.trim() || !tag.trim() || sending}>
+                {sending ? <Spinner size={12} /> : t("Add Friend")}
+              </button>
+            </form>
+            <SuggestionMenu list={list} anchor={box} />
+            <div className="mb-[14px] mt-[14px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-[20px] [scrollbar-gutter:stable]">
+              {draft && group(t("Received"), incoming, requestCell)}
+              {group(t("Sent"), outgoing, requestCell)}
+              {group(t("Recently honored"), recent.honored, recentCell)}
+              {group(t("Recently played with"), recent.played, recentCell)}
+              {recent.honored.length + recent.played.length === 0 && (
+                <div className="flex h-[56px] items-center justify-center gap-2 text-[12px] text-[#5b5a56]">{recent.loading ? <Spinner size={14} /> : t("There is nobody new from your recent games.")}</div>
+              )}
+            </div>
           </div>
         )}
-      </div>
-      </div>
-      )}
       </FadeSwitch>
       <PlayerActions at={menu} onClose={closeMenu} onLeave={onClose} onBlocked={() => void Promise.all([blockedQ.refetch(), refetchBlocked()])} />
-      <div className="flex justify-center border-t border-gold-5 bg-hex-bg px-6 py-4">
-        <button type="button" className="lol-btn-ghost" onClick={onClose}>
-          {t("Close")}
-        </button>
-      </div>
+      <DialogEnd onClose={onClose} />
     </Modal>
   );
 }

@@ -9,7 +9,7 @@ import type { Preset } from "@/stores/presets";
 import type { SummonerProfile } from "@/lib/types";
 import { RequiresClient } from "@/components/league";
 import { BackgroundPicker, IconPicker, useOwnedIconIds } from "@/components/pickers";
-import { ConfirmDialog, GameImage, InlineError, Notice, PageHeader, Panel, Spinner, Tabs } from "@/components/ui";
+import { ClientImg, ConfirmDialog, GameImage, InlineError, Notice, PageHeader, Panel, Spinner, Tabs } from "@/components/ui";
 import { ChallengesTab } from "@/features/customization/ChallengesTab";
 import { ChatRankPanel, HoverScoresPanel, IdentityTab } from "@/features/customization/IdentityTab";
 import { useCurrentProfile } from "@/hooks/useCurrentProfile";
@@ -74,11 +74,11 @@ function ProfileAvatar({
   return (
     <div className="relative" style={{ width: size, height: size, marginBottom: 6 }}>
       {wings || levelFrame ? (
-        <img src={profileIconUrl(iconId)} alt="" draggable={false} className="block h-full w-full rounded-full bg-hex-black" />
+        <ClientImg src={profileIconUrl(iconId)} alt="" draggable={false} className="block h-full w-full rounded-full bg-hex-black" />
       ) : (
         // Ranked frame without a rank (or no frame at all): the client draws nothing around the icon.
         <div className={`relative h-full w-full rounded-full p-[3px] ${crest === "none" || crest === "ranked" ? "" : "bg-gradient-to-b from-gold-2 to-gold-4"}`}>
-          <img src={profileIconUrl(iconId)} alt="" draggable={false} className="block h-full w-full rounded-full bg-hex-black" />
+          <ClientImg src={profileIconUrl(iconId)} alt="" draggable={false} className="block h-full w-full rounded-full bg-hex-black" />
         </div>
       )}
       {wings && (
@@ -385,7 +385,7 @@ function HistoryList({ onRestore }: { onRestore: (s: ProfileSnapshot) => void })
         const avail = AVAILABILITY.find((a) => a.id === e.availability);
         return (
           <div key={e.at} className="lol-panel flex items-center gap-3 px-3 py-2">
-            <img src={profileIconUrl(e.iconId)} alt="" className="h-9 w-9 shrink-0 rounded-full border border-gold-5" />
+            <ClientImg src={profileIconUrl(e.iconId)} alt="" className="h-9 w-9 shrink-0 rounded-full border border-gold-5" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] text-gold-1">{title}</div>
               <div className="flex items-center gap-1.5 truncate text-[11px] text-grey-faint">

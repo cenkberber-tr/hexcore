@@ -2,7 +2,7 @@
 // map, rarity, progress, ladder, friends, next rewards), the crystal and the categories, a group's
 // points on a capstone, and what the headings mean.
 import type { ReactNode } from "react";
-import { GameImage } from "@/components/ui";
+import { ClientImg, GameImage } from "@/components/ui";
 import { lcuAssetUrl, profileIconUrl } from "@/lib/assets";
 import { artLevel, friendsToCompare, isRetired, levelRank, ofNext, retiresIn, type CollectionChallenge } from "@/lib/challengeCollection";
 import { challengeIcon, challengeMap } from "@/lib/progression";
@@ -60,7 +60,7 @@ function Ladder({ c }: { c: CollectionChallenge }) {
         </span>
         <span className="absolute -top-[12px] ml-[-12px] h-[32px] w-[32px]" style={{ left: `${share * 100}%` }}>
           {!leader && <span className="absolute -top-[18px] left-1/2 -translate-x-1/2 whitespace-nowrap text-gold-3">{compact(c.currentValue)}</span>}
-          {myIcon !== undefined && <img src={profileIconUrl(myIcon)} alt="" className="absolute left-[2px] top-[2px] h-[28px] w-[28px] rounded-full bg-gold-soft" />}
+          {myIcon !== undefined && <ClientImg src={profileIconUrl(myIcon)} alt="" className="absolute left-[2px] top-[2px] h-[28px] w-[28px] rounded-full bg-gold-soft" />}
           <img src={art("frame-summoner-icon.png")} alt="" className="absolute inset-0 h-full w-full" />
         </span>
       </div>
@@ -93,7 +93,7 @@ function Friends({ c }: { c: CollectionChallenge }) {
         <span className="mr-[8px] flex shrink-0">
           {known.slice(0, 3).map((f, i) => (
             <span key={f.puuid} className={`relative h-[30px] w-[30px] ${i ? "-ml-[20px]" : ""}`}>
-              <img src={profileIconUrl(f.icon)} alt="" className="absolute left-[2px] top-[2px] h-[26px] w-[26px] rounded-full" />
+              <ClientImg src={profileIconUrl(f.icon)} alt="" className="absolute left-[2px] top-[2px] h-[26px] w-[26px] rounded-full" />
               <img src={art("frame-friend-summoner-icon.png")} alt="" className="absolute inset-0 h-full w-full" />
             </span>
           ))}

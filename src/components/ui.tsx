@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ImgHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePageActive } from "./PageActive";
 import { english, withEnglishName } from "@/components/EnglishWords";
 import { Modal } from "@/components/Modal";
 import { motion, PresenceContext } from "framer-motion";
 import { AlertTriangle, Check, ChevronDown, Info, Lock } from "lucide-react";
+import { clientCopyUrl } from "@/lib/assets";
+import { isTauri } from "@/lib/lcu";
+import { useConnection } from "@/stores/connection";
 import { t } from "@/i18n";
 
 /* ---------------------------------------------------------------- */
@@ -119,8 +122,35 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "preview";
 /** Pictures already shown once: they come back without fading in again. */
 export const shownImages = new Set<string>();
 
+/** Copies the client turned out not to have: not asked for again. */
+const notInClient = new Set<string>();
+
+/**
+ * A picture from the client's own files while it is open, which spares the wait for the internet;
+ * `failed` says it isn't there (true), and `url` goes back to the picture's own address.
+ */
+function useClientCopy(src: string | null): { url: string | null; failed: () => boolean } {
+  const [misses, setMisses] = useState(0);
+  // Settled once per picture: one on screen doesn't change its address when the client opens or closes.
+  const copy = useMemo(() => {
+    const own = src && isTauri() && useConnection.getState().status.state === "connected" ? clientCopyUrl(src) : null;
+    return own && !notInClient.has(own) ? own : null;
+    // `misses`: look again after one failed.
+  }, [src, misses]);
+  return {
+    url: copy ?? src,
+    failed: () => {
+      if (!copy) return false;
+      notInClient.add(copy);
+      setMisses((n) => n + 1);
+      return true;
+    },
+  };
+}
+
 /** Lazy image that fades in and degrades to `fallback` (or a dark tile) on error. */
-export function GameImage({ src, alt, className = "", fallback }: { src: string | null; alt: string; className?: string; fallback?: string }) {
+export function GameImage({ src, alt, className = "", fallback, eager }: { src: string | null; alt: string; className?: string; fallback?: string; /** Asked for at once: the browser's own "lazy" waits until a picture inside a scroll box is on screen. */ eager?: boolean }) {
+  const { url, failed } = useClientCopy(src);
   const [state, setState] = useState<"loading" | "ok" | "error">(src && shownImages.has(src) ? "ok" : "loading");
   // A failed image is tried once more a few seconds later: CommunityDragon
   // sometimes answers 520/522 for a moment, and without a retry the image
@@ -149,19 +179,25 @@ export function GameImage({ src, alt, className = "", fallback }: { src: string 
       ref={(el) => {
         if (el?.complete && el.naturalWidth > 0 && state === "loading") setState("ok");
       }}
-      src={attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : src}
+      src={attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : (url ?? src)}
       alt={alt}
-      loading={seen ? "eager" : "lazy"}
+      loading={seen || eager ? "eager" : "lazy"}
       decoding={seen ? "sync" : "async"}
       draggable={false}
       onLoad={() => {
         if (!attempt) shownImages.add(src);
         setState("ok");
       }}
-      onError={() => setState("error")}
+      onError={() => failed() || setState("error")}
       className={`${className} transition-opacity duration-300 ${state === "ok" ? "opacity-100" : "opacity-0"}`}
     />
   );
+}
+
+/** A plain <img> of a game picture or icon, from the client's own files where it has it. */
+export function ClientImg({ src, ...rest }: Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "onError"> & { src: string }) {
+  const { url, failed } = useClientCopy(src);
+  return <img {...rest} src={url ?? src} onError={failed} />;
 }
 
 /* ---------------------------------------------------------------- */
