@@ -1,4 +1,4 @@
-# HANDOFF — where Hexcore stands (2026-12-26)
+# HANDOFF — where Hexcore stands (2026-12-27)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "At a glance" is the
 whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work.
@@ -9,7 +9,7 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.2** (2026-12-26, tag `v0.3.2` at `b916e8e`). In work: **0.3.3** (bug fixes, on `main`).
+- Published: **0.3.3** (2026-12-27, tag `v0.3.3` at `f9ae1f1`). Nothing in work: a change after it needs the next version.
 - All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
@@ -24,7 +24,8 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 | "View Abilities" in champion select | Done, the maintainer tried it in the dev app |
 | Sign-in videos with their own switch | Done, seen in the browser; the sound not confirmed by ear |
 
-**Last checks** (2026-12-26, for 0.3.2): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 814 UI tests (Rust tests not run again: no Rust code changed), no translation key missing or unused.
+**Last checks** (2026-12-27, for 0.3.3): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 830 UI tests, the Rust tests of `rose` and `pengu` (not the others), no translation key missing or unused. The built UI opened under its own page rules, the
+published files are the local ones and their signature holds. Not tried: the installer itself and the update inside the app.
 
 **To see in a real game, then fix what the maintainer reports**
 1. The live game panel filling after alt-tab, above all in ARAM: Mayhem and Arena.
@@ -44,7 +45,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 ## Start here
 
-### 0.3.3 (in work since 2026-12-26)
+### 0.3.3 (published 2026-12-27)
 - **Honor cards flicker** (maintainer, 0.3.2 in the client at 1600x900): card 1 lacked its picture from x=497 to its edge, down to y=436, coming and going on every frame. Background, veil and frame stayed: only the
   picture was missing, and the hole's edges match nothing of the card (x=497 and y=436 were edges of the holes of 2026-12-25 too). So the hover zoom's tiles weren't it, or not all. The cards draw their picture on a
   canvas now (`components/WholePicture.tsx`): one surface, no tiles, decoded before it is drawn. The maintainer played a game with it and saw no flicker (2026-12-27); the chat box's hole (a plain background) can't come from a picture.
