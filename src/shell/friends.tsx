@@ -6,10 +6,21 @@ import { Bell, BellRing } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui";
 import { lcu, LcuError } from "@/lib/lcu";
 import { removeFriends } from "@/lib/removeFriends";
-import type { Friend } from "@/lib/types";
+import type { Friend, FriendGroup } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useFriendAlerts } from "@/stores/friendAlerts";
 import { t } from "@/i18n";
+
+/** A folder's name; the client's own folders are named by us. */
+export function folderName(g: FriendGroup): string {
+  if (g.name === "**Default" || g.id === 0) return t("General");
+  if (g.name === "**Mobile") return t("Mobile");
+  // The client's own folders for the friends list settings (see SortMenu).
+  if (g.isMetaGroup && g.name === "OFFLINE") return t("Offline");
+  if (g.isMetaGroup && g.name === "MOBILE") return t("Riot Mobile");
+  if (g.isMetaGroup && g.name === "LOL") return "League of Legends";
+  return g.name;
+}
 
 export const isPlaying = (f: Friend) => {
   const s = f.lol?.gameStatus ?? "";

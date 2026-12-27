@@ -16,7 +16,7 @@ import { AnimatePresence, motion, type Transition } from "framer-motion";
 import { MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
 import { ConfirmDialog, GameImage } from "@/components/ui";
 import { Collapse, DURATION, useTransition } from "@/components/motion";
-import { RemoveAllFriendsDialog, statusText } from "./friends";
+import { folderName, RemoveAllFriendsDialog, statusText } from "./friends";
 import { AddFriendDialog, useFriendRequests } from "./AddFriendDialog";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { challengeArtUrl, profileIconUrl } from "@/lib/assets";
@@ -53,16 +53,6 @@ import { useVersionNotes } from "@/stores/versionNotes";
 import { openPatchNotes } from "@/lib/links";
 import { fold } from "@/lib/searchText";
 import { VoiceButton } from "@/features/voice/VoicePanel";
-
-function folderName(g: FriendGroup): string {
-  if (g.name === "**Default" || g.id === 0) return t("General");
-  if (g.name === "**Mobile") return t("Mobile");
-  // The client's own folders for the friends list settings (see SortMenu).
-  if (g.isMetaGroup && g.name === "OFFLINE") return t("Offline");
-  if (g.isMetaGroup && g.name === "MOBILE") return t("Riot Mobile");
-  if (g.isMetaGroup && g.name === "LOL") return "League of Legends";
-  return g.name;
-}
 
 /** The client's friends list settings (the Social column's list menu); the client groups the friends itself. */
 export interface ChatSettings {

@@ -21,14 +21,13 @@ import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
-import { lcu, LcuError } from "@/lib/lcu";
+import { FRIEND_REQUESTS as REQUESTS, saySent, sendFriendRequest } from "@/lib/friendRequest";
+import { lcu } from "@/lib/lcu";
 import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, FriendRequest } from "@/lib/types";
 import { BLOCKED, BlockedPlayers, type BlockedPlayer } from "@/shell/BlockedPlayers";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
-
-const REQUESTS = "/lol-chat/v2/friend-requests";
 
 /** The friend requests waiting on either side, kept current by the client's events. */
 export function useFriendRequests() {
@@ -41,6 +40,8 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
   const incoming = requests.filter((r) => r.direction === "in");
   const outgoing = requests.filter((r) => r.direction === "out");
   const [riotId, setRiotId] = useState("");
+  // Chosen from the list: found by their id, whatever they are called now.
+  const [picked, setPicked] = useState<{ id: string; puuid?: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
   const reduce = useReduceMotion();
@@ -72,16 +73,9 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
     }
     setSending(true);
     try {
-      try {
-        await lcu.post(REQUESTS, { gameName, tagLine });
-      } catch (err) {
-        // Older clients only know the first version of the call.
-        if (err instanceof LcuError && (err.status === 404 || err.status === 405)) {
-          await lcu.post("/lol-chat/v1/friend-requests", { name: `${gameName}#${tagLine}`, gameName, tagLine });
-        } else throw err;
-      }
+      const r = await sendFriendRequest({ puuid: picked?.id === raw ? picked.puuid : undefined, gameName, tagLine });
       setRiotId("");
-      notify.success(t("Friend request sent"), `${gameName}#${tagLine}`);
+      saySent(r);
       requestsQ.refetch();
     } catch (err) {
       notify.error(t("Could not send friend request"), errorMessage(err));
@@ -93,8 +87,7 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
   async function add(p: RecentPlayer) {
     setWorking(p.puuid);
     try {
-      await lcu.post(REQUESTS, { puuid: p.puuid });
-      notify.success(t("Friend request sent"), `${p.gameName}#${p.tagLine}`);
+      saySent(await sendFriendRequest(p));
       await requestsQ.refetch();
     } catch (e) {
       notify.error(t("Could not send friend request"), errorMessage(e));
@@ -247,7 +240,7 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
         <p className="mb-3 text-center text-[12px] text-[#a09b8c]">{t("Type a Riot ID with its tag. Names complete as you type.")}</p>
         <form onSubmit={(e) => void send(e)} className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <RiotIdInput value={riotId} onChange={setRiotId} onPick={(id) => setRiotId(id)} recent={[]} placeholder={t("Name#TAG")} skipFriends onlyMine />
+            <RiotIdInput value={riotId} onChange={setRiotId} onPick={(id, puuid) => (setRiotId(id), setPicked({ id, puuid }))} recent={[]} placeholder={t("Name#TAG")} skipFriends onlyMine />
           </div>
           <button type="submit" className="lol-btn h-[34px] shrink-0" disabled={!riotId.includes("#") || sending}>
             {sending ? <Spinner size={12} /> : (

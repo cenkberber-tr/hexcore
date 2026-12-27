@@ -41,7 +41,7 @@ let roseSkinPinTimeout = 0;
 // hides them; the effect waits for their end, as the client stutters until then.
 const LOADING = '[id^="index_loading_div"], .lol-loading-screen-container';
 /** Only ones on screen: the client leaves some of their elements behind, hidden. */
-const loadingShows = () => [...document.querySelectorAll(LOADING)].some((e) => e.offsetWidth > 0 && getComputedStyle(e).visibility !== "hidden");
+const loadingShows = () => [...document.querySelectorAll(LOADING)].some((e) => e.offsetWidth > 0 && (getComputedStyle(e).visibility !== "hidden" || !!e.closest("[data-hexcore-under]")));
 /** A page this old (ms) that shows no loading screen has started long ago. */
 const STARTED_MS = 8000;
 /** Longest wait for a loading screen that stays, in ms. */
@@ -228,6 +228,7 @@ function connect() {
       dropCover();
       frameEl()?.remove();
       buttonEl()?.remove();
+      restClient();
       ws.close();
     }
   };
@@ -292,6 +293,8 @@ async function openFrame(url) {
   }
   frame.src = intro ? `${url}&intro=1` : url;
   document.body.appendChild(frame);
+  // At once when Hexcore steps aside: the client must be there under it.
+  new MutationObserver(restClient).observe(frame, { attributes: true, attributeFilter: ["class"] });
   layout();
 }
 
@@ -364,6 +367,7 @@ function keepFocus(e) {
 function leave() {
   if (leaving) return;
   leaving = true;
+  restClient();
   dropCover();
   const frame = frameEl();
   const seen = frame && shown && document.visibilityState === "visible";
@@ -409,6 +413,35 @@ function onViewMessage(e) {
   if (e.data.state === "left") gone();
 }
 
+/* ---- The client under Hexcore ---- */
+
+// While Hexcore covers the client whole, the client's screens aren't drawn: they go on working under it, unseen.
+// Their films went on being composed there, and parts of Hexcore over one place (all with their lower left
+// corner near 398, 350 at 1280x720) came and went on every frame: honor cards, the friend list, and never
+// outside the client. It spares the graphics card, too. What lies over Hexcore (Rose's windows) stays.
+/** The frame fades in for this long: the client shows through until then, in ms. */
+const COVERED_MS = 400;
+let coveredAt = 0;
+
+/** Hexcore is a whole, solid layer: shown, not on its way in or out. */
+const covers = (frame) => !!frame && shown && !leaving && !["over", "hidden", "hexcore-gone"].some((c) => frame.classList.contains(c));
+
+function restClient() {
+  const frame = frameEl();
+  if (!covers(frame)) {
+    coveredAt = 0;
+    for (const el of document.querySelectorAll("[data-hexcore-under]")) el.removeAttribute("data-hexcore-under");
+    return;
+  }
+  coveredAt ||= performance.now();
+  if (performance.now() - coveredAt < COVERED_MS) return void setTimeout(restClient, COVERED_MS);
+  const top = Number(getComputedStyle(frame).zIndex) || 0;
+  for (const el of document.body.children) {
+    if (el.className?.includes?.("hexcore-") || el.hasAttribute("data-hexcore-under")) continue;
+    if ((Number(getComputedStyle(el).zIndex) || 0) < top) el.setAttribute("data-hexcore-under", "");
+  }
+}
+
 /** Shows the layer or the client, and the button only when the client shows. */
 function layout() {
   const frame = frameEl();
@@ -418,6 +451,7 @@ function layout() {
   // The button only while Hexcore runs and its layer is put away: without Hexcore the client
   // looks as it always does.
   if (button) button.style.display = visible || !connected ? "none" : "";
+  restClient();
 }
 
 // What Hexcore's UI asks of the client (its window buttons), sent through Hexcore.
@@ -578,6 +612,7 @@ const CSS = `
 .hexcore-frame.over{z-index:2147483001;background:transparent;pointer-events:none}
 .hexcore-frame.over.up{pointer-events:auto}
 .hexcore-frame.hidden{opacity:0;pointer-events:none}
+[data-hexcore-under]{visibility:hidden!important}
 .hexcore-gone{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;opacity:0;pointer-events:none}
 .hexcore-cover{position:fixed;inset:0;z-index:2147483000;transition:opacity .35s;
   background:radial-gradient(60% 60% at 50% 45%,#06264d 0%,#021327 45%,#010a13 100%) #010a13}
@@ -821,5 +856,7 @@ export function load() {
     true,
   );
   setConnected(connected);
+  // The client adds screens, and can put the frame anew: looked at now and then.
+  setInterval(restClient, 1000);
   pageIsLoaded();
 }

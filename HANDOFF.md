@@ -9,7 +9,7 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.3** (2026-12-27, tag `v0.3.3` at `f9ae1f1`). Nothing in work: a change after it needs the next version.
+- Published: **0.3.3** (2026-12-27, tag `v0.3.3` at `f9ae1f1`). In work: **0.3.4** (bug fixes, on `main`).
 - All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
@@ -44,6 +44,22 @@ skin by itself on lock-in (favorite or random), through the client's own skin se
 is changed only when the maintainer asks for that very change; and Claude does not work on choosing skins the account doesn't own, the maintainer's own part.
 
 ## Start here
+
+### 0.3.4 (in work since 2026-12-27)
+- **The blinking part of the screen** went on in the installed 0.3.3 (honor card 1, from x=497 to its edge, down to y=437, though a canvas draws it now). The holes of 2026-12-25, this one and the friend list's fit **one rectangle on the screen**
+  (lower left corner 497, 437 at 1600x900, reaching right and up), and nothing of Hexcore stands there: it must come from the client's page under it. Suspected: one of its films, which the browser hands to the graphics card as a layer of its own
+  and leaves its place out of what it draws anew. The plugin now marks what lies under a whole, solid Hexcore (`restClient`, `data-hexcore-under`: `visibility: hidden`) and takes the mark off at once when Hexcore steps aside.
+  **Not proven:** a film under Hexcore brought nothing on in Chromium 108. The plugin's part was played through there with a stand-in client (coming in, hiding, coming back, leaving). To watch in the client: Hexcore's way in and out, skins chosen
+  through the client's own list, and Rose's windows. If it still blinks, film it and record a trace (`HANDOFF`, 0.3.3).
+- **Friend menu, "Move to folder"** (the client's "Move"): `MoveItem` in `FriendMenu.tsx`, the client's own request (the friend with another `groupId`). Not listed with one folder only. Not tried with a real friend.
+
+- **A request to a friend who changed their name didn't arrive** (maintainer, the client open meanwhile; taken for a friend request: the log has one at 07:47:36 UTC, answered 204, and no invite). The client keeps old names while it stays open (one of
+  12 friends had one), and the player menu sent requests by name. `lib/friendRequest.ts` sends them by puuid, looks typed names up first, and looks for the request in the client's list afterwards. Game invites go by summoner id and didn't change.
+
+- **"View Profile" on the player card** comes as in the client (`.social-identity-transition-container`): from the left over name and status while the pointer is on the icon, 225 ms; honor and bell fade away. `SLIDE` in `TopNav.tsx`
+  moves it by `left` on a layer kept all along: with a transform the letters jumped as it ended (filmed: 0.6 px, none now).
+- **Open: a renewed plugin isn't loaded by a client that is already open.** `pengu::refresh` writes the new file and tells the UI (`pengu://moved`), but `followClientPengu` reloads the client's window only with no plugin connected, and the old one is.
+  So after an update that changes the plugin, the old one runs until the client's window starts again (seen 2026-12-27 with 0.3.4). The event has to say which case it is (Rust), then `enterClient(false)`. To be done before 0.3.4 goes out.
 
 ### 0.3.3 (published 2026-12-27)
 - **Honor cards flicker** (maintainer, 0.3.2 in the client at 1600x900): card 1 lacked its picture from x=497 to its edge, down to y=436, coming and going on every frame. Background, veil and frame stayed: only the

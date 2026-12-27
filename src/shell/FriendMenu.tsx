@@ -1,5 +1,5 @@
 // The client's right-click menu on a friend, in its order: Invite to Game,
-// Send Message, Spectate, View Profile, Gift, Add Note, Remove/Block, Report. Hexcore adds
+// Send Message, Spectate, View Profile, Gift, Add Note, Move (to another folder), Remove/Block, Report. Hexcore adds
 // "Open in Profile Analysis", "Notify me when available", "Row color" and "Prank" after View Profile.
 // What doesn't apply now (inviting someone offline, watching someone not in a game) isn't
 // listed, as in the client; sizes and icons are the client's (.context-menu in its UI kit).
@@ -7,12 +7,12 @@
 // (features/report/DirectReport.tsx); like the client, it is only listed where Riot has it on.
 //
 // Motion: the menu fades in left of and a little under the cursor, as the client's does, and
-// keeps inside the window.
+// keeps inside the window. The folders fade in beside "Move to folder".
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, Laugh, Palette, UserSearch } from "lucide-react";
+import { Bell, BellOff, Check, ChevronLeft, Folder, Laugh, Palette, UserSearch } from "lucide-react";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
@@ -23,7 +23,7 @@ import { wholePixel } from "@/lib/wholePixel";
 import { openInAnalysis } from "@/lib/links";
 import { openProfile } from "@/lib/openProfile";
 import { spectateRequest, whyNotSpectate, type SpectateConfig } from "@/lib/spectate";
-import type { Friend } from "@/lib/types";
+import type { Friend, FriendGroup } from "@/lib/types";
 import { openChatWith } from "@/stores/chat";
 import { notify } from "@/stores/notifications";
 import { useFriendAlerts } from "@/stores/friendAlerts";
@@ -31,7 +31,7 @@ import { openPanel } from "@/stores/panel";
 import { setSessionValue } from "@/stores/sessionState";
 import { useTrolls } from "@/stores/trolls";
 import { whereIs } from "@/lib/trolls";
-import { toggleFriendAlert } from "./friends";
+import { folderName, toggleFriendAlert } from "./friends";
 import { ChatReportDialog, chatReportHint, sendChatReport, useChatReport } from "@/features/report/DirectReport";
 import { FriendColorPicker } from "./FriendColorPicker";
 import { t } from "@/i18n";
@@ -48,7 +48,7 @@ function MaskIcon({ name }: { name: string }) {
   return <span aria-hidden className="h-[16px] w-[16px] bg-current" style={{ mask, WebkitMask: mask }} />;
 }
 
-function Item({ icon, label, danger, disabled, hint, onClick }: { icon: ReactNode; label: string; danger?: boolean; disabled?: boolean; /** Why it is dimmed, shown on resting on it. */ hint?: string; onClick: () => void }) {
+function Item({ icon, label, danger, disabled, hint, onClick }: { icon: ReactNode; label: ReactNode; danger?: boolean; disabled?: boolean; /** Why it is dimmed, shown on resting on it. */ hint?: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -66,6 +66,66 @@ function Item({ icon, label, danger, disabled, hint, onClick }: { icon: ReactNod
       <span className="flex w-[16px] shrink-0 justify-center">{icon}</span>
       {label}
     </button>
+  );
+}
+
+/** The client's "Move" and the folders beside it, the friend's own one ticked. */
+function MoveItem({ groups, current, onMove }: { groups: FriendGroup[]; current: number; onMove: (g: FriendGroup) => void }) {
+  const [open, setOpen] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(-1);
+  const closing = useRef<ReturnType<typeof setTimeout>>();
+  const pop = useTransition(DURATION.micro);
+  useEffect(() => () => clearTimeout(closing.current), []);
+  // Level with the row, higher where the window ends.
+  useLayoutEffect(() => {
+    if (!open || !row.current || !list.current) return;
+    const room = window.innerHeight - 6 - list.current.offsetHeight - row.current.getBoundingClientRect().top;
+    setTop(wholePixel(Math.min(-1, room)));
+  }, [open]);
+  const enter = () => {
+    clearTimeout(closing.current);
+    setOpen(true);
+  };
+  return (
+    // The way over to the list may cross another row for a moment.
+    <div ref={row} className="relative" onMouseEnter={enter} onMouseLeave={() => (closing.current = setTimeout(() => setOpen(false), 180))}>
+      <button
+        type="button"
+        role="menuitem"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-sound="social"
+        onClick={enter}
+        className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 ${open ? "bg-[#1e2328] text-gold-1" : "text-gold-soft"}`}
+      >
+        <span className="flex w-[16px] shrink-0 justify-center">
+          <Folder size={15} />
+        </span>
+        <span className="flex-1">{t("Move to folder")}</span>
+        {/* The list opens on this side: the social column stands at the window's right edge. */}
+        <ChevronLeft size={12} className="opacity-60" />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={list}
+            role="menu"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={pop}
+            style={{ top }}
+            className="absolute right-full max-h-[261px] w-max min-w-[127px] max-w-[220px] overflow-y-auto overflow-x-hidden border border-gold-4 bg-hex-black shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
+          >
+            {groups.map((g) => (
+              <Item key={g.id} icon={g.id === current ? <Check size={13} /> : null} label={<span className="truncate">{folderName(g)}</span>} disabled={g.id === current} onClick={() => onMove(g)} />
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -90,6 +150,9 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
   const [busy, setBusy] = useState(false);
   const { data: lobby } = useLcuQuery<unknown>("/lol-lobby/v2/lobby", { retry: false, refetchOn: ["/lol-lobby/v2/lobby"] });
   const pop = useTransition(DURATION.micro);
+  const { data: groups } = useLcuQuery<FriendGroup[]>("/lol-chat/v1/friend-groups", { refetchOn: ["/lol-chat/v1/friend-groups"] });
+  // Folders of the player's own (and General): the ones the client groups by itself can't be moved into.
+  const folders = (groups ?? []).filter((g) => !g.isMetaGroup).sort((a, b) => b.priority - a.priority);
 
   // Where the client puts it: its right edge just left of the cursor, its top a little under it.
   // Near an edge it stays inside the window.
@@ -215,6 +278,16 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                   setNoteFor(f);
                 })}
               />
+              {folders.length > 1 && (
+                <MoveItem
+                  groups={folders}
+                  current={f.groupId}
+                  onMove={(g) => {
+                    onClose();
+                    void act(() => lcu.put(friendPath(f), { ...f, groupId: g.id }), t("Moved to {folder}", { folder: folderName(g) }), t("Could not move the friend"), riotId(f));
+                  }}
+                />
+              )}
               <Item
                 icon={<MaskIcon name="block" />}
                 label={t("Remove/Block Friend")}

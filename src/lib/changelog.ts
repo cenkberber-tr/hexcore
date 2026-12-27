@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.4",
+    notes: [
+      tk("While Hexcore covers the client, the client's own screens are no longer drawn under it. Parts of Hexcore, such as an honor card or the friend list, should no longer blink, and the graphics card has less to do."),
+      tk("Friend menu: \"Move to folder\" puts a friend in another of your folders."),
+      tk("Friend requests go to the player's account, not to a name: they arrive even when a friend has changed their name while your client was open, and Hexcore says when one may not have gone out."),
+      tk("Your player card: with the pointer on your icon, View Profile slides in from the left over your name and status, as in the client."),
+    ],
+  },
+  {
     version: "0.3.3",
     notes: [
       tk("Honor voting: the champions' pictures are drawn in one piece, so no part of a card should stay empty or flicker any more."),

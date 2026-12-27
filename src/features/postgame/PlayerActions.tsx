@@ -22,6 +22,7 @@ import type { PostPlayer } from "@/lib/postGame";
 import type { Friend } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { canReport, type ReportGame } from "@/lib/playerReport";
+import { saySent, sendFriendRequest } from "@/lib/friendRequest";
 import { ReportDialog, useReportedPlayers, type ReportTarget } from "@/features/report/ReportDialog";
 import { t } from "@/i18n";
 
@@ -74,7 +75,7 @@ export function useQuickActions() {
     invite: (p: ActionsPlayer) => void send(p, () => lcu.post("/lol-lobby/v2/lobby/invitations", [{ toSummonerId: p.summonerId }]), t("Invite sent"), t("Invite failed")),
     friend: (p: ActionsPlayer) => friends?.find((f) => f.puuid === p.puuid),
     canAdd: (p: ActionsPlayer) => !p.local && !!p.tag && !friends?.some((f) => f.puuid === p.puuid),
-    add: (p: ActionsPlayer) => void send(p, () => lcu.post("/lol-chat/v2/friend-requests", { gameName: p.name, tagLine: p.tag }), t("Friend request sent"), t("Could not send request")),
+    add: (p: ActionsPlayer) => void sendFriendRequest({ puuid: p.puuid, gameName: p.name, tagLine: p.tag }).then(saySent, (e) => notify.error(t("Could not send request"), errorMessage(e))),
   };
 }
 export type QuickActions = ReturnType<typeof useQuickActions>;

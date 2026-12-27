@@ -434,11 +434,10 @@ function HonorBadge() {
 }
 
 /**
- * The status under your name. Hovering the icon or name shows "View profile"
- * there, as in the client; the status itself opens the client's status menu:
+ * The status under your name; it opens the client's status menu:
  * availability and the status message, applied through chat.
  */
-function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined; presence: Presence; profileHover: boolean }) {
+function StatusLine({ chat, presence, away }: { chat: ChatMe | undefined; presence: Presence; /** "View Profile" has its place. */ away: boolean }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -464,14 +463,11 @@ function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined
   const text = busy ? activity.text : chat?.statusMessage || t(PRESENCE_TEXT[presence]);
   return (
     <div ref={box} className="relative">
-      <button type="button" data-sound="statusMenu" onClick={() => setOpen((o) => !o)} className="group relative block h-[16px] w-full overflow-hidden text-left text-[12px]" aria-label={t("Change status")}>
-        <span className={`presence-${presence} absolute inset-0 flex items-center gap-1 transition-all duration-200 ${profileHover ? "-translate-y-full opacity-0" : ""}`}>
+      <button type="button" data-sound="statusMenu" onClick={() => setOpen((o) => !o)} className={`group block h-[16px] w-full overflow-hidden text-left text-[12px] ${SLIDE} ${away ? AWAY : "left-0"}`} aria-label={t("Change status")}>
+        <span className={`presence-${presence} absolute inset-0 flex items-center gap-1`}>
           <span className="presence-dot shrink-0" />
           <span className="truncate">{text}</span>
           <ChevronDown size={12} className={`shrink-0 text-gold-soft transition-all duration-150 ${open ? "rotate-180 opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
-        </span>
-        <span className={`absolute inset-0 flex items-center gap-1 whitespace-nowrap text-gold-1 transition-all duration-200 ${profileHover ? "" : "translate-y-full opacity-0"}`}>
-          <span className="truncate">{t("View profile")}</span>
         </span>
       </button>
       <AnimatePresence>
@@ -517,6 +513,17 @@ function StatusLine({ chat, presence, profileHover }: { chat: ChatMe | undefined
   );
 }
 
+/** The client's mark before "View Profile". */
+const PROFILE_MARK = "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/nav-icon-profile.svg) center / contain no-repeat";
+
+/**
+ * What slides on the card: moved by its place, not by a transform, and on a layer of its own all along
+ * (`will-change: opacity`, never transform). Drawn on one only while it moves, the letters jumped a part
+ * of a pixel as they came to rest.
+ */
+const SLIDE = "relative transition-[left,opacity] duration-[225ms] [transition-timing-function:cubic-bezier(0,0,0,1)] [will-change:opacity]";
+const AWAY = "pointer-events-none left-[135px] opacity-0";
+
 function PlayerCard() {
   const connected = useConnection((s) => s.status.state === "connected");
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { refetchOn: ["/lol-summoner/v1/current-summoner"] });
@@ -539,7 +546,9 @@ function PlayerCard() {
     return { right: Math.round(window.innerWidth - left + 5), top: 28, notch: 20 };
   });
   const hoverTo = (on: boolean) => (on ? hoverMe.onMouseEnter() : hoverMe.onMouseLeave());
-  const hover = hoverMe.active;
+  // Over the icon "View Profile" comes in from the left in place of the name, the status and what
+  // stands beside them, as in the client (.social-identity-transition-container: 135px, 225 ms).
+  const [onIcon, setOnIcon] = useState(false);
   const openMine = () => {
     hoverMe.close();
     // Also back from another player's, on the same page.
@@ -551,10 +560,12 @@ function PlayerCard() {
       <div className="absolute right-[4px] top-[4px] z-10">
         <WindowControls />
       </div>
-      <div className="absolute bottom-[18px] right-[6px] z-10">
-        <NotificationCenter />
+      <div className={`transition-opacity duration-[225ms] ${onIcon && ready ? "pointer-events-none opacity-0" : ""}`}>
+        <div className="absolute bottom-[18px] right-[6px] z-10">
+          <NotificationCenter />
+        </div>
+        {ready && <HonorBadge />}
       </div>
-      {ready && <HonorBadge />}
       <AnimatePresence mode="wait" initial={false}>
         {ready ? (
           <motion.div
@@ -566,22 +577,37 @@ function PlayerCard() {
             className="flex min-w-0 flex-1 items-center gap-[12px] pl-[11px] pt-[2px] text-left"
           >
             {/* The icon and the name open the profile; the status line below has its own menu. */}
-            <button type="button" onClick={openMine} onMouseEnter={() => hoverTo(true)} onMouseLeave={() => hoverTo(false)} aria-label={t("View profile")}>
+            <button
+              type="button"
+              onClick={openMine}
+              onMouseEnter={() => (setOnIcon(true), hoverTo(true))}
+              onMouseLeave={() => (setOnIcon(false), hoverTo(false))}
+              aria-label={t("View Profile")}
+            >
               <LevelIcon me={me} />
             </button>
-            <div className="min-w-0 flex-1 pr-[50px]">
+            {/* The two stand beside each other and move as one; clipped here, clear of the icon. */}
+            <div className={`relative min-w-0 flex-1 ${onIcon ? "[overflow-x:clip]" : ""}`}>
+            <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[135px] overflow-hidden">
+              <div className={`flex h-full items-center gap-[5px] whitespace-nowrap text-[12px] leading-[16px] text-[#cdbe91] ${SLIDE} ${onIcon ? "left-0" : "left-[-135px] opacity-0"}`}>
+                <span className="h-[11px] w-[11px] shrink-0 bg-current" style={{ mask: PROFILE_MARK, WebkitMask: PROFILE_MARK }} />
+                {t("View Profile")}
+              </div>
+            </div>
+            <div className="min-w-0 pr-[50px]">
               <button
                 type="button"
                 onClick={openMine}
                 onMouseEnter={() => hoverTo(true)}
                 onMouseLeave={() => hoverTo(false)}
-                className="block max-w-full truncate font-display text-[14px] font-bold text-gold-1"
+                className={`block max-w-full truncate font-display text-[14px] font-bold text-gold-1 ${SLIDE} ${onIcon ? AWAY : "left-0"}`}
               >
                 {me.gameName}
               </button>
               <div className="mt-[2px]">
-                <StatusLine chat={chat} presence={presence} profileHover={hover} />
+                <StatusLine chat={chat} presence={presence} away={onIcon} />
               </div>
+            </div>
             </div>
           </motion.div>
         ) : (
