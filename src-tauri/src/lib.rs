@@ -187,7 +187,6 @@ pub fn run() {
             accounts::accounts_save_manual,
             accounts::accounts_login,
             accounts::accounts_login_typed,
-            accounts::league_relaunch_after_quit,
             accounts::accounts_link,
             accounts::accounts_reorder,
             accounts::accounts_export,

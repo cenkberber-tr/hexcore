@@ -1,6 +1,6 @@
 // "Dodge" confirmation shared by the Champion Select and Lobby tabs. Where the
 // client hides its quit button (e.g. ARAM) it says the client will be closed
-// (signing out ends champion select) and reopened.
+// (signing out ends champion select); Hexcore's sign-in screen comes then.
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -14,10 +14,8 @@ import { t } from "@/i18n";
 export function notifyDodge(r: DodgeResult) {
   if (r.method !== "close") {
     notify.info(t("Left champion select"));
-  } else if (r.reopenError) {
-    notify.error(t("Left champion select, but the client couldn't be reopened"), errorMessage(r.reopenError));
   } else {
-    notify.info(t("Left champion select"), t("The client was closed to leave and is reopening."));
+    notify.info(t("Left champion select"), t("The client was closed to leave. Sign in here when you want to play again."));
   }
 }
 
@@ -60,7 +58,7 @@ export function DodgeDialog({ open, onClose, isCustomGame }: { open: boolean; on
       ) : (
         <p className="text-left">
           {t(
-            "The client offers no way out of this mode's champion select (for example ARAM). The client's own leave call is tried first; if the server refuses it, the client is closed the way its close button does it, which signs you out and ends champion select, and then it's reopened. Riot applies the usual dodge penalty (queue lockout).",
+            "The client offers no way out of this mode's champion select (for example ARAM). The client's own leave call is tried first; if the server refuses it, the client is closed the way its close button does it, which signs you out and ends champion select. Hexcore's sign-in screen opens then. Riot applies the usual dodge penalty (queue lockout).",
           )}
         </p>
       )}

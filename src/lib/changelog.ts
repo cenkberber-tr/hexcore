@@ -23,6 +23,7 @@ export const CHANGELOG: Release[] = [
       tk("Honor voting: the Continue button is a plain circle, without the points on its sides."),
       tk("The live game panel shows both ranks of every player, Solo/Duo and Flex."),
       tk("Profile, Match History: when the client lists only a few of your last games, the rest of the 20 is filled in."),
+      tk("Dodging in modes without a quit button (such as ARAM): the client is closed and stays closed, and Hexcore's sign-in screen opens."),
     ],
   },
   {

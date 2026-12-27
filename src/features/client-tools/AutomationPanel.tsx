@@ -221,7 +221,7 @@ function useAutomationParts(wide: boolean) {
               checked={a.dodgeIfPickBanned}
               onChange={(dodgeIfPickBanned) => a.set({ dodgeIfPickBanned })}
               label={t("Dodge if my first choice gets banned")}
-              detail={t("Leaves champion select right away, with the usual dodge penalty. In modes without a quit button (e.g. ARAM) the client is closed and reopened to leave.")}
+              detail={t("Leaves champion select right away, with the usual dodge penalty. In modes without a quit button (e.g. ARAM) the client is closed to leave, and Hexcore's sign-in screen opens.")}
             />
           </div>
         </Collapse>

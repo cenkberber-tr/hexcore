@@ -8,10 +8,10 @@
 //    (seen in a real ARAM: Mayhem queue, Dec 2026: after reopening, the client was out of
 //    champion select and could queue again). Killing the processes does NOT work: there is no
 //    sign-out, the server waits for you to reconnect, and the game starts with you late or
-//    AFK. So the client is never killed for this. It's reopened through the Riot Client.
+//    AFK. So the client is never killed for this. It stays closed (the maintainer's wish):
+//    Hexcore's own window comes back with the sign-in screen (bridge.rs).
 // Each step is checked against the gameflow phase, since calls can answer
 // with an error yet go through (or fail for a moment at phase changes).
-import { invoke } from "@tauri-apps/api/core";
 import { lcu } from "./lcu";
 import { t } from "@/i18n";
 import type { ChampSelectSession } from "./types";
@@ -45,24 +45,16 @@ async function attempt(run: () => Promise<unknown>, tries = 5): Promise<{ left: 
 }
 
 export interface DodgeResult {
-  /** "close": the client was closed to leave, and is being reopened. */
+  /** "close": the client was closed to leave. */
   method: "quit" | "close";
-  /** With "close": reopening the client failed (it has to be opened by hand). */
-  reopenError?: unknown;
 }
 
-/** Closes the client the way its X button does (signing out of League), then reopens it. */
+/** Closes the client the way its X button does (signing out of League). It isn't opened again. */
 async function closeClient(): Promise<DodgeResult> {
   // The client may drop the connection while answering: that still means it's quitting.
-  await lcu.post("/process-control/v1/process/quit").catch(() => undefined);
-  try {
-    await invoke("league_relaunch_after_quit");
-    return { method: "close" };
-  } catch (e) {
-    const msg = String((e as { message?: unknown })?.message ?? e);
-    if (msg.includes("LEAGUE_STILL_RUNNING")) throw new Error(t("The client didn't close."));
-    return { method: "close", reopenError: e };
-  }
+  const { left } = await attempt(() => lcu.post("/process-control/v1/process/quit"), 60);
+  if (!left) throw new Error(t("The client didn't close."));
+  return { method: "close" };
 }
 
 export async function dodgeChampSelect(): Promise<DodgeResult> {

@@ -42,3 +42,10 @@ it("stops watching with the client's own call, and asks for no lobby", async () 
   const quit = "/lol-lobby-team-builder/champ-select/v1/session/quit";
   expect(await leave(session({}), quit)).toEqual([quit]);
 });
+
+it("closes the client where it has no way out, and leaves it closed", async () => {
+  const quit = "/lol-lobby-team-builder/champ-select/v1/session/quit";
+  const close = "/process-control/v1/process/quit";
+  expect(dodgeMethod(session({ showQuitButton: false }))).toBe("hidden");
+  expect(await leave(session({ showQuitButton: false }), close)).toEqual([quit, close]);
+});

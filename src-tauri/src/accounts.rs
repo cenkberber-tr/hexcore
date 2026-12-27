@@ -217,31 +217,6 @@ pub(crate) fn launch_riot(league: bool) -> AppResult<()> {
 /// League client processes (the Riot Client is not one of them).
 const LEAGUE_PROCESSES: &[&str] = &["LeagueClientUxRender.exe", "LeagueClientUx.exe", "LeagueClient.exe"];
 
-/// Waits until the League client has quit (it was asked to through its own API, which signs
-/// out of League and so leaves champion select), then starts it again through the still
-/// signed-in Riot Client. Used to dodge in modes without a quit button.
-#[tauri::command]
-pub async fn league_relaunch_after_quit() -> AppResult<()> {
-    tauri::async_runtime::spawn_blocking(|| -> AppResult<()> {
-        let mut gone = false;
-        for _ in 0..80 {
-            if !running(LEAGUE_PROCESSES) {
-                gone = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(250));
-        }
-        if !gone {
-            return Err(err("LEAGUE_STILL_RUNNING"));
-        }
-        // Let the Riot Client notice League is gone before asking it to start League again.
-        std::thread::sleep(Duration::from_secs(2));
-        launch_riot(true)
-    })
-    .await
-    .map_err(|e| err(e.to_string()))?
-}
-
 /* ------------------------------------------------------------------ */
 /* Storage                                                             */
 /* ------------------------------------------------------------------ */

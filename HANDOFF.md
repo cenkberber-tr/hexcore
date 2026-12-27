@@ -58,8 +58,8 @@ is changed only when the maintainer asks for that very change; and Claude does n
   under Hexcore lost none either. Next: play the Debug window's sample in the client itself and count frames over the debugging port. Seen on the way: the client's own celebration stayed open under Hexcore, its background video still running.
   With Rose's Pengu loaded there is no debugging port: a temporary module imported by `CelebrationOverlay.tsx` can count the frames itself and write them with `logInfo` (hot reload brings it into the client). Measured so 2026-12-27 04:47:55 UTC, sample in an idle client: 249 frames in 8.2 s, none dropped, one late by two frames (87 ms, during a 66 ms task of the page).
   So it isn't the client as such; still open: the moment after a real game (the post-game page is drawn under it then). The film itself has 30 frames a second.
-- **After a dodge that closes the client, it didn't come back** (2026-12-27 04:39 UTC): the Riot Client quits together with the client, and starts at its sign-in page when the player isn't kept signed in ("No RSO Authorization").
-  `league_relaunch_after_quit` counts on a signed-in Riot Client. Not fixed; idea: sign the saved account in again (Quick Sign-in) when the page asks for it, else say so.
+- **After a dodge that closes the client it stays closed** (the maintainer's wish, 2026-12-27): Hexcore's own window comes back with the sign-in screen, as whenever the client closes (`bridge.rs`). It was reopened through
+  the Riot Client before, which quits together with the client and stood at its own sign-in page. `league_relaunch_after_quit` is gone. Not tried in a real queue yet.
 
 - **Match History without a scrollbar** (maintainer, 2026-12-27): the client listed only the 5 games since that morning for the player signed in, for every range asked; another player's list had more. `lib/recentGames.ts`
   finds the missing ones with SGP and reads each from the client (`/lol-match-history/v1/games/{id}`). `useMyPlay` and `autoBackground` still read the short list.

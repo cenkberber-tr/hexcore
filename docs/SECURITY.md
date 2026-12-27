@@ -47,7 +47,7 @@ Everything here is off by default and only runs after the user turns it on.
 | Auto-ban / auto-pick / lock-in | Bans and hovers or locks a champion from the user's lists; shows the pick intent in planning. | Through the client's own API. |
 | Auto spells and runes | Sets summoner spells and recommended runes. | Through the client's own API. |
 | Auto chat | Sends the user's lines to the champion-select chat. | Sending many lines can get you reported for spam. |
-| Dodge | Leaves champion select with the client's quit call, or where the server refuses it by closing the client through its own API (it signs out) and reopening it. | Riot counts it as a dodge (LP and time penalty). |
+| Dodge | Leaves champion select with the client's quit call, or where the server refuses it by closing the client through its own API (it signs out). It isn't reopened. | Riot counts it as a dodge (LP and time penalty). |
 | Auto-dodge | Dodges when the first champion of the pick list is banned. | Same penalty as a manual dodge. |
 | Invite auto-answer | Accepts or declines game invites. | Never accepts while queued, in champion select or in a game. |
 | Trolls | Pranks on one friend (messages, repeated invites) and in champion select (taking bench champions in turn, changing the pick intent). | Fixed limits in `src/lib/trolls.ts`: one friend at a time, 20 messages or 10 invites, over when the friend writes "stop" or goes offline; those of champion select go with any team and end 12 seconds before it does. Riot may still count them as spam. |

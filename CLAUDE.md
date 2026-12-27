@@ -144,7 +144,7 @@ not from an agent's shell: that one can see a private AppData and registry.
    banner accent, crest and prestige level every time, because omitted fields are reset.
 8. **Dodging**: the client's own quit call first. Where the server refuses it (modes without a quit
    button, e.g. ARAM: Mayhem), the client is closed gracefully with `/process-control/v1/process/quit`
-   (it signs out, which ends champion select) and reopened. Never kill the processes for it: without
+   (it signs out, which ends champion select) and stays closed: Hexcore's window comes back with the sign-in screen. Never kill the processes for it: without
    the sign-out the game starts and the player joins late or AFK.
 9. **Heavy pages**: long lists draw a row when it comes near (`useNear`); a clock redraws only what
    shows it, never a whole screen; pages kept behind the open one must not redraw. SGP pages are trimmed in Rust to the fields the app reads; season progress is
