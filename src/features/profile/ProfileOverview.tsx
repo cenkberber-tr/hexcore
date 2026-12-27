@@ -145,23 +145,24 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
         <span className="pb-[3px] pt-[12px] text-center font-display text-[14px] client-caps font-bold leading-[18px] tracking-[0.075em] text-gold-1">
           {t("Highest Champion Mastery")}
         </span>
+        {/* Three alike: the level is one line in every language (the client's 110 px beside the middle broke the Turkish one). */}
         <div className="flex h-[240px] w-[380px] justify-center">
           {order.map((i) => {
             const m = top[i];
-            if (!m) return <span key={i} className={i === 0 ? "w-[130px]" : "w-[110px]"} />;
+            if (!m) return <span key={i} className="w-[126px]" />;
             return (
-              <div key={m.championId} className="flex h-[250px] flex-col items-center" style={{ width: i === 0 ? 130 : 110 }}>
-                <span className="mb-[20px] mt-[14px] flex h-[120px] items-center">
+              <div key={m.championId} className="flex h-[250px] w-[126px] flex-col items-center">
+                <span className="mb-[30px] mt-[14px] flex h-[120px] items-center">
                   <MasteryIcon m={m} primary={i === 0} />
                 </span>
                 <span className="client-caps max-w-full truncate font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-gold-1">{name(m.championId)}</span>
                 <span className="my-[2px] w-[80%] border-t border-[#a09b8c]" />
-                <span className="mt-[2px] flex items-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
+                <span className="mt-[2px] flex items-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
                   <span aria-hidden className="-mt-[2px] mr-[3px] h-[12px] w-[12px] shrink-0 bg-[#a09b8c]" style={{ mask: MASTERY_LEVEL_MASK, WebkitMask: MASTERY_LEVEL_MASK }} />
                   {t("Mastery Level {n}", { n: m.championLevel })}
                 </span>
                 {m.highestGrade && (
-                  <span className="mt-[1px] font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{t("Highest grade: {g}", { g: m.highestGrade })}</span>
+                  <span className="mt-[1px] whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{t("Highest grade: {g}", { g: m.highestGrade })}</span>
                 )}
               </div>
             );
@@ -563,9 +564,9 @@ function Banner({ p }: { p: PlayerData }) {
             transition={appear}
             onClick={() => openInAnalysis(me)}
             title={t("Open in Profile Analysis")}
-            className="lol-btn-ghost relative mt-[6px] !h-[24px] w-[146px] !gap-[5px] !px-0 !text-[10px]"
+            className="lol-btn-ghost relative mt-[8px] !h-[20px] w-[124px] !gap-[5px] !px-0 !text-[10px]"
           >
-            <UserSearch size={12} className="shrink-0" />
+            <UserSearch size={11} className="shrink-0" />
             {t("Profile Analysis")}
           </motion.button>
         )}

@@ -24,6 +24,7 @@ export const CHANGELOG: Release[] = [
       tk("The live game panel shows both ranks of every player, Solo/Duo and Flex."),
       tk("Profile, Match History: when the client lists only a few of your last games, the rest of the 20 is filled in."),
       tk("Dodging in modes without a quit button (such as ARAM): the client is closed and stays closed, and Hexcore's sign-in screen opens."),
+      tk("Profile: the mastery levels under your highest champions stay on one line, in line with each other."),
     ],
   },
   {
