@@ -27,6 +27,9 @@ export interface LiveRank {
   losses: number;
 }
 
+/** Both ranked queues; null: no rank there this season. */
+export type LiveRanks = Record<LiveRank["queue"], LiveRank | null>;
+
 export interface LiveRecent extends LiveRecord {
   /** Won or lost, newest first. */
   results: boolean[];
@@ -53,8 +56,10 @@ export interface LivePlayer {
   subStyle?: number;
   icon?: number;
   level?: number;
-  /** null: no rank this season; undefined: not known (yet). */
+  /** The one that counts in this game (`rankFor`). null: no rank this season; undefined: not known (yet). */
   rank?: LiveRank | null;
+  /** Both queues', as the card shows them. */
+  ranks?: LiveRanks;
   /** Where last season ended. */
   lastSeason?: { tier: string; division: string };
   /** This season on the champion played now; no games when they never played it. */
@@ -181,7 +186,7 @@ function withParties(players: LivePlayer[]): LivePlayer[] {
 }
 
 /** The rank that counts in this queue: Flex in Flex, else Solo/Duo, else the other one. */
-export function rankFor(queueId: number, queues: Partial<Record<LiveRank["queue"], LiveRank>>): LiveRank | null {
+export function rankFor(queueId: number, queues: LiveRanks): LiveRank | null {
   const order = queueId === 440 ? (["flex", "solo"] as const) : (["solo", "flex"] as const);
   return queues[order[0]] ?? queues[order[1]] ?? null;
 }
@@ -192,17 +197,24 @@ export function withGames(rank: LiveRank | null | undefined, other: LiveRank | n
   return { ...rank, wins: other.wins, losses: other.losses };
 }
 
-export function rankFromClient(queueId: number, queues: RankedQueue[]): LiveRank | null {
+/** Both queues, each as `withGames`; one the client doesn't have is taken from OP.GG. */
+export function mergeRanks(client: LiveRanks | undefined, other: LiveRanks | undefined): LiveRanks | undefined {
+  if (!client || !other) return client ?? other;
+  const of = (queue: LiveRank["queue"]) => (client[queue] ? withGames(client[queue], other[queue])! : other[queue]);
+  return { solo: of("solo"), flex: of("flex") };
+}
+
+export function ranksFromClient(queues: RankedQueue[]): LiveRanks {
   const of = (type: string, queue: LiveRank["queue"]) => {
     const q = queues.find((x) => x.queueType === type);
     // The client leaves other players' losses at 0: their wins alone would read as 100 %.
     const told = !!q && q.losses > 0;
-    return q?.tier && q.tier !== "NONE" ? { queue, tier: q.tier, division: q.division || "NA", lp: q.leaguePoints, wins: told ? q.wins : 0, losses: told ? q.losses : 0 } : undefined;
+    return q?.tier && q.tier !== "NONE" ? { queue, tier: q.tier, division: q.division || "NA", lp: q.leaguePoints, wins: told ? q.wins : 0, losses: told ? q.losses : 0 } : null;
   };
-  const solo = of("RANKED_SOLO_5x5", "solo");
-  const flex = of("RANKED_FLEX_SR", "flex");
-  return rankFor(queueId, { ...(solo ? { solo } : {}), ...(flex ? { flex } : {}) });
+  return { solo: of("RANKED_SOLO_5x5", "solo"), flex: of("RANKED_FLEX_SR", "flex") };
 }
+
+export const rankFromClient = (queueId: number, queues: RankedQueue[]): LiveRank | null => rankFor(queueId, ranksFromClient(queues));
 
 /** What a player's last games say (the client's match history, one participant each). */
 export function recentOf(games: MatchGame[], championId: number): LiveRecent {
@@ -277,7 +289,7 @@ export function fromOpgg(raw: OpggLiveGame | null | undefined): LiveGame | null 
   const count = { 100: 0, 200: 0 };
   const players = raw.participants.map((p): LivePlayer => {
     const teamId = /red/i.test(p.team_key ?? "") ? 200 : 100;
-    const ranks: Partial<Record<LiveRank["queue"], LiveRank>> = {};
+    const ranks: LiveRanks = { solo: null, flex: null };
     for (const l of p.league_stats ?? []) {
       const queue = l.game_type === "SOLORANKED" ? "solo" : l.game_type === "FLEXRANKED" ? "flex" : null;
       if (!queue || !l.tier_info?.tier) continue;
@@ -299,6 +311,7 @@ export function fromOpgg(raw: OpggLiveGame | null | undefined): LiveGame | null 
       ...(gameName
         ? {
             rank: rankFor(queueId, ranks),
+            ranks,
             champion: record(p.most_champion_stat),
             season: seasonOf(p.season_kda),
             ...(p.last_season?.tier ? { lastSeason: { tier: p.last_season.tier.toUpperCase(), division: divisionOf(p.last_season) } } : {}),
@@ -355,7 +368,7 @@ export function mergeLive(base: LiveGame, extra: LiveGame): LiveGame {
       const known = Object.fromEntries(Object.entries(p).filter(([k, v]) => v !== undefined && !((k === "lane" || k === "rank") && v === null) && !(Array.isArray(v) && v.length === 0)));
       // Without an id in the client's list there is no name either: hidden stays hidden.
       const named = p.gameName || !p.puuid ? p : x;
-      return { ...x, ...known, ...(p.rank ? { rank: withGames(p.rank, x.rank) } : {}), gameName: named.gameName, tagLine: named.tagLine } as LivePlayer;
+      return { ...x, ...known, ...(p.rank ? { rank: withGames(p.rank, x.rank) } : {}), ...(p.ranks ? { ranks: mergeRanks(p.ranks, x.ranks) } : {}), gameName: named.gameName, tagLine: named.tagLine } as LivePlayer;
     }),
   };
 }

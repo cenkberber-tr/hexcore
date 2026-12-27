@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byLane, fromOpgg, fromSession, mergeLive, missingFrom, rankFromClient, recentOf, streakOf, tagsOf, teamNumbers, withGames, withLanes, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { byLane, fromOpgg, fromSession, mergeLive, mergeRanks, missingFrom, rankFromClient, recentOf, streakOf, tagsOf, teamNumbers, withGames, withLanes, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
 import type { GameflowSession, MatchGame, RankedQueue } from "@/lib/types";
 
 const session = {
@@ -125,6 +125,13 @@ describe("what the numbers say", () => {
     expect(withGames(client, { ...opgg, queue: "flex" })).toEqual(client);
     expect(withGames({ ...opgg, wins: 5 }, opgg)!.wins).toBe(5);
     expect(withGames(null, opgg)).toBeNull();
+  });
+  it("keeps both queues' ranks, the client's first", () => {
+    const r = (queue: "solo" | "flex", lp: number, wins = 0, losses = 0) => ({ queue, tier: "GOLD", division: "I", lp, wins, losses });
+    const opgg = { solo: r("solo", 1, 5, 4), flex: r("flex", 2, 3, 3) };
+    expect(mergeRanks({ solo: r("solo", 9), flex: null }, opgg)).toEqual({ solo: r("solo", 9, 5, 4), flex: r("flex", 2, 3, 3) });
+    expect(mergeRanks(undefined, opgg)).toBe(opgg);
+    expect(mergeRanks({ solo: null, flex: null }, { solo: null, flex: null })).toEqual({ solo: null, flex: null });
   });
   it("tells what stands out", () => {
     const tags = (p: Partial<LivePlayer>) => tagsOf(player(p)).map((x) => x.tag);

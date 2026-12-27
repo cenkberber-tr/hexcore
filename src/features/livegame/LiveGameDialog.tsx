@@ -102,7 +102,7 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
             </div>
           </header>
           {/* One height for every answer, so the window stays where it is. */}
-          <FadeSwitch id={answer.state} className="h-[548px] overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+          <FadeSwitch id={answer.state} className="h-[596px] overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
             {game ? (
               <LiveGameBoard game={game} focus={riotId} onOpen={openPlayer} />
             ) : (

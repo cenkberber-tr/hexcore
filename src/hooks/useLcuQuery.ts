@@ -102,7 +102,14 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
   const changedAt = useRef(0);
   const healTimer = useRef<number>();
   const [echo] = useState(() => echoGuard());
-  useEffect(() => () => window.clearTimeout(healTimer.current), []);
+  useEffect(
+    () => () => {
+      // Gone from the screen: a load still trying must end too, or it sets the timer again and asks for ever.
+      reqId.current++;
+      window.clearTimeout(healTimer.current);
+    },
+    [],
+  );
 
   const active = connected && enabled && path !== null;
   // What it is in stays unseen until the first answer; one that has to be asked for again isn't

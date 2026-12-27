@@ -1,7 +1,7 @@
 // Profile › Match History, laid out like the client's (its own sizes and art at 1280×720): "Recent
 // games (last 20)" on the left, one row per game; on the right the three most played champions of
 // those games and the "Recent activity" meters (share of games per champion class). Everything
-// comes from the client's own match history. A row opens the match details window.
+// comes from the client's own match history; what its list leaves out is filled in (lib/recentGames). A row opens the match details window.
 // Ours besides the client's: a champion on the right shows only its games, and the last games'
 // record and KDA stand under the meters.
 //
@@ -21,6 +21,7 @@ import { championIconUrl } from "@/lib/assets";
 import { formatNumber } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { formOf, historyResult, mostPlayed, type SummaryGame } from "@/lib/matchOverview";
+import { useRecentGames } from "@/lib/recentGames";
 import type { ReplayConfiguration } from "@/lib/replays";
 import { useNav, usePageView } from "@/stores/navigation";
 import { t, tk } from "@/i18n";
@@ -316,7 +317,9 @@ function Matches() {
   );
   const { data: replays } = useLcuQuery<ReplayConfiguration>("/lol-replays/v1/configuration", { refetchOn: ["/lol-replays/v1/configuration"] });
   const champs = useChampions();
-  const games = useMemo(() => (data?.games.games ?? []).filter((g) => g.participants.length).slice(0, 20), [data]);
+  const listed = useMemo(() => data?.games.games.filter((g) => g.participants.length).slice(0, 20), [data]);
+  const recent = useRecentGames(listed, puuid);
+  const games: Game[] = recent.games;
   const summary = useMemo<SummaryGame[]>(
     () =>
       games.map((g) => {
@@ -344,10 +347,10 @@ function Matches() {
   }, []);
   useEffect(() => {
     if (list.current) list.current.scrollTop = 0;
-    fadeEnds();
-  }, [fadeEnds, only, puuid, games.length]);
+  }, [only, puuid]);
+  useEffect(fadeEnds, [fadeEnds, only, puuid, games.length]);
 
-  if (!loading && !error && data && games.length === 0) return <NoGames />;
+  if (!loading && !error && data && games.length === 0 && !recent.filling) return <NoGames />;
   return (
     // Full bleed: the list scrolls inside, the summary on the right stays.
     <div className="relative -mx-6 -my-5 h-[calc(100vh-118px)] min-h-[560px]">
@@ -373,7 +376,7 @@ function Matches() {
           </AnimatePresence>
         </div>
         <div ref={list} onScroll={fadeEnds} className="client-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-[35px] pr-[13px]">
-          {loading && !data ? (
+          {(loading && !data) || (games.length === 0 && recent.filling) ? (
             <div className="flex h-40 items-center justify-center">
               <Spinner size={24} />
             </div>

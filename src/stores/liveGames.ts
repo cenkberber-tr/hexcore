@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { canonicalPlatform, platformToOpggRegion, resolveOpggPuuid } from "@/lib/externalProfile";
-import { fromOpgg, fromSession, mergeLive, rankFromClient, withGames, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { fromOpgg, fromSession, mergeLive, mergeRanks, rankFor, ranksFromClient, withGames, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
 import { isTauri, lcu } from "@/lib/lcu";
 import type { CurrentSummoner, GameflowSession, RankedStats, RegionLocale } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
@@ -40,10 +40,11 @@ async function askClient(puuid: string, queueId: number): Promise<Partial<LivePl
     lcu.get<CurrentSummoner>(`/lol-summoner/v2/summoners/puuid/${id}`).catch(() => null),
     lcu.get<RankedStats>(`/lol-ranked/v1/ranked-stats/${id}`).catch(() => null),
   ]);
+  const ranks = ranked?.queues && ranksFromClient(ranked.queues);
   return {
     puuid,
     ...(who?.gameName ? { gameName: who.gameName, tagLine: who.tagLine, icon: who.profileIconId, level: who.summonerLevel } : {}),
-    ...(ranked?.queues ? { rank: rankFromClient(queueId, ranked.queues) } : {}),
+    ...(ranks ? { rank: rankFor(queueId, ranks), ranks } : {}),
   };
 }
 
@@ -58,7 +59,7 @@ async function fillFromClient(game: LiveGame, find: (p: LivePlayer) => Promise<s
   );
 }
 
-const update = (game: LiveGame, key: string, more: Partial<LivePlayer>): LiveGame => ({ ...game, players: game.players.map((p) => (p.key === key ? { ...p, ...more, ...(more.rank ? { rank: withGames(more.rank, p.rank) } : {}) } : p)) });
+const update = (game: LiveGame, key: string, more: Partial<LivePlayer>): LiveGame => ({ ...game, players: game.players.map((p) => (p.key === key ? { ...p, ...more, ...(more.rank ? { rank: withGames(more.rank, p.rank) } : {}), ...(more.ranks ? { ranks: mergeRanks(more.ranks, p.ranks) } : {}) } : p)) });
 
 async function laned(game: LiveGame): Promise<LiveGame> {
   if (!game.rift || game.players.every((p) => p.lane)) return game;

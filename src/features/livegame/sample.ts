@@ -3,6 +3,8 @@ import type { LiveGame, LivePlayer, LiveRank } from "@/lib/liveGame";
 import type { LiveHistory } from "@/lib/liveHistory";
 
 const rank = (tier: string, division: string, lp: number, wins: number, losses: number): LiveRank => ({ queue: "solo", tier, division, lp, wins, losses });
+/** Every other one of them plays Flex, too. */
+const flexOf = (i: number): LiveRank | null => (i % 2 ? null : { ...rank("GOLD", ["I", "II", "III", "IV", "I"][i / 2]!, 7 + i * 9, 20 + i, 18), queue: "flex" });
 const wins = (pattern: string) => [...pattern].map((c) => c === "W");
 
 /** A season of made-up games, so the panel's choices have something to count. */
@@ -37,6 +39,7 @@ function player(i: number, championId: number, gameName: string, more: Partial<L
     level: 60 + i * 47,
     ...(form ? { history: games(i, championId, form) } : {}),
     ...(results.length ? { recent: { games: results.length, wins: results.filter(Boolean).length, kills: 90 + i * 9, deaths: 80 - i * 3, assists: 110 + i * 11, results, onChampion: 6, championWins: 3 } } : {}),
+    ...(rest.rank !== undefined ? { ranks: { solo: rest.rank, flex: flexOf(i) } } : {}),
     ...rest,
   };
 }

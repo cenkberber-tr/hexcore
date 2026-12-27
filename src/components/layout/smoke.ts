@@ -61,7 +61,7 @@ float silk(vec2 p, float t, float seed) {
 void main() {
   vec2 uv = gl_FragCoord.xy / size;
   vec2 p = (uv - 0.5) * vec2(size.x / size.y, 1.0);
-  float t = time * 0.075;
+  float t = time * 0.105;
   // Along the drift: up to the right.
   vec2 q = mat2(0.866, -0.5, 0.5, 0.866) * p;
   float haze = cloud(q * vec2(0.9, 1.7) + vec2(-t * 0.5, t * 0.2) + 20.0);

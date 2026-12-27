@@ -9,7 +9,7 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.2** (2026-12-26, tag `v0.3.2` at `b916e8e`). Nothing in work yet.
+- Published: **0.3.2** (2026-12-26, tag `v0.3.2` at `b916e8e`). In work: **0.3.3** (bug fixes, on `main`).
 - All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
@@ -43,6 +43,32 @@ skin by itself on lock-in (favorite or random), through the client's own skin se
 is changed only when the maintainer asks for that very change; and Claude does not work on choosing skins the account doesn't own, the maintainer's own part.
 
 ## Start here
+
+### 0.3.3 (in work since 2026-12-26)
+- **Honor cards flicker** (maintainer, 0.3.2 in the client at 1600x900): card 1 lacked its picture from x=497 to its edge, down to y=436, coming and going on every frame. Background, veil and frame stayed: only the
+  picture was missing, and the hole's edges match nothing of the card (x=497 and y=436 were edges of the holes of 2026-12-25 too). So the hover zoom's tiles weren't it, or not all. The cards draw their picture on a
+  canvas now (`components/WholePicture.tsx`): one surface, no tiles, decoded before it is drawn. The maintainer played a game with it and saw no flicker (2026-12-27); the chat box's hole (a plain background) can't come from a picture.
+- **Queries that never ended:** `useLcuQuery` went on asking every 5 s after its component was gone when a retry was under way then (eog-stats-block, hundreds of 404s through the next game). Leaving ends it now.
+- How to look for the honor flicker: a screenshot over the debugging port draws the scene anew and never shows it. Film what the window really presents (`PrintWindow` with flag 3, also covered or off screen, about 80 frames a second) and compare
+  frames inside the cards. In Chromium 108 with a window of the client's size it didn't happen, with the old pictures either: it needs the client itself.
+
+- **Background smoke** moves 40% faster (`t` in `smoke.ts`), by eye: not measured against the client's video.
+- **Mastery level-up video "a bit laggy"** (maintainer, first real one, 2026-12-27 03:23:36 UTC, theme silver): cause not found, nothing changed. The theme's filter isn't on it (`champion-mastery/` keeps its colours; the
+  sparks of the opening banners have it). In Chromium 108 with the dev UI every frame came (270 of 270), with an empty cache, with the client's three videos underneath and with 150 pictures downloading. The client's own copy
+  under Hexcore lost none either. Next: play the Debug window's sample in the client itself and count frames over the debugging port. Seen on the way: the client's own celebration stayed open under Hexcore, its background video still running.
+  With Rose's Pengu loaded there is no debugging port: a temporary module imported by `CelebrationOverlay.tsx` can count the frames itself and write them with `logInfo` (hot reload brings it into the client). Measured so 2026-12-27 04:47:55 UTC, sample in an idle client: 249 frames in 8.2 s, none dropped, one late by two frames (87 ms, during a 66 ms task of the page).
+  So it isn't the client as such; still open: the moment after a real game (the post-game page is drawn under it then). The film itself has 30 frames a second.
+- **After a dodge that closes the client, it didn't come back** (2026-12-27 04:39 UTC): the Riot Client quits together with the client, and starts at its sign-in page when the player isn't kept signed in ("No RSO Authorization").
+  `league_relaunch_after_quit` counts on a signed-in Riot Client. Not fixed; idea: sign the saved account in again (Quick Sign-in) when the page asks for it, else say so.
+
+- **Match History without a scrollbar** (maintainer, 2026-12-27): the client listed only the 5 games since that morning for the player signed in, for every range asked; another player's list had more. `lib/recentGames.ts`
+  finds the missing ones with SGP and reads each from the client (`/lol-match-history/v1/games/{id}`). `useMyPlay` and `autoBackground` still read the short list.
+- **Live game panel: both ranks** (the maintainer's wish): `ranks` beside `rank` (`rank` is still the one that counts in the queue and makes the team's average). The cards are 294 px high, two rows of them fill the 600 px box.
+- **Honor's Continue button** is the plain ring (`RoundButton plain`); the match list's replay button keeps the client's frame with points.
+- **The friend list flickers in the middle** (maintainer, 2026-12-27 about 05:02 UTC, in a game, pointer over the live game panel, 1600x900, silver): **seen in a film of the client's window** (`PrintWindow`, 256 frames in 4 s). What
+  changed lay within x=1331 to 1477, y=351 to 437 (window pixels; the first offline rows, the second cut through), 49 times. Its lower edge is the honor cards' one (436), on another layer: probably one fault of a place on the
+  screen, not of a picture, so the honor cards' canvas may only hide it. Gone when filmed again (3 s and 45 s, pointer moving). The frames themselves weren't kept: next time save those before and after each change.
+  Not brought on in Chromium 108 with the sample panel, 8 friends and a moving pointer (2005 frames in 32 s: only the rows' own hover). The maintainer: it came for a moment and went.
 
 ### 0.3.2 (published 2026-12-26)
 - The installed 0.3.1 was restarted without the graphics card on 2026-12-26 13:29 UTC (`Hexcore.log`). No error stands before it, so it was the tray's switch, not the watchdog: ask what was seen.

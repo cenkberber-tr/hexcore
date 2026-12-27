@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.3",
+    notes: [
+      tk("Honor voting: the champions' pictures are drawn in one piece, so no part of a card should stay empty or flicker any more."),
+      tk("Hexcore no longer goes on asking the client for a game's stats long after that game."),
+      tk("The smoke behind the pages moves a little more, closer to the client's own."),
+      tk("Honor voting: the Continue button is a plain circle, without the points on its sides."),
+      tk("The live game panel shows both ranks of every player, Solo/Duo and Flex."),
+      tk("Profile, Match History: when the client lists only a few of your last games, the rest of the 20 is filled in."),
+    ],
+  },
+  {
     version: "0.3.2",
     notes: [
       tk("Runes you choose or edit in champion select stay until the game starts. In the last seconds the client replaced them with its own recommendation; they now go on a rune page named Hexcore, or are put back when you have no free page."),

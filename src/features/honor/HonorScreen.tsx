@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { EASE, Pop, useReduceMotion } from "@/components/motion";
-import { GameImage } from "@/components/ui";
+import { WholePicture } from "@/components/WholePicture";
 import { RoundButton } from "@/features/postgame/RoundButton";
 import { useChampions, useSummoners } from "@/hooks/useGameData";
 import { errorMessage } from "@/lib/format";
@@ -119,7 +119,7 @@ function HonorCard({
       {/* Centered skin splash, zoomed by a box with a colour of its own (see "Hover zooms" in index.css). */}
       <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <span className="absolute inset-0 bg-[#181e1e] transition-transform duration-300 group-enabled:group-hover:scale-[1.03]">
-          <GameImage src={candidateSplashUrl(candidate)} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+          <WholePicture src={candidateSplashUrl(candidate)} className="absolute inset-0 h-full w-full" />
         </span>
       </span>
 
@@ -435,7 +435,7 @@ export default function HonorScreen({
 
       {/* Footer: Next button + countdown */}
       <div className="relative z-10 mt-[14px] flex flex-col items-center">
-        <RoundButton label={t("Continue")} size={36} disabled={submitting} onClick={finish}>
+        <RoundButton plain label={t("Continue")} size={36} disabled={submitting} onClick={finish}>
           <ChevronRight size={18} />
         </RoundButton>
         <div
