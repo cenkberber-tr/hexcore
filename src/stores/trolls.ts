@@ -4,11 +4,12 @@ import { create } from "zustand";
 import { choosePick } from "@/lib/champSelectLogic";
 import { errorMessage } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
+import { logInfo } from "@/lib/log";
 import { untilQuick } from "@/lib/purchasePace";
 import { useConnection } from "@/stores/connection";
 import {
-  backwardsLines, benchDance, countdownLines, FRIEND_TROLLS, HadEnough, inviteRain, inWords, newsLines, parrot, repeated, sendLines, tuned, TrollOver, TROLLS, undecided, whereIs,
-  type DraftHands, type FriendTroll, type Hands, type Target, type TrollKind, type Tuning, type Whereabouts,
+  backwardsLines, benchDance, countdownLines, FRIEND_TROLLS, HadEnough, inviteRain, inWords, isFrom, isOld, newsLines, parrot, repeated, sendLines, tuned, TrollOver, TROLLS, undecided, whereIs,
+  type ChatLine, type DraftHands, type FriendTroll, type Hands, type Target, type TrollKind, type Tuning, type Whereabouts,
 } from "@/lib/trolls";
 import type { ChampSelectSession, Friend, Lobby } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -59,17 +60,6 @@ export function setDraftPort(next: DraftPort | null) {
   port = next;
 }
 
-interface Message {
-  id: string;
-  body: string;
-  fromId?: string;
-  fromSummonerId?: number;
-  type?: string;
-  timestamp?: string;
-  /** From before the chat was opened; the client loads these a moment late. */
-  isHistorical?: boolean;
-}
-
 /** Ends waits early when the prank is stopped. */
 let wake: (() => void)[] = [];
 const wait = (ms: number) =>
@@ -100,16 +90,13 @@ function clientHands(target: Target, on: () => boolean): Omit<Hands, "on" | "pro
     else if (e.uri.startsWith("/lol-chat/v1/friends")) seenAt = 0;
   });
   const messages = async () => {
-    const list = await lcu.get<Message[]>(chatOf(target)).catch((e: unknown) => {
+    const list = await lcu.get<ChatLine[]>(chatOf(target)).catch((e: unknown) => {
       // The two never talked yet.
       if (e instanceof LcuError && e.status === 404) return [];
       throw e;
     });
     return Array.isArray(list) ? list : [];
   };
-  /** From before the prank, loaded late: an earlier "stop" must not end this one. A minute for clocks that differ. */
-  const old = (m: Message) => Date.parse(m.timestamp ?? "") < since - 60_000;
-  const isTheirs = (m: Message) => (m.fromId ? m.fromId === target.id : m.fromSummonerId === target.summonerId);
   return {
     close,
     where: async () => {
@@ -129,14 +116,18 @@ function clientHands(target: Target, on: () => boolean): Omit<Hands, "on" | "pro
       news = false;
       readAt = Date.now();
       const list = await messages();
-      const fresh = list.filter((m) => !told.has(m.id));
-      for (const m of fresh) told.add(m.id);
+      const key = (m: ChatLine) => `${m.id}|${m.timestamp ?? ""}`;
+      const fresh = list.filter((m) => !told.has(key(m)));
+      for (const m of fresh) told.add(key(m));
       // The first look only learns what was there before.
       if (!begun) {
         begun = true;
         return [];
       }
-      return fresh.filter((m) => !m.isHistorical && !old(m) && isTheirs(m)).map(({ id, body }) => ({ id, body }));
+      const theirs = fresh.filter((m) => isFrom(m, target));
+      const now = theirs.filter((m) => !isOld(m, since));
+      if (fresh.length) logInfo(`trolls: ${fresh.length} new in the chat, ${theirs.length} the friend's, ${now.length} from now`);
+      return now.map(({ id, body }) => ({ id, body }));
     },
     phase: () => lcu.get<string>("/lol-gameflow/v1/gameflow-phase"),
     lobby: () => lcu.get<Lobby>("/lol-lobby/v2/lobby").catch(() => null),

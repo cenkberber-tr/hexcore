@@ -65,6 +65,19 @@ is changed only when the maintainer asks for that very change; and Claude does n
   finds the missing ones with SGP and reads each from the client (`/lol-match-history/v1/games/{id}`). `useMyPlay` and `autoBackground` still read the short list.
 - **Live game panel: both ranks** (the maintainer's wish): `ranks` beside `rank` (`rank` is still the one that counts in the queue and makes the team's average). The cards are 294 px high, two rows of them fill the 600 px box.
 - **Honor's Continue button** is the plain ring (`RoundButton plain`); the match list's replay button keeps the client's frame with points.
+- **Rose's party mode** (the maintainer's request with pictures of Rose's own window, 2026-12-27): button before "Add friend" while Hexcore is connected to Rose, window in `shell/PartyMode.tsx`, state and requests in `lib/roseParty.ts`
+  (messages read from Rose's plugin `ROSE-PartyMode`, Rose's answers put in our words by `ANSWERS`). `rose.rs` only passes the `party-*` messages on. Choosing skins wasn't touched. Not tried with a friend yet.
+- **The parrot never answered** (maintainer, tried with a friend): the log of that try is gone. `isTheirs` wanted the sender's id to be the friend's to the letter, while the client signs some lines without the server; the mark
+  `isHistorical` dropped a line whatever its time, too. Now `isFrom` and `isOld` in `lib/trolls.ts`, with tests; every look at new messages logs `trolls: … new, … the friend's, … from now`. The same ear hears "dur", for all pranks.
+- **Automation in the draft** (the maintainer's wish): `champselect/QuickAutomation.tsx`, a button over the corner with a small window; the whole panel stays in the draft assistant. `listInUse`/`putInList` (`lib/automationRules.ts`) work on the
+  list that counts on your lane. Unlike the panel, turning auto-ban or auto-pick on there keeps its list.
+- **Second positions** are hidden by the client's rule (`hidesSecond`, from `shouldHideSecondaryPosition`): full team, Fill, or a priority position where one is asked for.
+- **A role swap request not seen by a friend** (heard from the maintainer, not sure; the friend's version unknown): no certain cause. The client's screen takes `ongoing-*-swap` from the event itself, ours asked again after it; now
+  `useOngoing` takes the event, and an open request goes before an ended one that wasn't cleared (`currentSwap`). Logged as `swaps: …`. Never seen with a real request.
+- **The parrot** answers now (tried by the maintainer with a friend). Rose's party mode will be tried after the release.
+- **A penalty's window** (picture of the client's from the maintainer): `PenaltyDialog.tsx` opens once for each new penalty of the search state (`newPenalty`), for everyone in the party; `QueueHeld` keeps the corner notice away.
+- **"os error 4395" on Detach** (07:56 UTC, with Rose's Pengu hooked in): the hook was taken away, then `remove_dir_all` of our plugin in Rose's folder failed (it opens the files in a way that refuses reparse points), so the command ended with an error
+  half done. Not brought on in a test folder. Now `remove_plugin` deletes file by file, and what can't be deleted is only logged. Detaching wasn't tried again yet.
 - **The friend list flickers in the middle** (maintainer, 2026-12-27 about 05:02 UTC, in a game, pointer over the live game panel, 1600x900, silver): **seen in a film of the client's window** (`PrintWindow`, 256 frames in 4 s). What
   changed lay within x=1331 to 1477, y=351 to 437 (window pixels; the first offline rows, the second cut through), 49 times. Its lower edge is the honor cards' one (436), on another layer: probably one fault of a place on the
   screen, not of a picture, so the honor cards' canvas may only hide it. Gone when filmed again (3 s and 45 s, pointer moving). The frames themselves weren't kept: next time save those before and after each change.

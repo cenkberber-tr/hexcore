@@ -2,7 +2,7 @@
 // lobby is asked again and the reason is said instead: a penalty and how long it lasts, a position
 // nobody chose, a restriction.
 import { lcu } from "@/lib/lcu";
-import { whyRefused, type SearchError } from "@/lib/lobbyRules";
+import { longestPenalty, whyRefused, type SearchError } from "@/lib/lobbyRules";
 import type { Lobby } from "@/lib/types";
 
 const LOBBY = "/lol-lobby/v2/lobby";
@@ -28,17 +28,20 @@ export async function partyNames(lobby: Lobby, io: Pick<QueueIo, "get">): Promis
   return names;
 }
 
+/** Refused for a penalty: the lobby's own window tells it (PenaltyDialog). */
+export class QueueHeld extends Error {}
+
 export async function startQueue(io: QueueIo = lcu): Promise<void> {
   try {
     await io.post(`${LOBBY}/matchmaking/search`);
   } catch (e) {
-    const why = await reason(io).catch(() => null);
-    throw why ? new Error(why) : e;
+    throw (await reason(io).catch(() => null)) ?? e;
   }
 }
 
-async function reason(io: QueueIo): Promise<string | null> {
+async function reason(io: QueueIo): Promise<Error | null> {
   const [lobby, search] = await Promise.all([io.get<Lobby>(LOBBY), io.get<{ errors?: SearchError[] }>(`${LOBBY}/matchmaking/search-state`).catch(() => null)]);
   const names = await partyNames(lobby, io);
-  return whyRefused(lobby, search?.errors, (id) => names.get(id));
+  const why = whyRefused(lobby, search?.errors, (id) => names.get(id));
+  return why ? new (longestPenalty(search?.errors, lobby.members) ? QueueHeld : Error)(why) : null;
 }

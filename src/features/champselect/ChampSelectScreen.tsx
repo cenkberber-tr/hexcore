@@ -48,6 +48,7 @@ import { liveCalls, MAYHEM_CARDS, phaseMessage, phaseTimeLeft, tickSound, useDra
 import { PositionMap, usePositionIntro } from "./PositionIntro";
 import { OPEN_STATES, useSwaps } from "./swaps";
 import { useTeammateNames } from "./teammateNames";
+import { QuickAutomation } from "./QuickAutomation";
 import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
 import { samePlayer, senderIds, useMutes } from "./mutes";
 import { AllyColumn, EnemyColumn, laneName } from "./TeamColumn";
@@ -376,6 +377,16 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         )}
       </AnimatePresence>
 
+      {!watching && (
+        <QuickAutomation
+          lane={myLane}
+          bans={view.hasBans}
+          onAll={() => {
+            setSessionValue("champselect.drawerTab", "automation");
+            setDrawer(true);
+          }}
+        />
+      )}
       {/* Rose's custom mods, where Rose's own button stands: over the bar's right end. */}
       {!sample && <RoseMods championId={knownChamp} skinId={me?.selectedSkinId && Math.floor(me.selectedSkinId / 1000) === knownChamp ? me.selectedSkinId : knownChamp * 1000} />}
 

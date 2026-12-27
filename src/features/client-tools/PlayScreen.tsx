@@ -30,10 +30,11 @@ import { notify } from "@/stores/notifications";
 import { useAutomation } from "@/stores/automation";
 import { useLobbySetup } from "@/stores/lobbySetup";
 import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
+import { PenaltyDialog } from "./PenaltyDialog";
 import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, useCustomGame } from "./CustomGame";
 import { QuickPicks, QuickPlayPicker } from "./QuickPlaySlots";
 import { JoinCustomList, useJoinCustom } from "./JoinCustom";
-import { autofillNote, canStartQueue, canWatch, isFull, lockReason, longestPenalty, missingPositions, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
+import { autofillNote, canStartQueue, canWatch, isFull, lockReason, longestPenalty, hidesSecond, missingPositions, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
 import { HoverTip } from "@/components/HoverTip";
 import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
 import { LobbyChat } from "./LobbyChat";
@@ -1405,6 +1406,7 @@ function MemberCard({
   local,
   canManage,
   showPositions,
+  oneRole,
   rankQueue,
   compact = false,
   onMenu,
@@ -1415,6 +1417,8 @@ function MemberCard({
   local: boolean;
   canManage: boolean;
   showPositions: boolean;
+  /** Only their first position counts (`hidesSecond`). */
+  oneRole: boolean;
   /** RANKED_SOLO_5x5 or RANKED_FLEX_SR: whose rank to show under the name. */
   rankQueue: string;
   compact?: boolean;
@@ -1534,7 +1538,7 @@ function MemberCard({
                 <PositionPicker scarce={scarce} value={first || "UNSELECTED"} other={second} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
                 {!compact && <span className="text-[10px] text-grey-muted">{posLabel(first || "UNSELECTED")}</span>}
               </div>
-              {first !== "FILL" && (
+              {!oneRole && (
                 <div className="flex flex-col items-center gap-1">
                   <PositionPicker scarce={scarce} value={second || "UNSELECTED"} other={first} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />
                   {!compact && <span className="text-[10px] text-grey-muted">{posLabel(second || "UNSELECTED")}</span>}
@@ -1542,7 +1546,7 @@ function MemberCard({
               )}
             </>
           ) : (
-            [first, second]
+            (oneRole ? [first] : [first, second])
               .filter((p) => p && p !== "UNSELECTED")
               .map((p) => (
                 <div key={p} className="flex flex-col items-center gap-1">
@@ -1672,7 +1676,8 @@ export function PartyLobby({
     const m = lobby.members.find((x) => x.summonerId === id);
     return m && nameOf(m);
   };
-  const penalty = longestPenalty(search?.errors, lobby.members);
+  // The same object until the client says something new: the penalty's window opens on a change.
+  const penalty = useMemo(() => longestPenalty(search?.errors, lobby.members), [search?.errors, lobby.members]);
   const penaltyLeft = useCountdown(penalty?.penaltyTimeRemaining);
   const lowPriority = useCountdown(searching ? search?.lowPriorityData?.penaltyTimeRemaining : 0);
   const why = searching ? [] : whyNotStart(lobby, nameById);
@@ -1868,7 +1873,7 @@ export function PartyLobby({
                 transition={{ duration: 0.3, ease: EASE, layout: { duration: 0.35, ease: EASE } }}
               >
                 {m ? (
-                  <MemberCard member={m} name={nameOf(m)} local={m.summonerId === lobby.localMember.summonerId} canManage={isLeader && !searching} showPositions={showPositions} rankQueue={rankQueue} compact onMenu={(e) => menu.open(e, m)} scarce={scarce} />
+                  <MemberCard member={m} oneRole={hidesSecond(lobby, m.firstPositionPreference)} name={nameOf(m)} local={m.summonerId === lobby.localMember.summonerId} canManage={isLeader && !searching} showPositions={showPositions} rankQueue={rankQueue} compact onMenu={(e) => menu.open(e, m)} scarce={scarce} />
                 ) : (
                   <EmptySlot onInvite={onInvite} compact />
                 )}
@@ -1889,6 +1894,7 @@ export function PartyLobby({
                 {m ? (
                   <LobbyBanner
                     member={m}
+                    oneRole={hidesSecond(lobby, m.firstPositionPreference)}
                     name={nameOf(m)}
                     local={m.summonerId === lobby.localMember.summonerId}
                     canManage={isLeader && !searching}
@@ -1944,7 +1950,7 @@ export function PartyLobby({
               {showPositions && (
                 <>
                   <PositionPicker small needed={lacks(missing.first)} scarce={scarce} value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
-                  {first !== "FILL" && <PositionPicker small needed={lacks(missing.second)} scarce={scarce} value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
+                  {!hidesSecond(lobby, first) && <PositionPicker small needed={lacks(missing.second)} scarce={scarce} value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
                 </>
               )}
             </div>
@@ -1956,6 +1962,7 @@ export function PartyLobby({
 
       {isQuickPlay && <QuickPlayPicker lobby={lobby} open={picker.open} start={picker.start} onClose={() => setPicker((p) => ({ ...p, open: false }))} />}
       {saveDialog}
+      <PenaltyDialog penalty={penalty} left={penaltyLeft} nameOf={nameById} me={lobby.localMember.summonerId} />
       {menu.node}
     </div>
   );
@@ -2165,6 +2172,7 @@ function LobbyBanner({
   local,
   canManage,
   showPositions,
+  oneRole,
   rankQueue,
   rankedLobby,
   quickPlay,
@@ -2177,6 +2185,8 @@ function LobbyBanner({
   local: boolean;
   canManage: boolean;
   showPositions: boolean;
+  /** Only their first position counts (`hidesSecond`). */
+  oneRole: boolean;
   rankQueue: string;
   rankedLobby: boolean;
   /** Swiftplay: the member's two picks go under the banner. */
@@ -2201,7 +2211,7 @@ function LobbyBanner({
       setBusyAction(false);
     }
   }
-  const positions = [member.firstPositionPreference, member.secondPositionPreference].filter((p) => p && p !== "UNSELECTED");
+  const positions = [member.firstPositionPreference, oneRole ? "" : member.secondPositionPreference].filter((p) => p && p !== "UNSELECTED");
   const at = BANNER_LAYOUT[local ? "local" : "other"];
   const reduceMotion = useReduceMotion();
   // Not back from the last game yet: as in the client no banner and a dim crest, until they return.

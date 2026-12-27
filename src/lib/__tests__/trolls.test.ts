@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backwardsLines, benchDance, countdownLines, HadEnough, inviteRain, inWords, isEnough, LIMITS, mocked, newsLines, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
+import { backwardsLines, benchDance, countdownLines, HadEnough, inviteRain, inWords, isEnough, isFrom, isOld, LIMITS, mocked, newsLines, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
 import type { ChampSelectSession, Lobby } from "@/lib/types";
 
 const target = { id: "a@x", puuid: "a", summonerId: 7, name: "A" };
@@ -265,5 +265,21 @@ describe("undecided", () => {
     const b = draft();
     b.w.pick.completed = true;
     await expect(undecided(b.hands, [2, 3])).rejects.toBeInstanceOf(TrollOver);
+  });
+});
+
+describe("the friend's messages", () => {
+  const who = { id: "aa-1@eu1.pvp.net", puuid: "aa-1", summonerId: 7 };
+  const line = (more: object) => ({ id: "1", body: "hi", ...more });
+  it("knows them however the client signs them", () => {
+    expect([line({ fromId: "aa-1@eu1.pvp.net" }), line({ fromId: "aa-1" }), line({ fromId: "aa-1@eu2.pvp.net" }), line({ fromSummonerId: 7 }), line({ fromId: "", fromSummonerId: 7 })].every((m) => isFrom(m, who))).toBe(true);
+    expect(isFrom(line({ fromId: "bb-2@eu1.pvp.net", fromSummonerId: 8 }), who)).toBe(false);
+    expect(isFrom(line({}), { ...who, summonerId: 0 })).toBe(false);
+  });
+  it("leaves out only what was written before the prank", () => {
+    const since = Date.parse("2026-12-27T10:00:00.000Z");
+    const old = (timestamp: string | undefined, isHistorical = false) => isOld(line({ timestamp, isHistorical }), since);
+    expect([old("2026-12-27T10:00:05.000Z"), old("2026-12-27 10:00:05.000"), old("2026-12-27T10:00:05.000Z", true), old("2026-12-27T09:59:30.000Z"), old(undefined)]).toEqual([false, false, false, false, false]);
+    expect([old("2026-12-27T09:50:00.000Z"), old("2026-12-27T09:59:30.000Z", true), old(undefined, true)]).toEqual([true, true, true]);
   });
 });

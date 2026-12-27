@@ -20,7 +20,7 @@ import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { addBots } from "@/lib/lobbyBots";
-import { startQueue } from "@/lib/startQueue";
+import { QueueHeld, startQueue } from "@/lib/startQueue";
 import { useInvited } from "./lobbyParts";
 import { FRIEND_DRAG_TYPE, readDraggedFriend } from "@/lib/friendDrag";
 import type { RecentPlayer } from "@/lib/recentPlayers";
@@ -617,7 +617,8 @@ export function LobbyTab() {
     try {
       await fn();
     } catch (e) {
-      notify.error(failTitle, errorMessage(e));
+      // A penalty has a window of its own.
+      if (!(e instanceof QueueHeld)) notify.error(failTitle, errorMessage(e));
     } finally {
       setBusy(false);
     }

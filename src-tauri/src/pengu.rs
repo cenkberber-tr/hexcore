@@ -90,6 +90,21 @@ fn plugin_is_current(dir: &Path, own: bool) -> bool {
     std::fs::read(path).is_ok_and(|current| current == expected.as_bytes())
 }
 
+/// Takes our plugin out of a Pengu; true when it is gone. File by file with plain calls:
+/// `remove_dir_all` opens what it deletes in a way that refuses reparse points, and failed so in
+/// Rose's folder (os error 4395). It is only tried for what is left.
+fn remove_plugin(plugin: &Path) -> bool {
+    for entry in std::fs::read_dir(plugin).into_iter().flatten().flatten() {
+        let _ = std::fs::remove_file(entry.path());
+    }
+    if std::fs::remove_dir(plugin).is_err() && plugin.is_dir() {
+        if let Err(e) = std::fs::remove_dir_all(plugin) {
+            log::warn!("pengu: the plugin's folder {} stays: {e}", plugin.display());
+        }
+    }
+    !plugin.is_dir()
+}
+
 /// Puts our Pengu and plugin in the data folder (or brings them up to this version).
 fn install_bundled() -> Result<PathBuf, String> {
     let dir = bundled_dir();
@@ -278,8 +293,9 @@ async fn detach() -> Result<(), String> {
         }
     }
     if let Some(plugin) = dir.map(|d| d.join("plugins").join(PLUGIN_DIR)) {
+        // Without the hook a plugin left behind does nothing: Hexcore is detached all the same.
         if plugin.is_dir() {
-            std::fs::remove_dir_all(&plugin).map_err(|e| e.to_string())?;
+            remove_plugin(&plugin);
         }
     }
     Ok(())
@@ -303,7 +319,7 @@ pub fn run_setup() -> Option<i32> {
         "--setup-remove" => match hooked_dir() {
             Some(dir) if same_dir(&dir, &bundled_dir()) => tauri::async_runtime::block_on(detach()),
             Some(dir) => {
-                let _ = std::fs::remove_dir_all(dir.join("plugins").join(PLUGIN_DIR));
+                remove_plugin(&dir.join("plugins").join(PLUGIN_DIR));
                 Ok(())
             }
             None => Ok(()),
@@ -311,4 +327,22 @@ pub fn run_setup() -> Option<i32> {
         _ => return None,
     };
     Some(if done.is_ok() { 0 } else { 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plugin_is_taken_out_whole() {
+        let pengu = std::env::temp_dir().join(format!("hexcore-pengu-test-{}", std::process::id()));
+        put_plugin(&pengu, false).unwrap();
+        let plugin = pengu.join("plugins").join(PLUGIN_DIR);
+        std::fs::create_dir_all(plugin.join("deeper")).unwrap();
+        std::fs::write(plugin.join("deeper").join("x"), b"x").unwrap();
+        assert!(remove_plugin(&plugin));
+        assert!(pengu.join("plugins").is_dir());
+        assert!(remove_plugin(&plugin), "gone already is fine");
+        let _ = std::fs::remove_dir_all(&pengu);
+    }
 }

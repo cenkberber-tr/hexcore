@@ -5,7 +5,7 @@
 //! user manage and pick custom mods, and starts Rose. It writes no game files itself.
 //!
 //! Rose sends every reply and state change to all its clients. Only the messages about custom mods,
-//! settings and the game flow are passed on to the UI (`rose://message`); Rose's messages about
+//! settings, party mode and the game flow are passed on to the UI (`rose://message`); Rose's messages about
 //! Riot's own skins are dropped here, and the UI can send only the requests in `OUTGOING`.
 use crate::error::{AppError, AppResult};
 use futures_util::{SinkExt, StreamExt};
@@ -22,7 +22,7 @@ const FIRST_PORT: u16 = 50_000;
 const LAST_PORT: u16 = 50_099;
 const EXE: &str = "Rose.exe";
 
-/// What the UI may ask Rose for: custom mods, settings, the current skin selection, and stopping an injection.
+/// What the UI may ask Rose for: custom mods, settings, the current skin selection, party mode, and stopping an injection.
 const OUTGOING: &[&str] = &[
     "settings-request",
     "settings-save",
@@ -60,6 +60,11 @@ const OUTGOING: &[&str] = &[
     "request-mods-refresh-state",
     "refresh-mods",
     "stop-mods-refresh",
+    "party-get-state",
+    "party-enable",
+    "party-disable",
+    "party-add-peer",
+    "party-remove-peer",
 ];
 
 /// What Rose says that the UI hears.
@@ -95,6 +100,11 @@ const INCOMING: &[&str] = &[
     "mods-refresh-progress",
     "mods-refresh-result",
     "mods-refresh-state",
+    "party-state",
+    "party-enabled",
+    "party-disabled",
+    "party-peer-added",
+    "party-peer-removed",
 ];
 
 #[derive(Clone, Default, Serialize, PartialEq)]
@@ -387,12 +397,12 @@ mod tests {
 
     #[test]
     fn rose_skin_messages_stay_out() {
-        for kind in ["skin-state", "chroma-state", "historic-state", "random-mode-state", "party-state", "skip-base-skin"] {
+        for kind in ["skin-state", "chroma-state", "historic-state", "random-mode-state", "skip-base-skin"] {
             assert!(!INCOMING.contains(&kind), "{kind}");
         }
         assert!(OUTGOING.contains(&"skin-hover"));
         assert!(OUTGOING.contains(&"chroma-selection"));
-        for kind in ["dice-button-click", "party-enable", "find-match-hover", "skin-sync"] {
+        for kind in ["dice-button-click", "find-match-hover", "skin-sync"] {
             assert!(!OUTGOING.contains(&kind), "{kind}");
         }
     }

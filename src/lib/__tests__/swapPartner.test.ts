@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { benchLocked, comes, waitsForTeam } from "@/features/champselect/benchQueue";
-import { swapPartner } from "@/features/champselect/swaps";
+import { currentSwap, swapPartner } from "@/features/champselect/swaps";
 
 const cells = (...ids: number[]) => ids.map((cellId) => ({ cellId }));
 
@@ -31,4 +31,11 @@ it("counts a card as taken only once it is yours", async () => {
 
 it("closes the bench without a champion of your own and as the game starts, not after a swap", () => {
   expect([benchLocked("BAN_PICK", 0), benchLocked("GAME_STARTING", 22), benchLocked("FINALIZATION", 22)]).toEqual([true, true, false]);
+});
+
+it("shows a teammate's open request before one that only waits to be cleared", () => {
+  const swap = (id: number, state: string) => ({ id, state });
+  expect(currentSwap([["CHAMPION", swap(0, "DECLINED")], ["PICK_ORDER", null], ["POSITION", swap(3, "RECEIVED")]])).toEqual({ type: "POSITION", swap: swap(3, "RECEIVED") });
+  expect(currentSwap([["CHAMPION", swap(0, "ACCEPTED")], ["POSITION", swap(-1, "RECEIVED")]])?.type).toBe("CHAMPION");
+  expect(currentSwap([["CHAMPION", undefined]])).toBeNull();
 });

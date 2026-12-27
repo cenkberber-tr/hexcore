@@ -6,7 +6,9 @@
 // These are the client's own calls (rcp-fe-lol-champ-select).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { lcu } from "@/lib/lcu";
+import { isTauri, lcu, subscribe } from "@/lib/lcu";
+import { logInfo } from "@/lib/log";
+import { useConnection } from "@/stores/connection";
 
 export type SwapType = "CHAMPION" | "PICK_ORDER" | "POSITION";
 export const SWAP_TYPES: SwapType[] = ["CHAMPION", "PICK_ORDER", "POSITION"];
@@ -84,14 +86,54 @@ export interface SwapState {
   calls: SwapCalls;
 }
 
+/** The request to show: an open one before those that ended and only wait to be cleared. */
+export function currentSwap(list: [SwapType, OngoingSwap | null | undefined][]): SwapState["ongoing"] {
+  const there = list.flatMap(([type, swap]) => (swap && typeof swap.id === "number" && swap.id >= 0 && swap.state ? [{ type, swap }] : []));
+  return there.find((o) => OPEN_STATES.has(o.swap.state)) ?? there[0] ?? null;
+}
+
+/**
+ * The requests in flight, taken from the client's own events as its screen does: asked for again after an
+ * event, one can be gone, or its answer come too late.
+ */
+function useOngoing(on: boolean): Record<SwapType, OngoingSwap | null> {
+  const [swaps, setSwaps] = useState<Record<SwapType, OngoingSwap | null>>({ CHAMPION: null, PICK_ORDER: null, POSITION: null });
+  const addListener = useConnection((s) => s.addListener);
+  const epoch = useConnection((s) => s.epoch);
+  useEffect(() => {
+    if (!on) return;
+    let alive = true;
+    const told = new Set<SwapType>();
+    const put = (type: SwapType, swap: OngoingSwap | null) => alive && setSwaps((s) => ({ ...s, [type]: swap }));
+    const off = addListener((e) => {
+      const type = SWAP_TYPES.find((k) => e.uri === ONGOING[k]);
+      if (!type) return;
+      told.add(type);
+      const swap = e.eventType === "Delete" ? null : ((e.data as OngoingSwap | null) ?? null);
+      logInfo(`swaps: ${type} ${swap ? `${swap.state} ${swap.initiatedByLocalPlayer ? "ours" : "theirs"}, id ${swap.id}, place ${swap.otherSummonerIndex}` : "over"}`);
+      put(type, swap);
+    });
+    if (isTauri()) void subscribe(SWAP_TYPES.map((k) => ONGOING[k])).catch(() => undefined);
+    // One under way already when the screen opens.
+    for (const type of SWAP_TYPES)
+      void lcu.get<OngoingSwap>(ONGOING[type]).then(
+        (swap) => !told.has(type) && put(type, swap),
+        () => !told.has(type) && put(type, null),
+      );
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [on, addListener, epoch]);
+  return swaps;
+}
+
 function useLiveSwaps(on: boolean): SwapState {
   const opts = (path: string) => ({ refetchOn: [path, "/lol-champ-select/v1/session"], retry: false });
   const champ = useLcuQuery<SwapSlot[]>(on ? LIST.CHAMPION : null, opts(LIST.CHAMPION));
   const order = useLcuQuery<SwapSlot[]>(on ? LIST.PICK_ORDER : null, opts(LIST.PICK_ORDER));
   const pos = useLcuQuery<SwapSlot[]>(on ? LIST.POSITION : null, opts(LIST.POSITION));
-  const oChamp = useLcuQuery<OngoingSwap>(on ? ONGOING.CHAMPION : null, opts(ONGOING.CHAMPION));
-  const oOrder = useLcuQuery<OngoingSwap>(on ? ONGOING.PICK_ORDER : null, opts(ONGOING.PICK_ORDER));
-  const oPos = useLcuQuery<OngoingSwap>(on ? ONGOING.POSITION : null, opts(ONGOING.POSITION));
+  const ongoing = useOngoing(on);
   return useMemo(() => {
     const available = new Map<number, { type: SwapType; id: number }[]>();
     const blocked = new Set<number>();
@@ -107,15 +149,9 @@ function useLiveSwaps(on: boolean): SwapState {
         available.set(s.cellId, [...(available.get(s.cellId) ?? []), { type, id: s.id }]);
       }
     }
-    const ongoingList: [SwapType, OngoingSwap | undefined][] = [
-      ["CHAMPION", oChamp.data],
-      ["PICK_ORDER", oOrder.data],
-      ["POSITION", oPos.data],
-    ];
-    const found = ongoingList.find(([, s]) => s && typeof s.id === "number" && s.id >= 0 && s.state);
     for (const cell of available.keys()) blocked.delete(cell);
-    return { available, blocked, ongoing: found ? { type: found[0], swap: found[1]! } : null, calls: liveSwapCalls };
-  }, [champ.data, order.data, pos.data, oChamp.data, oOrder.data, oPos.data]);
+    return { available, blocked, ongoing: currentSwap(SWAP_TYPES.map((k) => [k, ongoing[k]])), calls: liveSwapCalls };
+  }, [champ.data, order.data, pos.data, ongoing]);
 }
 
 /**

@@ -1,7 +1,7 @@
 // What automation does now: the lists of the lane you got, and which automation profile a mode and an
 // account ask for. Pure; useAutomationEngine and
 // usePersonalEngine act on it.
-import { normalizeLane } from "./laneMeta";
+import { normalizeLane, type Lane } from "./laneMeta";
 import type { AutomationSettings } from "@/stores/automation";
 import { tk } from "@/i18n";
 
@@ -11,6 +11,23 @@ export function forLane<T extends AutomationSettings>(s: T, position: string | u
   if (!lane) return s;
   const [picks, bans] = [s.lanePicks[lane], s.laneBans[lane]];
   return { ...s, pickChampions: picks?.length ? picks : s.pickChampions, banChampions: bans?.length ? bans : s.banChampions };
+}
+
+/** The list that counts on a lane, and whether it is the lane's own. */
+export function listInUse(s: AutomationSettings, kind: "pick" | "ban", lane: Lane | null): { ids: number[]; own: boolean } {
+  const [general, lanes] = kind === "pick" ? [s.pickChampions, s.lanePicks] : [s.banChampions, s.laneBans];
+  const ids = s.laneLists && lane ? lanes[lane] : undefined;
+  return ids?.length ? { ids, own: true } : { ids: general, own: false };
+}
+
+/** Puts a champion in a place of the list in use (0 takes out what is there). One already in it moves. */
+export function putInList(s: AutomationSettings, kind: "pick" | "ban", lane: Lane | null, slot: number, id: number): Partial<AutomationSettings> {
+  const { ids, own } = listInUse(s, kind, lane);
+  const next = ids.map((x) => (x === id ? 0 : x));
+  next[slot] = id;
+  const list = next.filter((x) => x > 0);
+  if (own && lane) return kind === "pick" ? { lanePicks: { ...s.lanePicks, [lane]: list } } : { laneBans: { ...s.laneBans, [lane]: list } };
+  return kind === "pick" ? { pickChampions: list } : { banChampions: list };
 }
 
 /* ---- Profiles ---- */

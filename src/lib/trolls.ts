@@ -81,6 +81,34 @@ export interface Target {
   name: string;
 }
 
+/** A chat message as the client has it. */
+export interface ChatLine {
+  id: string;
+  body: string;
+  fromId?: string;
+  fromSummonerId?: number;
+  timestamp?: string;
+  /** From before the chat was opened; the client loads these a moment late. */
+  isHistorical?: boolean;
+}
+
+const person = (id: string) => id.split("@")[0]!.toLowerCase();
+/** Written by the friend. The client signs a line with the id alone or with the server too ("…@eu1.pvp.net"). */
+export const isFrom = (m: ChatLine, who: Pick<Target, "id" | "puuid" | "summonerId">): boolean =>
+  (!!m.fromId && [person(who.id), who.puuid.toLowerCase()].includes(person(m.fromId))) || (!!who.summonerId && m.fromSummonerId === who.summonerId);
+
+/**
+ * From before the prank, loaded late: an earlier "stop" must not end this one. The time decides, with a
+ * minute for clocks that differ; the client's mark only within that minute, or without a time.
+ */
+export function isOld(m: ChatLine, since: number): boolean {
+  const said = m.timestamp ?? "";
+  // A time without a zone is the server's (UTC).
+  const at = Date.parse(/\d$/.test(said) && !/[+-]\d\d:?\d\d$/.test(said) ? `${said.replace(" ", "T")}Z` : said);
+  if (!Number.isFinite(at)) return !!m.isHistorical;
+  return at < (m.isHistorical ? since : since - 60_000);
+}
+
 /** Whether a prank can reach a friend: in a game too, messages and invites come through. */
 export type Whereabouts = "here" | "offline";
 export const whereIs = (f: Pick<Friend, "availability"> | undefined): Whereabouts =>

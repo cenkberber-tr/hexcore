@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forLane, modeKind, STANDARD, wantedProfile } from "@/lib/automationRules";
+import { forLane, modeKind, STANDARD, wantedProfile, listInUse, putInList } from "@/lib/automationRules";
 import { automationDefaults, useAutomation } from "@/stores/automation";
 import { useAutomationProfiles } from "@/stores/automationProfiles";
 
@@ -62,5 +62,20 @@ describe("automation profiles", () => {
     expect(wantedProfile(now(), null, "gone")).toBe(STANDARD);
     now().setModes(smurf, ["ranked", "aram"]);
     expect(now().profiles.find((p) => p.id === ranked)!.modes).toEqual([]);
+  });
+});
+
+describe("the small window's lists", () => {
+  const base = { ...automationDefaults, pickChampions: [1, 2, 3], banChampions: [9], laneLists: true, lanePicks: { top: [86] } };
+  it("shows and changes the list that counts on your lane", () => {
+    expect(listInUse(base, "pick", "top")).toEqual({ ids: [86], own: true });
+    expect(listInUse(base, "pick", "jungle")).toEqual({ ids: [1, 2, 3], own: false });
+    expect(putInList(base, "pick", "top", 1, 5)).toEqual({ lanePicks: { top: [86, 5] } });
+    expect(putInList({ ...base, laneLists: false }, "pick", "top", 0, 7)).toEqual({ pickChampions: [7, 2, 3] });
+  });
+  it("leaves no gaps and no champion twice", () => {
+    expect(putInList(base, "ban", null, 0, 0)).toEqual({ banChampions: [] });
+    expect(putInList(base, "pick", null, 0, 3)).toEqual({ pickChampions: [3, 2] });
+    expect(putInList(base, "pick", null, 1, 0)).toEqual({ pickChampions: [1, 3] });
   });
 });

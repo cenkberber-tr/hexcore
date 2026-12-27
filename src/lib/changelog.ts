@@ -25,6 +25,13 @@ export const CHANGELOG: Release[] = [
       tk("Profile, Match History: when the client lists only a few of your last games, the rest of the 20 is filled in."),
       tk("Dodging in modes without a quit button (such as ARAM): the client is closed and stays closed, and Hexcore's sign-in screen opens."),
       tk("Profile: the mastery levels under your highest champions stay on one line, in line with each other."),
+      tk("Rose's party mode is in Hexcore too: while Rose runs, its button stands beside Add friend in the Social column."),
+      tk("Trolls: the parrot answers your friend, and every prank hears their \"stop\", however the client signs their messages."),
+      tk("Champion select has a small automation window over the bottom buttons: auto-ban and auto-pick with their champions, spells, runes and items."),
+      tk("Lobby: when the team is full, second positions are hidden, as in the client."),
+      tk("Lobby: a penalty that keeps the party from queueing opens a window as in the client: who has it, why, and the time left."),
+      tk("Detaching Hexcore from the client while Rose runs no longer ends with an error (os error 4395)."),
+      tk("Champion select: swap requests from teammates are taken straight from the client, so none should be missed."),
     ],
   },
   {

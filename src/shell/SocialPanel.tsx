@@ -42,6 +42,7 @@ import { t } from "@/i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { DRAFT_FRIENDS_W, SOCIAL_W } from "./metrics";
+import { PartyModeButton } from "./PartyMode";
 import { PartyStatusCard } from "./PartyStatusCard";
 import { QueueTimerCard } from "./QueueTimerCard";
 import { ReceivedInvites } from "./ReceivedInvites";
@@ -779,6 +780,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
             <motion.div key="title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-1 items-center justify-between">
               <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{draft ? t("Friends") : t("Social")}</span>
               <div className="flex">
+                <PartyModeButton className={btn} />
                 <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
                   <SocialMask name="add_person_mask" />
                   {/* Requests waiting for an answer; whole inside the bar, clear of the card above it. */}

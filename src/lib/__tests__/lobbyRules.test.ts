@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autofillNote, botWarnings, canStartQueue, canWatch, customStartError, joinError, lockReason, longestPenalty, missingPositions, openGames, partyWarnings, penaltyClock, suggestedOrder, swiftplayRules, tournamentCode, trimRestrictions, whyNotStart, whyRefused, type OpenGame } from "@/lib/lobbyRules";
+import { autofillNote, botWarnings, canStartQueue, canWatch, customStartError, joinError, lockReason, longestPenalty, hidesSecond, missingPositions, openGames, partyWarnings, penaltyClock, suggestedOrder, swiftplayRules, tournamentCode, trimRestrictions, whyNotStart, whyRefused, type OpenGame } from "@/lib/lobbyRules";
 import type { Lobby, LobbyMember } from "@/lib/types";
 import { t } from "@/i18n";
 
@@ -43,6 +43,10 @@ describe("positions, by the client's own rule", () => {
     expect(canStartQueue(alone("FILL", "UNSELECTED"))).toBe(true);
     const five = [1, 2, 3, 4, 5].map((id) => member(id, { secondPositionPreference: "" }));
     expect(canStartQueue(lobby({ canStartActivity: true, gameConfig: { showPositionSelector: true, queueId: 440, maxTeamSize: 5 } as never }, five))).toBe(true);
+  });
+  it("shows the first position alone in a full team, back again when someone leaves", () => {
+    const team = (n: number) => lobby({ gameConfig: { showPositionSelector: true, queueId: 440, maxTeamSize: 5 } as never }, Array.from({ length: n }, (_, i) => member(i + 1)));
+    expect([hidesSecond(team(5), "TOP"), hidesSecond(team(4), "TOP"), hidesSecond(team(4), "FILL")]).toEqual([true, false, true]);
   });
   it("lets a priority position stand alone where one is asked for", () => {
     const force = { shouldForceScarcePositionSelection: true };

@@ -179,21 +179,25 @@ const SWIFTPLAY = new Set([480, 490]);
 const unset = (p: string | undefined) => !p || p === "UNSELECTED";
 
 /**
+ * Whether a player's second position isn't shown or asked for (the client's shouldHideSecondaryPosition):
+ * a full team shares out the first ones, Fill covers all, and a priority position is enough where one is asked for.
+ */
+export function hidesSecond(lobby: Lobby, first: string | undefined): boolean {
+  const { maxTeamSize, shouldForceScarcePositionSelection: force } = lobby.gameConfig;
+  return (!!maxTeamSize && lobby.members.length >= maxTeamSize) || first === "FILL" || (!!force && !!first && (lobby.scarcePositions ?? []).includes(first));
+}
+
+/**
  * Who still has to choose a position. The client's own screen holds the queue back for it
  * (allMembersHaveSelectedPositions), while the lobby itself already says it can start: with places
  * left in the team everyone needs a second position too, unless their first is Fill or, in the
  * queues that ask for one, a priority position.
  */
 export function missingPositions(lobby: Lobby): { first: LobbyMember[]; second: LobbyMember[] } {
-  const { showPositionSelector, showQuickPlaySlotSelection, maxTeamSize, shouldForceScarcePositionSelection: force } = lobby.gameConfig;
+  const { showPositionSelector, showQuickPlaySlotSelection } = lobby.gameConfig;
   if (!showPositionSelector || showQuickPlaySlotSelection || SWIFTPLAY.has(lobby.gameConfig.queueId) || lobby.gameConfig.isCustom) return { first: [], second: [] };
   const humans = lobby.members.filter((m) => !m.isBot);
-  const full = !!maxTeamSize && lobby.members.length >= maxTeamSize;
-  const scarce = lobby.scarcePositions ?? [];
-  const needsSecond = (m: LobbyMember) => {
-    const first = m.firstPositionPreference;
-    return !full && !unset(first) && first !== "FILL" && unset(m.secondPositionPreference) && !(force && scarce.includes(first));
-  };
+  const needsSecond = (m: LobbyMember) => !unset(m.firstPositionPreference) && unset(m.secondPositionPreference) && !hidesSecond(lobby, m.firstPositionPreference);
   return { first: humans.filter((m) => unset(m.firstPositionPreference)), second: humans.filter(needsSecond) };
 }
 
