@@ -107,6 +107,7 @@ pub fn run() {
             rose::rose_icon,
             bridge::bridge_status,
             bridge::bridge_skin_ready,
+            bridge::bridge_plugin_old,
             bridge::bridge_in_client,
             drawing::client_draw_report,
             pengu::client_integration_status,

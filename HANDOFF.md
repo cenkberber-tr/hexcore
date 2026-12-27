@@ -58,8 +58,13 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 - **"View Profile" on the player card** comes as in the client (`.social-identity-transition-container`): from the left over name and status while the pointer is on the icon, 225 ms; honor and bell fade away. `SLIDE` in `TopNav.tsx`
   moves it by `left` on a layer kept all along: with a transform the letters jumped as it ended (filmed: 0.6 px, none now).
-- **Open: a renewed plugin isn't loaded by a client that is already open.** `pengu::refresh` writes the new file and tells the UI (`pengu://moved`), but `followClientPengu` reloads the client's window only with no plugin connected, and the old one is.
-  So after an update that changes the plugin, the old one runs until the client's window starts again (seen 2026-12-27 with 0.3.4). The event has to say which case it is (Rust), then `enterClient(false)`. To be done before 0.3.4 goes out.
+- **Friend requests without an icon** (-1 from the client): `useRequestPlayers` reads it from the player's record. Requests have the player menu on right-click too (`ActionsAt.request`).
+- **Friend requests as in the client** (pictures from the maintainer): `shell/FriendRequests.tsx`, a line under the social column's header while some wait, and its window; `useRequestAnswers` serves the Add Friend window too.
+- The new plugin runs in the maintainer's client since 2026-12-27 12:14:59 UTC (its build matched): the blinking is only being watched from there on.
+- **The dev app started from an agent's shell writes to a private AppData** (found 2026-12-27): `pnpm tauri dev` run by Claude put the plugin into a private copy of Rose's folder, the real one kept that of 2026-12-25. So the plugin's change for the blinking
+  most likely never ran in the maintainer's client, and "os error 4395" on Detach most likely came from there too. Start the dev app from a real terminal (the app's Terminal panel) whenever the plugin or Rose's folder matters; `BUILD` in the log tells.
+- **A renewed plugin reaches a client that is already open:** the plugin's file was renewed at Hexcore's start, but the client ran the old one on until its window started again. Each plugin carries its build now (`BUILD`, a hash of its text written in by `pengu.rs`)
+  and tells it with `bridge-ready`; another one than this Hexcore's sets `bridge_plugin_old`, and `followClientPengu` restarts the client's window once, not in a game (`enterClient`). Plugins up to 0.3.3 tell none, so they count as old.
 
 ### 0.3.3 (published 2026-12-27)
 - **Honor cards flicker** (maintainer, 0.3.2 in the client at 1600x900): card 1 lacked its picture from x=497 to its edge, down to y=436, coming and going on every frame. Background, veil and frame stayed: only the

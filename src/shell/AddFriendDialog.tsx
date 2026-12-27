@@ -1,6 +1,6 @@
 // "Add Friend" from the social column's header, like the client's: a Riot ID box and Send, then
 // the requests waiting on either side (received ones to accept or decline, sent ones to cancel), then
-// the players of your last games to add with one press (right-click: profile, block).
+// the players of your last games to add with one press (right-click, on requests too: profile, invite, block).
 // On top of the client's, the box completes names as you type: players you have met, the
 // client's own name lookup and OP.GG's (RiotIdInput), friends left out. A second tab lists the
 // players you blocked (BlockedPlayers).
@@ -21,29 +21,26 @@ import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
-import { FRIEND_REQUESTS as REQUESTS, saySent, sendFriendRequest } from "@/lib/friendRequest";
-import { lcu } from "@/lib/lcu";
+import { saySent, sendFriendRequest } from "@/lib/friendRequest";
 import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, FriendRequest } from "@/lib/types";
 import { BLOCKED, BlockedPlayers, type BlockedPlayer } from "@/shell/BlockedPlayers";
+import { useRequestAnswers } from "./FriendRequests";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
-/** The friend requests waiting on either side, kept current by the client's events. */
-export function useFriendRequests() {
-  return useLcuQuery<FriendRequest[]>(REQUESTS, { refetchOn: [REQUESTS], retry: false });
-}
-
 export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const requestsQ = useFriendRequests();
-  const requests = requestsQ.data ?? [];
+  const answers = useRequestAnswers(open);
+  const { requestsQ, requests, accept, drop } = answers;
   const incoming = requests.filter((r) => r.direction === "in");
   const outgoing = requests.filter((r) => r.direction === "out");
   const [riotId, setRiotId] = useState("");
   // Chosen from the list: found by their id, whatever they are called now.
   const [picked, setPicked] = useState<{ id: string; puuid?: string } | null>(null);
   const [sending, setSending] = useState(false);
-  const [working, setWorking] = useState<string | null>(null);
+  // The request or player being worked on.
+  const [adding, setAdding] = useState<string | null>(null);
+  const working = adding ?? answers.working;
   const reduce = useReduceMotion();
   const champions = useChampions();
   const { data: friends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
@@ -85,41 +82,14 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
   }
 
   async function add(p: RecentPlayer) {
-    setWorking(p.puuid);
+    setAdding(p.puuid);
     try {
       saySent(await sendFriendRequest(p));
       await requestsQ.refetch();
     } catch (e) {
       notify.error(t("Could not send friend request"), errorMessage(e));
     } finally {
-      setWorking(null);
-    }
-  }
-
-  // Accepting is what the client does: the request is put back with direction "both".
-  async function accept(r: FriendRequest) {
-    setWorking(r.puuid);
-    try {
-      await lcu.put(`${REQUESTS}/${encodeURIComponent(r.puuid)}`, { ...r, direction: "both" });
-      notify.success(t("Friend request accepted"), r.gameName || r.name);
-      requestsQ.refetch();
-    } catch (e) {
-      notify.error(t("Could not accept the request"), errorMessage(e));
-    } finally {
-      setWorking(null);
-    }
-  }
-
-  async function drop(r: FriendRequest) {
-    setWorking(r.puuid);
-    try {
-      await lcu.del(`${REQUESTS}/${encodeURIComponent(r.puuid)}`);
-      notify.success(r.direction === "in" ? t("Request declined") : t("Request cancelled"), r.gameName || r.name);
-      requestsQ.refetch();
-    } catch (e) {
-      notify.error(t("Could not update the request"), errorMessage(e));
-    } finally {
-      setWorking(null);
+      setAdding(null);
     }
   }
 
@@ -131,9 +101,14 @@ export function AddFriendDialog({ open, onClose }: { open: boolean; onClose: () 
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -8 }}
       transition={reduce ? { duration: 0 } : { duration: 0.22, ease: EASE }}
-      className="flex h-[48px] items-center gap-[10px] border-b border-hex-line px-[14px] last:border-0"
+      // As on the players of your last games, with the request's own answers.
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu(answers.menuOf(r, e));
+      }}
+      className="flex h-[48px] items-center gap-[10px] border-b border-hex-line px-[14px] transition-colors duration-150 last:border-0 hover:bg-[#1e2328]/60"
     >
-      <SummonerIcon id={r.icon > 0 ? r.icon : undefined} size={30} />
+      <SummonerIcon id={answers.iconOf(r)} size={30} />
       <div className="min-w-0 flex-1 truncate text-[13px] text-gold-1">
         {r.gameName || r.name || t("Unknown player")}
         {r.tagLine && <span className="text-[#a09b8c]">#{r.tagLine}</span>}

@@ -9,7 +9,7 @@ import { wholePixel } from "@/lib/wholePixel";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Ban, CircleAlert, Download, UserMinus, UserPlus, UserRound, UsersRound } from "lucide-react";
+import { Ban, CircleAlert, Download, UserCheck, UserMinus, UserPlus, UserRound, UserX, UsersRound } from "lucide-react";
 import { DURATION, useTransition } from "@/components/motion";
 import { ConfirmDialog } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -37,6 +37,8 @@ export interface ActionsAt {
   build?: { items: number[]; championId: number; mapId: number };
   /** The game they can be reported for. */
   report?: ReportGame;
+  /** A friend request is waiting between you: it is answered here in place of "Add Friend". */
+  request?: { incoming: boolean; accept: () => void; drop: () => void };
 }
 
 const riotId = (p: ActionsPlayer) => (p.tag ? `${p.name}#${p.tag}` : p.name);
@@ -145,6 +147,7 @@ export function PlayerActions({ at, onClose, onLeave, onBlocked }: { at: Actions
 
   const p = at?.player;
   const build = at?.build;
+  const request = at?.request;
   const friend = p && quick.friend(p);
   const block = p && Array.isArray(blocked) ? blocked.find((b) => b.puuid === p.puuid) : undefined;
 
@@ -201,7 +204,12 @@ export function PlayerActions({ at, onClose, onLeave, onBlocked }: { at: Actions
                 disabled={!quick.canInvite(p)}
                 onClick={run(() => quick.invite(p))}
               />
-              {friend ? (
+              {request && !friend ? (
+                <>
+                  {request.incoming && <Item icon={<UserCheck size={16} />} label={t("Accept request")} onClick={run(request.accept)} />}
+                  <Item icon={<UserX size={16} />} label={request.incoming ? t("Decline request") : t("Cancel request")} onClick={run(request.drop)} />
+                </>
+              ) : friend ? (
                 <Item icon={<UserMinus size={16} />} label={t("Remove Friend")} onClick={run(() => setRemoveFor({ player: p, id: friend.id }))} />
               ) : (
                 <Item icon={<UserPlus size={16} />} label={t("Add Friend")} disabled={!quick.canAdd(p)} onClick={run(() => quick.add(p))} />

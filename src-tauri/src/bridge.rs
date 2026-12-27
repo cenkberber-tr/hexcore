@@ -56,6 +56,8 @@ const WAITING: usize = 8192;
 static OUTBOX: OnceLock<broadcast::Sender<Outgoing>> = OnceLock::new();
 static CONNECTED: AtomicUsize = AtomicUsize::new(0);
 static SKIN_PROTOCOL_CLIENTS: AtomicUsize = AtomicUsize::new(0);
+/// The plugin that came last is another one than this Hexcore's: the client was open during an update.
+static OLD_PLUGIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Hexcore UIs running inside the client (frames that said "ui-hello").
 static UI_FRAMES: AtomicUsize = AtomicUsize::new(0);
 
@@ -130,6 +132,13 @@ async fn serve(app: AppHandle, stream: TcpStream) {
             msg = rx.next() => match msg {
                 Some(Ok(Message::Text(text))) => {
                     if let Ok(v) = serde_json::from_str::<Value>(&text) {
+                        if v.get("type").and_then(Value::as_str) == Some("bridge-ready") {
+                            let old = v.get("build").and_then(Value::as_str) != Some(crate::pengu::plugin_build().as_str());
+                            OLD_PLUGIN.store(old, Ordering::SeqCst);
+                            if old {
+                                log::info!("client bridge: the client still runs an older plugin; its window reloads when it is free");
+                            }
+                        }
                         // "open": the plugin's Hexcore button brings the window forward.
                         match v.get("type").and_then(Value::as_str) {
                             Some("bridge-ready") if v.get("skinSelectionProtocol").and_then(Value::as_u64) == Some(2) => {
@@ -237,6 +246,12 @@ pub fn bridge_status() -> usize {
 #[tauri::command]
 pub fn bridge_skin_ready() -> bool {
     SKIN_PROTOCOL_CLIENTS.load(Ordering::SeqCst) > 0
+}
+
+/// Whether the client runs an older plugin than the one in its folder: only its window's restart loads that.
+#[tauri::command]
+pub fn bridge_plugin_old() -> bool {
+    OLD_PLUGIN.load(Ordering::SeqCst)
 }
 
 /* ------------------------------------------------------------------ */

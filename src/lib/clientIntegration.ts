@@ -157,7 +157,8 @@ export function followClientPengu(): () => void {
     if (status.connected === 0) {
       return;
     }
-    const ready = await invoke<boolean>("bridge_skin_ready").catch(() => true);
+    const [skins, old] = await Promise.all([invoke<boolean>("bridge_skin_ready").catch(() => true), invoke<boolean>("bridge_plugin_old").catch(() => false)]);
+    const ready = skins && !old;
     if (ready) {
       window.clearInterval(compatibilityTimer);
       compatibilityTimer = 0;

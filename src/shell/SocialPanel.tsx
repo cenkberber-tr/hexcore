@@ -17,7 +17,8 @@ import { MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
 import { ConfirmDialog, GameImage } from "@/components/ui";
 import { Collapse, DURATION, useTransition } from "@/components/motion";
 import { folderName, RemoveAllFriendsDialog, statusText } from "./friends";
-import { AddFriendDialog, useFriendRequests } from "./AddFriendDialog";
+import { AddFriendDialog } from "./AddFriendDialog";
+import { FriendRequestsDialog, FriendRequestsRow, useFriendRequests } from "./FriendRequests";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { challengeArtUrl, profileIconUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
@@ -701,6 +702,8 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
   const lock = useMemo(() => partyLock(phase, draft, lobby?.partyId ?? null), [phase, draft, lobby?.partyId]);
   const connected = useConnection((s) => s.status.state === "connected");
   const [adding, setAdding] = useState(false);
+  const [answering, setAnswering] = useState(false);
+  const closeAnswering = useCallback(() => setAnswering(false), []);
   const [removingAll, setRemovingAll] = useState(false);
   const { data: allFriends } = useLcuQuery<Friend[]>("/lol-chat/v1/friends", { refetchOn: ["/lol-chat/v1/friends"] });
   const incomingRequests = (useFriendRequests().data ?? []).filter((r) => r.direction === "in").length;
@@ -773,8 +776,8 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
                 <PartyModeButton className={btn} />
                 <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
                   <SocialMask name="add_person_mask" />
-                  {/* Requests waiting for an answer; whole inside the bar, clear of the card above it. */}
-                  <Count n={connected ? incomingRequests : 0} className="pointer-events-none absolute -right-[4px] -top-[1px] !h-[13px] !min-w-[14px] !text-[10px]" />
+                  {/* Requests waiting for an answer, over the draft only: elsewhere they have a line of their own. */}
+                  <Count n={connected && draft ? incomingRequests : 0} className="pointer-events-none absolute -right-[4px] -top-[1px] !h-[13px] !min-w-[14px] !text-[10px]" />
                 </button>
                 {!draft && (
                   <button type="button" className={btn} onClick={() => setNewFolder(true)} title={t("Add folder")} aria-label={t("Add folder")} disabled={!connected}>
@@ -803,6 +806,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
           )}
         </AnimatePresence>
       </div>
+      {!draft && <FriendRequestsRow count={connected ? incomingRequests : 0} onOpen={() => setAnswering(true)} />}
       {/* Over the draft the search is always open: a name is found without another click. */}
       {draft && (
         <label className="mx-[10px] mb-[8px] mt-[2px] flex h-[28px] shrink-0 items-center gap-[7px] border border-[#3c3c41] bg-hex-black px-[8px] text-[#a09b8c] transition-colors duration-150 focus-within:border-gold-3">
@@ -844,6 +848,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       <FriendMenu at={menu} onClose={closeMenu} />
       <SortMenu open={sortOpen && connected} anchor={sortBtn} onClose={closeSort} onRemoveAll={() => setRemovingAll(true)} />
       <AddFriendDialog open={adding && connected} onClose={() => setAdding(false)} />
+      <FriendRequestsDialog open={answering && connected} onClose={closeAnswering} />
       <RemoveAllFriendsDialog friends={allFriends ?? []} open={removingAll && connected} onClose={() => setRemovingAll(false)} />
       <FolderDialog open={newFolder} onClose={() => setNewFolder(false)} onDone={refetch} />
       <FolderDialog open={!!renaming} group={renaming ?? undefined} onClose={() => setRenaming(null)} onDone={refetch} />

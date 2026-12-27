@@ -72,22 +72,31 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::write(path, bytes)
 }
 
-/// `own`: the Pengu is ours, so the plugin hides Pengu's own notices; another app's stay.
+/// Names the plugin of this Hexcore, by its text (FNV-1a).
+pub fn plugin_build() -> String {
+    let hash = PLUGIN_SOURCE.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{hash:016x}")
+}
+
+/// The plugin as it goes into a Pengu. `own`: that one is ours, so the plugin hides Pengu's own notices; another app's stay.
+fn plugin_source(own: bool) -> String {
+    let named = PLUGIN_SOURCE.replacen("const BUILD = \"\";", &format!("const BUILD = \"{}\";", plugin_build()), 1);
+    if own {
+        named.replacen("const OWN_PENGU = false;", "const OWN_PENGU = true;", 1)
+    } else {
+        named
+    }
+}
+
 fn put_plugin(dir: &Path, own: bool) -> std::io::Result<()> {
     let plugin = dir.join("plugins").join(PLUGIN_DIR);
     std::fs::create_dir_all(&plugin)?;
-    let source = if own {
-        PLUGIN_SOURCE.replacen("const OWN_PENGU = false;", "const OWN_PENGU = true;", 1)
-    } else {
-        PLUGIN_SOURCE.to_string()
-    };
-    write_if_changed(&plugin.join("index.js"), source.as_bytes())
+    write_if_changed(&plugin.join("index.js"), plugin_source(own).as_bytes())
 }
 
 fn plugin_is_current(dir: &Path, own: bool) -> bool {
     let path = dir.join("plugins").join(PLUGIN_DIR).join("index.js");
-    let expected = if own { PLUGIN_SOURCE.replacen("const OWN_PENGU = false;", "const OWN_PENGU = true;", 1) } else { PLUGIN_SOURCE.to_string() };
-    std::fs::read(path).is_ok_and(|current| current == expected.as_bytes())
+    std::fs::read(path).is_ok_and(|current| current == plugin_source(own).as_bytes())
 }
 
 /// Takes our plugin out of a Pengu; true when it is gone. File by file with plain calls:
@@ -160,7 +169,9 @@ pub async fn watch(app: AppHandle) {
                 // run. Its presence alone does not mean it contains this build: keep the
                 // plugin source in sync whenever the hook moves, then let the UI restart the
                 // client outside an active game so Pengu loads the new file.
-                Some(dir) if wanted => {
+                // One hooked in where there was none (Rose started later) is renewed too, if our plugin
+                // is in it already.
+                Some(dir) if wanted || has_plugin(dir) => {
                     let own = same_dir(dir, &bundled_dir());
                     match put_plugin(dir, own) {
                         Ok(()) => {
@@ -332,6 +343,16 @@ pub fn run_setup() -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_plugin_carries_its_build() {
+        for own in [false, true] {
+            let source = plugin_source(own);
+            assert!(source.contains(&format!("const BUILD = \"{}\";", plugin_build())));
+            assert!(source.contains(&format!("const OWN_PENGU = {own};")));
+        }
+        assert!(PLUGIN_SOURCE.contains("build: BUILD"));
+    }
 
     #[test]
     fn a_plugin_is_taken_out_whole() {

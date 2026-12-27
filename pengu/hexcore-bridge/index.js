@@ -16,6 +16,8 @@
 const PORT = 47310;
 /** This Pengu is Hexcore's own, not another app's: pengu.rs writes `true` here for it. */
 const OWN_PENGU = false;
+/** Which plugin this is, written in by Hexcore (pengu.rs): a client open during an update runs the old one on. */
+const BUILD = "";
 
 let ws = null;
 let shown = true;
@@ -193,7 +195,7 @@ function connect() {
     // Hexcore may be set not to show inside the client: then it never says where its UI is.
     setTimeout(() => !frameEl() && !opening && dropCover(), URL_MS);
     send({ type: "hello" });
-    send({ type: "bridge-ready", skinSelectionProtocol: 2 });
+    send({ type: "bridge-ready", skinSelectionProtocol: 2, build: BUILD });
     if (lastPhase) send({ type: "phase", phase: lastPhase });
   };
   ws.onmessage = (e) => {
