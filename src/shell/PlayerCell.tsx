@@ -66,7 +66,7 @@ export function PlayerCell({
       {picture}
       <div className="ml-[12px] min-w-0 flex-1">
         <div className="truncate text-[12px] leading-[16px] text-gold-1/85 transition-colors duration-150 group-hover:text-gold-1">{name}</div>
-        <div className="truncate text-[12px] leading-[16px] text-[#5b5a56] transition-colors duration-150 group-hover:text-[#a09b8c]">
+        <div className="truncate text-[12px] leading-[16px] text-grey-2 transition-colors duration-150 group-hover:text-grey-1">
           {tag && `#${tag}`}
           {detail && ` · ${detail}`}
         </div>
@@ -85,7 +85,7 @@ export function CellButton({ label, danger, disabled, onClick, children }: { lab
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-[28px] w-[24px] items-center justify-center text-gold-2 transition-colors duration-150 disabled:opacity-50 ${danger ? "hover:text-[#e84057]" : "hover:text-gold-1"}`}
+      className={`flex h-[28px] w-[24px] items-center justify-center text-gold-2 transition-colors duration-150 disabled:opacity-50 ${danger ? "hover:text-loss" : "hover:text-gold-1"}`}
     >
       {children}
     </button>

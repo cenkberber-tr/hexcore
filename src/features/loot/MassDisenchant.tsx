@@ -92,13 +92,13 @@ export function MassDisenchant({
         {nothing ? (
           <div className="mt-[90px] text-center">
             <h2 className="mb-[10px] font-display text-[20px] font-bold uppercase leading-[24px] tracking-[0.05em] text-gold-1">{t("Nothing to disenchant")}</h2>
-            <p className="mx-auto mb-[12px] w-[295px] text-[12px] leading-[16px] text-[#a09b8c]">{t("You have no shards of things you own and no duplicates.")}</p>
-            <p className="mx-auto w-[295px] text-[12px] leading-[16px] text-[#a09b8c]">{t("You can still pick any shard from the list on the left.")}</p>
+            <p className="mx-auto mb-[12px] w-[295px] text-[12px] leading-[16px] text-grey-1">{t("You have no shards of things you own and no duplicates.")}</p>
+            <p className="mx-auto w-[295px] text-[12px] leading-[16px] text-grey-1">{t("You can still pick any shard from the list on the left.")}</p>
           </div>
         ) : (
           <>
             <h2 className="mb-[10px] font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{t("Multi-Disenchant")}</h2>
-            <p className="mb-[10px] w-[300px] text-center text-[12px] leading-[16px] text-[#a09b8c]">
+            <p className="mb-[10px] w-[300px] text-center text-[12px] leading-[16px] text-grey-1">
               {byHand ? t("Only what you picked will be disenchanted.") : <Rich text={clientText("loot_mass_disenchant_auto_select_description$html") || t("Owned and duplicate shards will be disenchanted.")} />} {t("Click a shard on the left to add it or take it out.")}
             </p>
             <span aria-hidden className="h-[20px] w-[270px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${MASS}/hextech_header_line.png)` }} />
@@ -116,19 +116,19 @@ export function MassDisenchant({
                     aria-checked={on}
                     disabled={busy || (!on && c.picks.length === 0)}
                     onClick={() => onToggle(c, !on)}
-                    className={`flex h-[32px] w-full items-center gap-[8px] px-[6px] font-display text-[12px] font-bold uppercase tracking-[0.075em] transition-colors ${on ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-soft"}`}
+                    className={`flex h-[32px] w-full items-center gap-[8px] px-[6px] font-display text-[12px] font-bold uppercase tracking-[0.075em] transition-colors ${on ? "text-gold-1" : "text-grey-1 hover:text-gold-soft"}`}
                   >
                     <span className={`flex h-[14px] w-[14px] items-center justify-center border ${on ? "border-gold-2 text-gold-2" : "border-gold-4"}`}>{on && <Check size={11} strokeWidth={3} />}</span>
                     <img src={`${MASS}/${c.id.toLowerCase()}.svg`} alt="" className={`h-[16px] w-[16px] ${on ? "" : "brightness-50"}`} />
                     <span className="flex-1 text-left">{t(CATEGORIES.find((x) => x.id === categoryOf(first))?.label ?? "Other")}</span>
-                    <span className={`tabular-nums ${on ? (loot === "CURRENCY_cosmetic" ? "text-gold-3" : "text-[#0acbe6]") : ""}`}>{pickTotal(on ? mine : c.picks)}</span>
+                    <span className={`tabular-nums ${on ? (loot === "CURRENCY_cosmetic" ? "text-gold-3" : "text-win") : ""}`}>{pickTotal(on ? mine : c.picks)}</span>
                   </button>
                 );
               })}
             </div>
             <h3 className="mb-[8px] mt-[8px] font-display text-[14px] font-bold uppercase tracking-[0.075em] text-gold-1">{t("You will receive")}</h3>
             <div className="flex h-[24px] items-center gap-[26px] font-display text-[14px] font-bold tracking-[0.075em] text-gold-1">
-              {essence.length === 0 && <span className="text-[#5b5a56]">—</span>}
+              {essence.length === 0 && <span className="text-grey-2">—</span>}
               {essence.map(([id, n]) => (
                 <span key={id} className="flex items-center gap-[5px]" title={knownName(id)}>
                   <img src={essenceIconOf(id) ?? ""} alt="" className="h-[22px] w-[22px] object-contain" />+{formatNumber(n)}

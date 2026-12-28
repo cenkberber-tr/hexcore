@@ -3,7 +3,8 @@
 // notes of those that were touched. The notes are Riot's; the mark is read from their numbers.
 import { useMemo, useRef, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Minus, ScrollText } from "lucide-react";
-import { RequiresClient, RoundChampionIcon } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
+import { RoundChampionIcon } from "@/components/league";
 import { FadeSwitch } from "@/components/motion";
 import { GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import { ChangeCard } from "@/features/patchnotes/PatchNotesPage";
@@ -56,7 +57,7 @@ function Summary() {
   const { doc, error: docError } = usePatchDoc(entry?.path ?? null);
   if (error) return <InlineError message={error} />;
   if (!list) return loading;
-  if (!entry) return <p className="pt-[60px] text-center text-[13px] text-[#a09b8c]">{t("No patch notes found")}</p>;
+  if (!entry) return <p className="pt-[60px] text-center text-[13px] text-grey-1">{t("No patch notes found")}</p>;
   return (
     <div className="flex flex-col gap-[22px]">
       <Head entry={entry} doc={doc} list={list} onPick={setPath} />
@@ -132,6 +133,8 @@ function Mine({ doc }: { doc: PatchDoc }) {
   const built = all.items.filter((i) => play.items.has(i.id)).sort((a, b) => play.items.get(b.id)! - play.items.get(a.id)!);
   const others = all.champions.filter((c) => !top.includes(c.id));
   const touched = new Map(mine.map((c) => [c.id, c.verdict]));
+  // Those the patch touched come first, each part in the order you play them.
+  const strip = [...top.filter((id) => touched.has(id)), ...top.filter((id) => !touched.has(id))];
   const games = (id: number) => {
     const p = play.champions.get(id);
     return p ? t("{n} games · {wr}% wins", { n: p.games, wr: Math.round((p.wins / p.games) * 100) }) : null;
@@ -151,7 +154,7 @@ function Mine({ doc }: { doc: PatchDoc }) {
         onOpen={openerFor(c.block.title)}
         aside={
           <div className="flex items-center gap-[12px]">
-            {note && <span className="text-[12px] text-[#a09b8c]">{note}</span>}
+            {note && <span className="text-[12px] text-grey-1">{note}</span>}
             <Mark verdict={c.verdict} />
           </div>
         }
@@ -167,7 +170,7 @@ function Mine({ doc }: { doc: PatchDoc }) {
           <Quiet>{t("Play a few games and your champions show here.")}</Quiet>
         ) : (
           <div className="flex flex-wrap gap-x-[9px] gap-y-[12px]">
-            {top.map((id) => {
+            {strip.map((id) => {
               const verdict = touched.get(id);
               const name = champions.get(id)?.name ?? "";
               return (
@@ -235,5 +238,5 @@ function Title({ children }: { children: ReactNode }) {
 }
 
 function Quiet({ children }: { children: ReactNode }) {
-  return <p className="mt-[10px] text-[13px] text-[#a09b8c]">{children}</p>;
+  return <p className="mt-[10px] text-[13px] text-grey-1">{children}</p>;
 }

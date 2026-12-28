@@ -1,7 +1,7 @@
-// What is in Settings and where: the groups and sections on the left (the client's own, then
-// Hexcore's), and every setting for the search box. `id` is the one its row carries, so a result
-// can open its section and light up the row; a test checks each has its row. `words` are other ways
-// to say it, matched together with the English and the shown name.
+// What is in Settings and where: the three tabs with their sections, and every setting for the search
+// box. `id` is the one its row carries, so a result can open its section and light up the row; a test
+// checks each has its row. `words` are other ways to say it, matched together with the English and the
+// shown name.
 import {
   CAMERA_LOCK,
   CONTROL_CHECKS,
@@ -15,14 +15,14 @@ import {
   VOICE_CHAT_VOLUME,
   type GameKey,
 } from "@/lib/clientSettings";
-import { PANEL_NAV } from "@/features/panel/nav";
-import type { PanelSection } from "@/stores/panel";
 import type { SettingsSection } from "@/stores/settingsDialog";
 import { t, tk } from "@/i18n";
 
 export interface NavItem {
   id: SettingsSection;
   label: string;
+  /** A line on what it is for, under its name. */
+  about?: string;
   /** What has to be there for it: the client signed in, or only open. */
   needs?: "login" | "client";
   /** Nothing to restore on it. */
@@ -34,8 +34,21 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** The client's own sections, in its order. */
-export const CLIENT_NAV: NavGroup[] = [
+/** Hexcore's own first, then the client's and the game's as the client has them. */
+export const NAV: NavGroup[] = [
+  {
+    group: "Hexcore",
+    items: [
+      { id: "look", label: tk("Look"), about: tk("Colours, what stands behind the pages, and how Hexcore opens."), noReset: true },
+      { id: "automation", label: tk("Automation"), about: tk("Choose what Hexcore does for you."), noReset: true },
+      { id: "champselect", label: tk("Champion Select"), about: tk("How Hexcore helps while you draft."), noReset: true },
+      { id: "social", label: tk("Social"), about: tk("Discord, invites, notifications and your privacy."), noReset: true },
+      { id: "accounts", label: tk("Accounts and Backup"), about: tk("What each account brings with it, and your settings in a file."), noReset: true },
+      { id: "rose", label: tk("Rose"), about: tk("Custom mods with Rose, the app that applies them."), noReset: true },
+      { id: "app", label: tk("App and Data"), about: tk("Language, starting, window, memory and what is kept here.") },
+      { id: "updates", label: tk("Updates"), noReset: true },
+    ],
+  },
   {
     group: tk("Client"),
     items: [
@@ -43,7 +56,7 @@ export const CLIENT_NAV: NavGroup[] = [
       { id: "notifications", label: tk("Notifications"), needs: "login" },
       { id: "chat", label: tk("Chat & Friends"), needs: "login" },
       { id: "sound", label: tk("Sound"), needs: "client" },
-      { id: "voice", label: tk("Voice chat"), needs: "client" },
+      { id: "voice", label: tk("Voice Chat"), needs: "client" },
       { id: "blocked", label: tk("Block List"), needs: "login", noReset: true },
     ],
   },
@@ -59,27 +72,12 @@ export const CLIENT_NAV: NavGroup[] = [
   },
 ];
 
-/** Everything that is Hexcore's own, at the bottom of the menu. */
-export const HEXCORE_NAV: NavGroup = {
-  group: "Hexcore",
-  items: [
-    { id: "hexcore", label: tk("General") },
-    { id: "data", label: tk("Client and data") },
-  ],
-};
-
-export const NAV: NavGroup[] = [...CLIENT_NAV, HEXCORE_NAV];
-
-/** Every place a setting can be: Settings' sections, then the panel's. */
-export const PLACES: { id: SettingsSection | PanelSection; label: string; group: string; panel: boolean; item?: NavItem }[] = [
-  ...NAV.flatMap((g) => g.items.map((item) => ({ id: item.id, label: item.label, group: g.group, panel: false, item }))),
-  ...PANEL_NAV.map((p) => ({ id: p.id, label: p.label, group: tk("Hexcore Settings"), panel: true })),
-];
+/** Every section, with its tab's name. */
+export const PLACES = NAV.flatMap((g) => g.items.map((item) => ({ ...item, group: g.group })));
 
 export interface SettingEntry {
   id: string;
-  /** In Settings, or in Hexcore Settings. */
-  section: SettingsSection | PanelSection;
+  section: SettingsSection;
   label: string;
   words?: string;
   /** Only in Hexcore's own window: the row isn't there inside the client. */
@@ -128,44 +126,47 @@ export const SETTINGS: SettingEntry[] = [
   { id: "highlightsFolder", section: "replays", label: tk("Highlights Location"), words: tk("folder path") },
   { id: "theme", section: "look", label: tk("Theme"), words: tk("colour color accent gold") },
   { id: "openingVideo", section: "look", label: tk("Your own opening"), words: tk("splash intro animation video") },
-  { id: "automation", section: "automation", label: tk("Automation"), words: tk("accept ban pick runes spells timer profile lane") },
+  { id: "automation", section: "automation", label: tk("Automation"), words: tk("accept ban pick runes spells timer lane aram bench mastery") },
   { id: "friendColors", section: "social", label: tk("Friend row colours"), words: tk("friends list color") },
-  { id: "accountSettings", section: "accounts", label: tk("Settings for each account"), words: tk("theme automation switch") },
-  { id: "backup", section: "backup", label: tk("Backup"), words: tk("export import restore file") },
-  { id: "language", section: "hexcore", label: tk("Language"), words: tk("Turkish English translation") },
-  { id: "autostart", section: "hexcore", label: tk("Start with Windows"), words: tk("startup boot launch") },
-  { id: "tray", section: "hexcore", label: tk("Minimize to tray when closed"), words: tk("close button background quit") },
-  { id: "reduceMotion", section: "hexcore", label: tk("Reduce motion"), words: tk("animations effects") },
+  { id: "accountSettings", section: "accounts", label: tk("Settings for each account"), words: tk("theme switch") },
+  { id: "backup", section: "accounts", label: tk("Backup"), words: tk("export import restore file") },
+  { id: "language", section: "app", label: tk("Language"), words: tk("Turkish English translation") },
+  { id: "autostart", section: "app", label: tk("Start with Windows"), words: tk("startup boot launch") },
+  { id: "tray", section: "app", label: tk("Minimize to tray when closed"), words: tk("close button background quit") },
+  { id: "reduceMotion", section: "app", label: tk("Reduce motion"), words: tk("animations effects") },
   { id: "backgroundVideo", section: "look", label: tk("Animated background"), words: tk("smoke video") },
   { id: "clientBackgrounds", section: "look", label: tk("The client's own backgrounds"), words: tk("original picture video loot smoke") },
   { id: "openingSound", section: "look", label: tk("Opening sounds"), words: tk("splash intro animation volume mute") },
   { id: "hdSplash", section: "look", label: tk("4K splash art"), words: tk("skin picture quality") },
   { id: "pageBackground", section: "look", label: tk("Background behind the pages"), words: tk("own photo picture video wallpaper smoke darkness") },
-  { id: "windowSize", section: "hexcore", label: tk("Hexcore's window size"), words: tk("resolution screen"), ownWindow: true },
-  { id: "alwaysOnTop", section: "hexcore", label: tk("Always on top"), words: tk("window front"), ownWindow: true },
+  { id: "windowSize", section: "app", label: tk("Hexcore's window size"), words: tk("resolution screen"), ownWindow: true },
+  { id: "alwaysOnTop", section: "app", label: tk("Always on top"), words: tk("window front"), ownWindow: true },
   { id: "followChampSelect", section: "champselect", label: tk("Open Champion Select when it starts"), words: tk("page switch automatic") },
   { id: "raise", section: "champselect", label: tk("Bring Hexcore forward in champion select"), words: tk("window front over the client"), ownWindow: true },
   { id: "liveGame", section: "champselect", label: tk("Show the live game panel"), words: tk("ranks win rates players in game OP.GG Porofessor") },
   { id: "benchQueue", section: "champselect", label: tk("Take bench cards early"), words: tk("ARAM Mayhem bench swap") },
   { id: "hiddenTeam", section: "champselect", label: tk("Show hidden teammates"), words: tk("names Riot ID") },
   { id: "multiSearch", section: "champselect", label: tk("Search the team automatically"), words: tk("multi-search") },
-  { id: "trollLimits", section: "trolls", label: tk("Limits##trolls"), words: tk("troll prank messages invites parrot") },
   { id: "roseWithHexcore", section: "rose", label: tk("Start Rose with Hexcore"), words: tk("launch open automatically") },
   { id: "rose", section: "rose", label: tk("Rose"), words: tk("custom mods skins maps fonts announcers") },
   { id: "invites", section: "social", label: tk("Incoming game invites"), words: tk("friends lobby accept decline") },
   { id: "notifyConnection", section: "social", label: tk("When the client connects or disconnects"), words: tk("notify") },
   { id: "notifyPhase", section: "social", label: tk("On lobby, queue, champion select and game start"), words: tk("notify queue") },
+  { id: "notifySocial", section: "social", label: tk("When a friend writes or invites you"), words: tk("notify message chat invite") },
+  { id: "notifyClash", section: "social", label: tk("Before your Clash team can lock in"), words: tk("notify tournament reminder") },
   { id: "hideAccount", section: "social", label: tk("Hide account info"), words: tk("stream blur") },
   { id: "discord", section: "social", label: tk("Show your client status on Discord"), words: tk("presence rank") },
-  { id: "attach", section: "data", label: tk("Hexcore in the client"), words: tk("attach detach show inside Pengu plugin") },
-  { id: "cacheMode", section: "data", label: tk("Caching mode"), words: tk("memory RAM speed performance") },
-  { id: "savedProfiles", section: "data", label: tk("Profiles kept"), words: tk("Profile Analysis players cache storage") },
-  { id: "storedData", section: "data", label: tk("Stored game data"), words: tk("clear delete storage cache matches") },
-  { id: "pastNames", section: "data", label: tk("Past names archive"), words: tk("clear delete storage") },
-  { id: "folders", section: "data", label: tk("Data folders"), words: tk("logs files") },
-  { id: "updates", section: "data", label: tk("Updates"), words: tk("new version download") },
-  { id: "about", section: "data", label: tk("Version notes"), words: tk("what's new") },
-  { id: "licenses", section: "data", label: tk("Open-source licenses") },
+  { id: "attach", section: "app", label: tk("Hexcore in the client"), words: tk("attach detach show inside Pengu plugin") },
+  { id: "restartClient", section: "app", label: tk("Restart the client's interface"), words: tk("reload glitch black screen UX") },
+  { id: "closeClient", section: "app", label: tk("Close the client"), words: tk("quit exit") },
+  { id: "cacheMode", section: "app", label: tk("Caching mode"), words: tk("memory RAM speed performance") },
+  { id: "savedProfiles", section: "app", label: tk("Profiles kept"), words: tk("Profile Analysis players cache storage") },
+  { id: "storedData", section: "app", label: tk("Stored game data"), words: tk("clear delete storage cache matches") },
+  { id: "pastNames", section: "app", label: tk("Past names archive"), words: tk("clear delete storage") },
+  { id: "folders", section: "app", label: tk("Data folders"), words: tk("logs files") },
+  { id: "updates", section: "updates", label: tk("Updates"), words: tk("new version download") },
+  { id: "about", section: "updates", label: tk("Version notes"), words: tk("what's new") },
+  { id: "licenses", section: "app", label: tk("Open-source licenses") },
 ];
 
 /** Case and accents aside, so "gorunum" finds "Görünüm" and "istemci" finds "İstemci". */

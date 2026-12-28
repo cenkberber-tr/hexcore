@@ -32,7 +32,7 @@ function Head({ c, icon, note }: { c: CollectionChallenge; icon: "icon-capstone-
             <span className="truncate">{text(c).name}</span>
           </div>
           {next && (
-            <div className="ml-[12px] flex shrink-0 items-center text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+            <div className="ml-[12px] flex shrink-0 items-center text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
               <img src={art("icon_reward_title.svg")} alt="" className="ml-[6px] mr-[2px] h-[20px] w-[20px]" />
               {next.text}
               <span className="ml-[3px]">
@@ -42,7 +42,7 @@ function Head({ c, icon, note }: { c: CollectionChallenge; icon: "icon-capstone-
           )}
         </div>
         <Bar className="mt-[5px]" share={ofNext(c)} current={c.currentValue} next={c.nextThreshold} />
-        <p className="mt-[5px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{note}</p>
+        <p className="mt-[5px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{note}</p>
         {icon === "icon-capstone-light" && <Groups c={c} />}
       </div>
     </>

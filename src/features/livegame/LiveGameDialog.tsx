@@ -9,7 +9,7 @@ import { InlineError, Spinner } from "@/components/ui";
 import { useClock } from "@/hooks/useClock";
 import { errorMessage } from "@/lib/format";
 import { formatElapsed } from "@/lib/inGame";
-import type { LiveGame, LivePlayer } from "@/lib/liveGame";
+import { isArena, type LiveGame, type LivePlayer } from "@/lib/liveGame";
 import { fillOther, liveGameOf, type LiveTarget } from "@/stores/liveGames";
 import { useNav } from "@/stores/navigation";
 import { t } from "@/i18n";
@@ -76,7 +76,7 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
 
   return (
     <>
-      <button type="button" className={`lol-btn-ghost lol-btn-sm !gap-1.5 !px-2 ${game ? "!border-[#0a96aa] !text-[#0acbe6]" : ""}`} onClick={show}>
+      <button type="button" className={`lol-btn-ghost lol-btn-sm !gap-1.5 !px-2 ${game ? "!border-[#0a96aa] !text-win" : ""}`} onClick={show}>
         <Radio size={12} className={game ? "animate-pulse" : ""} /> {game ? t("In game now") : t("Live game")}
       </button>
       <Modal open={open} onClose={close} label={t("Live game")} className="w-[1120px]">
@@ -86,7 +86,7 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
               <h2 className="truncate font-display text-[20px] font-bold leading-[28px] text-gold-1">{gameName}</h2>
               {game && (
                 <>
-                  <span className="shrink-0 text-[13px] text-[#a09b8c]">{queueName(game.queueId, game.gameMode)}</span>
+                  <span className="shrink-0 text-[13px] text-grey-1">{queueName(game.queueId, game.gameMode)}</span>
                   {game.startedAt && <Clock since={game.startedAt} />}
                 </>
               )}
@@ -102,7 +102,7 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
             </div>
           </header>
           {/* One height for every answer, so the window stays where it is. */}
-          <FadeSwitch id={answer.state} className="h-[596px] overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+          <FadeSwitch id={answer.state} className={`h-[596px] overflow-y-auto overflow-x-hidden ${game && isArena(game) ? "mr-[-12px] pr-[4px] [scrollbar-gutter:stable]" : "[scrollbar-width:none]"}`}>
             {game ? (
               <LiveGameBoard game={game} focus={riotId} onOpen={openPlayer} />
             ) : (
@@ -113,7 +113,7 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
                   <>
                     <Radio size={30} className="text-gold-4" />
                     <p className="text-[15px] font-bold text-gold-1">{t("{name} isn't in a game now", { name: gameName })}</p>
-                    <p className="max-w-[420px] text-[12px] leading-[17px] text-[#a09b8c]">{t("A game shows here a little after it starts. Custom games, and players who can't be spectated, don't.")}</p>
+                    <p className="max-w-[420px] text-[12px] leading-[17px] text-grey-1">{t("A game shows here a little after it starts. Custom games, and players who can't be spectated, don't.")}</p>
                   </>
                 )}
               </div>

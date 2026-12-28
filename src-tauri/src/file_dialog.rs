@@ -31,6 +31,16 @@ pub fn file_dialog_front() -> bool {
     !crate::bridge::in_client() || front()
 }
 
+/// Whether Hexcore or the client is the window in front: what comes in is seen there without a
+/// Windows notification.
+#[tauri::command]
+pub fn app_in_front() -> bool {
+    #[cfg(windows)]
+    return win::ours_in_front();
+    #[cfg(not(windows))]
+    true
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextFile {
@@ -62,6 +72,61 @@ pub async fn json_file_save(app: tauri::AppHandle, label: String, name: String, 
         let Some(file) = builder(&app).and_then(|d| d.add_filter(label, &["json"]).set_file_name(name).blocking_save_file()) else { return Ok(false) };
         let path = file.into_path().map_err(|e| err(e.to_string()))?;
         std::fs::write(path, text).map_err(|e| err(e.to_string()))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| err(e.to_string()))?
+}
+
+/// Where pictures may be saved from: the servers the UI shows champion art of.
+const PICTURE_HOSTS: [&str; 4] = ["skins.nerfplz.com", "raw.communitydragon.org", "cdn.communitydragon.org", "ddragon.leagueoflegends.com"];
+const PICTURE_MAX: usize = 40 * 1024 * 1024;
+
+fn picture_url(url: &str) -> Option<reqwest::Url> {
+    let u = reqwest::Url::parse(url).ok()?;
+    (u.scheme() == "https" && u.port().is_none() && PICTURE_HOSTS.contains(&u.host_str()?)).then_some(u)
+}
+
+/// The file type by its first bytes, whatever the server calls it. None: not a picture.
+fn picture_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
+/// Downloads one picture and saves it where the player chooses, untouched. `name` has no ending.
+/// False: nothing chosen.
+#[tauri::command]
+pub async fn picture_save(app: tauri::AppHandle, url: String, label: String, name: String) -> AppResult<bool> {
+    let url = picture_url(&url).ok_or_else(|| err("not a picture server Hexcore uses"))?;
+    let web = reqwest::Client::builder()
+        .user_agent("Hexcore")
+        .timeout(std::time::Duration::from_secs(60))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
+    let mut res = web.get(url).send().await?.error_for_status()?;
+    let mut bytes: Vec<u8> = Vec::new();
+    while let Some(chunk) = res.chunk().await? {
+        if bytes.len() + chunk.len() > PICTURE_MAX {
+            return Err(err("the picture is too large"));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let kind = picture_type(&bytes).ok_or_else(|| err("the server didn't send a picture"))?;
+    tauri::async_runtime::spawn_blocking(move || -> AppResult<bool> {
+        let Some(mut dialog) = builder(&app) else { return Ok(false) };
+        if let Ok(dir) = app.path().picture_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(file) = dialog.add_filter(label, &[kind]).set_file_name(format!("{name}.{kind}")).blocking_save_file() else { return Ok(false) };
+        let path = file.into_path().map_err(|e| err(e.to_string()))?;
+        std::fs::write(path, bytes).map_err(|e| err(e.to_string()))?;
         Ok(true)
     })
     .await
@@ -137,6 +202,20 @@ mod win {
         list
     }
 
+    pub fn ours_in_front() -> bool {
+        let class: Vec<u16> = "RCLIENT\0".encode_utf16().collect();
+        // SAFETY: plain window calls; no window in front, or one gone meanwhile, only makes this false.
+        unsafe {
+            let ahead = GetForegroundWindow();
+            if ahead.is_null() {
+                return false;
+            }
+            let mut pid = 0;
+            GetWindowThreadProcessId(ahead, &mut pid);
+            pid == GetCurrentProcessId() || ahead == FindWindowW(class.as_ptr(), std::ptr::null())
+        }
+    }
+
     pub fn over_client(dialog: isize) {
         let dialog = dialog as HWND;
         let class: Vec<u16> = "RCLIENT\0".encode_utf16().collect();
@@ -166,5 +245,25 @@ mod win {
             }
             log::info!("file dialog over the client: focused {focused}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{picture_type, picture_url};
+
+    #[test]
+    fn pictures_only_from_known_servers() {
+        assert!(picture_url("https://skins.nerfplz.com/hd/103001/dynasty-ahri-3840x2160.jpg").is_some());
+        assert!(picture_url("http://skins.nerfplz.com/a.jpg").is_none());
+        assert!(picture_url("https://skins.nerfplz.com.example.com/a.jpg").is_none());
+        assert!(picture_url("https://127.0.0.1/a.jpg").is_none());
+        assert!(picture_url("file:///C:/a.jpg").is_none());
+    }
+
+    #[test]
+    fn only_pictures_are_saved() {
+        assert_eq!(picture_type(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("jpg"));
+        assert_eq!(picture_type(b"<!doctype html>"), None);
     }
 }

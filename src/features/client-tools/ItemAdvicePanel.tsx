@@ -180,7 +180,7 @@ export function ItemAdvicePanel({
               ))}
               {advice.coreWinRate !== undefined && (
                 <span className="ml-2 text-[11px] tabular-nums text-grey-muted">
-                  %{Math.round(advice.coreWinRate * 100)} {t("WR")}
+                  {t("{n}% wins", { n: Math.round(advice.coreWinRate * 100) })}
                   {advice.corePickRate !== undefined && <span className="text-grey-faint"> · %{Math.round(advice.corePickRate * 100)} {t("pick rate")}</span>}
                 </span>
               )}

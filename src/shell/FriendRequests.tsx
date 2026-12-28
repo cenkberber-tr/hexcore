@@ -172,20 +172,20 @@ export function FriendRequestsDialog({ open, onClose }: { open: boolean; onClose
                   e.preventDefault();
                   setMenu(menuOf(r, e));
                 }}
-                className="flex h-[72px] items-center gap-[10px] pl-[14px] pr-[10px] transition-colors duration-150 hover:bg-[#1e2328]/50"
+                className="flex h-[72px] items-center gap-[10px] pl-[14px] pr-[10px] transition-colors duration-150 hover:bg-grey-4/50"
               >
                 <SummonerIcon id={iconOf(r)} size={30} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] leading-[16px] text-gold-1">
                     {r.gameName || r.name || t("Unknown player")}
-                    {r.tagLine && <span className="text-[#a09b8c]"> #{r.tagLine}</span>}
+                    {r.tagLine && <span className="text-grey-1"> #{r.tagLine}</span>}
                   </div>
                   <div className="truncate text-[12px] leading-[16px] text-gold-2">{t("Friend Request")}</div>
                 </div>
                 <div className="flex shrink-0">
                   {act(t("Accept"), working === r.puuid ? <Spinner size={12} /> : <Check size={15} strokeWidth={2.5} />, () => void accept(r))}
                   {act(t("Decline"), <X size={15} strokeWidth={2.5} />, () => void drop(r))}
-                  {act(t("Block"), <Ban size={14} strokeWidth={2.5} />, () => setBlockFor(r), "hover:text-[#e84057]")}
+                  {act(t("Block"), <Ban size={14} strokeWidth={2.5} />, () => setBlockFor(r), "hover:text-loss")}
                 </div>
               </motion.div>
             ))}

@@ -80,9 +80,9 @@ function Ban({ id }: { id: number }) {
   const champs = useChampions();
   const name = champs?.get(id)?.name ?? t("No ban");
   return (
-    <span title={name} className="relative block h-[31px] w-[31px] overflow-hidden border-2 border-[#5c5b57] bg-hex-black">
+    <span title={name} className="relative block h-[31px] w-[31px] overflow-hidden border-2 border-grey-2 bg-hex-black">
       {id > 0 && <ClientImg src={championIconUrl(id)} alt={name} draggable={false} className="h-full w-full" />}
-      <span aria-hidden className="absolute left-[12px] top-[-7px] h-[41px] w-[2px] rotate-45 bg-[#5c5b57]" />
+      <span aria-hidden className="absolute left-[12px] top-[-7px] h-[41px] w-[2px] rotate-45 bg-grey-2" />
     </span>
   );
 }
@@ -177,7 +177,7 @@ function Row({ runes, player, index, minions, withAugments, augments, banned, ma
       <span title={champs?.get(player.championId)?.name} className="absolute left-[74px] top-[2px] h-[32px] w-[32px] rounded-full p-[2px]" style={{ background: player.local ? "#fabe0a" : "linear-gradient(0deg,rgb(var(--gold-dim)),rgb(var(--ring-1)) 23%,rgb(var(--ring-2)) 93%,rgb(var(--gold-2)))" }}>
         <RoundChampionIcon id={player.championId} size={28} ring={0} />
       </span>
-      <span className={`absolute left-[114px] w-[130px] truncate text-[12px] leading-[16px] tracking-[0.025em] ${player.local ? "text-[#fabe0a]" : "text-[#a09b8c]"}`} style={{ top: banned ? 4 : 10 }} title={player.tag ? `${name}#${player.tag}` : name}>
+      <span className={`absolute left-[114px] w-[130px] truncate text-[12px] leading-[16px] tracking-[0.025em] ${player.local ? "text-[#fabe0a]" : "text-grey-1"}`} style={{ top: banned ? 4 : 10 }} title={player.tag ? `${name}#${player.tag}` : name}>
         {name}
       </span>
       {banned && <span className="absolute left-[114px] top-[18px] w-[130px] truncate text-[12px] leading-[16px] text-[#be1e37]">{t("Disruptive")}</span>}
@@ -264,12 +264,12 @@ export function DetailsBoard({ game, raw, mapId, startedAt, timeline, ids, trans
                   <Mark row={0} />
                 </span>
               </span>
-              <span className={`ml-[30px] flex items-center gap-[3px] text-[#a09b8c] ${STAT}`} title={t("Team's combined gold")}>
+              <span className={`ml-[30px] flex items-center gap-[3px] text-grey-1 ${STAT}`} title={t("Team's combined gold")}>
                 {formatNumber(sum("goldEarned"))}
                 <Mark row={2} />
               </span>
-              {team.place ? <span className="ml-[30px] font-display text-[12px] font-bold tracking-[0.05em] text-[#a09b8c]">{t(PLACES[team.place - 1] ?? PLACES[0]!)}</span> : null}
-              <span className="ml-auto flex text-[#a09b8c]">
+              {team.place ? <span className="ml-[30px] font-display text-[12px] font-bold tracking-[0.05em] text-grey-1">{t(PLACES[team.place - 1] ?? PLACES[0]!)}</span> : null}
+              <span className="ml-auto flex text-grey-1">
                 <span className="flex w-[102px] justify-center" title={t("Kill score")}>
                   <Mark row={0} />
                 </span>

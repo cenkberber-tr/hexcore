@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bannerHeight, canShow, challengeUps, honorNews, masteryScene, masteryUp } from "@/lib/celebrations";
+import { bannerHeight, canShow, challengeUps, honorNews, masteryScene, masteryUp, rankUps } from "@/lib/celebrations";
 
 const mail = (actionType: string, level: number, checkpoint = 0) => honorNews({ mailId: "m1", message: JSON.stringify({ actionType, currentState: { level, checkpoint } }) });
 
@@ -17,6 +17,22 @@ describe("champion mastery", () => {
     expect(masteryScene(6)).toMatchObject({ video: 5, textAt: 6, plateBefore: null, plateAfter: null });
     expect(masteryScene(10)).toMatchObject({ video: 9, plateBefore: null, plateAfter: 10, plateAt: 9.4 });
     expect(masteryScene(27)).toMatchObject({ video: 10, plateBefore: 26, plateAfter: 27, plateAt: 3.2 });
+  });
+});
+
+describe("a new rank", () => {
+  const n = { id: 1, gameId: 9, displayType: "VIGNETTE", notifyReason: "LEAGUE_PROMOTED", queueType: "RANKED_FLEX_SR", tier: "MASTER", division: "NA", leaguePoints: 5 };
+  it("knows which crest it comes from", () => {
+    expect(rankUps([n])[0]).toMatchObject({ kind: "ranked", tier: "MASTER", from: "DIAMOND", nameAt: 6.1 });
+    expect(rankUps([{ ...n, tier: "GOLD", division: "IV" }])[0]).toMatchObject({ from: "SILVER", nameAt: 5.3 });
+    expect(rankUps([{ ...n, tier: "GOLD", division: "II" }])[0]).toMatchObject({ from: "GOLD", nameAt: 4.4 });
+    expect(rankUps([{ ...n, tier: "GOLD", division: "II", notifyReason: "COMPLETED_PROVISIONALS" }])[0]).toMatchObject({ from: null, nameAt: 4.3 });
+    expect(rankUps([{ ...n, displayType: "TOAST" }, { ...n, notifyReason: "LEAGUE_DEMOTED" }])).toEqual([]);
+  });
+  it("shows while the client waits for it, and never over the honor vote", () => {
+    expect(canShow("ranked", "PreEndOfGame", "ranked-celebration")).toBe(true);
+    expect(canShow("ranked", "PreEndOfGame", "honor-vote")).toBe(false);
+    expect(canShow("challenge", "PreEndOfGame", "ranked-celebration")).toBe(false);
   });
 });
 

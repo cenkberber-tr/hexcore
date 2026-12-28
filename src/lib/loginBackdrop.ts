@@ -151,7 +151,7 @@ export function useLoginBackdrop(): LoginBackdrop {
     () => [
       ...own.map((m) => ownBackdrop(m, moving)).reverse(),
       ...OLD_LOGINS.map((o) => {
-        const name = oldLoginName(o.name, titles);
+        const name = oldLoginName(o.name, titles, o.skin ? data?.[o.skin]?.name : undefined);
         return {
           key: `login:${o.id}`,
           kind: "logins" as const,

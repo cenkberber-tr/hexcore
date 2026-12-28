@@ -10,6 +10,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ConfirmDialog } from "@/components/ui";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { useGameflow } from "@/hooks/useGameflow";
+import { isPlaying } from "@/lib/gamePhase";
 import { explainAccountError } from "@/lib/accountErrors";
 import { accounts } from "@/lib/accounts";
 import { isTauri, lcu } from "@/lib/lcu";
@@ -30,7 +31,7 @@ export function QuitDialog() {
   const connected = useIsConnected();
   const { phase } = useGameflow();
   // Leaving now would cost a dodge or leave the team a player short.
-  const playing = ["ChampSelect", "GameStart", "InProgress", "Reconnect"].includes(phase ?? "");
+  const playing = isPlaying(phase);
 
   useEffect(() => {
     if (!isTauri()) return;

@@ -119,10 +119,10 @@ export function useIconNames(): Map<number, string> | null {
 /** Riot's Turkish queue names abbreviate Summoner's Rift as "SV" (e.g. "SV Özel Kapalı Seçim"); spell it out. */
 export const expandMapAbbr = (s: string) => (s ? s.replace(/\bSV\b/g, "Sihirdar Vadisi") : s);
 
-export function useQueueNames(): Map<number, { name: string; description: string; group?: string }> | null {
-  const { data } = useGameData<{ id: number; name: string; description: string; gameSelectModeGroup?: string }[]>("queues.json");
+export function useQueueNames(): Map<number, { name: string; shortName: string; description: string; group?: string; ai: boolean }> | null {
+  const { data } = useGameData<{ id: number; name: string; shortName?: string; description: string; gameSelectModeGroup?: string; gameSelectCategory?: string }[]>("queues.json");
   return useMemo(
-    () => (data ? new Map(data.map((q) => [q.id, { name: expandMapAbbr(q.name), description: expandMapAbbr(q.description), group: q.gameSelectModeGroup }])) : null),
+    () => (data ? new Map(data.map((q) => [q.id, { name: expandMapAbbr(q.name), shortName: q.shortName ?? "", description: expandMapAbbr(q.description), group: q.gameSelectModeGroup, ai: /VersusAi/i.test(q.gameSelectCategory ?? "") }])) : null),
     [data],
   );
 }

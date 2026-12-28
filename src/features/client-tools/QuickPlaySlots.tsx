@@ -26,7 +26,7 @@ import type { Lobby, LobbyMember, QuickPlaySlot, SkinMinimal } from "@/lib/types
 import { notify } from "@/stores/notifications";
 import { fold } from "@/lib/searchText";
 import { localeTag, t } from "@/i18n";
-import { InfoMark, POSITION_LABEL, PositionIcon, PriorityMark } from "./PlayScreen";
+import { InfoMark, POSITION_LABEL, PositionIcon, PriorityMark } from "@/features/client-tools/play/queueInfo";
 
 interface OwnedChamp {
   id: number;
@@ -105,13 +105,13 @@ export function QuickPicks({ member, onOpen }: { member: LobbyMember; onOpen?: (
               onMouseEnter={() => setHover(picked ? i : null)}
               aria-label={i === 0 ? t("Primary pick") : t("Secondary pick")}
               className={`group/pick relative flex h-[52px] w-[52px] items-center justify-center border bg-hex-black/70 transition-colors duration-150 disabled:cursor-default ${
-                picked ? "border-gold-4" : "border-[#3c3c41]"
+                picked ? "border-gold-4" : "border-grey-3"
               } ${onOpen ? "hover:border-gold-2" : ""}`}
             >
               {picked ? (
                 <ChampionIcon id={s.championId} size={50} />
               ) : (
-                <span className="font-display text-[20px] font-bold text-[#5b5a56] transition-colors group-hover/pick:text-gold-2">?</span>
+                <span className="font-display text-[20px] font-bold text-grey-2 transition-colors group-hover/pick:text-gold-2">?</span>
               )}
             </button>
             {/* On a dark disc over the square's edge: banner art can be busy right under it. */}
@@ -119,7 +119,7 @@ export function QuickPicks({ member, onOpen }: { member: LobbyMember; onOpen?: (
               className="pointer-events-none absolute bottom-0 flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-hex-black"
               title={pos ? t(POSITION_LABEL[pos] ?? pos) : undefined}
             >
-              {pos ? <PositionIcon position={pos} size={16} /> : <span className="h-[6px] w-[6px] rotate-45 border border-[#5b5a56]" />}
+              {pos ? <PositionIcon position={pos} size={16} /> : <span className="h-[6px] w-[6px] rotate-45 border border-grey-2" />}
             </span>
           </div>
         );
@@ -158,9 +158,9 @@ function PickCard({ slot }: { slot: QuickPlaySlot }) {
       <div className="absolute inset-x-[12px] bottom-[10px] flex items-end justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-display text-[15px] font-bold text-gold-1">{champions?.get(slot.championId)?.name ?? ""}</div>
-          {skinName && skinId % 1000 !== 0 && <div className="truncate text-[12px] text-[#a09b8c]">{skinName}</div>}
+          {skinName && skinId % 1000 !== 0 && <div className="truncate text-[12px] text-grey-1">{skinName}</div>}
           {POSITION_LABEL[pos] && (
-            <div className="mt-[2px] flex items-center gap-[5px] text-[12px] text-[#a09b8c]">
+            <div className="mt-[2px] flex items-center gap-[5px] text-[12px] text-grey-1">
               <PositionIcon position={pos} size={13} /> {t(POSITION_LABEL[pos]!)}
             </div>
           )}
@@ -309,7 +309,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-[#1e2328] px-[24px]">
+      <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-grey-4 px-[24px]">
         <div className="flex items-center gap-[10px]">
           <h2 className="font-display text-[20px] font-bold tracking-[0.05em] text-gold-1">{t("Choose your champions")}</h2>
           <InfoMark text={[rules.heading, ...rules.rules.map((r) => `• ${r}`)].join("\n")} />
@@ -318,13 +318,13 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
       </div>
       <div className="flex min-h-0 flex-1">
         {/* Left: the two picks; the chosen one shows its position, runes and spells. */}
-        <div className="flex w-[300px] shrink-0 flex-col gap-[10px] border-r border-[#1e2328] p-[16px]">
+        <div className="flex w-[300px] shrink-0 flex-col gap-[10px] border-r border-grey-4 p-[16px]">
           {([0, 1] as const).map((i) => (
             <PickRow key={i} index={i} slot={q.slots[i]} active={active === i} onSelect={() => setActive(i)} />
           ))}
           <div className="mt-[6px] flex flex-col gap-[12px]">
             <div>
-              <div className="mb-[6px] text-[12px] text-[#a09b8c]">{t("Position")}</div>
+              <div className="mb-[6px] text-[12px] text-grey-1">{t("Position")}</div>
               <div className="flex gap-[4px]">
                 {POSITIONS.map((pos) => {
                   const on = slot.positionPreference === pos;
@@ -339,7 +339,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                       aria-label={label}
                       aria-pressed={on}
                       className={`relative flex h-[34px] w-[38px] items-center justify-center border transition-colors duration-150 disabled:opacity-35 ${
-                        on ? "border-gold-3 bg-gold-6/60 text-gold-1" : "border-[#3c3c41] bg-hex-black text-grey-2 hover:border-gold-4 hover:text-gold-1"
+                        on ? "border-gold-3 bg-gold-6/60 text-gold-1" : "border-grey-3 bg-hex-black text-grey-2 hover:border-gold-4 hover:text-gold-1"
                       }`}
                     >
                       <PositionIcon position={pos} size={18} />
@@ -350,11 +350,11 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
               </div>
             </div>
             <div>
-              <div className="mb-[6px] text-[12px] text-[#a09b8c]">{t("Rune page")}</div>
+              <div className="mb-[6px] text-[12px] text-grey-1">{t("Rune page")}</div>
               <RunePicker pages={q.pages} slot={slot} busy={q.busy} onChange={(perks) => q.update(active, { perks })} onRecommended={() => q.applyRecommended(active)} />
             </div>
             <div>
-              <div className="mb-[6px] text-[12px] text-[#a09b8c]">{t("Summoner spells")}</div>
+              <div className="mb-[6px] text-[12px] text-grey-1">{t("Summoner spells")}</div>
               <div className="grid grid-cols-2 gap-[6px]">
                 {(["spell1", "spell2"] as const).map((key, n) => {
                   const otherKey = key === "spell1" ? "spell2" : "spell1";
@@ -387,7 +387,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
-                className={`relative h-full font-display text-[13px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 ${tab === k ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"}`}
+                className={`relative h-full font-display text-[13px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 ${tab === k ? "text-gold-1" : "text-grey-1 hover:text-gold-1"}`}
               >
                 {k === "champions" ? t("Champions") : t("Cosmetics")}
                 {tab === k && <motion.span layoutId={`qp-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-3" />}
@@ -402,7 +402,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                     <button
                       type="button"
                       onClick={() => setLane(null)}
-                      className={`h-[30px] border px-[10px] text-[12px] transition-colors ${lane === null ? "border-gold-3 text-gold-1" : "border-[#3c3c41] text-[#a09b8c] hover:text-gold-1"}`}
+                      className={`h-[30px] border px-[10px] text-[12px] transition-colors ${lane === null ? "border-gold-3 text-gold-1" : "border-grey-3 text-grey-1 hover:text-gold-1"}`}
                     >
                       {t("All")}
                     </button>
@@ -414,7 +414,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                         title={t(POSITION_LABEL[p]!)}
                         aria-label={t(POSITION_LABEL[p]!)}
                         aria-pressed={lane === LANE_OF[p]}
-                        className={`flex h-[30px] w-[32px] items-center justify-center border transition-colors ${lane === LANE_OF[p] ? "border-gold-3 text-gold-1" : "border-[#3c3c41] text-grey-2 hover:text-gold-1"}`}
+                        className={`flex h-[30px] w-[32px] items-center justify-center border transition-colors ${lane === LANE_OF[p] ? "border-gold-3 text-gold-1" : "border-grey-3 text-grey-2 hover:text-gold-1"}`}
                       >
                         <PositionIcon position={p} size={16} />
                       </button>
@@ -465,7 +465,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
                               </span>
                             )}
                           </span>
-                          <span className={`w-full truncate text-center text-[11px] ${on ? "text-gold-1" : "text-[#a09b8c]"}`}>{c.name}</span>
+                          <span className={`w-full truncate text-center text-[11px] ${on ? "text-gold-1" : "text-grey-1"}`}>{c.name}</span>
                         </button>
                       );
                     })}
@@ -478,7 +478,7 @@ function PickerBody({ lobby, start, onClose }: { lobby: Lobby; start: 0 | 1; onC
           </FadeSwitch>
         </div>
       </div>
-      <div className="flex h-[60px] shrink-0 items-center justify-end border-t border-[#1e2328] px-[24px]">
+      <div className="flex h-[60px] shrink-0 items-center justify-end border-t border-grey-4 px-[24px]">
         <button type="button" onClick={onClose} className="lol-btn h-[36px] w-[160px] justify-center">
           {t("Done")}
         </button>
@@ -496,16 +496,16 @@ function PickRow({ index, slot, active, onSelect }: { index: 0 | 1; slot: QuickP
       onClick={onSelect}
       aria-pressed={active}
       className={`flex h-[64px] items-center gap-[12px] border px-[8px] text-left transition-colors duration-150 ${
-        active ? "border-gold-3 bg-gold-6/25" : "border-[#3c3c41] bg-hex-black/60 hover:border-gold-5"
+        active ? "border-gold-3 bg-gold-6/25" : "border-grey-3 bg-hex-black/60 hover:border-gold-5"
       }`}
     >
       {slot.championId > 0 ? (
         <ChampionIcon id={slot.championId} size={46} />
       ) : (
-        <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center border border-[#3c3c41] font-display text-[18px] font-bold text-[#5b5a56]">?</span>
+        <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center border border-grey-3 font-display text-[18px] font-bold text-grey-2">?</span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{index === 0 ? t("Primary pick") : t("Secondary pick")}</span>
+        <span className="block font-display text-[11px] font-bold uppercase tracking-[0.1em] text-grey-1">{index === 0 ? t("Primary pick") : t("Secondary pick")}</span>
         <span className="block truncate text-[14px] text-gold-1">{slot.championId > 0 ? (champions?.get(slot.championId)?.name ?? "") : t("Choose champion")}</span>
       </span>
       {POSITION_LABEL[pos] && <PositionIcon position={pos} size={20} />}
@@ -583,7 +583,7 @@ function SkinGrid({ summonerId, slot, allSkins, busy, onChange }: { summonerId: 
   }, [allSkins, full, slot.championId, skinNames]);
   const current = slot.skinId || slot.championId * 1000;
   if (slot.championId <= 0) {
-    return <div className="flex flex-1 items-center justify-center text-[13px] text-[#a09b8c]">{t("Choose champion")}</div>;
+    return <div className="flex flex-1 items-center justify-center text-[13px] text-grey-1">{t("Choose champion")}</div>;
   }
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-[20px] pb-[16px] pt-[2px] [scrollbar-gutter:stable]">
@@ -596,7 +596,7 @@ function SkinGrid({ summonerId, slot, allSkins, busy, onChange }: { summonerId: 
             <div
               key={s.id}
               className={`group/s relative h-[120px] overflow-hidden border-2 transition-[border-color,box-shadow] duration-150 ${
-                on ? "border-gold-2 shadow-[0_0_10px_rgb(var(--gold-2)/0.55)]" : "border-[#3c3c41] hover:border-[#a09b8c]"
+                on ? "border-gold-2 shadow-[0_0_10px_rgb(var(--gold-2)/0.55)]" : "border-grey-3 hover:border-grey-1"
               }`}
             >
               <button type="button" disabled={busy} onClick={() => !on && onChange(s.id)} aria-label={s.name} aria-pressed={on} className="absolute inset-0 text-left">

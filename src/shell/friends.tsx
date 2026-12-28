@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui";
+import { errorMessage } from "@/lib/format";
 import { lcu, LcuError } from "@/lib/lcu";
 import { removeFriends } from "@/lib/removeFriends";
 import type { Friend, FriendGroup } from "@/lib/types";
@@ -48,6 +49,21 @@ export function statusText(f: Friend): string {
   if (f.availability === "dnd") return t("Busy");
   return t("Online");
 }
+
+export const friendPath = (f: Friend) => `/lol-chat/v1/friends/${encodeURIComponent(f.id)}`;
+
+/** Puts a friend into another folder, with the client's own request. */
+export async function moveFriend(f: Friend, g: FriendGroup): Promise<void> {
+  try {
+    await lcu.put(friendPath(f), { ...f, groupId: g.id });
+    notify.success(t("Moved to {folder}", { folder: folderName(g) }), `${f.gameName}#${f.gameTag}`);
+  } catch (e) {
+    notify.error(t("Could not move the friend"), errorMessage(e));
+  }
+}
+
+/** Online in the client and free: an invite reaches them. */
+export const canBeInvited = (f: Friend) => f.availability !== "offline" && f.availability !== "mobile" && f.productName === "League of Legends" && !isPlaying(f);
 
 /** Turns the "tell me when this friend is free" alert on or off (see useFriendAlertWatcher). */
 export function toggleFriendAlert(f: Friend): void {

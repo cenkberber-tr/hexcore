@@ -153,7 +153,7 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
             type="button"
             onClick={() => setTab("titles")}
             data-sound="none"
-            className={`absolute inset-x-[10px] top-[313px] h-[20px] truncate text-center font-body text-[14px] leading-[20px] tracking-[0.025em] transition-colors ${tab === "titles" ? "text-gold-2" : "text-[#a09b8c]"}`}
+            className={`absolute inset-x-[10px] top-[313px] h-[20px] truncate text-center font-body text-[14px] leading-[20px] tracking-[0.025em] transition-colors ${tab === "titles" ? "text-gold-2" : "text-grey-1"}`}
           >
             {titleName}
           </button>
@@ -227,7 +227,7 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
               exit={{ opacity: 0 }}
               transition={fade}
               onClick={() => setDraft({})}
-              className="absolute right-[44px] top-[9px] font-body text-[12px] leading-[20px] tracking-[0.025em] text-[#a09b8c] transition-colors hover:text-gold-1"
+              className="absolute right-[44px] top-[9px] font-body text-[12px] leading-[20px] tracking-[0.025em] text-grey-1 transition-colors hover:text-gold-1"
             >
               {t("Undo changes")}
             </motion.button>
@@ -240,11 +240,11 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
             useNav.getState().go("profile-studio");
           }}
           title={t("Icons you don't own, statuses, saved looks and more")}
-          className="absolute bottom-[8px] left-[12px] font-body text-[12px] leading-[16px] tracking-[0.025em] text-[#5b5a56] transition-colors hover:text-gold-soft"
+          className="absolute bottom-[8px] left-[12px] font-body text-[12px] leading-[16px] tracking-[0.025em] text-grey-2 transition-colors hover:text-gold-soft"
         >
           {t("Profile Studio")}
         </button>
-        <button type="button" onClick={onClose} aria-label={t("Close")} className="absolute right-[11px] top-[9px] flex h-[20px] w-[20px] items-center justify-center text-[#a09b8c] transition-colors hover:text-gold-1">
+        <button type="button" onClick={onClose} aria-label={t("Close")} className="absolute right-[11px] top-[9px] flex h-[20px] w-[20px] items-center justify-center text-grey-1 transition-colors hover:text-gold-1">
           <X size={16} strokeWidth={1.5} />
         </button>
       </div>

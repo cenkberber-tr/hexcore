@@ -1,11 +1,11 @@
 // Store: the client's catalog by category, this week's sales and the Mythic
 // Shop, with search, filters and a cart that buys several items in one go
 // (lib/store.ts), without opening the client's heavy store window.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Check, ChevronLeft, Clock, Eye, Search, ShoppingCart } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { openChampion, openSkin } from "@/lib/links";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { ConfirmDialog, GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { usePageActive } from "@/components/PageActive";
@@ -94,7 +94,7 @@ const BUNDLE_TAB: Partial<Record<CategoryId, BundleTab>> = { B_CHAMPION: "champi
 const CATALOG_CATEGORIES: StoreCategory[] = ["CHAMPION", "STATSTONE", "CHAMPION_SKIN", "RECOLOR", "EMOTE", "WARD_SKIN", "SUMMONER_ICON"];
 
 /** The tick boxes under the sort, per list, as in the client. */
-type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "limited" | "legendary" | "ultimate" | "sale" | "be";
+type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "limited" | "legendary" | "ultimate" | "sale" | "be" | "afford";
 const FILTER_LABEL: Record<Filter, string> = {
   assassin: tk("Assassin"),
   fighter: tk("Fighter"),
@@ -109,23 +109,29 @@ const FILTER_LABEL: Record<Filter, string> = {
   ultimate: tk("Ultimate"),
   sale: tk("On sale"),
   be: tk("Buyable with Blue Essence"),
+  afford: tk("Within my balance"),
 };
 const ROLES: Filter[] = ["assassin", "fighter", "mage", "marksman", "support", "tank"];
 const FILTERS: Partial<Record<CategoryId, Filter[]>> = {
-  CHAMPION: [...ROLES, "sale", "be"],
-  STATSTONE: [...ROLES, "sale"],
-  B_CHAMPION: ["limited", "sale"],
-  CHAMPION_SKIN: ["ownedChampion", "limited", "legendary", "ultimate", "sale", "be"],
-  RECOLOR: ["ownedChampion", "ownedSkin", "sale", "be"],
-  B_SKIN: ["limited", "sale"],
-  LOOT: ["be"],
-  EMOTE: ["sale", "be"],
-  WARD_SKIN: ["sale", "be"],
-  SUMMONER_ICON: ["sale", "be"],
-  B_ACCESSORY: ["limited", "sale"],
-  E_ALL: ["ownedChampion", "ownedSkin"],
-  E_SKIN: ["ownedChampion", "ownedSkin"],
-  E_CHROMA: ["ownedChampion", "ownedSkin"],
+  CHAMPION: [...ROLES, "sale", "be", "afford"],
+  STATSTONE: [...ROLES, "sale", "afford"],
+  B_CHAMPION: ["limited", "sale", "afford"],
+  CHAMPION_SKIN: ["ownedChampion", "limited", "legendary", "ultimate", "sale", "be", "afford"],
+  RECOLOR: ["ownedChampion", "ownedSkin", "sale", "be", "afford"],
+  B_SKIN: ["limited", "sale", "afford"],
+  LOOT: ["be", "afford"],
+  CLASH: ["afford"],
+  BOOST: ["afford"],
+  RUNE_PAGE: ["afford"],
+  EMOTE: ["sale", "be", "afford"],
+  WARD_SKIN: ["sale", "be", "afford"],
+  SUMMONER_ICON: ["sale", "be", "afford"],
+  B_ACCESSORY: ["limited", "sale", "afford"],
+  E_ALL: ["ownedChampion", "ownedSkin", "afford"],
+  E_ADDON: ["afford"],
+  E_LOOT: ["afford"],
+  E_SKIN: ["ownedChampion", "ownedSkin", "afford"],
+  E_CHROMA: ["ownedChampion", "ownedSkin", "afford"],
 };
 const NO_FILTERS: Filter[] = [];
 
@@ -165,14 +171,14 @@ function discount(item: StoreItem): number {
   return 0;
 }
 
-/** "6 h." / "3 d." / "5 w." until a date, like the client's tiles; nothing once it is past. */
+/** "6 hours" / "3 days" / "5 weeks" until a date, like the client's tiles; nothing once it is past. */
 function timeLeft(iso: string | undefined): string | null {
   if (!iso) return null;
   const ms = Date.parse(iso) - Date.now();
   if (!(ms > 0)) return null;
   const h = Math.ceil(ms / 3_600_000);
   const d = Math.floor(h / 24);
-  return h < 48 ? t("{n} h.", { n: h }) : d < 14 ? t("{n} d.", { n: d }) : t("{n} w.", { n: Math.floor(d / 7) });
+  return h < 48 ? t("{n} hours##left", { n: h }) : d < 14 ? t("{n} days##left", { n: d }) : t("{n} weeks##left", { n: Math.floor(d / 7) });
 }
 
 function TilePrice({ item, currency }: { item: StoreItem; currency: Currency }) {
@@ -182,8 +188,8 @@ function TilePrice({ item, currency }: { item: StoreItem; currency: Currency }) 
   return (
     <span className="flex items-center gap-[4px] whitespace-nowrap">
       <img src={CURRENCY_ICON[currency]} alt="" className="h-[12px] w-[12px]" draggable={false} />
-      {now}
-      {was && was !== now && <span className="text-[11px] font-normal italic text-grey-2 line-through">{was}</span>}
+      {formatNumber(now)}
+      {was && was !== now && <span className="text-[11px] font-normal italic text-grey-2 line-through">{formatNumber(was)}</span>}
     </span>
   );
 }
@@ -232,7 +238,7 @@ function StoreTile({
         onOpen();
       }}
       className={`group relative block aspect-square w-full overflow-hidden border bg-hex-black text-left transition-[border-color,box-shadow] duration-200 ${
-        inCart ? "border-gold-1 shadow-[inset_0_0_0_1px_rgb(var(--gold-1))]" : "border-[#3c3c41] hover:border-gold-4"
+        inCart ? "border-gold-1 shadow-[inset_0_0_0_1px_rgb(var(--gold-1))]" : "border-grey-3 hover:border-gold-4"
       } ${item.owned ? "cursor-default" : ""}`}
     >
       {/* Zoomed by a box with a colour of its own (see "Hover zooms" in index.css). */}
@@ -246,7 +252,7 @@ function StoreTile({
       </span>
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-hex-black via-hex-black/75 to-transparent" />
       {off > 0 && (
-        <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">-{off}%</span>
+        <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">{t("-{n}%", { n: off })}</span>
       )}
       <span className="absolute right-[7px] top-[7px] flex items-center gap-[5px]">
         {left && !inCart && (
@@ -390,6 +396,15 @@ function Store() {
 
   const categories = TAB_CATEGORIES[tab];
   const category = categoryBy[tab] ?? categories[0]?.id;
+  const root = useRef<HTMLDivElement>(null);
+  // Another list starts at its top, not where the last one was left; coming back to the page keeps its place.
+  const place = `${tab}/${category ?? ""}/${bannerId ?? ""}`;
+  const placeWas = useRef(place);
+  useLayoutEffect(() => {
+    if (placeWas.current === place) return;
+    placeWas.current = place;
+    for (let el = root.current?.parentElement; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0;
+  }, [place]);
   const picked = filtersBy[tab] ?? NO_FILTERS;
   const offered = (category && FILTERS[category]) || NO_FILTERS;
   // Only the boxes this list has count; the others stay ticked for the tab's other lists.
@@ -533,7 +548,7 @@ function Store() {
     // Bundle pictures are full artwork, like splash art.
     return { src, cover: i.subInventoryType === "finisher" || i.category === "BUNDLE" || i.category === "RUNE_PAGE", large: i.subInventoryType === "RECOLOR" };
   };
-  /** Champions, skins and chromas (on their skin) open in Champion Info; closing it comes back here. */
+  /** Champions, skins and chromas (on their skin) open on the champion's card; closing it comes back here. */
   const previewOf = (i: StoreItem): (() => void) | null => {
     if (i.category === "CHAMPION") return () => openChampion(i.itemId);
     if (i.category === "CHAMPION_SKIN" || i.emporium === "skin") return () => openSkin(i.itemId);
@@ -541,6 +556,8 @@ function Store() {
     return parent ? () => openSkin(parent) : null;
   };
 
+  const rpLeft = walletQ.data?.RP ?? 0;
+  const beLeft = walletQ.data?.lol_blue_essence ?? 0;
   const list = useMemo(() => {
     // Featured has no search box: what was typed on another tab doesn't hide its sales.
     const q = tab === "FEATURED" ? "" : fold(query.trim());
@@ -571,6 +588,7 @@ function Store() {
       .filter((i) => !filters.includes("limited") || i.tags?.includes("limited availability") || (!!i.saleEnds && !i.regular) || (i.category === "BUNDLE" && !!i.saleEnds))
       .filter((i) => !(filters.includes("legendary") || filters.includes("ultimate")) || (["legendary", "ultimate"] as const).some((x) => filters.includes(x) && i.tags?.includes(x)))
       .filter((i) => !filters.includes("be") || !!i.prices.IP)
+      .filter((i) => !filters.includes("afford") || (i.prices.RP ?? Infinity) <= rpLeft || (i.prices.IP ?? Infinity) <= beLeft)
       .filter((i) => !filters.includes("ownedChampion") || ownedChampions.has(championOf(i) ?? -1))
       .filter((i) => !filters.includes("ownedSkin") || ownedSkins.has(skinOf(i) ?? -1))
       .filter((i) => {
@@ -606,7 +624,7 @@ function Store() {
         }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, tab, category, query, sort, showOwned, filters, champions, skinNames, ownedChampions, ownedSkins, chromaParent]);
+  }, [all, tab, category, query, sort, showOwned, filters, champions, skinNames, ownedChampions, ownedSkins, chromaParent, rpLeft, beLeft]);
 
   const wallet: Record<Currency, number> = { IP: walletQ.data?.lol_blue_essence ?? 0, RP: walletQ.data?.RP ?? 0, ME: walletQ.data?.lol_mythic_essence ?? 0 };
   const lines = [...cart.lines.values()];
@@ -730,7 +748,7 @@ function Store() {
 
   return (
     // The client's store starts 40px in, in line with its sub-tabs.
-    <div className="pl-[24px]">
+    <div ref={root} className="pl-[24px]">
       <FadeSwitch id={tab}>
         {sideless ? (
           <Featured
@@ -760,7 +778,7 @@ function Store() {
                             setShown(PAGE);
                           }}
                           className={`flex min-h-[26px] items-center gap-[10px] py-[3px] pl-[6px] text-left font-display text-[12px] font-bold uppercase tracking-[0.07em] transition-colors duration-150 ${
-                            active ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"
+                            active ? "text-gold-1" : "text-grey-1 hover:text-gold-1"
                           }`}
                         >
                           <span className={`h-[7px] w-[7px] shrink-0 rotate-45 border transition-colors duration-200 ${active ? "border-gold-2 bg-gold-2" : "border-gold-4"}`} />
@@ -772,7 +790,10 @@ function Store() {
                   <div className="my-[12px] border-t border-hex-line" />
                 </>
               )}
-              <label className="flex h-[30px] items-center gap-[6px] border border-[#3c3c41] bg-hex-black px-[8px] focus-within:border-gold-4">
+              {/* The helper has its own list, with its own order. */}
+              {category !== "E_HELPER" && (
+              <>
+              <label className="flex h-[30px] items-center gap-[6px] border border-grey-3 bg-hex-black px-[8px] focus-within:border-gold-4">
                 <Search size={12} className="shrink-0 text-grey-1" />
                 <input
                   className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-grey-2"
@@ -784,7 +805,7 @@ function Store() {
                   }}
                 />
               </label>
-              <label className="mt-[8px] flex items-center gap-[8px] text-[12px] text-[#a09b8c]">
+              <label className="mt-[8px] flex items-center gap-[8px] text-[12px] text-grey-1">
                 <input type="checkbox" checked={showOwned} onChange={(e) => setShowOwned(e.target.checked)} />
                 {t("Show owned")}
               </label>
@@ -793,7 +814,7 @@ function Store() {
               {offered.length > 0 && (
                 <div className="mt-[8px] flex flex-col">
                   {offered.map((f) => (
-                    <label key={f} className="flex h-[30px] items-center gap-[8px] border-b border-hex-line/60 text-[12px] text-[#a09b8c] last:border-b-0 hover:text-gold-1">
+                    <label key={f} className="flex h-[30px] items-center gap-[8px] border-b border-hex-line/60 text-[12px] text-grey-1 last:border-b-0 hover:text-gold-1">
                       <input
                         type="checkbox"
                         checked={filters.includes(f)}
@@ -809,6 +830,8 @@ function Store() {
               )}
               <p className="mt-[12px] text-[11px] leading-[15px] text-grey-2">{t("Ctrl + click adds an item to the cart, Shift + click everything between two items.")}</p>
               {category === "LOOT" && <p className="mt-[12px] text-[11px] text-grey-2">{t("Loot is bought one item at a time, the same way the client buys it; each item is checked with the client right before buying.")}</p>}
+              </>
+              )}
             </aside>
             <FadeSwitch id={`${category}`} className="min-w-0">
               {category === "E_HELPER" ? <EssenceHelper /> : grid}
@@ -860,7 +883,7 @@ function Store() {
               .filter((c) => total[c] > 0)
               .map((c) => t("{cost} {currency} (left after: {left}). ", { cost: formatNumber(total[c]), currency: currencyName(c), left: formatNumber(wallet[c] - total[c]) }))
               .join("")}
-            {t("Store purchases can't be undone; Riot refunds only through its own refund system.")}
+            {t("Some purchases can be refunded later from Purchase History.")}
           </p>
           {units > 1 && <p>{t("They are bought one at a time with short pauses, so the client keeps up. You can stop from the cart.")}</p>}
         </div>
@@ -916,13 +939,18 @@ function Featured({
 
   if (banner) {
     const list = pick(banner.items);
+    // The picture stays whole, where it was in Featured, with its items around it.
     return (
       <div className="flex flex-col gap-[14px]">
         <button type="button" onClick={() => onBanner(null)} className="flex w-fit items-center gap-[6px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-soft transition-colors hover:text-gold-1">
           <ChevronLeft size={14} /> {t("Featured")}
         </button>
-        <img src={banner.imgUrl.startsWith("//") ? `https:${banner.imgUrl}` : banner.imgUrl} alt="" className="h-[180px] w-full border border-[#3c3c41] object-cover" draggable={false} />
-        {list.length ? <div className="grid grid-cols-5 gap-[10px]">{list.map((i, n) => tile(i, n))}</div> : <p className="text-[13px] text-grey-faint">{t("Nothing to show.")}</p>}
+        <div className="grid grid-cols-5 gap-[10px]">
+          <div className={`relative col-span-3 row-span-2 overflow-hidden border border-grey-3 ${list.length < 3 ? "aspect-[3/2]" : ""}`}>
+            <img src={banner.imgUrl.startsWith("//") ? `https:${banner.imgUrl}` : banner.imgUrl} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
+          </div>
+          {list.length ? list.map((i, n) => tile(i, n)) : <p className="col-span-2 text-[13px] text-grey-faint">{t("Nothing to show.")}</p>}
+        </div>
       </div>
     );
   }
@@ -974,7 +1002,7 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
   const b = banners[index % Math.max(1, banners.length)];
   return (
     <div
-      className="group relative h-full w-full overflow-hidden border border-[#3c3c41] bg-hex-black"
+      className="group relative h-full w-full overflow-hidden border border-grey-3 bg-hex-black"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
@@ -1005,7 +1033,7 @@ function Carousel({ banners, onOpen }: { banners: Banner[]; onOpen: (b: Banner) 
               onClick={() => setIndex(n)}
               aria-label={String(n + 1)}
               className={`flex h-[22px] w-[22px] items-center justify-center border text-[11px] font-bold transition-colors duration-200 ${
-                n === index % banners.length ? "border-gold-1 bg-hex-black/80 text-gold-1" : "border-[#3c3c41] bg-hex-black/70 text-grey-1 hover:border-gold-4"
+                n === index % banners.length ? "border-gold-1 bg-hex-black/80 text-gold-1" : "border-grey-3 bg-hex-black/70 text-grey-1 hover:border-gold-4"
               }`}
             >
               {n + 1}

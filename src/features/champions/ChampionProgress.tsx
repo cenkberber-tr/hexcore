@@ -1,4 +1,4 @@
-// Champion Info › Progression, the client's two pages in one: this season's mastery (level, points,
+// The champion's card › Progression, the client's two pages in one: this season's mastery (level, points,
 // marks and the milestone with the grades it asks for) and the champion's Eternals, series by
 // series, each with its progress to the next milestone and the personal best.
 import { useMemo, useState } from "react";
@@ -226,7 +226,7 @@ export function ChampionProgress({ championId, name }: { championId: number; nam
 
 function Bar({ part, className = "" }: { part: number; className?: string }) {
   return (
-    <div className={`h-[5px] w-full overflow-hidden bg-[#1e2328] ${className}`}>
+    <div className={`h-[5px] w-full overflow-hidden bg-grey-4 ${className}`}>
       <div className="h-full bg-gradient-to-r from-teal-4 to-teal-2 transition-[width] duration-300" style={{ width: `${Math.min(100, Math.max(0, part * 100))}%` }} />
     </div>
   );

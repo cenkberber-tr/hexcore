@@ -8,7 +8,7 @@
 // (it lies over everything, and the client stutters until then); never during Match Found, champion
 // select or a game (then Hexcore is just there, or just gone). Leaving, it waits for the answer
 // before taking the frame away.
-// The player's own video can take the place of the coming (Hexcore Settings › Look, splash/OpeningVideo.tsx).
+// The player's own video can take the place of the coming (Settings › Look, splash/OpeningVideo.tsx).
 // With Reduce motion, or where the 3D scene can't run, the UI only fades. Clicks do nothing until it is over.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -103,8 +103,10 @@ export function ClientTransition() {
 
   useEffect(() => {
     if (!scene || !box.current) return;
+    // The cover draws itself into its core as this begins, not before: the scene takes a moment to be ready.
+    const begun = () => scene === "enter" && toPlugin("begun");
     // The video goes its own way.
-    if (scene === "enter" && own && !reduceMotion && !plainly.current) return;
+    if (scene === "enter" && own && !reduceMotion && !plainly.current) return void begun();
     let frame = 0;
     let timer = 0;
     let over = false;
@@ -126,6 +128,7 @@ export function ClientTransition() {
     const plain = () => {
       cancelAnimationFrame(frame);
       setStarted(false);
+      begun();
       timer = fade(scene === "enter" ? 1 : 0, finish);
     };
     const cut = cutter();
@@ -136,6 +139,7 @@ export function ClientTransition() {
           scene,
           () => {
             setStarted(true);
+            begun();
             const total = scene === "enter" ? OPENED : CLOSE + VANISH;
             const step = () => {
               // The UI and the name follow what the scene has drawn, never ahead of the emblem.

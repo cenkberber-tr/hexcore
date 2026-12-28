@@ -14,6 +14,7 @@ export interface SkinFeature {
   videoPath: string;
 }
 
+const EDGE = "linear-gradient(90deg,transparent,#000 26%)";
 const asset = (path: string) => lcuAssetUrl(`/lol-game-data/assets/${path}`) ?? "";
 
 export function SkinPreview({ skinId, name, features, onClose }: { skinId: number; name: string; features: SkinFeature[]; onClose: () => void }) {
@@ -30,13 +31,13 @@ export function SkinPreview({ skinId, name, features, onClose }: { skinId: numbe
   }, [playing, n]);
   return (
     <PageLayer label={clientText("banner_skin_preview")} onClose={onClose}>
-      {/* Stands to the right of the panel, as the client places it. */}
-      <img src={skinFullSplashUrl(skinId)} alt="" className="absolute left-[200px] top-0 h-[720px] w-[1280px] max-w-none object-cover" draggable={false} />
+      {/* Stands to the right of the panel, as the client places it; its left edge fades into the page. */}
+      <img src={skinFullSplashUrl(skinId)} alt="" className="absolute left-[200px] top-0 h-[720px] w-[1280px] max-w-none object-cover" style={{ maskImage: EDGE, WebkitMaskImage: EDGE }} draggable={false} />
       <span aria-hidden className="absolute inset-y-0 left-0 w-3/4 bg-[linear-gradient(95deg,rgba(0,0,0,.54)_51%,transparent_97%)]" />
       <div className="absolute left-[60px] top-[20px] flex h-[560px] w-[593px] flex-col border-2 border-gold-5 bg-hex-black">
         <div className="flex h-[78px] shrink-0 flex-col items-center justify-center px-[12px] text-center">
           <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{name}</h2>
-          <p className="mt-[3px] font-display text-[12px] font-bold uppercase tracking-[0.075em] text-[#a09b8c]">{clientText("banner_skin_preview")}</p>
+          <p className="mt-[3px] font-display text-[12px] font-bold uppercase tracking-[0.075em] text-grey-1">{clientText("banner_skin_preview")}</p>
         </div>
         <div className="relative h-[330px] shrink-0 overflow-hidden bg-black outline outline-1 outline-gold-4">
           <video key={now.videoPath} ref={video} src={asset(now.videoPath)} loop muted playsInline autoPlay={playing} className="h-full w-full object-cover" />

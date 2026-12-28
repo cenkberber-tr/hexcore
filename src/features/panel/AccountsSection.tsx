@@ -1,29 +1,28 @@
-// Hexcore Settings › Accounts: what each saved account brings with it when it signs in.
+// Settings › Accounts and backup, first half: what each saved account brings with it when it signs in.
 import type { ReactNode } from "react";
 import { SummonerIcon } from "@/components/league";
 import { EmptyState, Select } from "@/components/ui";
 import { Item } from "@/features/settings/parts";
-import { STANDARD } from "@/lib/automationRules";
 import { THEMES, themeOf } from "@/lib/themes";
 import { useAccountSettings } from "@/stores/accountSettings";
-import { useAutomationProfiles } from "@/stores/automationProfiles";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
 import { useAccountRows } from "./accountsList";
 import { ThemeSwatch } from "./LookSection";
+import { Group } from "./ui";
 
 const GENERAL = "";
 
 export function AccountsSection() {
   const rows = useAccountRows();
   const { accounts, current, set } = useAccountSettings();
-  const profiles = useAutomationProfiles((s) => s.profiles);
   const hidden = useSettings((s) => s.hideAccountInfo);
   const general = useSettings((s) => s.theme);
   const own = [...new Set(Object.values(accounts).flatMap((a) => (a.theme?.startsWith("#") ? [a.theme] : [])).concat(general.startsWith("#") ? [general] : []))];
   return (
     <Item id="accountSettings" flush>
-      <p className="mb-[14px] text-[13px] leading-[19px] text-grey-muted">{t("When you sign in to an account, its theme and automation profile come with it. A mode with its own automation profile goes before the account's.")}</p>
+      <Group title={t("Settings for each account")}>
+      <p className="mb-[14px] text-[13px] leading-[19px] text-grey-muted">{t("When you sign in to an account, its theme comes with it.")}</p>
       {rows.length === 0 ? (
         <div className="border border-hex-line bg-hex-panel/80 py-[48px]">
           <EmptyState title={t("No accounts yet")} detail={t("Accounts you save or sign in to show here.")} />
@@ -44,7 +43,7 @@ export function AccountsSection() {
                     <SummonerIcon id={r.icon ?? 29} size={44} />
                     <div className="min-w-0 flex-1">
                       <div className={`truncate font-display text-[16px] font-bold leading-[20px] text-gold-1 ${hidden ? "blur-[5px]" : ""}`}>{r.name}</div>
-                      <div className="mt-[2px] h-[16px] text-[12px] leading-[16px] text-[#a09b8c]">{last ? t("Signed in last") : ""}</div>
+                      <div className="mt-[2px] h-[16px] text-[12px] leading-[16px] text-grey-1">{last ? t("Signed in last") : ""}</div>
                     </div>
                   </div>
                 </div>
@@ -63,22 +62,13 @@ export function AccountsSection() {
                       ]}
                     />
                   </Field>
-                  <Field label={t("Automation")}>
-                    <Select
-                      size="sm"
-                      className="w-full"
-                      aria-label={t("Automation profile")}
-                      value={mine.automation && profiles.some((p) => p.id === mine.automation) ? mine.automation : GENERAL}
-                      onChange={(v) => set(r.puuid, { automation: v || undefined })}
-                      options={[{ value: GENERAL, label: t("Automation as it is") }, ...profiles.map((p) => ({ value: p.id, label: p.id === STANDARD ? t("Standard") : p.name }))]}
-                    />
-                  </Field>
                 </div>
               </article>
             );
           })}
         </div>
       )}
+      </Group>
     </Item>
   );
 }

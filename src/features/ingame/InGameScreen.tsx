@@ -15,13 +15,13 @@ import { FadeSwitch, useReduceMotion } from "@/components/motion";
 import { GameImage, Spinner } from "@/components/ui";
 import { LiveGameBoard } from "@/features/livegame/LiveGameBoard";
 import { LiveScopeBar } from "@/features/livegame/liveScope";
-import { sampleLiveGame } from "@/features/livegame/sample";
+import { sampleArena, sampleLiveGame } from "@/features/livegame/sample";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { errorMessage } from "@/lib/format";
 import { formatElapsed, skipDelayMs, skipLabelKey, type InGameMode } from "@/lib/inGame";
 import { isTauri, lcu } from "@/lib/lcu";
-import type { LivePlayer } from "@/lib/liveGame";
+import { isArena, type LivePlayer } from "@/lib/liveGame";
 import type { GameflowSession } from "@/lib/types";
 import { useInGame } from "@/stores/inGame";
 import { clientPlatform, useLiveGames } from "@/stores/liveGames";
@@ -81,7 +81,7 @@ export default function InGameScreen({
   session?: GameflowSession;
   sequenceName?: string;
   sample: boolean;
-  sampleMeta?: { mapName?: string; mapBg?: string; mapIcon?: string; queueName?: string };
+  sampleMeta?: { mapName?: string; mapBg?: string; mapIcon?: string; queueName?: string; arena?: boolean };
   onSampleMode?: (m: InGameMode) => void;
 }) {
   const reduceMotion = useReduceMotion();
@@ -227,7 +227,7 @@ export default function InGameScreen({
 
   const withPanel = useSettings((s) => s.liveGame);
   const mine = useLiveGames((s) => s.mine);
-  const made = useMemo(() => (sample ? sampleLiveGame() : null), [sample]);
+  const made = useMemo(() => (sample ? (sampleMeta?.arena ? sampleArena() : sampleLiveGame()) : null), [sample, sampleMeta?.arena]);
   const players = withPanel && (mode === "loading" || mode === "in-progress") ? (made ?? mine) : null;
 
   /** Their profile, with this screen out of the way; Play brings it back. */
@@ -286,7 +286,7 @@ export default function InGameScreen({
               {mapIconUrl ? <GameImage src={mapIconUrl} alt="" className="h-[30px] w-[30px] object-contain" /> : <AppLogo size={30} />}
               <div className="min-w-0">
                 <h2 className="truncate font-display text-[16px] font-bold leading-[18px] tracking-[0.03em] text-gold-1">{queueLabel || mapLabel}</h2>
-                <p className="text-[12px] leading-[15px] text-[#a09b8c]">{mode === "loading" ? t("Game is loading") : mapLabel}</p>
+                <p className="text-[12px] leading-[15px] text-grey-1">{mode === "loading" ? t("Game is loading") : mapLabel}</p>
               </div>
               <div className="ml-auto flex h-[30px] items-center gap-[14px] text-[13px] tabular-nums text-gold-soft">
                 <LiveScopeBar game={players} />
@@ -307,7 +307,8 @@ export default function InGameScreen({
                 )}
               </div>
             </header>
-            <div className="h-[600px] shrink-0 overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+            {/* Arena's players take four rows: only there it scrolls, and shows that it does. */}
+            <div className={`h-[600px] shrink-0 overflow-y-auto overflow-x-hidden ${isArena(players) ? "mr-[-12px] pr-[4px] [scrollbar-gutter:stable]" : "[scrollbar-width:none]"}`}>
               <LiveGameBoard game={players} onOpen={(p) => void openPlayer(p)} />
             </div>
           </>
@@ -317,7 +318,7 @@ export default function InGameScreen({
             <h2 className="mt-5 font-display text-[18px] font-bold tracking-[0.04em] text-gold-1">
               {mode === "waiting-stats" ? t("Waiting for Stats") : t("Waiting for post-game…")}
             </h2>
-            {subtitle && <p className="mt-1.5 text-[12px] text-[#a09b8c]">{subtitle}</p>}
+            {subtitle && <p className="mt-1.5 text-[12px] text-grey-1">{subtitle}</p>}
 
             {skipReady && (
               <div className="absolute top-[80%]">
@@ -339,7 +340,7 @@ export default function InGameScreen({
             <h2 className="font-display text-[20px] font-bold tracking-[0.04em] text-gold-1">
               {mode === "failed-to-launch" ? t("The game failed to launch.") : t("Game is still in progress…")}
             </h2>
-            {subtitle && <p className="mt-1.5 text-[13px] text-[#a09b8c]">{subtitle}</p>}
+            {subtitle && <p className="mt-1.5 text-[13px] text-grey-1">{subtitle}</p>}
 
             <div className="mt-6 flex items-center gap-[10px]">
               <button
@@ -382,20 +383,20 @@ export default function InGameScreen({
             <h2 className="font-display text-[20px] font-bold tracking-[0.04em] text-gold-1">
               {mode === "loading" ? t("Game is loading") : t("Game is still in progress…")}
             </h2>
-            {subtitle && <p className="mt-1.5 text-[13px] text-[#a09b8c]">{subtitle}</p>}
+            {subtitle && <p className="mt-1.5 text-[13px] text-grey-1">{subtitle}</p>}
 
             {live && (
               <div className="mt-5 flex items-center gap-4 border border-gold-4/70 bg-hex-black/85 px-4 py-2 text-[12px] text-gold-soft tabular-nums">
                 <span className="font-display font-bold text-gold-1">
                   <MatchClock from={live.gameTime} readAt={readAt} />
                 </span>
-                <span className="h-3 w-px bg-[#3c3c41]" />
+                <span className="h-3 w-px bg-grey-3" />
                 <span>{t("Lv {level}", { level: live.level })}</span>
-                <span className="h-3 w-px bg-[#3c3c41]" />
+                <span className="h-3 w-px bg-grey-3" />
                 <span>
                   {live.kills} / {live.deaths} / {live.assists}
                 </span>
-                <span className="h-3 w-px bg-[#3c3c41]" />
+                <span className="h-3 w-px bg-grey-3" />
                 <span>{t("{cs} CS", { cs: live.creepScore })}</span>
               </div>
             )}
@@ -425,7 +426,7 @@ export default function InGameScreen({
         </button>
 
         {sample && onSampleMode && (
-          <div className="ml-2 flex items-center gap-1 border border-[#3c3c41] bg-hex-black/85 p-1">
+          <div className="ml-2 flex items-center gap-1 border border-grey-3 bg-hex-black/85 p-1">
             {SAMPLE_MODES.map((m) => (
               <button
                 key={m.mode}
@@ -433,8 +434,8 @@ export default function InGameScreen({
                 onClick={() => onSampleMode(m.mode)}
                 className={`px-2 py-0.5 text-[11px] transition-colors ${
                   mode === m.mode
-                    ? "bg-[#1e2328] font-semibold text-gold-1"
-                    : "text-[#a09b8c] hover:text-gold-1"
+                    ? "bg-grey-4 font-semibold text-gold-1"
+                    : "text-grey-1 hover:text-gold-1"
                 }`}
               >
                 {t(m.label)}

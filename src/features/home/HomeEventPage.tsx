@@ -6,15 +6,16 @@
 // home page music.
 // Buttons do what they do in the client, in Hexcore: "Play Ranked" opens the
 // lobby screen with ranked chosen, skin buttons open the skin in the Store,
-// links open in the browser. Buttons to the Clash hub and TFT, which Hexcore
+// links open in the browser. Buttons to TFT, which Hexcore
 // doesn't have, are left out.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Clock, Eye, EyeOff } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
 import { usePageActive } from "@/components/PageActive";
+import { RankedPanel } from "./RankedPanel";
 import { GameImage, InlineError, PageHeader, Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { skinFullSplashUrl } from "@/lib/assets";
@@ -55,7 +56,7 @@ function openInStore(skinId: number) {
   nav.setView("storeItem", itemKey("CHAMPION_SKIN", skinId), false);
 }
 
-/** What a button does in Hexcore, or null when it has no place here (the Clash hub). The names are the client's own (rcp-fe-lol-navigation). */
+/** What a button does in Hexcore, or null when it has no place here. The names are the client's own (rcp-fe-lol-navigation). */
 function actionOf(link: HomeLink, skin: HomeSkin | undefined): (() => void) | null {
   const a = link.action;
   if (!a) return skin ? () => openInStore(skin.id) : null;
@@ -85,6 +86,8 @@ function actionOf(link: HomeLink, skin: HomeSkin | undefined): (() => void) | nu
           useNav.getState().go("sanctum");
         } else useNav.getState().go(p.page === "mythic-shoppefront" ? "mythic-shop" : "loot");
       };
+    case "lc_clash":
+      return () => useNav.getState().go("clash");
     case "lc_open_your_shop":
       return () => useNav.getState().go("yourshop");
     case "open_campaign":
@@ -154,7 +157,7 @@ export default function HomeEventPage() {
           {error ? (
             <InlineError message={error} />
           ) : (
-            <div className="flex h-60 items-center justify-center text-[13px] text-[#a09b8c]">{loading ? <Spinner size={26} /> : t("The client has no event pages right now.")}</div>
+            <div className="flex h-60 items-center justify-center text-[13px] text-grey-1">{loading ? <Spinner size={26} /> : t("The client has no event pages right now.")}</div>
           )}
         </RequiresClient>
       </div>
@@ -190,7 +193,7 @@ export default function HomeEventPage() {
             aria-label={preview ? t("Back to the page") : t("Show only the splash art")}
             title={preview ? t("Back to the page") : t("Show only the splash art")}
             onClick={() => setPreview((v) => !v)}
-            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1"
+            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1"
           >
             {preview ? <EyeOff size={15} /> : <Eye size={15} />}
           </button>
@@ -230,6 +233,7 @@ export default function HomeEventPage() {
             ) : (
               <div className="flex flex-col items-end gap-[10px]">
                 {page.cardGroups.length > 0 && <CardGroups groups={page.cardGroups} />}
+                {page.ranked && <RankedPanel {...page.ranked} actionOf={(b) => actionOf(b, undefined)} />}
                 {buttons.length > 0 && (
                   <div className="flex gap-[8px]">
                     {buttons.map((b) => (
@@ -328,7 +332,7 @@ function MediaCard({ card, detail }: { card: HomeLink; detail: string | null }) 
   const run = actionOf(card, undefined);
   const body = (
     <>
-      <GameImage src={card.media!.url!} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <GameImage eager src={card.media!.url!} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <span className={`absolute inset-0 bg-hex-black opacity-20 transition-opacity duration-200 ${run ? "group-hover:opacity-0" : ""}`} />
       <span className="absolute inset-x-0 bottom-0 flex min-h-[48%] flex-col justify-end bg-[linear-gradient(180deg,rgb(var(--hex-black)/0),rgb(var(--hex-black)/0.72)_50%,rgb(var(--hex-black)/0.9))] px-[16px] pb-[12px] pt-[16px] text-left">
         <span className="text-[14px] leading-[20px] text-gold-1">{card.title}</span>
@@ -445,12 +449,12 @@ function SkinGallery({ skins, index, onIndex, buttons, paused }: { skins: HomeSk
                   exit={{ opacity: 0 }}
                   transition={slide}
                 >
-                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-[#1e2328] group-hover:border-[#3c3c41]" : on ? "border-[rgb(var(--edge-on))]" : "border-[rgb(var(--edge-off))] group-hover:border-gold-3"}`}>
-                    <GameImage src={s.picture ?? skinFullSplashUrl(s.id)} alt="" className="h-full w-full object-cover" />
+                  <span className={`absolute inset-0 overflow-hidden border-2 transition-colors duration-150 ${owned.has(s.id) ? "border-grey-4 group-hover:border-grey-3" : on ? "border-[rgb(var(--edge-on))]" : "border-[rgb(var(--edge-off))] group-hover:border-gold-3"}`}>
+                    <GameImage eager src={s.picture ?? skinFullSplashUrl(s.id)} alt="" className="h-full w-full object-cover" />
                     {owned.has(s.id) && !on && <span className="absolute inset-0 bg-black/50" />}
                   </span>
                   {on && count > 1 && (
-                    <span className="absolute inset-x-0 -bottom-[8px] h-[3px] overflow-hidden bg-[#1e2328]">
+                    <span className="absolute inset-x-0 -bottom-[8px] h-[3px] overflow-hidden bg-grey-4">
                       {turning && !reduceMotion && <motion.span className="block h-full origin-left bg-[#0a6c9c]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: TURN_MS / 1000, ease: "linear" }} />}
                     </span>
                   )}

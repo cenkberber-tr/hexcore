@@ -10,13 +10,13 @@
 // Motion: folders open and close with Collapse, rows slide to their new place
 // when a friend's status moves them, and status colours ease.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type Transition } from "framer-motion";
-import { MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
+import { BellRing, MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
 import { ConfirmDialog, GameImage } from "@/components/ui";
 import { Collapse, DURATION, useTransition } from "@/components/motion";
-import { folderName, RemoveAllFriendsDialog, statusText } from "./friends";
+import { folderName, moveFriend, RemoveAllFriendsDialog, statusText } from "./friends";
 import { AddFriendDialog } from "./AddFriendDialog";
 import { FriendRequestsDialog, FriendRequestsRow, useFriendRequests } from "./FriendRequests";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -29,13 +29,15 @@ import type { Friend, FriendGroup, Lobby } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
 import { useObjectives } from "@/stores/objectives";
-import { openPanel, usePanel } from "@/stores/panel";
+import { openSettings, useSettingsDialog } from "@/stores/settingsDialog";
 import { playSound } from "@/lib/sounds";
 import { openChatWith, useChat } from "@/stores/chat";
 import { useConversations, useUnreadCount } from "./ChatWindow";
 import { wholePixel } from "@/lib/wholePixel";
 import { rowTint } from "@/lib/rowColor";
+import { useFriendAlerts } from "@/stores/friendAlerts";
 import { useFriendColor } from "@/stores/friendColors";
+import { BarButton, Count, SOCIAL_ART } from "./BarButton";
 import { FriendMenu, type MenuAt } from "./FriendMenu";
 import { partyOf, useActivity } from "./PlayerHoverCard";
 import { usePlayerHover } from "./PlayerHover";
@@ -46,10 +48,12 @@ import { DRAFT_FRIENDS_W, SOCIAL_W } from "./metrics";
 import { PartyModeButton } from "./PartyMode";
 import { PartyStatusCard } from "./PartyStatusCard";
 import { QueueTimerCard } from "./QueueTimerCard";
+import { ClashInvites } from "./ClashInvites";
 import { ReceivedInvites } from "./ReceivedInvites";
 import { PartyLockContext, partyLock, usePartyLock } from "./partyLock";
 import { useGameflow } from "@/hooks/useGameflow";
-import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
+import { countedUnread } from "@/lib/chatNews";
+import { FRIEND_DRAG_TYPE, FRIEND_MOVE_TYPE, type DraggedFriend } from "@/lib/friendDrag";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openPatchNotes } from "@/lib/links";
 import { fold } from "@/lib/searchText";
@@ -86,7 +90,7 @@ function useFolders(filter: string, draft = false): { folders: Folder[] | undefi
   const folders = useMemo(() => {
     if (!friends) return undefined;
     const q = fold(filter.trim());
-    const shown = q ? friends.filter((f) => fold(`${f.gameName}#${f.gameTag}`).includes(q)) : friends;
+    const shown = q ? friends.filter((f) => fold(`${f.gameName}#${f.gameTag} ${f.note ?? ""}`).includes(q)) : friends;
     const openFirst = (f: Friend) => (partyOf(f.lol)?.open ? 0 : 1);
     const byName = (a: Friend, b: Friend) => a.gameName.localeCompare(b.gameName);
     const sorted = [...shown].sort(alphabetical ? byName : (a, b) => PRESENCE_ORDER[presenceOf(a)] - PRESENCE_ORDER[presenceOf(b)] || openFirst(a) - openFirst(b) || byName(a, b));
@@ -120,13 +124,11 @@ function useUnreadByFriend(): Map<string, number> {
   const active = useChat((s) => s.active);
   return useMemo(() => {
     const m = new Map<string, number>();
-    for (const c of convs) if (c.unreadMessageCount && !(open && c.id === active)) m.set(c.id, c.unreadMessageCount);
+    for (const c of convs) if (countedUnread(c) && !(open && c.id === active)) m.set(c.id, countedUnread(c));
     return m;
   }, [convs, open, active]);
 }
 
-/** The client's social art (rcp-fe-lol-social). */
-const SOCIAL_ART = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default";
 
 /** The marks in place of the dot: in a lobby, and on Riot Mobile. */
 const PARTY_MARK = "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-postgame/global/default/party-status-icon.svg) center / contain no-repeat";
@@ -138,33 +140,13 @@ function SocialMask({ name }: { name: "add_person_mask" | "add_folder_mask" | "s
   return <span aria-hidden className="block h-full w-full bg-current" style={{ mask, WebkitMask: mask }} />;
 }
 
-/** The client's small count badge: dark text on gold. */
-function Count({ n, className = "" }: { n: number; className?: string }) {
-  const pop = useTransition(DURATION.micro);
-  return (
-    <AnimatePresence>
-      {n > 0 && (
-        <motion.span
-          key="count"
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          transition={pop}
-          className={`flex h-[16px] min-w-[20px] items-center justify-center rounded-[2px] bg-[rgb(var(--badge))] px-[4px] text-[11px] font-bold leading-none text-[#1e2328] ${className}`}
-        >
-          {n > 99 ? "99+" : n}
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
-
 /** Where a friend's card opens: left of the social column, its pointer at the row's middle. */
 function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (at: MenuAt) => void }) {
   const presence = presenceOf(f);
   const offline = presence === "offline";
   const move = useTransition(0.3);
   const color = useFriendColor(f.puuid);
+  const watched = useFriendAlerts((x) => x.watched.includes(f.puuid));
   const party = partyOf(f.lol);
   const activity = useActivity(f);
   // The client's join button on an open lobby (online or away friends only), shown on hover.
@@ -196,17 +178,18 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
     return { right: Math.round(window.innerWidth - (aside?.left ?? r?.left ?? 0) + 5), top, notch: mid - top };
   });
   const leave = hover.close;
-  // The row can be dragged onto the lobby to invite the friend (framer owns onDragStart, so it's
+  // The row can be dragged onto the lobby to invite the friend, or into another folder (framer owns onDragStart, so it's
   // bound natively).
   useEffect(() => {
     const el = row.current;
-    if (!el || offline || !f.summonerId) return;
+    if (!el) return;
     el.draggable = true;
     const start = (e: DragEvent) => {
       leave();
       if (!e.dataTransfer) return;
-      e.dataTransfer.effectAllowed = "copy";
-      e.dataTransfer.setData(FRIEND_DRAG_TYPE, JSON.stringify({ summonerId: f.summonerId, name: f.gameName } satisfies DraggedFriend));
+      e.dataTransfer.effectAllowed = "copyMove";
+      e.dataTransfer.setData(FRIEND_MOVE_TYPE, f.id);
+      if (!offline && f.summonerId) e.dataTransfer.setData(FRIEND_DRAG_TYPE, JSON.stringify({ summonerId: f.summonerId, name: f.gameName } satisfies DraggedFriend));
     };
     el.addEventListener("dragstart", start);
     return () => {
@@ -232,7 +215,7 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       onMouseEnter={hover.onMouseEnter}
       onMouseLeave={hover.onMouseLeave}
       className={`group relative isolate flex h-[48px] w-full items-center gap-[7px] pl-[7px] pr-[8px] text-left transition-colors duration-300 ${
-        unread ? "bg-[#2c3a44] hover:bg-[#33434e]" : hover.active ? "bg-[#1e2328]" : "hover:bg-[#1e2328]/70"
+        unread ? "bg-[#2c3a44] hover:bg-[#33434e]" : hover.active ? "bg-grey-4" : "hover:bg-grey-4/70"
       }`}
     >
       {/* The colour chosen for this friend (FriendColorPicker), over the row's own background and under the rest. */}
@@ -270,14 +253,16 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       <div className="min-w-0 flex-1">
         {/* The client's colours: online names light, the status in the presence colour (away lines grey), offline ones in #5b5a56. */}
         <div className={`truncate text-[14px] leading-[18px] tracking-[0.025em] transition-colors duration-300 ${
-            offline ? (color ? "text-[#8a877e]" : "text-[#5b5a56]") : color ? "text-gold-1" : "text-[#a09b8c] group-hover:text-gold-1"
+            offline ? (color ? "text-[#8a877e]" : "text-grey-2") : color ? "text-gold-1" : "text-grey-1 group-hover:text-gold-1"
           }`}
         >
           {f.gameName}
+          {/* "Notify me when available" is on for them. */}
+          {watched && <BellRing size={11} aria-label={t("You'll be told when {name} is free", { name: f.gameName })} className="ml-[5px] inline-block align-[-1px] text-gold-3" />}
         </div>
         <div
           className={`truncate text-[12px] leading-[15px] tracking-[0.025em] transition-colors duration-300 ${
-            party?.open && presence !== "away" ? "text-[#00a741]" : `presence-${presence} ${presence === "mobile" || offline ? "group-hover:text-[#a09b8c]" : ""}`
+            party?.open && presence !== "away" ? "text-[#00a741]" : `presence-${presence} ${presence === "mobile" || offline ? "group-hover:text-grey-1" : ""}`
           }`}
         >
           {party ? activity.text : statusText(f)}
@@ -311,6 +296,7 @@ function FolderView({
   onToggle,
   onMenu,
   onFolderMenu,
+  onDropFriend,
   unread,
 }: {
   folder: Folder;
@@ -318,11 +304,30 @@ function FolderView({
   onToggle: () => void;
   onMenu: (at: MenuAt) => void;
   onFolderMenu: (g: FriendGroup, x: number, y: number) => void;
+  /** A friend dragged here moves into this folder; missing where none can. */
+  onDropFriend?: (friendId: string) => void;
   unread: Map<string, number>;
 }) {
+  const [over, setOver] = useState(false);
+  const takes = (e: React.DragEvent) => !!onDropFriend && e.dataTransfer.types.includes(FRIEND_MOVE_TYPE);
   const custom = !!folder.group && folder.group.id > 0 && !folder.group.isMetaGroup && !folder.group.name.startsWith("**");
   return (
-    <div>
+    <div
+      className={`transition-[background-color,box-shadow] duration-150 ${over ? "bg-gold-2/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--gold-4))]" : ""}`}
+      onDragOver={(e) => {
+        if (!takes(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        if (!takes(e)) return;
+        e.preventDefault();
+        onDropFriend!(e.dataTransfer.getData(FRIEND_MOVE_TYPE));
+      }}
+    >
       {/* The client's folder strip: a filled triangle that turns when the folder closes. */}
       <button
         type="button"
@@ -333,7 +338,7 @@ function FolderView({
           playSound("social");
           onFolderMenu(folder.group!, e.clientX, e.clientY);
         }}
-        className="mb-[5px] flex h-[26px] w-full items-center gap-[7px] pl-[10px] font-display text-[12px] font-bold uppercase tracking-[0.06em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
+        className="mb-[5px] flex h-[26px] w-full items-center gap-[7px] pl-[10px] font-display text-[12px] font-bold uppercase tracking-[0.06em] text-grey-1 transition-colors duration-150 hover:text-gold-1"
       >
         <svg viewBox="0 0 10 10" className={`h-[9px] w-[9px] shrink-0 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} aria-hidden>
           <path d="M1 2.5h8L5 8z" fill="currentColor" />
@@ -357,71 +362,6 @@ function patchLabel(v: string | undefined): string | null {
   return m ? `${Number(m[1]) + 10}.${m[2]}` : null;
 }
 
-export function BarButton({
-  label,
-  active,
-  disabled,
-  disabledTitle,
-  onClick,
-  count,
-  sprite,
-  sound,
-  tall,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  disabled?: boolean;
-  /** Why it is off, when that isn't the closed client. */
-  disabledTitle?: string;
-  onClick: () => void;
-  count: number;
-  /** The client's own button art: 38 x 32 frames (normal, hover, pressed, then the same toggled).
-   *  A name among the social column's pictures, or a whole URL. */
-  sprite?: string;
-  /** Its press sound, when not the social column's (lib/interfaceSounds). */
-  sound?: string;
-  /** 44 x 37, as high as champion select's bottom bar. */
-  tall?: boolean;
-  children?: ReactNode;
-}) {
-  const frame = tall ? 37 : 32;
-  const base = active ? frame * 3 : 0;
-  return (
-    <button
-      type="button"
-      data-sound={sound}
-      onClick={onClick}
-      disabled={disabled}
-      title={disabled ? (disabledTitle ?? t("{page} · Needs the client", { page: label })) : label}
-      aria-label={label}
-      className={`group/bar relative flex ${tall ? "h-[37px] w-[44px]" : "h-[32px] w-[38px]"} items-center justify-center transition-[color,border-color,opacity] duration-150 disabled:opacity-50 ${
-        sprite
-          ? ""
-          : `border bg-[#1e2328] enabled:hover:border-gold-2 enabled:hover:text-gold-1 ${active ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft"}`
-      }`}
-    >
-      {/* The picture alone, under the count: the theme colours it (lib/themeArt.ts). */}
-      {sprite && (
-        <span
-          aria-hidden
-          style={
-            {
-              backgroundImage: `url(${sprite.startsWith("https:") ? sprite : `${SOCIAL_ART}/${sprite}.png`})`,
-              "--y": `${-base}px`,
-              "--y-hover": `${-base - frame}px`,
-              "--y-down": `${-base - frame * 2}px`,
-            } as CSSProperties
-          }
-          className={`absolute inset-0 ${tall ? "bg-[length:44px_222px]" : "bg-[length:38px_auto]"} bg-no-repeat [background-position:0_var(--y)] group-enabled/bar:group-hover/bar:[background-position:0_var(--y-hover)] group-enabled/bar:group-active/bar:[background-position:0_var(--y-down)]`}
-        />
-      )}
-      {children}
-      <Count n={count} className="absolute -top-[13px] left-1/2 -translate-x-1/2" />
-    </button>
-  );
-}
-
 /** Discord's mark, drawn in the button's colour. */
 function DiscordMark() {
   return (
@@ -437,8 +377,7 @@ function BottomBar() {
   useEffect(() => {
     if (isTauri()) void getVersion().then(setVersion);
   }, []);
-  const page = useNav((s) => s.page);
-  const panelSection = usePanel((s) => s.section);
+  const discordOpen = useSettingsDialog((s) => s.open && s.section === "social");
   const connected = useConnection((s) => s.status.state === "connected");
   const unread = useUnreadCount();
   const chatOpen = useChat((s) => s.open);
@@ -455,7 +394,7 @@ function BottomBar() {
       <BarButton label={t("Chat")} sound="none" active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
       <BarButton label={t("Objectives##window")} active={objectivesOpen} disabled={!connected} onClick={() => useObjectives.getState().show()} count={fresh} sprite="mission_tracker_button" />
       <VoiceButton />
-      <BarButton label={t("Discord Presence")} active={page === "panel" && panelSection === "social"} onClick={() => openPanel("social")} count={0}>
+      <BarButton label={t("Discord Presence")} active={discordOpen} onClick={() => openSettings("social", "discord")} count={0}>
         <DiscordMark />
       </BarButton>
       {/* In what is left, the game patch over Hexcore's version (each opens its notes). */}
@@ -548,7 +487,7 @@ function FolderMenu({ at, onRename, onDelete, onClose }: { at: { x: number; y: n
   }, [at, onClose]);
   const last = useRef(at);
   if (at) last.current = at;
-  const item = "block w-full px-[14px] py-[7px] text-left text-[13px] text-gold-soft transition-colors hover:bg-[#1e2328] hover:text-gold-1";
+  const item = "block w-full px-[14px] py-[7px] text-left text-[13px] text-gold-soft transition-colors hover:bg-grey-4 hover:text-gold-1";
   return createPortal(
     <AnimatePresence>
       {at && (
@@ -660,12 +599,12 @@ function SortMenu({ open, anchor, onClose, onRemoveAll }: { open: boolean; ancho
               {v === "alphabetical" ? t("Sort alphabetically") : t("Sort by status")}
             </button>
           ))}
-          <span className="mx-[14px] my-[5px] block h-px bg-[#3c3c41]" />
+          <span className="mx-[14px] my-[5px] block h-px bg-grey-3" />
           <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGBG: !s.chatGBG })}>
             <MenuBox pop={pop} on={!!s.chatGBG} />
             <span>
               {t("Group games and servers")}
-              <span className="block text-[12px] text-[#a09b8c]">{t("Turns folders off")}</span>
+              <span className="block text-[12px] text-grey-1">{t("Turns folders off")}</span>
             </span>
           </button>
           <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGroupMobile: !s.chatGroupMobile })}>
@@ -677,12 +616,12 @@ function SortMenu({ open, anchor, onClose, onRemoveAll }: { open: boolean; ancho
             {t("Group offline friends")}
           </button>
           {/* Not in the client's menu: every friend at once, behind a typed confirmation. */}
-          <span className="mx-[14px] my-[5px] block h-px bg-[#3c3c41]" />
+          <span className="mx-[14px] my-[5px] block h-px bg-grey-3" />
           <div className="px-[10px] pb-[4px] pt-[2px]">
             <button
               type="button"
               onClick={() => (onClose(), onRemoveAll())}
-              className="flex h-[30px] w-full items-center justify-center gap-[8px] border border-[#e84057]/60 bg-[#e84057]/10 text-[12px] font-bold uppercase tracking-[0.06em] text-[#e84057] transition-colors duration-150 hover:border-[#e84057] hover:bg-[#e84057]/20"
+              className="flex h-[30px] w-full items-center justify-center gap-[8px] border border-loss/60 bg-loss/10 text-[12px] font-bold uppercase tracking-[0.06em] text-loss transition-colors duration-150 hover:border-loss hover:bg-loss/20"
             >
               <TriangleAlert size={13} />
               {t("Remove all friends")}
@@ -731,13 +670,29 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       setDeletingBusy(false);
     }
   }
-  const [closed, setClosed] = useState<Set<number>>(() => new Set(draft ? [OFFLINE_FOLDER] : []));
-  const toggle = (id: number) =>
-    setClosed((s) => {
-      const n = new Set(s);
-      if (!n.delete(id)) n.add(id);
-      return n;
-    });
+  // Open or closed is the client's to keep, on the account; a click shows at once. Folders it doesn't know are ours.
+  const [clicked, setClicked] = useState<ReadonlyMap<number, boolean>>(() => new Map(draft ? [[OFFLINE_FOLDER, true]] : []));
+  // Once the client holds the same, its word counts again: a folder can be closed there, too.
+  useEffect(() => {
+    const kept = (folders ?? []).filter((f) => f.group && clicked.get(f.id) === f.group.collapsed).map((f) => f.id);
+    if (kept.length) setClicked((m) => new Map([...m].filter(([id]) => !kept.includes(id))));
+  }, [folders, clicked]);
+  const isClosed = (f: Folder) => clicked.get(f.id) ?? f.group?.collapsed ?? false;
+  const toggle = (f: Folder) => {
+    const collapsed = !isClosed(f);
+    setClicked((m) => new Map(m).set(f.id, collapsed));
+    // Over the draft the list is another one: how it is left there isn't kept.
+    if (f.group && !draft) void lcu.put(`/lol-chat/v1/friend-groups/${f.group.id}`, { ...f.group, collapsed }).catch(() => undefined);
+  };
+  const searchingNow = !!filter.trim();
+  const dropOn = (f: Folder) => {
+    const g = f.group;
+    if (!g || g.isMetaGroup || draft) return undefined;
+    return (id: string) => {
+      const friend = allFriends?.find((x) => x.id === id);
+      if (friend && friend.groupId !== g.id) void moveFriend(friend, g);
+    };
+  };
   // Without the client the header buttons have nothing to work on: dimmed and off.
   const btn = "flex h-[26px] w-[30px] items-center justify-center text-gold-2 transition-[color,opacity] duration-150 enabled:hover:text-gold-1 enabled:active:text-gold-5 disabled:opacity-50";
   const swap = useTransition(DURATION.fade);
@@ -753,6 +708,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       {!draft && <PartyStatusCard />}
       {!draft && <QueueTimerCard />}
       <ReceivedInvites />
+      <ClashInvites />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">
         <AnimatePresence mode="wait" initial={false}>
           {searching && !draft ? (
@@ -771,7 +727,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
             </motion.div>
           ) : (
             <motion.div key="title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-1 items-center justify-between">
-              <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{draft ? t("Friends") : t("Social")}</span>
+              <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-grey-1">{draft ? t("Friends") : t("Social")}</span>
               <div className="flex">
                 <PartyModeButton className={btn} />
                 <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
@@ -809,7 +765,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       {!draft && <FriendRequestsRow count={connected ? incomingRequests : 0} onOpen={() => setAnswering(true)} />}
       {/* Over the draft the search is always open: a name is found without another click. */}
       {draft && (
-        <label className="mx-[10px] mb-[8px] mt-[2px] flex h-[28px] shrink-0 items-center gap-[7px] border border-[#3c3c41] bg-hex-black px-[8px] text-[#a09b8c] transition-colors duration-150 focus-within:border-gold-3">
+        <label className="mx-[10px] mb-[8px] mt-[2px] flex h-[28px] shrink-0 items-center gap-[7px] border border-grey-3 bg-hex-black px-[8px] text-grey-1 transition-colors duration-150 focus-within:border-gold-3">
           <Search size={13} className="shrink-0" />
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Search friends")} aria-label={t("Search friends")} className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-[#7c776b]" />
         </label>
@@ -835,10 +791,11 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
           ) : (
             <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap}>
               {draft && folders && !folders.some((f) => f.id !== OFFLINE_FOLDER) && (
-                <p className="px-[12px] pb-[12px] pt-[4px] text-[12px] leading-[16px] text-[#a09b8c]">{filter.trim() ? (folders.length ? t("Only offline friends match") : t("Nothing found")) : t("No friends are online right now.")}</p>
+                <p className="px-[12px] pb-[12px] pt-[4px] text-[12px] leading-[16px] text-grey-1">{filter.trim() ? (folders.length ? t("Only offline friends match") : t("Nothing found")) : t("No friends are online right now.")}</p>
               )}
+              {!draft && searchingNow && folders?.length === 0 && <p className="px-[12px] pt-[14px] text-center text-[12px] text-grey-1">{t("Nothing found")}</p>}
               {folders?.map((f) => (
-                <FolderView key={f.id} folder={f} open={!closed.has(f.id) || (draft && !!filter.trim())} onToggle={() => toggle(f.id)} onMenu={setMenu} onFolderMenu={(group, x, y) => setFolderMenu({ group, x, y })} unread={unread} />
+                <FolderView key={f.id} folder={f} open={!isClosed(f) || searchingNow} onToggle={() => toggle(f)} onDropFriend={dropOn(f)} onMenu={setMenu} onFolderMenu={(group, x, y) => setFolderMenu({ group, x, y })} unread={unread} />
               ))}
             </motion.div>
           )}

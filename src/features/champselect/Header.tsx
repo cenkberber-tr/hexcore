@@ -39,7 +39,7 @@ export function Header({
   /** Modes with a bench (ARAM): the bench takes the title's place and the timer sits under it. */
   benchTop?: boolean;
 }) {
-  const bar = tone === "red" ? "from-[#5c0b18] via-[#be1e37] to-[#e84057]" : "from-teal-5 via-teal-3 to-[rgb(var(--cool-lit))]";
+  const bar = tone === "red" ? "from-[#5c0b18] via-[#be1e37] to-loss" : "from-teal-5 via-teal-3 to-[rgb(var(--cool-lit))]";
   return (
     <>
       {/* The gold metalwork under the title. */}
@@ -60,7 +60,7 @@ export function Header({
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.22, ease: EASE }}
             className={`mt-[16px] h-[30px] whitespace-nowrap text-center font-display [text-shadow:0_0_5px_rgb(var(--hex-black)/.8)] ${
-              mine ? "text-[28px] font-bold leading-[30px] tracking-[0.05em] text-gold-1" : "text-[22px] italic leading-[30px] text-[#a09b8c]"
+              mine ? "text-[28px] font-bold leading-[30px] tracking-[0.05em] text-gold-1" : "text-[22px] italic leading-[30px] text-grey-1"
             }`}
           >
             {message}

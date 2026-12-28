@@ -1,4 +1,4 @@
-// What an account brings with it: its own theme and automation profile. Kept by puuid; `current` is
+// What an account brings with it: its own theme. Kept by puuid; `current` is
 // the account signed in to last, so its theme is there from the start, before the client answers.
 import { create } from "zustand";
 import { persist } from "@/stores/persist";
@@ -6,8 +6,6 @@ import { persist } from "@/stores/persist";
 export interface AccountSettings {
   /** A theme's id or a colour (lib/themes.ts); left out: the general one. */
   theme?: string;
-  /** An automation profile's id; left out: none of its own. */
-  automation?: string;
 }
 
 interface AccountSettingsStore {

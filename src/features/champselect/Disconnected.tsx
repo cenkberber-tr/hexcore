@@ -54,8 +54,8 @@ export function Disconnected({ session }: { session: ChampSelectSession }) {
             transition={{ duration: 0.25, ease: EASE }}
             className="absolute left-[430px] top-[136px] z-20 flex w-[420px] items-center gap-[14px] border border-gold-4 bg-hex-black/95 px-[16px] py-[12px] shadow-[0_8px_30px_rgba(0,0,0,0.7)]"
           >
-            <WifiOff size={22} className="shrink-0 text-[#e84057]" />
-            <div className="min-w-0 text-[12px] leading-[16px] text-[#a09b8c]">
+            <WifiOff size={22} className="shrink-0 text-loss" />
+            <div className="min-w-0 text-[12px] leading-[16px] text-grey-1">
               <div className="font-display text-[14px] font-bold leading-[18px] text-gold-1">{t("Something's gone wrong")}</div>
               {t("You've lost your connection to champion select. Keep making your choices while it is being recovered.")}
             </div>

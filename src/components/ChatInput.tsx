@@ -37,7 +37,7 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, Props>(function ChatInp
         onChange={(e) => onText(e.target.value)}
         onKeyDown={onKeyDown}
         {...rest}
-        className={`absolute inset-0 h-full w-full resize-none break-words border border-transparent bg-transparent text-inherit outline-none placeholder:text-[#5b5a56] [&::-webkit-scrollbar]:w-0 ${pad} ${inputClassName}`}
+        className={`absolute inset-0 h-full w-full resize-none break-words border border-transparent bg-transparent text-inherit outline-none placeholder:text-grey-2 [&::-webkit-scrollbar]:w-0 ${pad} ${inputClassName}`}
       />
     </div>
   );

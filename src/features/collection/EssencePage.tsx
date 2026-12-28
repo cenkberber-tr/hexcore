@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Check, Gem, ShoppingCart } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
-import { ConfirmDialog, InlineError, Notice, Panel, Select, Spinner, Stat } from "@/components/ui";
+import { ConfirmDialog, InlineError, Notice, Section, Select, Spinner, Stat } from "@/components/ui";
 import { unlockChampions, type UnlockPlan } from "@/lib/championPurchase";
 import { errorMessage } from "@/lib/format";
 import { notify } from "@/stores/notifications";
@@ -143,12 +143,12 @@ export function EssenceHelper() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Panel bodyClassName="grid grid-cols-2 gap-6 p-5 md:grid-cols-4">
+      <div className="grid grid-cols-4 gap-6">
         <Stat label={t("Blue Essence")} value={formatNumber(be)} accent />
         <Stat label={t("Champions you don't own")} value={catalog.filter((c) => !c.owned).length} />
         <Stat label={t("You could unlock now")} value={t("{n} champions", { n: canBuy })} />
         <Stat label={t("Spare shards are worth")} value={t("{n} Blue Essence", { n: formatNumber(spareValue) })} />
-      </Panel>
+      </div>
 
       {spareShards.length > 0 && (
         <Notice>
@@ -162,12 +162,9 @@ export function EssenceHelper() {
         </Notice>
       )}
 
-      <Panel
-        title={t("Champions you can unlock ({n})", { n: rows.length })}
-        bodyClassName="p-0"
-      >
+      <Section title={t("Champions you can unlock ({n})", { n: rows.length })}>
         {/* Actions on their own row: in the Store's narrower column the title bar can't hold them. */}
-         <div className="flex flex-wrap items-center gap-3 border-b border-hex-line px-3 py-2.5">
+         <div className="flex flex-wrap items-center gap-3 pb-3">
            <button className="lol-btn-ghost lol-btn-sm" disabled={!!buying} onClick={pickCheapest}>
              {t("Pick what I can afford")}
            </button>
@@ -208,7 +205,7 @@ export function EssenceHelper() {
             <Gem size={14} /> {t("Nothing to show.")}
           </div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-px bg-hex-line">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[8px]">
             {rows.map((r) => {
               const ok = r.cost <= be;
               const on = picked.has(r.c.itemId);
@@ -219,7 +216,7 @@ export function EssenceHelper() {
                   disabled={!!buying}
                   onMouseDown={noShiftTextSelect}
                   onClick={(e) => multi.click(e, r.c.itemId)}
-                  className={`flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${on ? "bg-gold-5/40" : "bg-hex-bg hover:bg-hex-raised/60"}`}
+                  className={`flex items-center gap-3 border px-3 py-2.5 text-left transition-colors ${on ? "border-gold-3 bg-gold-5/40" : "border-grey-3 bg-hex-black/50 hover:border-gold-4"}`}
                 >
                   <span className={`flex h-4 w-4 shrink-0 items-center justify-center border ${on ? "border-gold-2 bg-gold-4 text-hex-black" : "border-grey-3"}`}>
                     {on && <Check size={11} strokeWidth={3} />}
@@ -244,7 +241,7 @@ export function EssenceHelper() {
             })}
           </div>
         )}
-      </Panel>
+      </Section>
       <p className="text-[11px] text-grey-2">
         {t("Prices come from the client's store. Pick champions and unlock them here; a shard is used when it's cheaper.")}{" "}
         {t("Unlocking everything listed would cost {cost} Blue Essence ({n} affordable one at a time).", { cost: formatNumber(allCost), n: affordable.length })}
@@ -260,7 +257,7 @@ export function EssenceHelper() {
         <div className="flex flex-col gap-2 text-left">
           <p>{pickedRows.map((r) => `${r.name} (${formatNumber(r.cost)}${r.shard && r.cost < r.price ? ` · ${t("shard")}` : ""})`).join(", ")}</p>
           <p>
-            {t("Total: {cost} Blue Essence. Your balance after: {left} Blue Essence. Blue Essence purchases can't be refunded.", {
+            {t("Total: {cost} Blue Essence. Your balance after: {left} Blue Essence.", {
               cost: formatNumber(pickedCost),
               left: formatNumber(be - pickedCost),
             })}

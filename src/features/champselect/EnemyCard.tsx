@@ -29,7 +29,7 @@ export interface EnemyIntel {
   you?: VsEnemyBreakdown;
 }
 
-export const TONE = { good: "text-[#0acbe6]", bad: "text-[#e84057]", none: "text-[#a09b8c]" };
+export const TONE = { good: "text-win", bad: "text-loss", none: "text-grey-1" };
 const DAMAGE: Record<string, string> = { kPhysical: tk("Physical damage"), kMagic: tk("Magic damage"), kMixed: tk("Mixed damage") };
 const LEVELS = [tk("Low##level"), tk("Medium##level"), tk("High##level")];
 
@@ -37,7 +37,7 @@ const wr = (n: number) => formatPercent(Math.round(n));
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="border-t border-[#3c3c41] px-[14px] py-[9px]">
+    <div className="border-t border-grey-3 px-[14px] py-[9px]">
       <div className="mb-[6px] text-[10px] font-bold uppercase leading-[12px] tracking-[0.08em] text-gold-3">{label}</div>
       {children}
     </div>
@@ -163,7 +163,7 @@ export function EnemyCard({ id, name, intel, myChampionId, myChampionName, laneN
           <div className="flex gap-[4px]">
             {beatenBy.map((m) => (
               <Champ key={m.championId} id={m.championId}>
-                <span className="tabular-nums text-[#0acbe6]">{formatPercent(Math.round(m.winRate * 1000) / 10)}</span>
+                <span className="tabular-nums text-win">{formatPercent(Math.round(m.winRate * 1000) / 10)}</span>
               </Champ>
             ))}
           </div>
@@ -174,7 +174,7 @@ export function EnemyCard({ id, name, intel, myChampionId, myChampionName, laneN
         <div className="flex min-h-[48px] gap-[4px]">
           {(detail?.spells ?? []).slice(0, 4).map((s, i) => (
             <div key={s.id ?? i} className="flex w-[61px] flex-col items-center gap-[3px]">
-              <span className="relative block h-[32px] w-[32px] border border-[#3c3c41]">
+              <span className="relative block h-[32px] w-[32px] border border-grey-3">
                 {ctx && <GameImage src={ddImg.spell(ctx, s.image.full)} alt="" className="h-[30px] w-[30px]" />}
                 <span className="absolute -bottom-[1px] -right-[1px] flex h-[13px] w-[13px] items-center justify-center bg-hex-black text-[10px] font-bold leading-none text-gold-1">{"QWER"[i]}</span>
               </span>
@@ -185,14 +185,14 @@ export function EnemyCard({ id, name, intel, myChampionId, myChampionName, laneN
       </Section>
 
       {style && (
-        <div className="grid grid-cols-2 gap-x-[18px] gap-y-[3px] border-t border-[#3c3c41] px-[14px] py-[9px]">
+        <div className="grid grid-cols-2 gap-x-[18px] gap-y-[3px] border-t border-grey-3 px-[14px] py-[9px]">
           <Marks label={t("Damage")} n={style.damage ?? 0} />
           <Marks label={t("Durability")} n={style.durability ?? 0} />
           <Marks label={t("Crowd control")} n={style.crowdControl ?? 0} />
           <Marks label={t("Mobility")} n={style.mobility ?? 0} />
         </div>
       )}
-      <div className="border-t border-[#3c3c41] px-[14px] py-[7px] text-[11px] text-gold-3">{t("Click for how to play against it")}</div>
+      <div className="border-t border-grey-3 px-[14px] py-[7px] text-[11px] text-gold-3">{t("Click for how to play against it")}</div>
     </div>
   );
 }
@@ -223,7 +223,7 @@ export function TeamSummary({ ids, side }: { ids: number[]; side: "ally" | "enem
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3, ease: EASE }}
-          className={`absolute top-[518px] w-[270px] text-[11px] leading-[14px] text-[#a09b8c] ${side === "ally" ? "left-[24px]" : "right-[24px]"}`}
+          className={`absolute top-[518px] w-[270px] text-[11px] leading-[14px] text-grey-1 ${side === "ally" ? "left-[24px]" : "right-[24px]"}`}
         >
           <div className="flex justify-between font-bold tabular-nums">
             <span className="text-[#ff9d5c]">{t("Physical {n}", { n: formatPercent(p.physical) })}</span>

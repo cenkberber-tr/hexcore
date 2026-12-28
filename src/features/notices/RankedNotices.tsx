@@ -9,6 +9,8 @@ import { useGameflow } from "@/hooks/useGameflow";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { noticesWait } from "@/lib/accountNotices";
 import { rankEmblemUrl } from "@/lib/assets";
+import { RANKED_STEP } from "@/lib/celebrations";
+import type { PreEndOfGameSequenceEvent } from "@/lib/honor";
 import { isRanked } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import { rankedNotices, seasonEndingIn, type RankedNotice, type RankedNotification } from "@/lib/rankedNotices";
@@ -18,6 +20,7 @@ import { useSeasonNews } from "@/stores/seasonNews";
 import { localeTag, t, useLang } from "@/i18n";
 
 const PATH = "/lol-ranked/v1/notifications";
+const STEP = "/lol-pre-end-of-game/v1/currentSequenceEvent";
 
 /** Answered since the start, so none comes back by itself. */
 const useAnswered = create<{ ids: number[]; add(ids: number[]): void }>((set) => ({ ids: [], add: (ids) => set((s) => ({ ids: [...s.ids, ...ids] })) }));
@@ -59,9 +62,12 @@ export function RankedNotices() {
   const answered = useAnswered((s) => s.ids);
   const { phase } = useGameflow();
   // The end screen shows its own rank change first.
-  const busy = noticesWait(phase) || phase === "EndOfGame";
+  const { data: step } = useLcuQuery<PreEndOfGameSequenceEvent>(phase === "PreEndOfGame" ? STEP : null, { refetchOn: [STEP], retry: false });
+  // The client waits here until the news was read; its small boxes read themselves.
+  const asked = phase === "PreEndOfGame" && step?.name === RANKED_STEP;
+  const busy = (noticesWait(phase) || phase === "EndOfGame") && !asked;
   useSeasonEnding(busy);
-  const open = useMemo(() => (sample ?? (busy ? [] : Array.isArray(data) ? data : [])).filter((n) => !answered.includes(n.id)), [sample, busy, data, answered]);
+  const open = useMemo(() => (sample ?? (busy ? [] : Array.isArray(data) ? data : [])).filter((n) => !answered.includes(n.id) && !(asked && n.displayType === "TOAST")), [sample, busy, asked, data, answered]);
   const next = rankedNotices(open)[0] ?? null;
   // The dialog keeps its text while it closes.
   const last = useRef<RankedNotice | null>(null);
@@ -87,7 +93,7 @@ export function RankedNotices() {
           </span>
           <h3 className="lol-title mt-2 text-[20px]">{notice.title}</h3>
           <div className="lol-divider mx-auto my-4 w-40" />
-          <div className="space-y-2 text-[14px] leading-[20px] text-[#a09b8c]">
+          <div className="space-y-2 text-[14px] leading-[20px] text-grey-1">
             {notice.body.map((p) => (
               <p key={p}>{p}</p>
             ))}

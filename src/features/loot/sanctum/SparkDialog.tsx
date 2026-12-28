@@ -58,7 +58,7 @@ export function SparkDialog({ bannerId, onBought }: { bannerId: string; onBought
       <div className="px-[28px] pb-[22px] pt-[24px] text-center">
         <h2 className="font-display text-[20px] font-bold uppercase leading-[24px] tracking-[0.05em] text-gold-1">{clientText("banner_about_ancient_spark_title")}</h2>
         <span aria-hidden className="mx-auto mt-[16px] block h-[120px] w-[180px] bg-cover bg-[center_25%]" style={{ backgroundImage: `url(${SANCTUM_ART}/spark_about.png)`, maskImage: "radial-gradient(closest-side, #000 55%, transparent)", WebkitMaskImage: "radial-gradient(closest-side, #000 55%, transparent)" }} />
-        <p className="mt-[10px] text-[13px] leading-[19px] text-[#a09b8c]">{roll === null ? clientText("banner_about_ancient_spark_desc") : clientText("banner_top_up_info", { tokenCount: start, rollType: roll })}</p>
+        <p className="mt-[10px] text-[13px] leading-[19px] text-grey-1">{roll === null ? clientText("banner_about_ancient_spark_desc") : clientText("banner_top_up_info", { tokenCount: start, rollType: roll })}</p>
         <div className="mt-[16px] flex items-center justify-center gap-[14px]">
           <RoundButton aria-label={t("One fewer")} disabled={busy || quantity <= least} onClick={() => step(-1)}>
             <Minus size={13} strokeWidth={2.5} />
@@ -74,7 +74,7 @@ export function SparkDialog({ bannerId, onBought }: { bannerId: string; onBought
             +10
           </button>
         </div>
-        <div className="mt-[16px] divide-y divide-[#1e2328] border-y border-[#1e2328] text-[#a09b8c]">
+        <div className="mt-[16px] divide-y divide-grey-4 border-y border-grey-4 text-grey-1">
           <div className={row}>
             <span>{t("You have")}</span>
             <span className="flex items-center gap-[12px] tabular-nums text-gold-1">

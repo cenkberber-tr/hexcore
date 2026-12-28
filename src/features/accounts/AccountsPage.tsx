@@ -268,7 +268,7 @@ interface Hit {
   picture: ReactNode;
   /** Who has it, and how ("×2", "1.200 Mythic Essence"). */
   accounts: { account: SavedAccount; note?: string }[];
-  /** Champions and skins open in Champion Info. */
+  /** Champions and skins open on the champion's card. */
   open?: () => void;
 }
 
@@ -348,12 +348,12 @@ function AccountSearch({ list, query }: { list: SavedAccount[]; query: string })
       <div className="px-4 pb-1 pt-2 text-[11px] text-grey-2">{t("{n} results", { n: hits.length })}</div>
       {hits.slice(0, LIMIT).map((h) => (
         <div key={h.key} className="flex items-center gap-3 border-t border-hex-line/60 px-4 py-2">
-          {/* Champions and skins: the picture and name open them in Champion Info. */}
+          {/* Champions and skins: the picture and name open them on the champion's card. */}
           <button
             type="button"
             disabled={!h.open}
             onClick={h.open}
-            title={h.open ? t("{name}: open in Champion Info", { name: h.name }) : h.name}
+            title={h.open ? t("{name}: open the champion's card", { name: h.name }) : h.name}
             className="group/hit flex w-[calc(38%+48px)] min-w-0 max-w-[348px] shrink-0 items-center gap-3 text-left disabled:cursor-default"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden border border-hex-line bg-hex-black group-enabled/hit:group-hover/hit:border-gold-3">{h.picture}</div>
@@ -471,7 +471,7 @@ function Details({ account, onOpenMythic }: { account: SavedAccount; onOpenMythi
               key={c.id}
               type="button"
               onClick={() => openChampion(c.id)}
-              title={t("{name}: open in Champion Info", { name: c.name })}
+              title={t("{name}: open the champion's card", { name: c.name })}
               className="transition-transform hover:scale-105 focus-visible:scale-105"
             >
               <ChampionIcon id={c.id} size={34} className="hover:border-gold-2" />
@@ -492,14 +492,14 @@ function Details({ account, onOpenMythic }: { account: SavedAccount; onOpenMythi
             <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto md:grid-cols-2 lg:grid-cols-3">
               {skinGroups.map((g) => (
                 <div key={g.champ} className="bg-hex-black/40 px-2.5 py-2">
-                  <button type="button" onClick={() => openChampion(g.champ)} className="mb-1 flex w-full items-center gap-2 text-left hover:text-gold-1" title={t("{name}: open in Champion Info", { name: g.name })}>
+                  <button type="button" onClick={() => openChampion(g.champ)} className="mb-1 flex w-full items-center gap-2 text-left hover:text-gold-1" title={t("{name}: open the champion's card", { name: g.name })}>
                     <ChampionIcon id={g.champ} size={24} />
                     <span className="truncate text-[12px] font-semibold text-gold-1">{g.name}</span>
                     <span className="ml-auto shrink-0 text-[11px] text-grey-2">{g.skins.length}</span>
                   </button>
                   <div className="flex flex-col gap-0.5 pl-8 text-[12px] text-grey-1">
                     {g.skins.map((s) => (
-                      <button key={s.id} type="button" onClick={() => openSkin(s.id)} className="truncate text-left hover:text-gold-1" title={t("{name}: open in Champion Info", { name: s.name })}>
+                      <button key={s.id} type="button" onClick={() => openSkin(s.id)} className="truncate text-left hover:text-gold-1" title={t("{name}: open the champion's card", { name: s.name })}>
                         {s.name}
                       </button>
                     ))}
@@ -515,7 +515,7 @@ function Details({ account, onOpenMythic }: { account: SavedAccount; onOpenMythi
                   type="button"
                   onClick={() => openSkin(s.id)}
                   className="flex items-center gap-2 truncate text-left hover:text-gold-1"
-                  title={t("{name}: open in Champion Info", { name: s.name })}
+                  title={t("{name}: open the champion's card", { name: s.name })}
                 >
                   <ChampionIcon id={s.champ} size={20} />
                   <span className="truncate">{s.name}</span>

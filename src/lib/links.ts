@@ -2,62 +2,25 @@
 import { useNav } from "@/stores/navigation";
 import { setSessionValue } from "@/stores/sessionState";
 
-/**
- * Where a champion card was opened from (another page): closing the card goes back there, to
- * the same scroll positions (the page's, and any box marked `data-keep-scroll`).
- */
-let returnTrip: { main: number; boxes: Record<string, number> } | null = null;
-
-function captureScroll() {
-  const boxes: Record<string, number> = {};
-  document.querySelectorAll<HTMLElement>("[data-keep-scroll]").forEach((el) => {
-    boxes[el.dataset.keepScroll!] = el.scrollTop;
-  });
-  returnTrip = { main: document.querySelector("main")?.scrollTop ?? 0, boxes };
+/** The open page's view under this key: the champion whose card lies over it. */
+export const CHAMPION_CARD = "championCard";
+export interface OpenCard {
+  id: number;
+  /** The skin it opens on (its number, not its id). */
+  skin?: number;
+  /** When it was opened: the same champion again is a new card. */
+  at: number;
 }
 
-/** Scroll back once the page has drawn enough to scroll that far (its data may still be loading). */
-function restoreScroll(trip: { main: number; boxes: Record<string, number> }) {
-  const start = performance.now();
-  const set = (el: Element | null, top: number) => {
-    if (!el) return false;
-    if (el.scrollHeight - el.clientHeight < top - 1) return false;
-    el.scrollTop = top;
-    return true;
-  };
-  const tick = () => {
-    let done = set(document.querySelector("main"), trip.main);
-    for (const [key, top] of Object.entries(trip.boxes)) done = set(document.querySelector(`[data-keep-scroll="${key}"]`), top) && done;
-    if (!done && performance.now() - start < 4000) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
-/** Closing a card opened from another page: back to that page and place. False when there's none. */
-export function returnFromChampion(): boolean {
-  const trip = returnTrip;
-  returnTrip = null;
-  if (!trip) return false;
-  useNav.getState().back();
-  restoreScroll(trip);
-  return true;
-}
-
-// Champion Info left some other way (the menu, Back): a later close stays where it is.
-useNav.subscribe((s, prev) => {
-  if (prev.page === "champions" && s.page !== "champions") returnTrip = null;
-});
-
-/** Open a champion's card in Champion Info; with a skin id, on that skin in the Skins tab. */
+/** Open a champion's card over the page that is open; with a skin id, on that skin in the Skins tab. */
 export function openChampion(championKey: number, skinId?: number): void {
+  const skin = skinId !== undefined && Math.floor(skinId / 1000) === championKey ? skinId % 1000 : undefined;
   const nav = useNav.getState();
-  if (nav.page !== "champions") captureScroll();
-  nav.go("champions");
-  if (skinId !== undefined && Math.floor(skinId / 1000) === championKey) nav.setView("openSkinId", skinId, false);
-  nav.setView("openChampionId", championKey, false);
+  // From one card to another (a rival in the Guide): Back still leads to the page, not through all of them.
+  nav.setView(CHAMPION_CARD, { id: championKey, skin, at: Date.now() } satisfies OpenCard, !nav.view[CHAMPION_CARD]);
 }
 
-/** Open a skin in Champion Info (its champion is the skin id / 1000). */
+/** Open a skin on its champion's card (its champion is the skin id / 1000). */
 export function openSkin(skinId: number): void {
   openChampion(Math.floor(skinId / 1000), skinId);
 }

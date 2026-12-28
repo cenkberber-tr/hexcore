@@ -32,6 +32,8 @@ describe("the live game panel's numbers", () => {
   });
   it("take normal games as one mode and the last games from every mode", () => {
     expect([sameMode(400, 490), sameMode(420, 440), sameMode(450, 2400)]).toEqual([true, false, false]);
+    // Every Arena is Arena, and Mayhem has two queues.
+    expect([sameMode(1700, 1750), sameMode(2400, 3270), sameMode(1750, 2400)]).toEqual([true, true, false]);
     expect(lastGames(h, 1)).toMatchObject({ games: 5, results: [true, false, true, false, true], onChampion: 4 });
   });
 });

@@ -14,7 +14,7 @@ export function LootClosed({ error, onRetry }: { error?: string; onRetry?: () =>
     <div className="flex h-[calc(100vh-200px)] min-h-[420px] flex-col items-center justify-center text-center">
       <img src={PORO} alt="" className="h-[110px] w-[110px]" />
       <h2 className="mt-[16px] font-display text-[20px] font-bold uppercase tracking-[0.05em] text-gold-1">{error ? t("Your loot could not be loaded") : t("Loot is closed")}</h2>
-      <p className="mt-[8px] max-w-[420px] text-[13px] leading-[19px] text-[#a09b8c]">
+      <p className="mt-[8px] max-w-[420px] text-[13px] leading-[19px] text-grey-1">
         {error
           ? t("The client didn't hand over your loot. It may still be starting; try again in a moment.")
           : low

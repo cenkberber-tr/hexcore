@@ -37,7 +37,7 @@ export function PartyModeButton({ className }: { className: string }) {
       <AnimatePresence initial={false}>
         {connected && (
           <motion.span key="party" initial={{ width: 0, opacity: 0 }} animate={{ width: 30, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={grow} className="flex overflow-hidden">
-            <button type="button" className={`${className} shrink-0 ${linked ? "!text-[#4ade80]" : enabled ? "!text-[#0acbe6]" : ""}`} onClick={() => setOpen(true)} title={t("Party mode")} aria-label={t("Party mode")}>
+            <button type="button" className={`${className} shrink-0 ${linked ? "!text-[#4ade80]" : enabled ? "!text-win" : ""}`} onClick={() => setOpen(true)} title={t("Party mode")} aria-label={t("Party mode")}>
               <Mark />
             </button>
           </motion.span>
@@ -51,7 +51,7 @@ export function PartyModeButton({ className }: { className: string }) {
 const HEAD = "font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1";
 
 function Said({ note }: { note: { text: string; bad: boolean } | null }) {
-  return note && <p className={`mt-[7px] text-[12px] leading-[16px] ${note.bad ? "text-[#e84057]" : "text-[#0acbe6]"}`}>{note.text}</p>;
+  return note && <p className={`mt-[7px] text-[12px] leading-[16px] ${note.bad ? "text-loss" : "text-win"}`}>{note.text}</p>;
 }
 
 function PartyModeDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -82,9 +82,9 @@ function PartyModeDialog({ open, onClose }: { open: boolean; onClose: () => void
       <div className="px-[20px] pb-[18px] pt-[16px]">
         <header className="text-center">
           <h2 className="font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-gold-1">{t("Party mode")}</h2>
-          <p className={`text-[12px] leading-[16px] transition-colors duration-150 ${!enabled ? "text-[#5b5a56]" : reconnecting ? "text-gold-2" : "text-[#0acbe6]"}`}>{!enabled ? t("Offline") : reconnecting ? t("Reconnecting…") : t("Online")}</p>
+          <p className={`text-[12px] leading-[16px] transition-colors duration-150 ${!enabled ? "text-grey-2" : reconnecting ? "text-gold-2" : "text-win"}`}>{!enabled ? t("Offline") : reconnecting ? t("Reconnecting…") : t("Online")}</p>
         </header>
-        <p className="mt-[8px] text-[12px] leading-[16px] text-[#a09b8c]">{t("Share your skins with friends in the same game. Send them your code or paste theirs: everyone linked to the party sees each other's.")}</p>
+        <p className="mt-[8px] text-[12px] leading-[16px] text-grey-1">{t("Share your skins with friends in the same game. Send them your code or paste theirs: everyone linked to the party sees each other's.")}</p>
         <button type="button" className={`${enabled ? "lol-btn-ghost" : "lol-btn"} mt-[14px] w-full`} disabled={pending !== null} onClick={() => switchParty(!enabled)}>
           {switching && <Spinner size={13} />}
           {pending === "enable" ? t("Turning on…") : pending === "disable" ? t("Turning off…") : enabled ? t("Turn party mode off") : t("Turn party mode on")}
@@ -112,7 +112,7 @@ function PartyModeDialog({ open, onClose }: { open: boolean; onClose: () => void
                 {t("Connected friends")} ({connected})
               </h3>
               <div className="mt-[6px] max-h-[184px] min-h-[46px] overflow-y-auto overflow-x-hidden">
-                {peers.length === 0 ? <p className="pt-[14px] text-center text-[12px] leading-[16px] text-[#5b5a56]">{t("No friends connected yet")}</p> : <Peers peers={peers} />}
+                {peers.length === 0 ? <p className="pt-[14px] text-center text-[12px] leading-[16px] text-grey-2">{t("No friends connected yet")}</p> : <Peers peers={peers} />}
               </div>
             </div>
           )}
@@ -144,14 +144,14 @@ function Peers({ peers }: { peers: PartyPeer[] }) {
         >
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] leading-[17px] text-gold-1">{(p.state !== "waiting" && p.name) || t("Friend")}</div>
-            <div className={`truncate text-[11px] leading-[14px] ${p.state === "connected" ? "text-[#0acbe6]" : "text-[#a09b8c]"}`}>{said(p)}</div>
+            <div className={`truncate text-[11px] leading-[14px] ${p.state === "connected" ? "text-win" : "text-grey-1"}`}>{said(p)}</div>
           </div>
           <button
             type="button"
             onClick={() => removePartyFriend(p.id)}
             title={t("Remove from your party")}
             aria-label={t("Remove from your party")}
-            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center border border-[#3c3c41] text-[#a09b8c] transition-colors duration-150 hover:border-[#e84057]/70 hover:bg-[#e84057]/15 hover:text-[#e84057]"
+            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center border border-grey-3 text-grey-1 transition-colors duration-150 hover:border-loss/70 hover:bg-loss/15 hover:text-loss"
           >
             <X size={13} />
           </button>

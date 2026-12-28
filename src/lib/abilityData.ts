@@ -5,6 +5,7 @@
 //    CORS headers): per-rank damage/heal/shield values with their scalings.
 import { invoke } from "@tauri-apps/api/core";
 import type { Lang } from "@/i18n";
+import { localeTag } from "@/i18n";
 import { ATTRIBUTE_TR, UNIT_PHRASES_TR } from "./abilityTerms.tr";
 
 export interface SpellNumbers {
@@ -149,6 +150,9 @@ export function series(values: number[]): string {
   return r.every((v) => v === r[0]) ? String(r[0] ?? "") : r.join(" / ");
 }
 
+/** `series` as it is shown: decimals written the way of the language. */
+export const shownSeries = (values: number[]) => series(values).replace(/\./g, (1.5).toLocaleString(localeTag()).charAt(1));
+
 /* ------------------------------------------------------------------ */
 /* Turkish wording for Meraki's English attribute and unit names       */
 /* ------------------------------------------------------------------ */
@@ -158,9 +162,9 @@ const PHRASES: [RegExp, string][] = [
   [/Physical Damage/g, "Fiziksel Hasar"],
   [/True Damage/g, "Gerçek Hasar"],
   [/Mixed Damage/g, "Karma Hasar"],
-  [/Bonus Movement Speed/g, "Ek Hareket Hızı"],
+  [/Bonus Movement Speed/g, "İlave Hareket Hızı"],
   [/Movement Speed/g, "Hareket Hızı"],
-  [/Bonus Attack Speed/g, "Ek Saldırı Hızı"],
+  [/Bonus Attack Speed/g, "İlave Saldırı Hızı"],
   [/Attack Speed/g, "Saldırı Hızı"],
   [/Shield Strength/g, "Kalkan Gücü"],
   [/Heal(ing)?/g, "İyileştirme"],
@@ -170,23 +174,23 @@ const PHRASES: [RegExp, string][] = [
   [/Duration/g, "Süre"],
   [/Cooldown Reduction/g, "Bekleme Süresi Azaltma"],
   [/Cooldown/g, "Bekleme Süresi"],
-  [/Bonus Armor/g, "Ek Zırh"],
-  [/Bonus Magic Resistance/g, "Ek Büyü Direnci"],
+  [/Bonus Armor/g, "İlave Zırh"],
+  [/Bonus Magic Resistance/g, "İlave Büyü Direnci"],
   [/Armor/g, "Zırh"],
   [/Magic Resistance/g, "Büyü Direnci"],
-  [/Bonus Health/g, "Ek Can"],
+  [/Bonus Health/g, "İlave Can"],
   [/Health/g, "Can"],
   [/Mana/g, "Mana"],
   [/Minimum/g, "En Az"],
   [/Maximum/g, "En Fazla"],
   [/Total/g, "Toplam"],
-  [/Bonus/g, "Ek"],
+  [/Bonus/g, "İlave"],
   [/Damage/g, "Hasar"],
   [/per second/g, "saniye başına"],
   [/Per Second/g, "Saniye Başına"],
+  [/\bAD\b/g, "SG"],
+  [/\bAP\b/g, "YG"],
 ];
-
-
 
 /**
  * Translate only when every word is covered by a known phrase; a half-English,
@@ -213,10 +217,34 @@ export function localizeUnit(text: string, lang: Lang): string {
   return lang === "tr" ? translateFully(t, UNIT_PHRASES_TR) : t;
 }
 
-/** "110 / 160 / 210 + 120% AP" */
+/** What a value goes by ("her 100 YG için"), which Turkish says before the number. */
+const PER = /^(.*?)\s*((?:toplanan |hedefteki |son 4 saniyede kaybedilen )?her .+ için)$/;
+
+/** One value as the client writes it: "%60 İlave SG", "her 100 YG için %4", "hedefin azami canının %6 (her 100 YG için +%2)". */
+function turkishValue(values: number[], unit: string): string {
+  const percent = unit.startsWith("%");
+  const number = `${percent ? "%" : ""}${series(values)}`.replace(/\./g, ",");
+  let rest = (percent ? unit.slice(1) : unit)
+    .replace(/(\d)\.(\d)/g, "$1,$2")
+    .replace(/\(\+ ([\d,/ ]+)% ((?:her|hedefteki) [^()]* için)\)/g, "($2 +%$1)")
+    .replace(/(\d[\d,]*(?: \/ \d[\d,]*)*)%/g, "%$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Growth in brackets stays with the number.
+  const grows = rest.match(/^(?:\(.*\) ?)+/)?.[0] ?? "";
+  rest = rest.slice(grows.length);
+  const value = [number, grows.trim()].filter(Boolean).join(" ");
+  const per = rest.match(PER);
+  if (per) return [per[2], value, per[1]].filter(Boolean).join(" ");
+  if (/[ıiuü]n$/.test(rest)) return `${rest} ${value}`;
+  return [value, rest].filter(Boolean).join(" ");
+}
+
+/** "110 / 160 / 210 + 120% AP", in Turkish "110 / 160 / 210 + %120 YG" */
 export function formatLeveling(l: MerakiLeveling, lang: Lang): string {
   return l.modifiers
     .map((m) => {
+      if (lang === "tr") return turkishValue(m.values, localizeUnit((m.units[0] ?? "").trim(), lang));
       const unit = localizeUnit((m.units[0] ?? "").trim(), lang);
       return `${series(m.values)}${unit ? (unit.startsWith("%") ? unit : ` ${unit}`) : ""}`;
     })

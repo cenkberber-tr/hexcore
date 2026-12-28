@@ -72,7 +72,7 @@ export function GroupedGrid<T extends { id: number }>({
         data-keep-scroll="collection"
         onScroll={measure}
         className="h-full overflow-y-auto overflow-x-hidden"
-        style={{ scrollbarGutter: "stable", maskImage: "linear-gradient(180deg, transparent 0, #000 1%, #000 99%, transparent)", WebkitMaskImage: "linear-gradient(180deg, transparent 0, #000 1%, #000 99%, transparent)" }}
+        style={{ scrollbarGutter: "stable", maskImage: "linear-gradient(180deg, transparent 0, #000 1%)", WebkitMaskImage: "linear-gradient(180deg, transparent 0, #000 1%)" }}
       >
         <div className="relative" style={{ height }}>
           {drawn.map((r) =>
@@ -113,7 +113,7 @@ function GroupHeading<T>({ group, first, counts, totals, foreign }: { group: Ite
             </h3>
             {ornament}
           </div>
-          {group.note && <p className="line-clamp-3 px-[20px] text-center text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{group.note}</p>}
+          {group.note && <p className="line-clamp-3 px-[20px] text-center text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">{group.note}</p>}
         </div>
       ) : (
         <div className="flex items-baseline px-[8px] pt-[8px]">

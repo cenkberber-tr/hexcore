@@ -6,7 +6,7 @@
 import { tk } from "@/i18n";
 import type { PageId } from "@/stores/navigation";
 
-export type SectionId = "play" | "home" | "tools" | "profile" | "collection" | "loot" | "store" | "yourshop";
+export type SectionId = "play" | "home" | "tools" | "profile" | "collection" | "loot" | "store" | "yourshop" | "clash" | "pass";
 
 export interface Section {
   label: string;
@@ -39,11 +39,7 @@ export const SECTIONS: Record<SectionId, Section> = {
       // Hexcore's detailed match history and player summary.
       { id: "player-lookup", label: tk("Profile Analysis") },
       { id: "scenario", label: tk("Scenario Builder") },
-      // Hexcore's own look, automation, Discord, trolls… (features/panel).
-      { id: "panel", label: tk("Hexcore Settings") },
-      { id: "champions", label: tk("Champion Info") },
-      { id: "item-info", label: tk("Item Info") },
-      { id: "advanced", label: tk("Advanced") },
+      { id: "automation", label: tk("Automation") },
     ],
   },
   profile: {
@@ -78,6 +74,10 @@ export const SECTIONS: Record<SectionId, Section> = {
   store: { label: tk("Store"), pages: [{ id: "store", label: tk("Store") }] },
   // The client's Your Shop: an icon tab left of Collection, lit only while the event is open.
   yourshop: { label: tk("Your Shop"), pages: [{ id: "yourshop", label: tk("Your Shop") }] },
+  // The client's own icon tab; its sub-tabs (ClashSubNav) are views of the one page.
+  clash: { label: "Clash", pages: [{ id: "clash", label: "Clash" }] },
+  // The client's event pass, its own page seen through Hexcore (features/pass).
+  pass: { label: tk("Event Pass"), pages: [{ id: "pass", label: tk("Event Pass") }] },
 };
 
 const BY_PAGE = new Map<PageId, SectionId>(

@@ -95,7 +95,7 @@ const COLUMNS: { by: OpenGameSort["by"]; label: string; className: string }[] = 
   { by: "ownerDisplayName", label: tk("Owner"), className: "w-[26%]" },
   { by: "map", label: tk("Map"), className: "w-[20%]" },
 ];
-const ROUND = "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50";
+const ROUND = "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50";
 
 export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
   const by = (key: OpenGameSort["by"]) => s.setSort((o) => ({ by: key, down: o.by === key ? !o.down : key === "players" }));
@@ -106,7 +106,7 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
     <div className="absolute inset-0 flex flex-col px-[34px] pb-[80px] pt-[24px]">
       <div className="mb-[12px] flex h-[32px] shrink-0 items-center justify-between">
         <h2 className="font-display text-[18px] font-bold uppercase tracking-[0.05em] text-gold-1">{t("Custom game lobbies")}</h2>
-        <button type="button" onClick={() => s.setCode("")} className="flex h-[32px] items-center gap-[8px] border border-gold-4 bg-[#1e2328] px-[12px] text-[13px] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1">
+        <button type="button" onClick={() => s.setCode("")} className="flex h-[32px] items-center gap-[8px] border border-gold-4 bg-grey-4 px-[12px] text-[13px] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1">
           <Trophy size={14} /> {t("Tournament code")}
         </button>
       </div>
@@ -142,7 +142,7 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
             <Spinner />
           </div>
         ) : s.list.length === 0 ? (
-          <p className="pt-[60px] text-center text-[14px] text-[#a09b8c]">{s.query || s.watchable || s.locked ? t("No open game matches.") : t("There are no open custom games right now.")}</p>
+          <p className="pt-[60px] text-center text-[14px] text-grey-1">{s.query || s.watchable || s.locked ? t("No open game matches.") : t("There are no open custom games right now.")}</p>
         ) : (
           <div role="listbox" aria-label={t("Custom game lobbies")}>
             {s.list.map((g) => {
@@ -157,7 +157,7 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
                   onClick={() => s.setChosen(key)}
                   onDoubleClick={() => void s.join(g, isFull(g))}
                   className={`flex h-[32px] w-full items-center border-l-4 text-left text-[14px] transition-colors duration-150 ${
-                    on ? "border-gold-2 bg-gradient-to-r from-[rgb(var(--cool-lit)/0.25)] to-teal-3/10 text-gold-1" : "border-transparent text-[#a09b8c] hover:border-gold-4 hover:bg-[#1e2328]/60 hover:text-gold-1"
+                    on ? "border-gold-2 bg-gradient-to-r from-[rgb(var(--cool-lit)/0.25)] to-teal-3/10 text-gold-1" : "border-transparent text-grey-1 hover:border-gold-4 hover:bg-grey-4/60 hover:text-gold-1"
                   }`}
                 >
                   <span className="flex w-[40px] shrink-0 justify-center">{g.hasPassword && <Lock size={14} aria-label={t("Has a password")} />}</span>
@@ -167,7 +167,7 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
                   <span className={`flex-1 text-center tabular-nums ${isFull(g) ? "text-gold-4" : ""}`}>
                     {g.filledPlayerSlots}/{g.maxPlayerSlots}
                   </span>
-                  <span className={`flex-1 text-center tabular-nums ${canWatch(g) ? "" : "text-[#5b5a56]"}`}>{g.maxSpectatorSlots > 0 ? `${g.filledSpectatorSlots}/${g.maxSpectatorSlots}` : "—"}</span>
+                  <span className={`flex-1 text-center tabular-nums ${canWatch(g) ? "" : "text-grey-2"}`}>{g.maxSpectatorSlots > 0 ? `${g.filledSpectatorSlots}/${g.maxSpectatorSlots}` : "—"}</span>
                 </button>
               );
             })}

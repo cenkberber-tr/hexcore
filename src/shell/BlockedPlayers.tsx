@@ -64,7 +64,7 @@ export function BlockedPlayers({
     <div className="flex h-full flex-col">
       <p className="ml-[20px] mt-[6px] h-[24px] shrink-0 truncate text-[12px] leading-[16px] text-gold-1/85">{t("Blocked players can't message you, add you or invite you.")}</p>
       <input
-        className="ml-[20px] h-[32px] w-[551px] shrink-0 border border-gold-4 bg-hex-black px-[7px] text-[13px] text-gold-1 outline-none transition-colors duration-150 placeholder:text-[#a09b8c] focus:border-gold-2"
+        className="ml-[20px] h-[32px] w-[551px] shrink-0 border border-gold-4 bg-hex-black px-[7px] text-[13px] text-gold-1 outline-none transition-colors duration-150 placeholder:text-grey-1 focus:border-gold-2"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         placeholder={t("Search blocked players")}
@@ -83,7 +83,7 @@ export function BlockedPlayers({
           </AnimatePresence>
         </div>
         {shown.length === 0 && (
-          <div className="flex h-[56px] items-center justify-center text-[12px] text-[#5b5a56]">
+          <div className="flex h-[56px] items-center justify-center text-[12px] text-grey-2">
             {loading ? <Spinner size={14} /> : players.length === 0 ? t("You haven't blocked anyone.") : t("No blocked player by that name.")}
           </div>
         )}

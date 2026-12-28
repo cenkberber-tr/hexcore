@@ -100,13 +100,13 @@ function ReportForm({ target, busy, setBusy, onClose }: { target: ReportTarget; 
           </span>
           <div className="flex min-w-0 flex-col justify-center pr-[36px]">
             <h3 className="font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-gold-1">{english(t("Report a player"))}</h3>
-            <span className="mt-[5px] truncate text-[12px] leading-[16px] tracking-[0.1em] text-[#a09b8c]">
+            <span className="mt-[5px] truncate text-[12px] leading-[16px] tracking-[0.1em] text-grey-1">
               {player.name}
               {player.tag && ` #${player.tag}`}
             </span>
           </div>
         </div>
-        <p className="mb-[6px] mt-[12px] whitespace-pre-line text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+        <p className="mb-[6px] mt-[12px] whitespace-pre-line text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
           {t("Please tell us what happened with this player as accurately as you can.\nSelect up to 3 that apply.")}
         </p>
         {reasonGroups(teamVoice).map((g) => (
@@ -144,14 +144,14 @@ function ReasonBox({ reason, checked, disabled, onToggle }: { reason: Reason; ch
       <span
         aria-hidden
         className={`mt-px flex h-[14px] w-[14px] shrink-0 items-center justify-center border bg-hex-black text-gold-2 transition-colors duration-150 peer-focus-visible:border-gold-1 ${
-          checked ? "border-gold-2" : disabled ? "border-[#5b5a56]" : "border-gold-4 group-hover:border-gold-2"
+          checked ? "border-gold-2" : disabled ? "border-grey-2" : "border-gold-4 group-hover:border-gold-2"
         }`}
       >
         <Check size={11} strokeWidth={3} className={`transition-opacity duration-150 ${checked ? "opacity-100" : "opacity-0"}`} />
       </span>
       <span className="min-w-0 text-[12px] leading-[16px]">
         <span className="block uppercase tracking-[0.1em] text-gold-1">{reasonTitle(reason)}</span>
-        <span className="block tracking-[0.05em] text-[#a09b8c]">{reasonText(reason)}</span>
+        <span className="block tracking-[0.05em] text-grey-1">{reasonText(reason)}</span>
       </span>
     </label>
   );

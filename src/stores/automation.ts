@@ -42,6 +42,12 @@ export interface AutomationSettings {
   chatInterval: number;
   /** Typing speed in characters per second (0 = instant): each message waits as long as typing it would take. */
   chatCps: number;
+  /** ARAM: take a champion of this list as soon as it is dealt or lies on the bench; first wins. */
+  aramTake: boolean;
+  aramChampions: number[];
+  /** ARAM: the same with the champions you play most, after the list. */
+  aramMost: boolean;
+  aramMostCount: number;
   /** Game (lobby) invites from others: leave them, accept them, or decline them automatically. */
   inviteAction: "off" | "accept" | "decline";
 }
@@ -73,8 +79,25 @@ export const automationDefaults: AutomationSettings = {
   chatRepeat: 1,
   chatInterval: 800,
   chatCps: 0,
+  aramTake: false,
+  aramChampions: [],
+  aramMost: false,
+  aramMostCount: 15,
   inviteAction: "off",
 };
+
+/**
+ * v5: automation profiles are gone. Where a mode or an account had changed to another profile, what the
+ * player had chosen by hand is taken over, not what happened to be in use.
+ */
+function chosenProfile(): Partial<AutomationSettings> {
+  try {
+    const { state } = JSON.parse(localStorage.getItem("hexcore.automation-profiles") ?? "{}") as { state?: { active: string; chosen: string; profiles: { id: string; settings: Partial<AutomationSettings> }[] } };
+    return state && state.active !== state.chosen ? (state.profiles.find((p) => p.id === state.chosen)?.settings ?? {}) : {};
+  } catch {
+    return {};
+  }
+}
 
 export const useAutomation = create<AutomationStore>()(
   persist(
@@ -84,14 +107,14 @@ export const useAutomation = create<AutomationStore>()(
     }),
     {
       name: "hexcore.automation",
-      version: 4,
-      migrate: (old) => {
-        const o = { ...automationDefaults, ...(old as Partial<AutomationSettings>) };
+      version: 5,
+      migrate: (old, version) => {
+        const o = { ...automationDefaults, ...(old as Partial<AutomationSettings>), ...(version === 4 ? chosenProfile() : {}) };
         // v3: lists could hold a champion's "Classic" variant (60001 for Annie), which
         // draft never offers, so ban/pick silently did nothing. Map them to the champion.
         const fix = (ids: number[]) => [...new Set(ids.map(baseChampionId))].filter(isRealChampionId);
         // v4: "lock in immediately" is on by default again for everyone.
-        return { ...o, banChampions: fix(o.banChampions), pickChampions: fix(o.pickChampions), lockIn: true } as unknown as AutomationStore;
+        return { ...o, banChampions: fix(o.banChampions), pickChampions: fix(o.pickChampions), lockIn: version < 4 || o.lockIn } as unknown as AutomationStore;
       },
     },
   ),

@@ -61,4 +61,13 @@ describe("collection groups", () => {
     const g = groupItems([item(1, { set: "S", universe: { name: "Star Guardian", description: "Stars" } }), item(2, { set: "X" })], "set", "universe", labels);
     expect(g.map((x) => [x.title, x.note])).toEqual([["Star Guardian", "Stars"], ["S", undefined]]);
   });
+
+  it("puts the favorites first, also those you don't have", () => {
+    const list = [item(1, { name: "A", owned: true }), item(2, { name: "B", owned: true }), item(3, { name: "C" }), item(4, { name: "D" })];
+    const starred = new Set([2, 3]);
+    const shown = filterItems(list, "", false, false, starred);
+    const g = groupItems(shown, "favorites", "alpha", { ...labels, favorites: "Favorites" }, [], starred);
+    expect(g.map((x) => [x.title, x.items.map((i) => i.id)])).toEqual([["Favorites", [2, 3]], ["Others", [1]]]);
+    expect(groupItems(filterItems(list, "", false, false), "favorites", "alpha", labels).map((x) => x.key)).toEqual(["others"]);
+  });
 });

@@ -1,4 +1,4 @@
-// Hexcore Settings › Backup: Hexcore's settings to a file, and back from one, part by part (lib/backup.ts).
+// Settings › Accounts and backup, second half: Hexcore's settings to a file, and back from one, part by part (lib/backup.ts).
 import { useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Download, Upload, type LucideIcon } from "lucide-react";
@@ -60,6 +60,7 @@ export function BackupSection() {
   return (
     <div className="flex flex-col gap-[22px]">
       <Item id="backup" flush>
+        <Group title={t("Backup")}>
         <div className="grid grid-cols-2 gap-[14px]">
           <Action
             icon={Download}
@@ -76,6 +77,7 @@ export function BackupSection() {
             </button>
           </Action>
         </div>
+        </Group>
       </Item>
       <Group title={t("What is in the file")} note={t("Accounts, passwords and chats are never in it, nor your own photos and videos: on another computer, add those again and choose them.")}>
         <Box>

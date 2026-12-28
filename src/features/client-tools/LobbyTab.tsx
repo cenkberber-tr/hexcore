@@ -8,6 +8,7 @@ import { ConfirmDialog, InlineError, Spinner, useEscape } from "@/components/ui"
 import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
 import { CustomLobbyTeams } from "./CustomGame";
 import { PartyLobby, PlayScreen, type LobbyHeading } from "./PlayScreen";
+import { PICK_NAME } from "./play/queueInfo";
 import { lcuAssetUrl } from "@/lib/assets";
 import { suggestedOrder, suggestedReason, type SuggestedPlayer } from "@/lib/lobbyRules";
 import { DodgeDialog } from "./DodgeDialog";
@@ -100,12 +101,17 @@ function useLobbyInvites(lobby: Lobby) {
   return { friends, champions, candidates, invited, notInvited, pending, invite, inviteAll };
 }
 
+/** Rows of the lobby's narrow invite panel. */
+const SLIM_ROW = "gap-[10px] px-[14px] py-[5px]";
+const SLIM_BUTTON = "!h-[24px] shrink-0 !px-[10px] !text-[10px]";
+
 function InviteFriendRow({
   f,
   lobby,
   champions,
   isInvited,
   pending,
+  slim = false,
   onInvite,
 }: {
   f: Friend;
@@ -113,15 +119,17 @@ function InviteFriendRow({
   champions: ReturnType<typeof useChampions>;
   isInvited: boolean;
   pending: number | null;
+  /** In the lobby's narrow panel: the tag is left to the tooltip, the button is small. */
+  slim?: boolean;
   onInvite: (f: Friend) => void;
 }) {
   return (
-    <div className="group flex items-center gap-3 border-b border-hex-line px-4 py-2 last:border-0">
+    <div className={`group flex items-center border-b border-hex-line last:border-0 ${slim ? SLIM_ROW : "gap-3 px-4 py-2"}`}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${f.availability === "chat" ? "bg-[#0acb6c]" : f.availability === "dnd" ? "bg-loss" : "bg-gold-3"}`} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] text-gold-1">
+      <div className="min-w-0 flex-1" title={slim ? `${f.gameName}#${f.gameTag}` : undefined}>
+        <div className={`truncate text-[13px] text-gold-1 ${slim ? "leading-[17px]" : ""}`}>
           {f.gameName}
-          <span className="text-grey-faint">#{f.gameTag}</span>
+          {!slim && <span className="text-grey-faint">#{f.gameTag}</span>}
         </div>
         <div className={`truncate text-[11px] ${isPlaying(f) ? "text-teal-soft" : "text-grey-faint"}`}>{statusText(f)}</div>
       </div>
@@ -136,7 +144,7 @@ function InviteFriendRow({
       ) : (
         <button
           type="button"
-          className="lol-btn-ghost lol-btn-sm"
+          className={`lol-btn-ghost lol-btn-sm ${slim ? SLIM_BUTTON : ""}`}
           disabled={!lobby.localMember.allowedInviteOthers || pending !== null}
           onClick={() => onInvite(f)}
         >
@@ -199,12 +207,9 @@ function LobbyInvitePanel({
     const who = suggestedNames.get(p.summonerId);
     if (!who) return null;
     return (
-      <div key={p.summonerId} className="flex items-center gap-3 border-b border-hex-line px-4 py-2 last:border-0">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] text-gold-1">
-            {who.gameName}
-            <span className="text-grey-faint">#{who.tagLine}</span>
-          </div>
+      <div key={p.summonerId} className={`flex items-center border-b border-hex-line last:border-0 ${SLIM_ROW}`}>
+        <div className="min-w-0 flex-1" title={`${who.gameName}#${who.tagLine}`}>
+          <div className="truncate text-[13px] leading-[17px] text-gold-1">{who.gameName}</div>
           <div className="truncate text-[11px] text-grey-faint">{suggestedReason(p)}</div>
         </div>
         {invited.has(p.summonerId) ? (
@@ -212,7 +217,7 @@ function LobbyInvitePanel({
         ) : (
           <button
             type="button"
-            className="lol-btn-ghost lol-btn-sm"
+            className={`lol-btn-ghost lol-btn-sm ${SLIM_BUTTON}`}
             disabled={!lobby.localMember.allowedInviteOthers || pending !== null}
             onClick={() => void invite({ summonerId: p.summonerId, gameName: who.gameName, gameTag: who.tagLine })}
           >
@@ -224,7 +229,7 @@ function LobbyInvitePanel({
   };
   const pendingInvites = lobby.invitations.filter((i) => i.state === "Pending");
   const invitee = useInvited(pendingInvites).nameOf;
-  const [tab, setTab] = useState<"friends" | "invited">("invited");
+  const [tab, setTab] = useState<"friends" | "invited">(() => (pendingInvites.length ? "invited" : "friends"));
   const [open, setOpen] = useState(true);
   const slide = useTransition(0.28);
   const tabs = [
@@ -271,7 +276,7 @@ function LobbyInvitePanel({
               <>
                 {honored.map(suggestedRow)}
                 {candidates.map((f) => (
-                  <InviteFriendRow key={f.id} f={f} lobby={lobby} champions={champions} isInvited={invited.has(f.summonerId)} pending={pending} onInvite={(x) => void invite(x)} />
+                  <InviteFriendRow key={f.id} slim f={f} lobby={lobby} champions={champions} isInvited={invited.has(f.summonerId)} pending={pending} onInvite={(x) => void invite(x)} />
                 ))}
                 {played.map(suggestedRow)}
               </>
@@ -414,7 +419,7 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
                 )}
                 {recentShown.length > 0 && (
                   <>
-                    <div className="flex h-[30px] items-center border-y border-hex-line bg-[#1e2328]/60 px-4 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">
+                    <div className="flex h-[30px] items-center border-y border-hex-line bg-grey-4/60 px-4 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-grey-1">
                       {t("Recently played")} ({recentShown.length})
                     </div>
                     {recentShown.map((p) => (
@@ -506,16 +511,6 @@ const PICK_SHORT: Record<string, string> = {
   DraftModeSinglePickStrategy: tk("draft"),
   TournamentPickStrategy: tk("draft"),
   AllRandomPickStrategy: tk("random"),
-};
-
-/** The client's full pick type names, under a custom lobby's title. */
-const PICK_NAME: Record<string, string> = {
-  SimulPickStrategy: tk("Blind Pick"),
-  BlindPickStrategy: tk("Blind Pick"),
-  TeamBuilderDraftPickStrategy: tk("Draft Pick"),
-  DraftModeSinglePickStrategy: tk("Draft Pick"),
-  TournamentPickStrategy: tk("Tournament Draft"),
-  AllRandomPickStrategy: tk("All Random"),
 };
 
 /** "Summoner's Rift · 5v5 · Draft Pick" under a custom lobby's name, its parts split by diamonds. */

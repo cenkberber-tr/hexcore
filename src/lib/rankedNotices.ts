@@ -6,6 +6,9 @@ import { t, tk } from "@/i18n";
 
 export interface RankedNotification {
   id: number;
+  gameId?: number;
+  /** How the client tells it: over the whole window (VIGNETTE), in a dialog (MODAL) or a small box (TOAST). */
+  displayType?: string;
   notifyReason?: string;
   changeReason?: string;
   queueType?: string;
@@ -82,12 +85,16 @@ function say(kind: Kind, n: RankedNotification, lost: number): Pick<RankedNotice
   }
 }
 
+/** Told over the whole window (lib/celebrations), not in the dialog. */
+export const isRankCelebration = (n: RankedNotification) => n.displayType === "VIGNETTE" && (n.notifyReason === "LEAGUE_PROMOTED" || n.notifyReason === "COMPLETED_PROVISIONALS") && !!QUEUES[n.queueType ?? ""] && !!n.tier && n.tier !== "NONE";
+export const rankedQueueName = (queueType: string) => t(QUEUES[queueType] ?? "Ranked");
+
 /** The notices to tell, oldest first; the same news about one queue is told once. */
 export function rankedNotices(list: RankedNotification[] | null | undefined): RankedNotice[] {
   const groups = new Map<string, { kind: Kind; items: RankedNotification[] }>();
   for (const n of Array.isArray(list) ? list : []) {
     const kind = kindOf(n);
-    if (!kind || !QUEUES[n.queueType ?? ""]) continue;
+    if (!kind || !QUEUES[n.queueType ?? ""] || isRankCelebration(n)) continue;
     const key = `${kind}-${n.queueType}`;
     const g = groups.get(key);
     if (g) g.items.push(n);

@@ -42,12 +42,12 @@ export function matchQueueToShopId(queueId?: number, gameMode?: string): ShopId 
 
 export function openItemInCatalog(itemId: number, shopId: ShopId = "sr"): void {
   setSessionValue("items.map", shopId);
-  setSessionValue("items.tab", "catalog");
+  setSessionValue("items.tab", "item");
   setSessionValue("items.selected", String(itemId));
   setSessionValue("items.query", "");
   setSessionValue("items.category", "all");
   setSessionValue("items.tags", []);
-  useNav.getState().go("item-info");
+  useNav.getState().go("items");
 }
 
 export function openRuneInCollection(runeId: number): void {
@@ -207,7 +207,7 @@ export function Items({ stats, size = 22, shopId = "sr" }: { stats: MatchPartici
       x: Math.min(e.clientX, window.innerWidth - 230),
       y: Math.min(e.clientY, window.innerHeight - 90),
       title: entry?.name || `#${itemId}`,
-      actionLabel: t("View in Item Info"),
+      actionLabel: t("View in Items"),
       kind: "item",
       onAction: () => openItemInCatalog(itemId, shopId),
     });

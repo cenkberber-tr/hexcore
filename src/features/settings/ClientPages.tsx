@@ -107,7 +107,7 @@ export function GeneralPage() {
       </Section>
       <Section title={t("System")}>
         <Line id="conduct">
-          <div className="mb-[2px] text-[12px] text-[#a09b8c]">{t("League Code of Conduct")}</div>
+          <div className="mb-[2px] text-[12px] text-grey-1">{t("League Code of Conduct")}</div>
           <WebLink
             url={
               lang === "tr"
@@ -138,7 +138,7 @@ export function GeneralPage() {
       <StreamerMode />
       {verified && (
         <Line id="verification">
-          <div className="mb-[2px] text-[12px] text-[#a09b8c]">{t("Account Verification")}</div>
+          <div className="mb-[2px] text-[12px] text-grey-1">{t("Account Verification")}</div>
           <div className="flex items-center gap-[12px]">
             <span className="flex items-center gap-[6px] font-display text-[14px] font-bold uppercase leading-[20px] tracking-[0.05em] text-gold-1">
               <img src={`${SETTINGS_ART}/${verified.success ? "green_check_mark" : "red_x_mark"}.png`} alt="" className="h-[16px] w-[16px] object-contain" />
@@ -411,8 +411,8 @@ export function BlockListPage() {
 
   const last = asking ?? `${name}#${tag}`;
   return (
-    <div className="text-[12px] text-[#a09b8c]">
-      <Line id="blockList" className="mb-[25px] border-b border-[#3c3c41] pb-[25px]">
+    <div className="text-[12px] text-grey-1">
+      <Line id="blockList" className="mb-[25px] border-b border-grey-3 pb-[25px]">
         <div className="mb-[10px]">{t("Enter a player to block")}</div>
         <form
           className="flex items-center gap-[8px]"
@@ -422,9 +422,9 @@ export function BlockListPage() {
           }}
         >
           <span className="flex h-[32px] w-[366px] items-center border border-gold-5 bg-black px-[7px] transition-colors duration-150 focus-within:border-gold-3 hover:border-gold-3">
-            <input className="h-full min-w-0 flex-[2] bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-[#a09b8c]" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder={t("Player Name")} aria-label={t("Player Name")} spellCheck={false} autoComplete="off" />
+            <input className="h-full min-w-0 flex-[2] bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-grey-1" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder={t("Player Name")} aria-label={t("Player Name")} spellCheck={false} autoComplete="off" />
             <span className="mx-[5px] text-[14px] font-bold text-gold-1">#</span>
-            <input className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-[#a09b8c]" value={tag} maxLength={6} onChange={(e) => setTag(e.target.value)} placeholder={t("Tagline")} aria-label={t("Tagline")} spellCheck={false} autoComplete="off" />
+            <input className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-grey-1" value={tag} maxLength={6} onChange={(e) => setTag(e.target.value)} placeholder={t("Tagline")} aria-label={t("Tagline")} spellCheck={false} autoComplete="off" />
           </span>
           <button type="submit" className="lol-btn h-[32px] min-w-[96px] shrink-0" disabled={busy || !name.trim()}>
             {t("Block")}
@@ -441,13 +441,13 @@ export function BlockListPage() {
                   {p.icon > 0 ? (
                     <SummonerIcon id={p.icon} size={30} />
                   ) : (
-                    <span className="flex h-[30px] w-[30px] shrink-0 items-end justify-center overflow-hidden rounded-full border-2 border-[#5b5a56] text-[#5b5a56]">
+                    <span className="flex h-[30px] w-[30px] shrink-0 items-end justify-center overflow-hidden rounded-full border-2 border-grey-2 text-grey-2">
                       <User size={22} fill="currentColor" strokeWidth={1} />
                     </span>
                   )}
                   <span className="min-w-0 flex-1 pl-[10px]">
                     <span className="block truncate text-[13px] leading-[18px] text-gold-soft transition-colors duration-150 group-hover:text-gold-1">{p.gameName || p.name || t("Unknown player")}</span>
-                    <span className="block truncate leading-[16px] text-[#5b5a56] transition-colors duration-150 group-hover:text-[#a09b8c]">#{p.gameTag}</span>
+                    <span className="block truncate leading-[16px] text-grey-2 transition-colors duration-150 group-hover:text-grey-1">#{p.gameTag}</span>
                   </span>
                   {unblocking === p.puuid ? (
                     <Spinner size={16} />

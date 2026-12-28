@@ -61,7 +61,7 @@ export function BenchDanceButton({ session }: { session: ChampSelectSession }) {
         aria-pressed={on}
         disabled={!!why || (!!run && !on)}
         onClick={() => (on ? useTrolls.getState().stop() : void useTrolls.getState().start("bench"))}
-        className={`flex h-[36px] w-[36px] items-center justify-center rounded-full border bg-[#1e2328] transition-colors hover:text-gold-1 disabled:opacity-40 disabled:grayscale ${on ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft"}`}
+        className={`flex h-[36px] w-[36px] items-center justify-center rounded-full border bg-grey-4 transition-colors hover:text-gold-1 disabled:opacity-40 disabled:grayscale ${on ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft"}`}
       >
         {on ? <Square size={12} fill="currentColor" /> : <Laugh size={17} />}
       </button>

@@ -83,6 +83,6 @@ export function BordersTab({ level, rank, crest, borderLevel, onPick }: { level:
 const Label = ({ title, detail }: { title: string; detail: string }) => (
   <span className="absolute inset-x-[4px] top-[164px] flex flex-col items-center font-body">
     <span className="text-[14px] leading-[16px] tracking-[0.04em] text-[#ccc4b3]">{title}</span>
-    <span className="mt-[4px] text-[12px] leading-[16px] tracking-[0.05em] text-[#a09b8c]">{detail}</span>
+    <span className="mt-[4px] text-[12px] leading-[16px] tracking-[0.05em] text-grey-1">{detail}</span>
   </span>
 );

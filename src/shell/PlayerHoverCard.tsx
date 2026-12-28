@@ -295,7 +295,7 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
   const clip = height ? `polygon(0 0, 394px 0, 394px ${f - 11}px, 405px ${f}px, 394px ${f + 11}px, 394px 100%, 0 100%)` : undefined;
 
   return (
-    <div ref={card} className="relative p-[2px] text-[12px] tracking-[0.05em] text-[#a09b8c]" style={{ width: CARD_W, transform: flip ? "scaleX(-1)" : undefined }}>
+    <div ref={card} className="relative p-[2px] text-[12px] tracking-[0.05em] text-grey-1" style={{ width: CARD_W, transform: flip ? "scaleX(-1)" : undefined }}>
       <div className="relative bg-[#06080d]" style={{ clipPath: clip && clip.replace(/(\d+(?:\.\d+)?)px/g, (_, n: string) => `${Number(n) - 2}px`) }}>
         {/* The art goes on under the dark lower part, and where it ends the card's own colour takes
             over: the card itself is solid, nothing behind it shows. The strip on top is the
@@ -337,9 +337,9 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
           </div>
           <div className="ml-[10px] mr-[37px] mt-[5px] min-w-0 flex-1">
             <div className="truncate font-display text-[18px] font-bold leading-[20px] tracking-[0.025em] text-gold-1">{p.gameName}</div>
-            <div className="font-bold leading-[16px] text-[#5b5a56]">#{p.gameTag}</div>
+            <div className="font-bold leading-[16px] text-grey-2">#{p.gameTag}</div>
             {title && <div className="truncate italic leading-[16px]">{title}</div>}
-            <div className="mt-[5px] border-t border-[#3c3c41] pt-[5px]">
+            <div className="mt-[5px] border-t border-grey-3 pt-[5px]">
               <div className="mb-[2px] flex h-[20px] items-center">
                 <span className="mr-[4px] flex h-[20px] w-[20px] items-center justify-center">
                   <img src={rankMiniCrestUrl(ranked ? tier! : "unranked")} alt="" className="h-[20px] w-[20px] object-contain" />
@@ -359,7 +359,7 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
             </div>
           </div>
         </div>
-        <div className="relative mr-[12px] mt-[5px] min-h-[24px] border-t border-[#1e2328] leading-[20px]" style={back}>
+        <div className="relative mr-[12px] mt-[5px] min-h-[24px] border-t border-grey-4 leading-[20px]" style={back}>
           <div className={`px-[16px] pt-[2px] ${party?.open ? "text-[#00a741]" : presence === "offline" || presence === "mobile" ? "" : `presence-${presence}`}`}>
             <div className="flex items-center">
               {party?.open ? (
@@ -371,7 +371,19 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
               {elapsed && <span className="shrink-0 tabular-nums">{elapsed}</span>}
               {party?.open && <span className="mr-[4px] shrink-0">{t("Open party")}</span>}
             </div>
-            {memberNames.length > 0 && <div className="truncate">{memberNames.join(", ")}</div>}
+            {/* Everyone in the lobby, on as many lines as it takes; a name isn't split (the client cuts them to one line). */}
+            {memberNames.length > 0 && (
+              <div className="pb-[3px] leading-[17px]">
+                {memberNames.map((name, i) => (
+                  <span key={i}>
+                    <span className="inline-block max-w-full truncate align-bottom">
+                      {name}
+                      {i < memberNames.length - 1 && ","}
+                    </span>{" "}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           {/* The status message under the activity, when the activity line doesn't already show it. */}
           {message && activity.text !== message && (
@@ -381,7 +393,7 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
             </div>
           )}
           {p.note?.trim() && (
-            <div className="flex bg-[#1e2328] px-[16px] py-[3px] leading-[16px] text-[#5b5a56]" title={t("Note")}>
+            <div className="flex bg-grey-4 px-[16px] py-[3px] leading-[16px] text-grey-2" title={t("Note")}>
               <img src={`${SOCIAL_ART}/note.png`} alt="" className="h-[16px] w-[16px] shrink-0" />
               <span className="ml-[8px] min-w-0 break-words">{p.note.trim()}</span>
             </div>

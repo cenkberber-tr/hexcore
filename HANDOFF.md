@@ -9,7 +9,7 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.3** (2026-12-27, tag `v0.3.3` at `f9ae1f1`). In work: **0.3.4** (bug fixes, on `main`).
+- Published: **0.3.4** (2026-12-27, tag `v0.3.4` at `6d890f6`). Next: **0.4.0**, a big one; the version is moved up everywhere since 2026-12-28 (notes on top of `changelog.ts`, to be added to until it goes out).
 - All work is on `main` since 2026-12-26: no branch per version.
 
 **New in 0.3.0**
@@ -24,7 +24,7 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 | "View Abilities" in champion select | Done, the maintainer tried it in the dev app |
 | Sign-in videos with their own switch | Done, seen in the browser; the sound not confirmed by ear |
 
-**Last checks** (2026-12-27, for 0.3.3): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 830 UI tests, the Rust tests of `rose` and `pengu` (not the others), no translation key missing or unused. The built UI opened under its own page rules, the
+**Last checks** (2026-12-27, for 0.3.4): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 836 UI tests, all 37 Rust tests, no translation key missing or unused. The built UI opened under its own page rules, the
 published files are the local ones and their signature holds. Not tried: the installer itself and the update inside the app.
 
 **To see in a real game, then fix what the maintainer reports**
@@ -37,7 +37,7 @@ Older untried things are named in each section below ("not seen", "to try").
 **How 0.3.0 went out:** the built UI was tried under its own page rules (nothing blocked, the ability videos play), the draft's files compared with the local ones, then
 published. The checks above were not done before it: what players report there goes into a 0.3.1.
 
-**Ideas offered, nothing decided:** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
+**Set aside by the maintainer (2026-12-27; they bring it up when they want it, don't offer it again):** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
 skin by itself on lock-in (favorite or random), through the client's own skin selection.
 
 **Rose:** part of 0.3.0 since 2026-12-25; details under "Start here". Two agreements: Rose's working logic (`rose.rs`, `lib/rose.ts`, the skin and chroma hand-off)
@@ -45,7 +45,139 @@ is changed only when the maintainer asks for that very change; and Claude does n
 
 ## Start here
 
-### 0.3.4 (in work since 2026-12-27)
+### 0.5.0 (planned, the maintainer's word of 2026-12-27)
+Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`, `lib/championMechanics.ts`, `lib/durabilityScenario.ts`; still marked beta) completely and without faults, to the standard
+of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
+
+### 0.4.0 (in work since 2026-12-27, version moved up on 2026-12-28, nothing committed)
+Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.
+**Next: the maintainer looks at everything together** (they asked for no question after each step: work through, review at the end). Restarts are fine meanwhile: the maintainer isn't playing during this stretch.
+- **Tab** walks only between the text boxes of a form or dialog (`src/host/tabKey.ts`); only text boxes show a focus border.
+- **Clash** (`features/clash/`, logic and tests in `lib/clash.ts`, tabs in `shell/ClashSubNav.tsx`, invites in `shell/ClashInvites.tsx`): Hub, Team / Find a Team, Bracket, Winners, Awards, from the
+  client's own `/lol-clash`; layout, sizes, rules and request bodies read from its script (rcp-fe-lol-clash 16.24). Seen with real data: Hub without a tournament, Winners, Awards. Team, bracket, logos and
+  history were seen with the Debug window's samples only. **Not tried:** every request that changes something (create, invite, ticket, lock in, leave...), the live tournament list, scouting, invites, how
+  trophies and banners are told in the inventory (this account has none). First chance: the next Clash weekend; none is announced now. Left out: Clash's end of game celebrations, forfeit vote, Clash voice.
+  Clash asks for a verified mobile number (`isSmsRestrictionEnabled`, on in all 213 past tournaments; `/lol-account-verification/v1/is-verified`): without one no invites, ticket or lock in, as in the client,
+  and `PhoneNotice.tsx` says so on Hub and Team with a button to Riot's account page (the client has its own window for the number and code; put off on 2026-12-27, as the maintainer has no account to try the SMS with. They do have a verified one: to see there that the notice stays away). The maintainer's account has none on 2026-12-27; a fourth sample shows it.
+- **LoL tab, Ranked** (`features/home/RankedPanel.tsx`): the season's rewards (the mission whose `seriesName` is the page's campaign), the wide banners, and both your ranks. Laid out without a client picture: compare.
+  Profile › Ranked was looked at and left as it is.
+- **Live game panel in Arena:** the client and OP.GG split its players differently, so most counted as hiding their name and lost what was known. Matched by champion there now, one list, yours first
+  (`isArena`, `arenaOrder`), parties side by side whichever side the client puts them on, no team colours or damage note, a scrollbar for its four rows. Arena 3x6 is queue 1750 (`ARENA_QUEUES`). "This mode" counts
+  every Arena as one mode, and ARAM: Mayhem's queues (2400, 2410, 3270) too: they were counted apart (`sameMode`). Seen with the Debug window's new sample of 18 players ("Arena in progress") and in tests; no real Arena game yet.
+- Clash's requests were compared with the client's script one by one; `node scripts/check-settle.mjs clash-identity clash-invite clash-ticket` (new) finds nothing moving at any window size.
+- **End of game:** a game that moved no challenge says so instead of five empty cards; its sample picks a real match before a custom one. An Arena game's screen was right as it is (new sample "End of an Arena game").
+- **Blinking:** what the client opens under Hexcore rests at once (it took up to a second). In the plugin, so from the next start of the dev app; still not proven in a game.
+- **Turkish matched to the client** (the maintainer's wish): every text of ours compared with the client's own (43 plugins, English and Turkish) and with the game's names of abilities, items and runes. About 170 changed, some 50 of them
+  ability names in the Scenario Builder that had been translated word for word. What still differs has another meaning in its place ("Bot" the player, "vs").
+- **Hexcore's own Turkish in the client's voice** (the maintainer's wish): about 571 texts rewritten, no English key changed.
+  Toggles are short commands ("… göster"), descriptions whole sentences ("Etkinleştirildiğinde …"), errors "… yapılırken bir hata meydana geldi",
+  empty lists "Aradığın kriterlere uyan bir … bulunamadı", questions "… istediğine emin misin?"; "şu anda", never "siz". Notes on a team
+  speak in general ("Takımda tank yok"), never "henüz". The party's owner is "grup sahibi", as in the client. Button labels stay short.
+- **After the first real matches**: a page in an ordinary browser tab (`framed: false` in "ui-hello") no longer counts as the view in the client, so Hexcore's own window stays up while testing. The game invite follows the client's own (rcp-fe-lol-parties): map name from `/lol-maps/v2/maps`, buttons always there, its smoke and the party card's play whatever the client backgrounds setting says. The end-of-game chat says who joined and left, with names in yellow (you), blue (your team) and red. Honor's Continue has no tip. Seen with made-up data only.
+- **LoL tab reviewed** (third page): the event pages' pictures always show (they are the page, not a background) and are fetched ahead one by one (`home/preloadPages.ts`); Patch Summary puts your champions the patch touched first;
+  Patch Notes has its filters in one row of icons and no boxes (`ChangeCard` too, so also in Patch Summary); Change history starts from your champions.
+- **Profile reviewed** (fourth page): Match History says when more games are on their way and writes its shares once all are there, its columns stand in line; Highlights go by champion, number and time (`clipOf`, also for your other
+  saved accounts); Customize has no boxes (`Section` in `ui.tsx`), its History shows pictures and names, and galleries glow softly until their pictures come (`.pic-wait`), the first backgrounds fetched ahead (`WarmBackgrounds`).
+  Overview, Challenges and Ranked were left as they are.
+- **Profile Analysis reviewed** (eighth page): both kinds of player (the client's server, `PlayerResult`; everyone else and a closed client, `ExternalPlayerResult`) fill one screen: `PlayerStrip`, then `PlayerAnalyticsDashboard` with
+  Overview / Progress / Champions / Matchups (nav state `view`) and one choice of mode and period. The first look, without boxes, was turned down the same day: panels with a background now, a chart of the last 20 games (`FormPanel`), the matches on the same page, records and played-with beside them.
+  Nothing is covered while it loads: what is there shows, `BusyMark` in a heading turns. The comment on top is worked out here (`lib/profileComment.ts`,
+  rules and tests; nothing sent). Custom games, the Practice Tool and bots count nowhere but in the match history (`lib/countedGames.ts`). Compare (`ComparePage`, `SharedMatches`) took in the old dialog and the Shared matches tab, and
+  looks on any server. The search box sits beside the tabs (a portal from `Lookup`). Seen on screen: own profile, a player of the same server, one of Korea, two players compared. Both looked at since: with the client closed the sign-in screen covers it (it loads all the same underneath), several players at once were laid out anew (`TeamOverview.tsx`).
+- **Social reviewed** (all eleven points taken): drafts per chat (`useChatDrafts`), chats by their last message, muted ones not counted (`lib/chatNews.ts`), the friend's activity, profile and invite in the header, a "New message" button; folders keep the
+  client's own `collapsed`, a search opens them and reads notes; friends are dragged into folders (`FRIEND_MOVE_TYPE`, `moveFriend`); a bell on rows with "Notify me when available"; Windows notifications for messages and invites
+  (`useSocialNotices.ts`, setting `notifyOnSocial`, Rust `app_in_front`). **Not tried for real:** a message or invite coming in, the "New message" button, a drop on a folder (the account has only General), the header's invite.
+- **Old login screens' names** follow the app's language (`oldLogins.ts`): skins by id from the game data, champions by their title, events from the translations (client's own words from icon texts; ours are Turkey Finals, College Championship,
+  Mid-Season Trials, Forge Your Path, Planet Urf, Eclipse Leona). Song names, Harrowing, MSI and All-Star stay.
+- **Clash reviewed** (all ten points taken): without a tournament the Hub shows your region's last one (`Between` in `HubTab.tsx`); a past match opens the match window (`ClashMatch.tsx`, nav view `clashMatch`); the bracket opens on your match
+  (`ownMatch`); `Needs` writes out what is missing before lock in; a lock in reminder 15 min before and as it opens (`useClashReminder.ts`, rules in `lockInNews`, setting `notifyOnClash`), run by the Engine only while the account is in a team.
+  Seen with the samples and one real match; **the reminder and every request still wait for a real tournament.**
+- **Early bench cards "gone"** (reported 2026-12-28): nothing in the code had changed, the setting `benchQueue` was saved as off in the dev app only (on in the installed one; when it was turned off isn't known). Turned on again, and a closed card's tip now says when it is off.
+- **Advanced is gone from Tools** (all eight points taken): restart and close the client are in Settings › App and data (`settings/ClientControl.tsx`), off while `isPlaying` (`lib/gamePhase.ts`, also used by the quit dialog and Customize's reload);
+  the API console is a tab of the Debug window (`shell/ApiConsole.tsx`, its history kept while Hexcore runs), and the client's version, region and answer time are in its Diagnostics. Restarting and closing weren't pressed for real.
+- **Items and Item Info are one page** (the maintainer's wish; `features/items/ItemsPage.tsx`, page id `items`, `item-info` is gone): the catalogue stays on the left, beside it My item sets (`item-sets/SetsPane.tsx`, `ItemSetEditor.tsx`), Item, Build and
+  Patch changes. The open set's editor registers itself in `items/itemDesk.ts`, through which the catalogue's items are dragged and added; a set's block opens in the build, a build becomes a set. The client is needed only for the sets.
+- **Champion grid as a ball** (`champselect/gridSphere.ts`): each tile stands in a `[data-place]` that is bent; the tile itself still glides. Flat with the client's Low Spec Mode (`potatoModeEnabled`) or Reduce motion; the first and last rows rest flat.
+  The wheel glides to its goal and the whole ball leans with the speed (`SWING`), straight again at rest. In the test browser a frame took 4.2 ms (slowest 12.5); inside the client it wasn't measured.
+- **Sign-in screen's background menu** (`BackdropBar.tsx`): tabs Videos (thumbnails, each kind's heading turns it on and off) and Settings.
+- **Saving a picture** (`savePicture.ts`, `useSaveSplash`, Rust `picture_save`): from the champion's card and the skin viewer, Nerfplz's 4K when there is one, else Riot's own size. Only the servers in `PICTURE_HOSTS`.
+- **Champion Info has no tab any more** (the maintainer's wish: the Collection's Champions already lists them). What is left is the champion's card, `ChampionCard.tsx`, over whatever page is open (nav view `CHAMPION_CARD`, `openChampion` / `openSkin` in
+  `lib/links.ts`); Back and Esc close it. The old list went with its position filter and its sorts by games and win rate. Opened from the skin viewer (tried): Esc closes only the card, and the viewer's round X hides under it.
+- **Favorites in the Collection:** a star on each champion and skin card (`FavoriteStar.tsx`), and "Favorites" in the group menu puts the starred ones on top, owned or not. The client has no such group: it is told "All", this computer remembers
+  (`withFavorites` in `collectionPrefs.ts`), and another group chosen in the client wins.
+- **Nothing is cut off above the window's bottom:** the Collection's tabs, Loot, Mythic Shop, Customize and the patch list ended 10 to 20 px early. A full-height page is `-mb-5 h-[calc(100vh-138px)]` (the page's bottom padding is 20 px). Measured on every page at 1280×720.
+- **Champion Info reviewed** (ninth page, all ten points taken; the list is gone, see above). The card opens on **Guide**
+  (`ChampionGuide.tsx`, `lib/championGuide.ts`): OP.GG's lanes, tier, runes, items, skill order and rivals; runes go through `writeRunes`, items through `writeItemSet`. Progression starts with your own season (`MyChampion.tsx`, `useMySeason`),
+  abilities play the client's films, Stats compares two champions, forms of one key (Nidalee) have their own numbers (`forms`), the story opens on the left instead of a tab. Seen on screen with six champions. **Not tried:** the two save
+  buttons (they write to the account's client), the page with the client closed.
+- **Profile Analysis: the player's panel of 0.3.4 is back** (the maintainer's wish), in today's layout: `PlayerStrip` with the last ten games, main role and champions (`PlayerSnapshot.tsx`), each rank in a panel of its own, and modes and period as
+  buttons with their counts (`Pills` in `PlayerProfileWidgets.tsx`) instead of menus. To see an old version of the UI, don't start it from a copy with this `node_modules` linked in: Vite emptied the dev app's `.vite` cache.
+- **The loading screen stood still** (maintainer, 2026-12-28; filmed and traced over the debugging port): asking WebGL how a shader compiled stops the graphics process until it is done, and with it every animation in the client's window.
+  The smoke did so twice for 0.12 s, the opening's reflections once. Both compile first and ask later now (`smoke.ts`, `reflections` in `coreScene.ts`, which leans on three's private `_renderCube`: look at it when three is upgraded).
+  The cover also drew itself together 0.5 s before the scene had anything to show: it waits for "begun" now. Measured on a reload of the client's page: no wait over 30 ms left. A cold start (client closed, signed in again): four waits of
+  0.07 to 0.09 s while the crystal turns, 0.15 s as the opening begins.
+- **Chat's sound twice:** the client asks for the same file with its whole address, so the plugin took it for another sound (`soundFile`). Four times heard, once each, in the log.
+- **Prank limits** stand under the prank they belong to, those of champion select in a box of their own (`Limits` in `TrollsPanel.tsx`).
+- **Automation in three places** (the maintainer's wishes, 2026-12-28): Settings has one list without headings, Tools › Automation a page in two columns with the pranks as its second tab (shown as "Prank-o-Matic" / "Şakamatik", `trolls` in the code) (`openAutomation`), champion select its small window and
+  the assistant's page with only what the mode has. The two timers are one (`AutomationTimer.tsx`, store version 2). **Profiles are gone** (since 0.3.0): `chosenProfile` in `stores/automation.ts` takes over what was chosen by hand on updating.
+  Section names in Settings begin every word with a capital.
+- **ARAM: wanted champions are taken** (the maintainer's idea): own list first, then the 15 or 20 with the most mastery points (`lib/aramTake.ts`, `takeInAram` in `useAutomationEngine.ts`). Cards while you pick, the bench for anything wanted more than what you
+  have; others' cards once the team has picked. Going to a less wanted champion by hand ends it for that game. Tried in a real custom Mayhem, alone: card in 0.2 s, bench in 0.3 s, a change by hand stayed. **Not tried:** with a team, who
+  may be faster, the normal ARAM, and together with the bench dance.
+- **Event pass** (the maintainer's idea, 2026-12-28): nothing of the pass is copied. Page `pass` (`features/pass/`), opened by `PassTab` in the top bar and "View Pass" in Objectives (`openPass`), tells the plugin the place; the plugin
+  sends the client to its own page (`setActive` of rcp-fe-lol-navigation) and cuts the frame open there with `clip-path`, so clicks, wheel and films are the client's. The UI is see-through there as well (`html[data-pass]`), so what
+  opens over the pass is drawn whole: `floatsOver` finds it and the cut leaves it out. `PassVeil` leads from one to the other. What lies over the client's own bars is a window over all of it: Hexcore steps aside (`.aside`) until it goes, after
+  5 s with a "Back to Hexcore" button. Page-sized windows fit the opening, which grows around their round X. Where the client goes from there, Hexcore follows (`PAGES` in `PassPage.tsx`: store, loot…). If the page isn't known after
+  6 s (`hubShows`), the client's own screens come with the button (`giveWay`). Tried in the client on XLR8: all of these, with made-up windows and a made-up changed page, a real champion select (Practice Tool), and 35 s of film with 15 films
+  running and the chat open: no blinking. All three window sizes looked at (clicks, chat over it, both kinds of window, 12 s of film each). **Not tried:** a real purchase, claiming a reward, an account without a pass.
+  F5 on the pass left its opening over every page (maintainer, 2026-12-28): a page being reloaded can't say goodbye (its message comes without a source), so the plugin closes an earlier page's pass when a new one says "up". Tried.
+  Blinking on the way in (maintainer, the same day; filmed): asked for its page the client shows the old one, then builds it anew in several goes with a 1 s fade each. So the plugin waits until nothing in it has changed for 180 ms, and doesn't ask
+  again for a page that still stands there (any pass will do from the top bar: `any`). Hexcore's background melts away over it (`html[data-pass]` in `index.css`) before the frame is cut open. In: 0.4 s where it was open before, about 1.3 s the first time.
+  To look inside the client: `RemoteDebuggingPort=9555` in `src-tauri/target/debug/data/pengu/config`, before the client starts; delete it afterwards.
+- **Teammates, Hours, Items and runes** in Profile Analysis (the three ideas left over). `lib/teammates.ts` (from 3 games together; no Arena, custom games or remakes), `lib/playTimes.ts` (three-hour spans, and what the first, second… game
+  of a sitting brings), `lib/loadouts.ts` (finished items and runes per champion, copies of an item for other modes counted as one); panels in `lookup/widgets/`, tests in `profileTabs.test.ts`. Seen with 695 real games.
+- **"Open in Profile Analysis" on every player** (the maintainer's wish): `playerMenu()` in `components/PlayerMenu.tsx`, one menu for the app (`PlayerMenuHost`); the menus of their own (scoreboard, party, ladder) got the item. Tried in Teammates,
+  ladder, live game, Clash and end of game samples. Not seen with real players: voice chat, invites, chat.
+- **The dev app went round in circles** (found 2026-12-28): `PlayScreen.tsx` and its parts imported each other, so after some saves Vite renewed them over a thousand times a second without end, in every open view. Shared pieces moved out
+  (`queueInfo.tsx`, `widgets/shared.tsx`, `runes/draft.ts`, `RequiresClient.tsx`, `BarButton.tsx`); `noImportCircles.test.ts` keeps it so. Only the dev app was affected, not the built one.
+- **Progress and Matchups** in Profile Analysis (the maintainer chose them from five ideas; the other three followed, see above). Progress (`lib/progress.ts`, `ProgressPanel`): win rate, KDA,
+  minions and vision (elsewhere than the Rift damage and deaths) as a four-week average, by month past a year, with the games of each week. Matchups (`lib/matchups.ts`, `MatchupsPanel`): the champion in the same position, gold and CS lead,
+  the best and worst weighed so that 3 of 3 doesn't beat 14 of 16; a row opens its matches. Two old faults found on the way: a season kept U.GG's roster of names where the client had every number (only 42 of 436 games had an opponent;
+  `fuller` in `seasonMatchLoader.ts`, saved seasons load once more: `matchStore` version 3), and a kept profile's cut history still claimed the games it had dropped, so they were never loaded again (`firstPageOf` in `MatchList.tsx`).
+- **One settings window** (2026-12-28, the maintainer's wish): Hexcore Settings under Tools is gone, everything is behind the gear in three tabs (`NAV` in `settingsIndex.ts`); the old Overview with its quick switches was dropped on
+  purpose. Trolls became a page of its own. **Updates** (`UpdatesSection.tsx`): one state, one button, when it checked and checks next (`nextCheck`, `nextAt` in `stores/update.ts`: every hour, 30 s / 2 min / 10 min after failures), a dot on
+  the gear. Found on the way: the view inside the client never looked for updates (only the hidden window did), so nobody there was told; it does now (`ClientUpdates`), and the download's progress comes over the bridge
+  (`__CHANNEL__` in `clientBridge.ts`). Its states were seen with made-up data; **a real update from inside the client wasn't tried.**
+- **Store reviewed** (seventh page): another tab, list or banner starts at its top; items that stay no longer say "50755 w." (`leavesAt` everywhere); prices, time left and discounts are written the same way on every card; the cart says how to add and why it can't buy;
+  a bundle's window lists all of its parts, two side by side (`parts`); the Blue Essence Helper has no boxes and no idle filters beside it; an opened banner keeps its whole picture. New filter "Within my balance" (`afford`). Your Shop was left as it is.
+- **Loot reviewed** (sixth page): with nothing chosen the stage shows the chests to open and what the spare shards would give (`StageRest`); "Take all" first shows everything together (`Summary` in `RevealScreen`); a search with no hits says so;
+  a new item's glow in the fourth column no longer brings a sideways scrollbar; the Mythic Shop writes names whole; the Sanctum's preview fades at its left edge, and its drop rates keep the search in sight with "Only what I don't have".
+  The Store's row: Buy RP and Redeem Codes are pictures with tips, as the history button had pushed the row out of the window. Chests, rewards and the reroll ring seen with samples only.
+- **Collection reviewed** (fifth page): the starter icons count as owned in Customize too (`useOwnedIconIds`); the mastery total is the client's own score; what you own shows without waiting for the Store's catalogue (kept on disk, `storeReady`:
+  only release-date sorts and "Show unowned" wait for it); the filter boxes fold away under "My collection"; a champion opened from the Collection keeps it lit (`sectionAt`, `FROM_COLLECTION`); Emotes' "Show unowned" on one line.
+  Champion Info's ability numbers are in the client's words ("%60 İlave SG", "hedefin azami canının %4 (her 100 YG için +%2)", `turkishValue`). Checked with every unit in Meraki's data. Seen on screen.
+  With caching mode on, a champion's card stayed over the window after closing it or going elsewhere: it now shows only while its page is open (since replaced by `ChampionCard.tsx`).
+- **A new rank is celebrated** (`RankScene`, `rankUps`): the client waits in PreEndOfGame at its step "ranked-celebration" until the notification is acknowledged, so Hexcore stood still on "waiting for post-game". Now its own screen
+  (films, sizes and times from rcp-fe-lol-leagues) plays there and OK acknowledges it; if the client's step stays, it is completed. Ranked news in a dialog shows in that step too. Seen live on 2026-12-28 with a real promotion to Master; pressing OK there wasn't.
+  The end of game is titled by the new rank, with "Mark Earned" and "System Muted" as in the client (`tagline`, `championSeasonMilestoneUp`, `/lol-chat/v1/player-mutes`).
+- **"None" in the ban grid** (`NO_BAN_ID`, -1): the client's first tile, gives the ban up. Tried in the sample, not in a real draft.
+- **Purchase history and refunds** (`collection/PurchaseHistory.tsx`, `lib/storeHistory.ts`, `src-tauri/src/storefront.rs`; the clock button in the Store's row): the client's own storefront calls. The store sends no names or pictures, so they come
+  from the game's data. Tried for real on 2026-12-28 with the maintainer's leave: Janna refunded on XLR8 (675 Blue Essence back, refunds 3 to 2). An item the store takes back a little later ("cap.catalog") wasn't tried.
+- **Friend hover card** lists every member of a party over several lines, with names kept whole (seen with ten made-up names).
+- **Start cover redrawn** (`showCover` in the plugin): a crystal of six faces lighting in turn, a gold hexagon with light along it, two leaning comet rings and dust, in place of the turning dashes and sparks. Only transforms and
+  opacity move, as before. Its line of text now goes as the opening starts (it stayed until the end). Tried in the browser with a stand-in page; **not seen on a real client start yet** (from the next start of the dev app and the client).
+- **Play and Lobby reviewed** (second page): a ranked lobby asks for positions only (the client uses Swiftplay's code everywhere); Tutorial has its own name and text; the party card counts ("1/18") past 8 places;
+  Summoner's Rift's five queues fit without scrolling (one fact a line, the level is told by the lock); the invite panel opens on Suggested while nobody is invited; Saved lobbies and Advanced are rows on the page, as Join Custom,
+  and Advanced leaves out TFT and Classic queues; spectator options in the client's words. **Not looked at:** a party with others in it, the lobby while searching, a saved lobby with bots or friends.
+- **Champion select reviewed** (joint review of 0.4.0, first page): the samples fill the assistant's suggestions and their Select stays in the sample
+  (`sampleCalls` in `usePickAdvice`); the assistant's automation page follows the panel's order and hides what the mode lacks (`DraftHas`); suggestions use the whole
+  width without highlights; after your pick the assistant opens on Items instead of Suggestions. Auto-pick takes only offered champions where the mode offers a few
+  (`allowSubsetChampionPicks`). **Not tried for real:** that last one, swaps, team chat, the leave question.
+- **Clean-up:** the repeated greys, win and loss colours have their names (`grey-1..4`, `win`, `loss`), 773 places, same colours but `#5c5b57`, now `grey-2`. The four largest files are split, nothing inside changed: `lib/external/`,
+  `features/lookup/widgets/` and `page/`, `features/client-tools/play/`. The old files pass on what moved. Text sizes were left: renaming them changes nothing to see, rounding the odd ones could cut texts off.
+
+### 0.3.4 (published 2026-12-27)
+- The maintainer saw Rose's chosen skin in a custom game with this version; the blinking was not looked at in a real game before publishing.
 - **The blinking part of the screen** went on in the installed 0.3.3 (honor card 1, from x=497 to its edge, down to y=437, though a canvas draws it now). The holes of 2026-12-25, this one and the friend list's fit **one rectangle on the screen**
   (lower left corner 497, 437 at 1600x900, reaching right and up), and nothing of Hexcore stands there: it must come from the client's page under it. Suspected: one of its films, which the browser hands to the graphics card as a layer of its own
   and leaves its place out of what it draws anew. The plugin now marks what lies under a whole, solid Hexcore (`restClient`, `data-hexcore-under`: `visibility: hidden`) and takes the mark off at once when Hexcore steps aside.
@@ -646,7 +778,7 @@ Agreed with the maintainer, one step at a time, each shown before the next:
 Set aside for a bigger idea of theirs; come back to these when they say so.
 - Profile › Ranked, 1:1: needs a screenshot from the real client.
 - LoL tab's Ranked page: wide banners and rewards, needs a client screenshot.
-- Clash: Hexcore has no Clash page, so the event hub button is missing.
+- Clash: built for 0.4.0, the event hub button with it.
 - End of game "İlerleme" tab: needs a screenshot after a real game.
 - Live client checks: LoL tab pages, music button, Attach, Detach, Profile popups, item sets.
 
@@ -830,7 +962,7 @@ two (honor sound, lobby members) they have not reported on yet.
 2. The maintainer tries honor voting, the in-game screens and the end-of-game screen after real
    games; fix what they report.
 3. The Progression tab of the end-of-game screen: built, to be checked after a real game.
-4. Style debt, to agree on before starting: about 1100 hard-coded colour classes (109 colours) to
+4. Style debt (partly done for 0.4.0, see above): about 1100 hard-coded colour classes (109 colours) to
    named colours; about 1400 pixel text sizes to a small named scale; very large files
    (`externalProfile.ts` 4000 lines, `PlayerLookupPage.tsx`, `PlayerProfileWidgets.tsx`) split when
    those pages are worked on.
@@ -1011,7 +1143,7 @@ two (honor sound, lobby members) they have not reported on yet.
 5. Old badges (Live in champion select, unread patch, update available, Scenario "Beta") are not
    shown anywhere yet.
 6. The profile hover card could not be checked with simulated mouse moves; check it by hand.
-7. `docs/SECURITY.md` and `docs/KULLANIM.md` still describe the old layout.
+7. `docs/KULLANIM.md` follows the current layout (2026-12-27); `docs/SECURITY.md` had its last full review for 1.6.2, only additions since.
 
 ## Maintainer's list (2026-12-12)
 
@@ -1029,7 +1161,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
 - [x] Player card: hovering the status line opens the status menu (client), not "View profile".
 - [x] Overview: the gap by the social column was the reserved scrollbar strip; full-bleed pages
       (`FULL_BLEED` in `App.tsx`: profile pages, loot, home event pages) no longer reserve it.
-- [ ] Store like the client's: Featured, Champions, Skins, Loot, Accessories, Essence Emporium
+- [x] (Built, without gifts, Buy RP and the Account page: Riot's store server refuses programs.) Store like the client's: Featured, Champions, Skins, Loot, Accessories, Essence Emporium
       (Blue Essence shop, its filters, sort menu, purchase dialog and "Item unlocked"), gifting
       flow (recipient, gift type, gift, confirm). Never buy anything while testing.
 - [x] Collection sub-tabs (2026-12-12): the sub-tab row is the client's ten tabs

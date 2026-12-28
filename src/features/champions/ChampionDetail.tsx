@@ -1,25 +1,27 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { TOP_H } from "@/shell/metrics";
 import { createPortal } from "react-dom";
 import { motion, PresenceContext, useIsPresent } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, FlaskConical, History, ScrollText, Star, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, FlaskConical, History, Play, ScrollText, Star, X } from "lucide-react";
 import { openInScenario, openMyMatchesWith, openPatchNotesFor } from "@/lib/links";
 import { withEnglishName } from "@/components/EnglishWords";
+import { ABILITY_VIDEOS, useAbilities } from "@/features/champselect/AbilityPreviews";
+import { forms, type LaneTables } from "@/lib/championGuide";
+import { ChampionGuide } from "./ChampionGuide";
 import { ChampionProgress } from "./ChampionProgress";
+import { ChampionStats } from "./ChampionStats";
+import { MyChampion } from "./MyChampion";
 import { ChromaViewer, type ChromaInfo } from "./ChromaViewer";
-import { GameImage, InlineError, Spinner, useEscape } from "@/components/ui";
+import { GameImage, InlineError, Spinner } from "@/components/ui";
+import { useDialogEscape } from "@/components/Modal";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import {
-  attackSpeedAtLevel,
   formatLeveling,
   getMerakiAbilities,
   getMerakiRelease,
-  getMerakiGrowth,
-  getMerakiRangeGrowth,
   getSpellNumbers,
   localizeAttribute,
-  series,
-  statAtLevel,
+  shownSeries,
   type MerakiAbility,
   type SpellNumbers,
 } from "@/lib/abilityData";
@@ -28,6 +30,7 @@ import { errorMessage } from "@/lib/format";
 import type { CurrentSummoner, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
 import { useSettings } from "@/stores/settings";
+import { useSaveSplash } from "@/hooks/useSaveSplash";
 import { loadGameData, useGameData } from "@/lib/gameData";
 
 /** The client's skin list (CommunityDragon skins.json): rarity, legacy and chromas per skin id. */
@@ -48,12 +51,12 @@ const RARITY: Record<string, { label: string; gem: string }> = {
 };
 import { findHdSplash, openCredit } from "@/lib/hdSplash";
 import { localeTag, t, tk, useLang } from "@/i18n";
-import { EASE, FadeSwitch, SIZE_DURATION } from "@/components/motion";
+import { Collapse, EASE, FadeSwitch, SIZE_DURATION } from "@/components/motion";
 import { catalogDate, fallbackChampionRelease, patchForDate, patchLabel, type Release } from "@/lib/releaseDates";
 import { listPatches, type PatchEntry } from "@/lib/patchNotes";
 import type { CatalogItem } from "@/lib/store";
 
-type Tab = "abilities" | "stats" | "progress" | "skins" | "lore";
+type Tab = "guide" | "abilities" | "stats" | "progress" | "skins";
 
 const ROLE_LABELS: Record<string, string> = {
   Assassin: tk("Assassin"),
@@ -177,6 +180,9 @@ function AbilityRow({
   numbers,
   meraki,
   resource,
+  video,
+  playing,
+  onPlay,
 }: {
   keyLabel: string;
   name: string;
@@ -185,17 +191,28 @@ function AbilityRow({
   numbers?: SpellNumbers;
   meraki?: MerakiAbility[];
   resource: string;
+  /** The client's film of the ability. */
+  video?: string;
+  playing: boolean;
+  onPlay: () => void;
 }) {
   const lang = useLang();
-  const leveling = (meraki ?? []).flatMap((a) => a.effects.flatMap((e) => e.leveling)).filter((l) => l.modifiers.length > 0);
+  const parts = forms(meraki, name);
   const costShown = numbers && numbers.cost.some((c) => c > 0);
   return (
     // Fixed grid: icon column never moves, whatever the text length.
     <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-3 border-b border-hex-line pb-4 last:border-b-0">
-      <div className="flex flex-col items-center gap-1">
-        <GameImage src={img} alt={name} className="h-12 w-12 border border-gold-5" />
+      <button type="button" disabled={!video} onClick={onPlay} aria-pressed={playing} title={video ? (playing ? t("Hide the video") : t("Watch the ability")) : undefined} className="group flex w-14 flex-col items-center gap-1 self-start">
+        <span className="relative block h-12 w-12">
+          <GameImage src={img} alt={name} className={`h-12 w-12 border transition-colors duration-150 ${playing ? "border-gold-2" : "border-gold-5 group-enabled:group-hover:border-gold-2"}`} />
+          {video && (
+            <span aria-hidden className="absolute bottom-0 right-0 flex h-[18px] w-[18px] items-center justify-center bg-hex-black/85 text-gold-2 transition-colors group-hover:text-gold-1">
+              {playing ? <X size={11} strokeWidth={3} /> : <Play size={10} fill="currentColor" />}
+            </span>
+          )}
+        </span>
         <span className="font-display text-[11px] font-bold text-gold-2">{keyLabel}</span>
-      </div>
+      </button>
       <div className="min-w-0">
         <div className="text-[14px] font-semibold text-gold-1">{name}</div>
         <p className="mt-1 whitespace-pre-line text-[12px] leading-relaxed text-grey-muted">{stripTags(description)}</p>
@@ -205,36 +222,39 @@ function AbilityRow({
             {numbers.cooldown.some((c) => c > 0) && (
               <span>
                 <span className="text-grey-faint">{t("Cooldown")}: </span>
-                <span className="text-gold-1">{t("{v} s", { v: series(numbers.cooldown) })}</span>
+                <span className="text-gold-1">{t("{v} s", { v: shownSeries(numbers.cooldown) })}</span>
               </span>
             )}
             {costShown && (
               <span>
                 <span className="text-grey-faint">{t("Cost")}: </span>
                 <span className="text-gold-1">
-                  {series(numbers.cost)} {resource}
+                  {shownSeries(numbers.cost)} {resource}
                 </span>
               </span>
             )}
             {numbers.range.some((r) => r >= 100 && r < 25000) && (
               <span>
                 <span className="text-grey-faint">{t("Range")}: </span>
-                <span className="text-gold-1">{series(numbers.range)}</span>
+                <span className="text-gold-1">{shownSeries(numbers.range)}</span>
               </span>
             )}
           </div>
         )}
 
-        {leveling.length > 0 && (
-          <div className="mt-2 border-l-2 border-gold-5 pl-3">
-            {leveling.map((l, i) => (
+        {parts.map((f, n) => (
+          <div key={n} className="mt-2 border-l-2 border-gold-5 pl-3">
+            {/* A key that is two abilities (Nidalee, Jayce…): whose numbers these are. */}
+            {f.name && <div className="text-[12px] font-semibold leading-relaxed text-gold-2">{f.name}</div>}
+            {f.leveling.map((l, i) => (
               <div key={i} className="text-[12px] leading-relaxed">
                 <span className="text-grey-faint">{localizeAttribute(l.attribute, lang)}: </span>
                 <span className="text-teal-1">{formatLeveling(l, lang)}</span>
               </div>
             ))}
           </div>
-        )}
+        ))}
+        <Collapse open={!!video && playing}>{video && <video key={video} src={video} autoPlay muted loop playsInline disablePictureInPicture className="mt-3 aspect-video w-full border border-hex-line bg-hex-black object-cover" />}</Collapse>
       </div>
     </div>
   );
@@ -245,6 +265,9 @@ function Abilities({ ctx, detail }: { ctx: DDContext; detail: DDChampionDetail }
   const [numbers, setNumbers] = useState<SpellNumbers[] | null>(null);
   const [meraki, setMeraki] = useState<Record<string, MerakiAbility[]> | null>(null);
   const [failed, setFailed] = useState(false);
+  const films = useAbilities(Number(detail.key));
+  // One at a time.
+  const [playing, setPlaying] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -267,9 +290,12 @@ function Abilities({ ctx, detail }: { ctx: DDContext; detail: DDChampionDetail }
 
   return (
     <div className="flex flex-col gap-4">
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <AbilityRow
           key={r.key}
+          video={films?.[i]?.abilityVideoPath ? ABILITY_VIDEOS + films[i]!.abilityVideoPath : undefined}
+          playing={playing === r.key}
+          onPlay={() => setPlaying(playing === r.key ? null : r.key)}
           keyLabel={r.key}
           name={r.name}
           description={r.description}
@@ -288,144 +314,33 @@ function Abilities({ ctx, detail }: { ctx: DDContext; detail: DDChampionDetail }
   );
 }
 
-function BaseStats({ detail, version }: { detail: DDChampionDetail; version: string }) {
-  const [level, setLevel] = useState(1);
-  const [growth, setGrowth] = useState<Partial<Record<string, number>>>({});
-  const [range, setRange] = useState<{ perLevel: number; bonus: [number, number] | null }>({ perLevel: 0, bonus: null });
-  useEffect(() => {
-    let alive = true;
-    getMerakiGrowth(detail.id)
-      .then((g) => alive && setGrowth(g))
-      .catch(() => undefined);
-    getMerakiRangeGrowth(detail.id)
-      .then((r) => alive && setRange(r))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [detail.id]);
-  // Data Dragon reports some growth values as 0 by mistake; fill those from Meraki.
-  const s = useMemo(() => {
-    const out = { ...detail.stats };
-    for (const [k, v] of Object.entries(growth)) {
-      const key = k as keyof typeof out;
-      if (out[key] === 0 && v && v > 0) out[key] = v;
-    }
-    return out;
-  }, [detail.stats, growth]);
-  const hasResource = s.mp > 0;
-  const fmt = (n: number, digits = 0) => n.toFixed(digits);
-  const rows: { label: string; value: string; growth: string }[] = [
-    { label: t("Health"), value: fmt(statAtLevel(s.hp, s.hpperlevel, level)), growth: `+${s.hpperlevel}` },
-    { label: t("Health regen (per 5 s)"), value: fmt(statAtLevel(s.hpregen, s.hpregenperlevel, level), 1), growth: `+${s.hpregenperlevel}` },
-    ...(hasResource
-      ? [
-          { label: detail.partype || t("Resource"), value: fmt(statAtLevel(s.mp, s.mpperlevel, level)), growth: `+${s.mpperlevel}` },
-          { label: t("{resource} regen (per 5 s)", { resource: detail.partype || t("Resource") }), value: fmt(statAtLevel(s.mpregen, s.mpregenperlevel, level), 1), growth: `+${s.mpregenperlevel}` },
-        ]
-      : []),
-    { label: t("Attack damage (AD)"), value: fmt(statAtLevel(s.attackdamage, s.attackdamageperlevel, level)), growth: `+${s.attackdamageperlevel}` },
-    { label: t("Attack speed"), value: fmt(attackSpeedAtLevel(s.attackspeed, s.attackspeedperlevel, level), 3), growth: `+${s.attackspeedperlevel}%` },
-    { label: t("Armor"), value: fmt(statAtLevel(s.armor, s.armorperlevel, level), 1), growth: `+${s.armorperlevel}` },
-    { label: t("Magic resist"), value: fmt(statAtLevel(s.spellblock, s.spellblockperlevel, level), 1), growth: `+${s.spellblockperlevel}` },
-    { label: t("Movement speed"), value: String(s.movespeed), growth: "—" },
-    {
-      label: t("Attack range"),
-      // Some champions gain range with level (Tristana's passive, Gnar).
-      value: fmt(
-        statAtLevel(s.attackrange, range.perLevel, level) + (range.bonus ? range.bonus[0] + ((range.bonus[1] - range.bonus[0]) * (level - 1)) / 17 : 0),
-      ),
-      growth: range.bonus
-        ? t("{min}–{max} by level", { min: range.bonus[0], max: range.bonus[1] })
-        : range.perLevel
-          ? `+${Math.round(range.perLevel * 100) / 100}`
-          : "—",
-    },
-  ];
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-4">
-        <span className="lol-eyebrow w-[72px] shrink-0 tabular-nums">{t("Level {n}", { n: level })}</span>
-        <input
-          type="range"
-          min={1}
-          max={18}
-          value={level}
-          onChange={(e) => setLevel(Number(e.target.value))}
-          aria-label={t("Level")}
-          className="lol-range flex-1"
-          style={{ "--fill": `${((level - 1) / 17) * 100}%` } as CSSProperties}
-        />
-        {/* Quick jumps: start, first ultimate rank points and max level. */}
-        <div className="flex shrink-0">
-          {[1, 6, 11, 16, 18].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setLevel(n)}
-              className={`-ml-px h-7 w-8 border text-[11px] tabular-nums transition-colors first:ml-0 ${
-                level === n ? "relative z-10 border-gold-3 bg-gold-6 text-gold-1" : "border-grey-3 bg-hex-black text-grey-1 hover:text-gold-1"
-              }`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="border border-hex-line">
-        <div className="grid grid-cols-[minmax(0,1fr)_80px_150px] bg-hex-bg px-3 py-2 text-[11px] uppercase tracking-wider text-grey-faint">
-          <span>{t("Stat")}</span>
-          <span className="text-right">{t("Value")}</span>
-          <span className="text-right">{t("Per level")}</span>
-        </div>
-        {rows.map((r) => (
-          <div key={r.label} className="grid grid-cols-[minmax(0,1fr)_80px_150px] border-t border-hex-line px-3 py-2 text-[13px]">
-            <span className="truncate text-grey-muted">{r.label}</span>
-            <span className="text-right font-semibold text-gold-1">{r.value}</span>
-            <span className="text-right text-grey-faint">{r.growth}</span>
-          </div>
-        ))}
-      </div>
-      <p className="text-[11px] text-grey-2">{t("Base stats from Data Dragon for patch {version}. Values at higher levels use the game's growth formula.", { version })}</p>
-    </div>
-  );
-}
-
-/** Where the card grows from: the clicked champion tile (null when opened from elsewhere). */
-export type Origin = { top: number; left: number; width: number; height: number } | null;
-
 /** The page opens under the top bar, which stays usable as in the client. */
 const TITLE_BAR = TOP_H;
 /** The tabs panel on the right; the sharp splash fills the space left of it. */
 const PANEL_WIDTH = "max(520px, min(820px, 46vw))";
 
 /**
- * Full-window champion page. It grows out of the clicked tile, then the splash
- * and the content fade in. On close the content fades first, then the card
- * shrinks back into the tile while it fades out. No tile portrait is drawn on
- * the way: blown up, the small icon looked low-res and jumped at you.
- * Opened from elsewhere (no tile), it just fades.
- * Rendered in a portal: the page wrapper has a CSS animation, which would
- * otherwise pin a fixed element to it.
+ * A champion's card over the whole window under the title bar: it fades in, then the splash and the
+ * content. In a portal, so no page's animation pins it.
  */
 export function ChampionDetail({
   ctx,
   champ,
-  origin,
   onClose,
   prev = null,
   next = null,
   onGo,
   initialSkinNum,
+  tables,
 }: {
   ctx: DDContext;
   champ: DDChampion;
-  origin: Origin;
   onClose: () => void;
+  /** This patch's lane tables (OP.GG); null while they load. */
+  tables: LaneTables | null;
   /** Open on this skin (Skins tab, splash behind), e.g. from an account's skin list. */
   initialSkinNum?: number;
-  /** The champions before and after this one in the page's list, for the arrows and the ← → keys. */
+  /** The champions before and after this one by name, for the arrows and the ← → keys. */
   prev?: DDChampion | null;
   next?: DDChampion | null;
   onGo?: (c: DDChampion) => void;
@@ -436,10 +351,11 @@ export function ChampionDetail({
   const [loaded, setDetail] = useState<DDChampionDetail | null>(null);
   const detail = loaded?.id === champ.id ? loaded : null;
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>(initialSkinNum ? "skins" : "abilities");
+  const [tab, setTab] = useState<Tab>(initialSkinNum ? "skins" : "guide");
   // The skin whose splash is behind everything (picked in the Skins tab).
   const [skinNum, setSkinNum] = useState(initialSkinNum ?? 0);
   const scrolledToSkin = useRef(false);
+  const [story, setStory] = useState(false);
   // The skin whose chromas are shown (its "N chromas" badge was clicked).
   const [chromaSkin, setChromaSkin] = useState<number | null>(null);
   // The panel slides off to the right so the whole splash can be seen.
@@ -456,6 +372,7 @@ export function ChampionDetail({
   // HD: the 4K splash from Nerfplz for the skin shown, Riot's splash meanwhile or when there's none.
   const hd = useSettings((x) => x.hdSplash);
   const setSetting = useSettings((x) => x.set);
+  const { save: savePicture, saving } = useSaveSplash();
   // The result is kept with the skin it is for: right after a switch to another champion or skin
   // the previous one's 4K art never shows for a frame.
   const hdKey = Number(champ.key) * 1000 + skinNum;
@@ -485,12 +402,13 @@ export function ChampionDetail({
     };
   }, [ctx, champ.id]);
 
-  useEscape(onClose);
+  useDialogEscape(rail, present, onClose);
   // Another champion in the same card: back to its base skin, panel shown.
   const [shownFor, setShownFor] = useState(champ.id);
   if (shownFor !== champ.id) {
     setShownFor(champ.id);
     setSkinNum(0);
+    setStory(false);
     setChromaSkin(null);
     setPanelHidden(false);
   }
@@ -506,28 +424,23 @@ export function ChampionDetail({
           ? t("Stats")
           : id === "progress"
             ? t("Progression")
-            : t("Story");
+            : t("Guide##champion");
 
-  // Insets from each window edge: from the tile to the whole window under the title bar.
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const from = origin
-    ? { top: origin.top, left: origin.left, right: vw - origin.left - origin.width, bottom: vh - origin.top - origin.height, opacity: 1 }
-    : { top: TITLE_BAR + 40, left: 40, right: 40, bottom: 40, opacity: 0 };
-  const full = { top: TITLE_BAR, left: 0, right: 0, bottom: 0, opacity: 1 };
-  const grow = reduceMotion ? { duration: 0 } : { duration: 0.42, ease: [0.22, 1, 0.36, 1] as const };
+  // Opened from a dialog (the accounts, a skin's viewer) it lies over that one; else under the
+  // screens that cover the window, such as champion select.
+  const [overDialog] = useState(() => !!document.querySelector('[role="dialog"]'));
   const late = (delay: number) => (reduceMotion ? { duration: 0 } : { duration: 0.3, delay });
   const skinName = detail?.skins.find((x) => x.num === skinNum)?.name;
-  const shrink = reduceMotion ? { duration: 0 } : { duration: 0.42, ease: [0.4, 0, 0.2, 1] as const };
   const fadeOut = (duration: number) => ({ opacity: 0, transition: reduceMotion ? { duration: 0 } : { duration } });
 
   return createPortal(
     <motion.div
-      initial={from}
-      animate={full}
-      exit={origin ? { ...from, opacity: 0, transition: shrink } : { opacity: 0, scale: 0.985, transition: reduceMotion ? { duration: 0 } : { duration: 0.28 } }}
-      transition={grow}
-      className={`fixed z-40 overflow-clip border border-gold-4/60 bg-hex-black ${present ? "" : "pointer-events-none"}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={fadeOut(0.24)}
+      transition={{ duration: reduceMotion ? 0 : 0.24 }}
+      style={{ top: TITLE_BAR }}
+      className={`fixed inset-x-0 bottom-0 ${overDialog ? "z-[120]" : "z-40"} overflow-clip border border-gold-4/60 bg-hex-black ${present ? "" : "pointer-events-none"}`}
       role="dialog"
       aria-label={champ.name}
     >
@@ -614,6 +527,16 @@ export function ChampionDetail({
             {hd && hdState === "loading" ? <Spinner size={12} /> : null}
             {hd && hdState === "ready" ? "4K" : "HD"}
           </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void savePicture(hdKey, skinNum > 0 && skinName ? skinName : champ.name, ddImg.splash(champ.id, skinNum))}
+            title={t("Save the picture to this computer (4K from Nerfplz if there is one)")}
+            aria-label={t("Save the picture")}
+            className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-gold-4 bg-hex-black/80 text-gold-2 transition-colors hover:border-gold-2 hover:text-gold-1"
+          >
+            {saving ? <Spinner size={14} /> : <Download size={16} strokeWidth={2.5} />}
+          </button>
         </div>
         {hd && hdState === "ready" && (
           <button onClick={() => void openCredit(Number(champ.key))} className="absolute bottom-2 right-12 z-10 text-[11px] text-grey-2 hover:text-gold-1">
@@ -639,22 +562,30 @@ export function ChampionDetail({
             <span className="lol-chip">{champ.partype || t("No resource")}</span>
           </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5">
-            {playstyle ? (
-              <>
-                <RatingBar label={t("Damage")} value={playstyle.damage} tooltip={t("The champion's ability to deal damage to enemy champions")} />
-                <RatingBar label={t("Toughness")} value={playstyle.durability} tooltip={t("The champion's ability to absorb damage from enemy champions")} />
-                <RatingBar label={t("Crowd Control")} value={playstyle.crowdControl} tooltip={t("The champion's ability to apply harmful effects like slows and stuns to enemy champions")} />
-                <RatingBar label={t("Mobility")} value={playstyle.mobility} tooltip={t("The champion's ability to move quickly around the map using blinks or dashes")} />
-                <RatingBar label={t("Utility")} value={playstyle.utility} tooltip={t("The champion's ability to grant beneficial effects like shields, healing, or movement speed to allied champions")} />
-                <RatingBar label={t("Difficulty")} value={playstyle.difficulty} tooltip={t("The champion's difficulty")} />
-              </>
-            ) : (
-              <div className="col-span-2 h-[124px]" />
-            )}
-          </div>
+          {/* The whole story takes the ratings' place, so the column never grows. */}
+          <Collapse open={!story}>
+            <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5">
+              {playstyle ? (
+                <>
+                  <RatingBar label={t("Damage")} value={playstyle.damage} tooltip={t("The champion's ability to deal damage to enemy champions")} />
+                  <RatingBar label={t("Toughness")} value={playstyle.durability} tooltip={t("The champion's ability to absorb damage from enemy champions")} />
+                  <RatingBar label={t("Crowd Control")} value={playstyle.crowdControl} tooltip={t("The champion's ability to apply harmful effects like slows and stuns to enemy champions")} />
+                  <RatingBar label={t("Mobility")} value={playstyle.mobility} tooltip={t("The champion's ability to move quickly around the map using blinks or dashes")} />
+                  <RatingBar label={t("Utility")} value={playstyle.utility} tooltip={t("The champion's ability to grant beneficial effects like shields, healing, or movement speed to allied champions")} />
+                  <RatingBar label={t("Difficulty")} value={playstyle.difficulty} tooltip={t("The champion's difficulty")} />
+                </>
+              ) : (
+                <div className="col-span-2 h-[124px]" />
+              )}
+            </div>
+          </Collapse>
 
-          <p className="mb-3 mt-8 line-clamp-5 text-[13px] leading-relaxed text-grey-1">{stripTags(champ.blurb)}</p>
+          <p className={`mt-8 text-[13px] leading-relaxed text-grey-1 ${story ? "max-h-[240px] overflow-y-auto pr-2" : "line-clamp-4"}`}>{stripTags(story && detail ? detail.lore : champ.blurb)}</p>
+          {detail && (
+            <button type="button" aria-expanded={story} onClick={() => setStory(!story)} className="mb-3 mt-1.5 self-start text-[12px] text-gold-3 transition-colors hover:text-gold-1">
+              {story ? t("Show less") : t("Read the story")}
+            </button>
+          )}
 
           <div className="mt-auto">
             {skinNum > 0 && skinName && <div className="mb-3 text-[12px] text-gold-2">{skinName}</div>}
@@ -709,7 +640,7 @@ export function ChampionDetail({
           */}
           <PresenceContext.Provider value={null}>
           <div className="lol-tabs shrink-0 px-6" data-slide>
-            {(["abilities", "stats", "progress", "skins", "lore"] as const).map((id) => (
+            {(["guide", "abilities", "stats", "progress", "skins"] as const).map((id) => (
               <button key={id} className="lol-tab pt-[18px]" data-active={tab === id} onClick={() => setTab(id)}>
                 {tabLabel(id)}
                 {tab === id && <motion.span layoutId={`champion-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: SIZE_DURATION, ease: EASE }} />}
@@ -717,17 +648,23 @@ export function ChampionDetail({
             ))}
           </div>
           </PresenceContext.Provider>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div key={`${champ.id}-${tab}`} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-gutter:stable]">
             <FadeSwitch id={`${champ.id}-${tab}`}>
             {error && <InlineError message={error} />}
-            {!detail && !error && tab !== "progress" && (
+            {!detail && !error && tab !== "progress" && tab !== "guide" && (
               <div className="flex h-40 items-center justify-center">
                 <Spinner />
               </div>
             )}
+            {tab === "guide" && <ChampionGuide championId={Number(champ.key)} detail={detail} ctx={ctx} tables={tables} />}
             {detail && tab === "abilities" && <Abilities ctx={ctx} detail={detail} />}
-            {detail && tab === "stats" && <BaseStats detail={detail} version={ctx.version} />}
-            {tab === "progress" && <ChampionProgress championId={Number(champ.key)} name={champ.name} />}
+            {detail && tab === "stats" && <ChampionStats ctx={ctx} detail={detail} />}
+            {tab === "progress" && (
+              <div className="flex flex-col gap-6">
+                <MyChampion championId={Number(champ.key)} name={champ.name} />
+                <ChampionProgress championId={Number(champ.key)} name={champ.name} />
+              </div>
+            )}
             {detail && tab === "skins" && (
               <>
                 <p className="mb-3 text-[11px] text-grey-2">{t("Click a skin to show it in the background.")}</p>
@@ -837,7 +774,6 @@ export function ChampionDetail({
                 </div>
               </>
             )}
-            {detail && tab === "lore" && <p className="max-w-[760px] whitespace-pre-line text-[14px] leading-relaxed text-grey-muted">{stripTags(detail.lore)}</p>}
             </FadeSwitch>
           </div>
         </div>

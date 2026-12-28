@@ -39,6 +39,12 @@ describe("positions, by the client's own rule", () => {
     expect(whyNotStart(l, nameOf)).toEqual([t("Choose your second position too.")]);
     expect(canStartQueue(alone("TOP", "MIDDLE"))).toBe(true);
   });
+  it("asks for champions only where they are chosen in the lobby", () => {
+    const restrictions = [{ restrictionCode: "QPInvalidNumberOfPlayerSlotsRestriction" }];
+    const why = (queueId: number) => whyNotStart(alone("UNSELECTED", "UNSELECTED", { queueId }, { canStartActivity: false, restrictions }), nameOf);
+    expect(why(420)).toEqual([t("Choose your positions.")]);
+    expect(why(480)).toEqual([t("Choose your champions and positions.")]);
+  });
   it("needs none with Fill, or in a full team", () => {
     expect(canStartQueue(alone("FILL", "UNSELECTED"))).toBe(true);
     const five = [1, 2, 3, 4, 5].map((id) => member(id, { secondPositionPreference: "" }));

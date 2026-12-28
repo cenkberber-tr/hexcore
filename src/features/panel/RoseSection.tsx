@@ -1,4 +1,4 @@
-// Hexcore Settings › Rose: working together with Rose, a separate app that applies custom mods by
+// Settings › Rose: working together with Rose, a separate app that applies custom mods by
 // changing the game's files (src/lib/rose.ts, src-tauri/src/rose.rs). Hexcore never writes those
 // files: it shows how Rose stands, starts it, changes its settings and manages its custom mods.
 // Riot's own skins are not offered here: only mods, and for a champion's mods only skins you own.

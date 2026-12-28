@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ClipboardCopy, ClipboardPaste, Save, Trash2 } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
-import { ConfirmDialog, EmptyState, GameImage, InlineError, Panel } from "@/components/ui";
+import { Checkbox, ConfirmDialog, EmptyState, GameImage, InlineError, Section } from "@/components/ui";
 import { skinSplashUrl } from "@/lib/assets";
 import { notify } from "@/stores/notifications";
 import { usePresets, type Preset } from "@/stores/presets";
@@ -102,7 +102,7 @@ export function CustomProfileTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <Panel title={t("Save the card as a preset")} bodyClassName="flex flex-col gap-3 p-4">
+      <Section title={t("Save the card as a preset")} bodyClassName="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           <input
             className="lol-input min-w-[180px] flex-1"
@@ -120,18 +120,12 @@ export function CustomProfileTab({
             <Save size={13} /> {t("Save as new")}
           </button>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-[12px] text-grey-muted">
-          <input type="checkbox" checked={includeStatus} onChange={(e) => onIncludeStatus(e.target.checked)} />
-          <span>{t("Include current status message")}</span>
-        </label>
-        <label className="flex cursor-pointer items-center gap-2 text-[12px] text-grey-muted">
-          <input type="checkbox" checked={includeLayout} onChange={(e) => onIncludeLayout(e.target.checked)} />
-          <span>{t("Include border, banner, title and tokens")}</span>
-        </label>
-      </Panel>
+        <Checkbox checked={includeStatus} onChange={onIncludeStatus} label={t("Include current status message")} />
+        <Checkbox checked={includeLayout} onChange={onIncludeLayout} label={t("Include border, banner, title and tokens")} />
+      </Section>
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="lol-eyebrow">{t("Your presets ({n})", { n: presets.length })}</div>
+      <div className="mt-[6px] flex h-[34px] items-center justify-between gap-2 border-b border-gold-5/60">
+        <h2 className="font-display text-[14px] font-bold uppercase tracking-[0.05em] text-gold-1">{t("Your presets ({n})", { n: presets.length })}</h2>
         <div className="flex gap-2">
           <button className="lol-btn-ghost lol-btn-sm" onClick={() => void exportAll()} disabled={presets.length === 0}>
             <ClipboardCopy size={12} /> {t("Export")}
@@ -143,14 +137,14 @@ export function CustomProfileTab({
       </div>
 
       {presets.length === 0 ? (
-        <div className="lol-panel py-10">
+        <div className="py-8">
           <EmptyState title={t("No presets yet")} detail={t("Set up the card on the left, then save it here to switch back in one click.")} />
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
           {presets.map((p) => (
             <div key={p.id} className="lol-card group relative" data-selected={p.id === loadedId} onClick={() => onLoad(p)} title={t("Load into the card")}>
-              <div className="relative h-28 overflow-hidden">
+              <div className="pic-wait h-28 overflow-hidden">
                 <GameImage src={skinSplashUrl(p.backgroundSkinId)} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_20%]" />
                 <div className="absolute inset-0 bg-gradient-to-t from-hex-black to-transparent" />
                 <div className="absolute bottom-2 left-2.5">

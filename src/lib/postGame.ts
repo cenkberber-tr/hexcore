@@ -167,7 +167,7 @@ const readStats = (raw: Record<string, unknown> | undefined): Stats => {
 const augmentsOf = (at: (n: number) => unknown) => [1, 2, 3, 4, 5, 6].map(at).filter((x): x is number => typeof x === "number" && x > 0);
 
 /** Arena's blocks have two sides; the scoreboard lists its teams, best place first. */
-function arenaTeams(players: PostPlayer[]): PostTeam[] {
+export function arenaTeams(players: PostPlayer[]): PostTeam[] {
   const by = new Map<number, PostPlayer[]>();
   for (const p of players) {
     const id = p.stats.playerSubteamId ?? 0;

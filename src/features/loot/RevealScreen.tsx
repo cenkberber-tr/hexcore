@@ -1,6 +1,6 @@
 // What a chest, a craft or a milestone gave, one thing at a time as in the client: the art comes in
 // on a burst of light, its name and kind under it, and a button puts it where it goes. Several at
-// once also have "Take all".
+// once also have "Take all", which (Hexcore's own) first shows everything together.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { GameImage } from "@/components/ui";
@@ -11,7 +11,7 @@ import { formatNumber } from "@/lib/format";
 import { playLootSound } from "@/lib/sounds";
 import type { LootItem } from "@/lib/types";
 import { t } from "@/i18n";
-import { artOf, LOOT_ASSETS, RARITY_NAME } from "./art";
+import { artOf, LOOT_ASSETS, LootTileArt, RARITY_NAME } from "./art";
 import { CENTRED, LootClip } from "./clips";
 import type { Gain } from "./gains";
 import { kindOf, nameOf } from "./names";
@@ -101,6 +101,34 @@ const soundOf = (item: LootItem) => {
   return `reveal-${item.isRental ? "shard" : "permanent"}-${rarityTagOf(item) ?? "rarity_none"}`;
 };
 
+/** Everything at once, after "Take all". */
+function Summary({ gains, onDone }: { gains: Gain[]; onDone: () => void }) {
+  const fade = useTransition(DURATION.fade);
+  return (
+    <motion.div role="dialog" aria-label={t("What you got")} className="flex h-full w-full flex-col items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
+      <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{t("What you got")}</h2>
+      <span aria-hidden className="my-[14px] h-[20px] w-[270px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${LOOT_ASSETS}/mass_disenchant/hextech_header_line.png)` }} />
+      <div className="flex max-h-[380px] w-[600px] flex-wrap justify-center gap-x-[14px] gap-y-[20px] overflow-y-auto overflow-x-hidden px-[8px] py-[6px]">
+        {gains.map(({ item, count }) => (
+          <div key={item.lootId} className="flex w-[104px] flex-col items-center gap-[12px] text-center">
+            <span className="relative isolate block h-[69px] w-[69px] bg-hex-black">
+              <LootTileArt item={item} name={nameOf(item)} lit={false} />
+            </span>
+            <span className="text-[12px] leading-[16px] text-gold-1">
+              {count > 1 && <b className="mr-[4px] tabular-nums text-gold-2">{formatNumber(count)}×</b>}
+              {nameOf(item)}
+              {item.type !== "CURRENCY" && <span className="block text-[11px] text-grey-1">{kindOf(item)}</span>}
+            </span>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="lol-btn mt-[26px] h-[34px] min-w-[150px] justify-center" onClick={onDone}>
+        {t("OK")}
+      </button>
+    </motion.div>
+  );
+}
+
 export function RevealScreen({
   gains,
   rent,
@@ -113,17 +141,20 @@ export function RevealScreen({
 }) {
   const [n, setN] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const [summary, setSummary] = useState(false);
   const gain = gains[Math.min(n, gains.length - 1)]!;
   const { item, count } = gain;
   const reduce = useReduceMotion();
   const fade = useTransition(DURATION.fade);
   useEffect(() => playLootSound(soundOf(item)), [n, item]);
+  if (summary) return <Summary gains={gains} onDone={onDone} />;
 
   const next = (all: boolean) => {
     if (leaving) return;
     if (rent) return rent.onRent();
     playLootSound("reveal-acknowledge");
-    if (!all && n < gains.length - 1) return setN(n + 1);
+    if (all) return setSummary(true);
+    if (n < gains.length - 1) return setN(n + 1);
     setLeaving(true);
     // The last one goes out on the client's clip.
     window.setTimeout(onDone, reduce ? 0 : 260);
@@ -170,7 +201,7 @@ export function RevealScreen({
           {count > 1 && <span className="mr-[8px] tabular-nums">{formatNumber(count)}×</span>}
           {nameOf(item)}
         </h2>
-        <div className="mt-[4px] flex items-center justify-center gap-[14px] text-[12px] leading-[16px] text-[#a09b8c]">
+        <div className="mt-[4px] flex items-center justify-center gap-[14px] text-[12px] leading-[16px] text-grey-1">
           <span className="flex items-center gap-[5px]">
             {rarity && <img src={`${LOOT_ASSETS}/tooltips/${rarity}.png`} alt="" className="h-[12px]" />}
             {rarity ? t("{rarity} {kind}", { rarity: t(RARITY_NAME[rarity]!), kind }) : kind}
@@ -189,7 +220,7 @@ export function RevealScreen({
           {gains.length <= 5 ? (
             gains.map((_, k) => <span key={k} aria-hidden className={`h-[12px] w-[12px] ${k < n ? "opacity-50" : ""}`} style={{ backgroundImage: `url(${PIPS}/reveal_counter${k === n ? "_selected" : ""}.png)` }} />)
           ) : (
-            <span className="font-display text-[16px] font-bold tabular-nums tracking-[0.05em] text-[#a09b8c]">
+            <span className="font-display text-[16px] font-bold tabular-nums tracking-[0.05em] text-grey-1">
               {n + 1} / {gains.length}
             </span>
           )}

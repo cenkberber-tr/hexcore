@@ -80,15 +80,15 @@ export function StatsTab({ game }: { game: PostGame }) {
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(g.label)}
-                className="mt-[4px] flex h-[24px] w-full items-center gap-[10px] bg-[#1e2328]/80 px-[12px] text-left font-display text-[12px] font-bold uppercase tracking-[0.075em] text-gold-soft transition-colors duration-150 hover:bg-[#1e2328]"
+                className="mt-[4px] flex h-[24px] w-full items-center gap-[10px] bg-grey-4/80 px-[12px] text-left font-display text-[12px] font-bold uppercase tracking-[0.075em] text-gold-soft transition-colors duration-150 hover:bg-grey-4"
               >
-                <span aria-hidden className={`h-0 w-0 shrink-0 border-x-[3.5px] border-t-[5px] border-x-transparent border-t-[#a09b8c] transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+                <span aria-hidden className={`h-0 w-0 shrink-0 border-x-[3.5px] border-t-[5px] border-x-transparent border-t-grey-1 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
                 {t(g.label)}
               </button>
               <Collapse open={open}>
                 {g.rows.map((r) => (
                   <div key={r.key} className="relative h-[26px] text-[12px] leading-[26px] transition-colors duration-100 hover:bg-teal-1/[0.05]">
-                    <span className="absolute left-[16px] w-[218px] truncate text-[#a09b8c]" title={t(r.label)}>
+                    <span className="absolute left-[16px] w-[218px] truncate text-grey-1" title={t(r.label)}>
                       {t(r.label)}
                     </span>
                     {cols.map((c, i) => (
@@ -255,7 +255,7 @@ export function AdvancedDetails({ game }: { game: PostGame }) {
             role="tab"
             aria-selected={tab === x.id}
             onClick={() => setTab(x.id)}
-            className={`h-[28px] font-display text-[12px] font-bold tracking-[0.025em] transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"}`}
+            className={`h-[28px] font-display text-[12px] font-bold tracking-[0.025em] transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-grey-1 hover:text-gold-1"}`}
           >
             {x.label}
           </button>

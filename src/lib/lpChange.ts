@@ -29,6 +29,10 @@ export interface LpChange {
   points: number | null;
   from: number | null;
   note: string | null;
+  /** The screen's title when your rank changed, in place of Victory or Defeat. */
+  tagline: string | null;
+  /** Promoted or demoted: the new rank matters more than the LP. */
+  moved: boolean;
 }
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n} LP`;
@@ -43,7 +47,18 @@ export function lpChange(n: LpNotification | null | undefined, game: { gameId: n
   const points = placed ? (n.leaguePoints ?? 0) : null;
   const moved = placements > 0 ? null : n.notifyReason === "LEAGUE_PROMOTED" ? "up" : n.notifyReason === "LEAGUE_DEMOTED" ? "down" : null;
 
-  const base = { tier: placed ? n.tier! : null, rank: placed ? formatRank(n.tier!, n.division ?? "NA") : t("Placement games"), points, from: null };
+  const rank = placed ? formatRank(n.tier!, n.division ?? "NA") : t("Placement games");
+  const tagline =
+    !placed || placements > 0
+      ? null
+      : n.notifyReason === "LEAGUE_PROMOTED"
+        ? t("Promoted to {rank}##endgame", { rank })
+        : n.notifyReason === "LEAGUE_DEMOTED"
+          ? t("Demoted to {rank}##endgame", { rank })
+          : n.notifyReason === "LEAGUE_SEEDED"
+            ? t("Placed into {rank}", { rank })
+            : null;
+  const base = { tier: placed ? n.tier! : null, rank, points, from: null, tagline, moved: !!moved };
   const note =
     placements > 0
       ? t("{n} placement games left", { n: placements })

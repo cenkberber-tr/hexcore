@@ -19,12 +19,12 @@ export function VersionNotes({ installed }: { installed: string }) {
     <Modal open={open} onClose={hide} label={t("Hexcore notes")} className="flex h-[460px] max-h-[calc(100vh-48px)] w-[680px] max-w-[calc(100vw-48px)] flex-col">
       <header className="mx-6 flex h-[64px] shrink-0 items-center justify-between border-b border-gold-5/70">
         <h2 className="font-display text-[18px] font-bold uppercase tracking-[0.05em] text-gold-1">{t("Hexcore notes")}</h2>
-        <span className="font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{t("Installed: {version}", { version: installed })}</span>
+        <span className="font-display text-[11px] font-bold uppercase tracking-[0.1em] text-grey-1">{t("Installed: {version}", { version: installed })}</span>
       </header>
       <div className="mx-6 flex min-h-0 flex-1 pb-10">
         {/* Every release, newest first. */}
         <nav className="flex w-[150px] shrink-0 flex-col overflow-y-auto border-r border-gold-5/60 py-3 pr-3">
-          <div className="px-4 pb-2 pt-1 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#5b5a56]">{t("Versions")}</div>
+          <div className="px-4 pb-2 pt-1 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-grey-2">{t("Versions")}</div>
           {CHANGELOG.map((r) => {
             const active = r.version === release.version;
             return (

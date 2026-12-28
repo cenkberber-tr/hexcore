@@ -46,7 +46,7 @@ export function UpdatePrompt({ installed }: { installed: string }) {
         </h2>
         {/* What is installed, and what this update brings. */}
         <span className="flex items-center gap-[8px] font-display text-[12px] font-bold tracking-[0.06em]">
-          <span className="text-[#a09b8c]">{installed || "—"}</span>
+          <span className="text-grey-1">{installed || "—"}</span>
           <ArrowRight size={13} className="text-gold-4" />
           <span className="border border-gold-4 bg-gold-6/40 px-[7px] py-[1px] text-gold-1">{update?.version}</span>
         </span>
@@ -54,7 +54,7 @@ export function UpdatePrompt({ installed }: { installed: string }) {
       <div className="px-6 pb-12 pt-5">
         {notes.length > 0 ? (
           <>
-            <div className="font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#5b5a56]">{t("What's new")}</div>
+            <div className="font-display text-[11px] font-bold uppercase tracking-[0.1em] text-grey-2">{t("What's new")}</div>
             <ul className="mt-2 max-h-[180px] space-y-[7px] overflow-y-auto pr-2">
               {notes.map((n) => (
                 <li key={n} className="flex gap-[10px] text-[13px] leading-[19px] text-grey-1">

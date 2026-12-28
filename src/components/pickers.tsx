@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Clapperboard, Lock, Search, Star } from "lucide-react";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useNear } from "@/hooks/useNear";
-import { lcuAssetUrl, profileIconUrl } from "@/lib/assets";
+import { clientCopyUrl, lcuAssetUrl, profileIconUrl } from "@/lib/assets";
 import { useGameData, useSkinNames } from "@/lib/gameData";
 import { isRealChampionId } from "@/lib/champions";
 import type { CurrentSummoner, InventoryItem, SkinMinimal } from "@/lib/types";
@@ -34,10 +34,13 @@ export function useOwnedIcons() {
   return useLcuQuery<InventoryItem[]>("/lol-inventory/v2/inventory/SUMMONER_ICON");
 }
 
-/** Set of owned icon ids, or null while loading. */
+/**
+ * Set of owned icon ids, or null while loading; counted as the Collection does (useOwned): only
+ * rentals are left out, and the starter icons (0 to 28) are everyone's.
+ */
 export function useOwnedIconIds(): Set<number> | null {
   const { data } = useOwnedIcons();
-  return useMemo(() => (data ? new Set(data.filter((i) => i.owned).map((i) => i.itemId)) : null), [data]);
+  return useMemo(() => (data ? new Set([...Array.from({ length: 29 }, (_, id) => id), ...data.filter((i) => i.owned || !i.rental).map((i) => i.itemId)]) : null), [data]);
 }
 
 /** Every icon with its title and description in the app language (not the client's). */
@@ -48,7 +51,7 @@ export function useIconCatalog() {
 /** All skins (owned and unowned): ownership from the client, names in the app language. */
 export function useAllSkins() {
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
-  const q = useLcuQuery<SkinMinimal[]>(me ? `/lol-champions/v1/inventories/${me.summonerId}/skins-minimal` : null);
+  const q = useLcuQuery<SkinMinimal[]>(me ? `/lol-champions/v1/inventories/${me.summonerId}/skins-minimal` : null, { keep: true });
   const names = useSkinNames();
   // Classic-mode variants ("Klasik Annie", 60001301) aren't skins of a real champion: never list them.
   const data = useMemo(() => {
@@ -171,7 +174,7 @@ function ColorBar({ color, onChange, missing, children }: { color: ColorChoice; 
           title={t(FAMILY_LABEL[f])}
           aria-label={t(FAMILY_LABEL[f])}
           className={`h-[22px] w-[22px] rounded-full border-2 transition-[transform,border-color] duration-150 hover:scale-110 ${
-            color.family === f ? "scale-110 border-gold-1" : "border-[#3c3c41]"
+            color.family === f ? "scale-110 border-gold-1" : "border-grey-3"
           }`}
           style={{ backgroundColor: FAMILY_SWATCH[f] }}
         />
@@ -251,7 +254,7 @@ export function IconPicker({ value, onPick, banner }: { value: number; onPick: (
         {icons.slice(0, limit).map((i) => (
           <button
             key={i.id}
-            className="lol-card group relative aspect-square p-0.5"
+            className="lol-card pic-wait group aspect-square p-0.5"
             data-selected={i.id === value}
             onClick={() => onPick(i.id)}
             title={`${i.title} (#${i.id})${i.descriptions?.[0]?.description ? `\n${i.descriptions[0].description}` : ""}`}
@@ -418,6 +421,27 @@ export function BackgroundPicker({ value, onPick }: { value: number; onPick: (id
   );
 }
 
+/** How many backgrounds are on the first screen. */
+const FIRST = 24;
+
+/** Draws nothing: fetches the backgrounds' list and first pictures ahead, so their tab opens with them there. */
+export function WarmBackgrounds() {
+  const { data } = useAllSkins();
+  const { data: skinData } = useGameData<Record<string, { rarity?: string }>>("skins.json");
+  const champions = useChampions();
+  useEffect(() => {
+    if (!data || !skinData || !champions) return;
+    const owned = data.filter((s) => !s.disabled && s.ownership.owned).map((s) => ({ id: s.id, name: s.name, tilePath: s.tilePath, owned: true }));
+    owned.sort((a, b) => a.name.localeCompare(b.name, "tr"));
+    const first = groupSkins(owned, "tier", { skins: skinData, lines: new Map(), champions }, localeTag()).flatMap((g) => g.items);
+    for (const s of first.slice(0, FIRST)) {
+      const src = lcuAssetUrl(s.tilePath);
+      if (src) new Image().src = clientCopyUrl(src) ?? src;
+    }
+  }, [data, skinData, champions]);
+  return null;
+}
+
 /** One background; an animated one plays while the pointer is on it. */
 function BackgroundTile({ s, chosen, fav, onFav, onPick }: { s: Background; chosen: boolean; fav: boolean; onFav: () => void; onPick: () => void }) {
   const [hover, setHover] = useState(false);
@@ -442,7 +466,7 @@ function BackgroundTile({ s, chosen, fav, onFav, onPick }: { s: Background; chos
       onPointerLeave={() => (setHover(false), setDrawn(false))}
     >
       <FavStar on={fav} onToggle={onFav} />
-      <div className="relative overflow-hidden">
+      <div className="pic-wait overflow-hidden">
         {!s.owned && <LockBadge />}
         <GameImage src={lcuAssetUrl(s.tilePath)} eager={ahead} alt={s.name} className="aspect-[16/11] w-full object-cover object-top" />
         {s.moving && hover && !still && (

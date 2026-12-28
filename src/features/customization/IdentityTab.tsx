@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Check, CircleOff, Flag, FlagOff, Info, RefreshCw, RotateCcw, Shield } from "lucide-react";
-import { ConfirmDialog, InlineError, Panel, Select, Spinner } from "@/components/ui";
+import { ConfirmDialog, InlineError, Section, Select, Spinner } from "@/components/ui";
+import { isPlaying } from "@/lib/gamePhase";
+import { useGameflow } from "@/hooks/useGameflow";
 import { updateChallengePrefs } from "@/lib/challengePrefs";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage, formatRank, tierName } from "@/lib/format";
@@ -89,7 +91,7 @@ function RegaliaPanels() {
 
   return (
     <>
-      <Panel title={t("Profile crest")} actions={busy ? <Spinner size={13} /> : undefined} bodyClassName="p-3.5">
+      <Section title={t("Profile crest")} actions={busy ? <Spinner size={13} /> : undefined}>
         {!regaliaQ.data || !profileQ.data ? (
           <Spinner />
         ) : (
@@ -130,8 +132,8 @@ function RegaliaPanels() {
             })}
           </div>
         )}
-      </Panel>
-      <Panel title={t("Lobby banner")} actions={busy ? <Spinner size={13} /> : undefined} bodyClassName="p-3.5">
+      </Section>
+      <Section title={t("Lobby banner")} actions={busy ? <Spinner size={13} /> : undefined}>
         {!summaryQ.data ? (
           <Spinner />
         ) : (
@@ -174,7 +176,7 @@ function RegaliaPanels() {
             })}
           </div>
         )}
-      </Panel>
+      </Section>
     </>
   );
 }
@@ -182,6 +184,7 @@ function RegaliaPanels() {
 /** The client only redraws your own frame and banner after its window reloads. */
 function ReloadNotice() {
   const [open, setOpen] = useState(false);
+  const playing = isPlaying(useGameflow().phase);
   const [busy, setBusy] = useState(false);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 border border-hex-line bg-hex-black/50 px-3.5 py-2">
@@ -191,11 +194,11 @@ function ReloadNotice() {
           {t("The client doesn't redraw your own frame and banner until its window reloads. Other players see the change right away.")}
         </span>
       </div>
-      <button type="button" className="lol-btn-ghost lol-btn-sm shrink-0" onClick={() => setOpen(true)}>
+      <button type="button" className="lol-btn-ghost lol-btn-sm shrink-0" disabled={playing} title={playing ? t("Not during champion select or a game.") : undefined} onClick={() => setOpen(true)}>
         <RefreshCw size={12} /> {t("Reload client window")}
       </button>
       <ConfirmDialog
-        open={open}
+        open={open && !playing}
         title={t("Reload the client window?")}
         confirmLabel={t("Reload")}
         busy={busy}
@@ -220,7 +223,7 @@ function BannerFlagPanel() {
   const list = [...(flags.data ?? [])].sort((a, b) => b.seasonId - a.seasonId || b.level - a.level);
 
   return (
-    <Panel title={t("Lobby banner flag ({n})", { n: list.length })} actions={busy ? <Spinner size={13} /> : undefined} bodyClassName="p-3.5">
+    <Section title={t("Lobby banner flag ({n})", { n: list.length })} actions={busy ? <Spinner size={13} /> : undefined}>
       {!flags.data && <Spinner />}
       {flags.data && list.length === 0 && (
         <div className="flex items-center gap-2.5 text-[12px] text-grey-faint">
@@ -263,7 +266,7 @@ function BannerFlagPanel() {
           })}
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -318,7 +321,7 @@ export function ChatRankPanel() {
   };
 
   return (
-    <Panel
+    <Section
       title={t("Chat rank display")}
       actions={
         <button
@@ -344,7 +347,6 @@ export function ChatRankPanel() {
           <RotateCcw size={12} /> {t("Reset")}
         </button>
       }
-      bodyClassName="p-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_104px]">
         <div className="min-w-0">
@@ -393,7 +395,7 @@ export function ChatRankPanel() {
           />
         </div>
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -454,7 +456,7 @@ export function HoverScoresPanel() {
   };
 
   return (
-    <Panel
+    <Section
       title={t("Hover card scores")}
       actions={
         <button
@@ -488,7 +490,6 @@ export function HoverScoresPanel() {
           <RotateCcw size={12} /> {t("Reset")}
         </button>
       }
-      bodyClassName="p-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="block min-w-0">
@@ -554,13 +555,13 @@ export function HoverScoresPanel() {
           />
         </div>
       </div>
-    </Panel>
+    </Section>
   );
 }
 
 export function IdentityTab() {
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-[24px]">
       <ReloadNotice />
       <RegaliaPanels />
       <BannerFlagPanel />

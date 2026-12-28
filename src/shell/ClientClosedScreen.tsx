@@ -453,7 +453,7 @@ function SignInPanel() {
           aria-expanded={!hidden}
           title={handle}
           onClick={() => useSettings.getState().set("signInPanelHidden", !hidden)}
-          className={`absolute top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-gold-5 bg-hex-black/70 text-gold-soft transition-[color,background-color,border-color,opacity,visibility] duration-150 hover:border-gold-2 hover:bg-[#1e2328] hover:text-gold-1 ${side ? "right-full" : "left-full"} ${expanded || side !== right ? "invisible opacity-0" : ""}`}
+          className={`absolute top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-gold-5 bg-hex-black/70 text-gold-soft transition-[color,background-color,border-color,opacity,visibility] duration-150 hover:border-gold-2 hover:bg-grey-4 hover:text-gold-1 ${side ? "right-full" : "left-full"} ${expanded || side !== right ? "invisible opacity-0" : ""}`}
         >
           <ChevronLeft size={13} strokeWidth={2.2} className={`transition-transform duration-300 ${hidden !== side ? "rotate-180" : ""}`} />
         </button>

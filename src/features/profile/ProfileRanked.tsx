@@ -14,12 +14,13 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Clock, HelpCircle, Search, Swords, UserPlus, UserRound } from "lucide-react";
+import { analyseItem } from "@/components/PlayerMenu";
 import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
 import { useQuickActions } from "@/features/postgame/PlayerActions";
 import { lcu, LcuError } from "@/lib/lcu";
 import { openProfile } from "@/lib/openProfile";
 import { notify } from "@/stores/notifications";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { PageBackdrop } from "@/components/PageBackdrop";
 import { DURATION, EASE, useTransition } from "@/components/motion";
 import { InlineError, PageHeader, Select, Spinner } from "@/components/ui";
@@ -214,9 +215,9 @@ function Banner({ tier, division, row, name }: { tier: string; division?: string
             <>
               {/* The client's banner text: rank and LP 14px on 18px lines, the tier 18px on 22px. */}
               {/* The client numbers only the top tiers here: a place in one of many leagues says little. */}
-              <span className="mt-[269px] h-[18px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#a09b8c]">{!division && t("Position: {n}", { n: row.position })}</span>
+              <span className="mt-[269px] h-[18px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-grey-1">{!division && t("Position: {n}", { n: row.position })}</span>
               <span className="mt-[5px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{division ? `${tierName(tier)} ${division}` : tierName(tier)}</span>
-              <span className="mt-[3px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#a09b8c]">{row.leaguePoints} LP</span>
+              <span className="mt-[3px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-grey-1">{row.leaguePoints} LP</span>
               {name && (
                 <button
                   type="button"
@@ -224,7 +225,7 @@ function Banner({ tier, division, row, name }: { tier: string; division?: string
                     const c = current.current;
                     if (c.row && c.name) void openProfile({ puuid: c.row.puuid, riotId: c.name });
                   }}
-                  className="mt-[18px] max-w-[170px] truncate border border-gold-4 bg-[#1e2328] px-[12px] py-[5px] font-display text-[11px] font-bold uppercase tracking-[0.06em] text-gold-soft transition-colors hover:border-gold-3 hover:text-gold-1"
+                  className="mt-[18px] max-w-[170px] truncate border border-gold-4 bg-grey-4 px-[12px] py-[5px] font-display text-[11px] font-bold uppercase tracking-[0.06em] text-gold-soft transition-colors hover:border-gold-3 hover:text-gold-1"
                 >
                   {t("View profile")}
                 </button>
@@ -373,6 +374,7 @@ function Ranked() {
       items: [
         ...(p.local ? [] : [{ key: "add", label: t("Add Friend"), icon: <UserPlus size={15} />, disabled: !quick.canAdd(p), onPick: () => quick.add(p) }]),
         { key: "profile", label: t("View Profile"), icon: <UserRound size={15} />, onPick: () => void openProfile(player) },
+        analyseItem({ gameName: name, tagLine: tag, puuid: r.puuid }),
         { key: "matches", label: t("View Match History"), icon: <Swords size={15} />, onPick: () => (player ? openHistory(player) : useNav.getState().go("profile-matches")) },
       ],
     });
@@ -426,7 +428,7 @@ function Ranked() {
               {end && <Help text={t("The season ends on {date}.", { date: new Date(end).toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: "numeric" }) })} />}
             </div>
             {end && (
-              <div className="mt-[4px] flex items-center gap-[6px] text-[12px] text-[#a09b8c]">
+              <div className="mt-[4px] flex items-center gap-[6px] text-[12px] text-grey-1">
                 <Clock size={14} className="text-gold-2" />
                 {timeLeft(end - now)}
               </div>
@@ -466,7 +468,7 @@ function Ranked() {
           </div>
         </div>
 
-        <div className={`mt-[22px] grid border-b border-[#3c3c41] ${own ? "grid-cols-[1.6fr_1fr_1fr_1fr_1fr]" : "grid-cols-3"}`}>
+        <div className={`mt-[22px] grid border-b border-grey-3 ${own ? "grid-cols-[1.6fr_1fr_1fr_1fr_1fr]" : "grid-cols-3"}`}>
           {/* The client writes the tier before its divisions. */}
           {own && <span className="flex h-[32px] items-center pl-[5px] font-display text-[14px] font-bold uppercase tracking-[0.06em] text-gold-2">{tierName(mine!.tier)}</span>}
           {(own ? DIVISIONS : TIERS).map((tr) => (
@@ -474,7 +476,7 @@ function Ranked() {
               key={tr}
               type="button"
               onClick={() => (own ? setTab(tr) : setTier(tr as ApexTier))}
-              className={`relative flex h-[32px] items-center justify-center gap-[6px] text-[13px] font-bold transition-colors ${(own ? division : tier) === tr ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"}`}
+              className={`relative flex h-[32px] items-center justify-center gap-[6px] text-[13px] font-bold transition-colors ${(own ? division : tier) === tr ? "text-gold-1" : "text-grey-1 hover:text-gold-1"}`}
             >
               {own ? tr : tierName(tr)}
               {/* Yours, whichever one is open. */}
@@ -491,8 +493,8 @@ function Ranked() {
           <span className="flex items-center gap-[9px]">
             {t("Players")}
             {/* Ours: finds a player in the whole ladder (with the tag), or among the names on screen. */}
-            <span className="flex h-[24px] w-[136px] shrink-0 items-center border border-[#3c3c41] bg-hex-black/80 pl-[6px] transition-colors focus-within:border-gold-4">
-              {finding ? <Spinner size={11} /> : <Search size={11} className="shrink-0 text-[#a09b8c]" />}
+            <span className="flex h-[24px] w-[136px] shrink-0 items-center border border-grey-3 bg-hex-black/80 pl-[6px] transition-colors focus-within:border-gold-4">
+              {finding ? <Spinner size={11} /> : <Search size={11} className="shrink-0 text-grey-1" />}
               <input
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
@@ -551,7 +553,7 @@ function Ranked() {
                       onDoubleClick={() => name && void openProfile({ puuid: r.puuid, riotId: name })}
                       onContextMenu={(e) => (name ? openMenu(e, r, name) : e.preventDefault())}
                       title={name ?? undefined}
-                      className={`relative grid h-[32px] w-full grid-cols-[94px_minmax(0,1fr)_110px_90px] items-center px-[5px] text-left text-[12.5px] tabular-nums transition-colors ${on ? "text-gold-1" : "text-[#a09b8c] hover:bg-[#1e2328]/60 hover:text-gold-1"}`}
+                      className={`relative grid h-[32px] w-full grid-cols-[94px_minmax(0,1fr)_110px_90px] items-center px-[5px] text-left text-[12.5px] tabular-nums transition-colors ${on ? "text-gold-1" : "text-grey-1 hover:bg-grey-4/60 hover:text-gold-1"}`}
                     >
                       {on && (
                         <motion.span
@@ -564,12 +566,12 @@ function Ranked() {
                         {r.position}
                         {/* Far jumps are a change of league, not places gained in this one. */}
                         {r.moved !== undefined && Math.abs(r.moved) <= 100 && (
-                          <span className={`text-[10px] ${r.moved > 0 ? "text-[#0acbe6]" : "text-[#be1e37]"}`}>
+                          <span className={`text-[10px] ${r.moved > 0 ? "text-win" : "text-[#be1e37]"}`}>
                             {r.moved > 0 ? "▲" : "▼"} {Math.abs(r.moved)}
                           </span>
                         )}
                       </span>
-                      <span className="relative truncate font-bold">{name ? name.split("#")[0] : <span className="inline-block h-3 w-28 animate-pulse bg-[#1e2328] align-middle" />}</span>
+                      <span className="relative truncate font-bold">{name ? name.split("#")[0] : <span className="inline-block h-3 w-28 animate-pulse bg-grey-4 align-middle" />}</span>
                       <span className="relative text-center">
                         {own ? r.wins : `${r.wins}/${r.losses}`}
                       </span>

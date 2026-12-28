@@ -46,7 +46,7 @@ interface MastheadBlade {
 interface TabContentBlade {
   type: "leagueClientTabContent";
   footerLinks?: HomeLink[];
-  leagueClientTabContentGroups?: { tabLabel?: string; ctas?: HomeLink[] }[];
+  leagueClientTabContentGroups?: { tabLabel?: string; ctas?: HomeLink[]; hasCampaignTracker?: boolean; campaignTracker?: { campaignId?: string } }[];
 }
 interface GalleryBlade {
   type: "mediaGallery";
@@ -91,6 +91,8 @@ export interface HomePage {
   help: HomeLink | null;
   skins: HomeSkin[];
   cardGroups: HomeCardGroup[];
+  /** Only on Ranked: the mission series with the season's rewards, and its wide banners. */
+  ranked: { series: string | null; banners: HomeLink[] } | null;
 }
 
 /** "<p>Text&nbsp;here</p>" → "Text here". */
@@ -114,8 +116,12 @@ export function toHomePage(content: HomePageContent | undefined): HomePage {
   }
   // Buttons that do something: the masthead's (skin pages have a bare "Buy now") and the footer's.
   const buttons = [...(head?.header?.links ?? []), ...(tab?.footerLinks ?? [])].filter((l) => l.title);
-  // Ranked sends its carousel's pictures here too: wide banners, not cards.
-  const cardGroups = (head?.templateType === "ranked" ? [] : (tab?.leagueClientTabContentGroups ?? []))
+  // Ranked sends its carousel's pictures here too: wide banners, not cards (RankedPanel).
+  const groups = tab?.leagueClientTabContentGroups ?? [];
+  const ranked = head?.templateType === "ranked"
+    ? { series: groups.find((g) => g.hasCampaignTracker)?.campaignTracker?.campaignId ?? null, banners: groups.flatMap((g) => g.ctas ?? []).filter((c) => c.title && c.media?.url) }
+    : null;
+  const cardGroups = (ranked ? [] : groups)
     .map((g) => ({ label: g.tabLabel ?? "", cards: (g.ctas ?? []).filter((c) => c.title && c.media?.url) }))
     .filter((g) => g.cards.length > 0);
   return {
@@ -130,6 +136,7 @@ export function toHomePage(content: HomePageContent | undefined): HomePage {
     help: head?.helpLink ?? null,
     skins,
     cardGroups,
+    ranked,
   };
 }
 

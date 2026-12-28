@@ -2,7 +2,7 @@
 // own: how much of each tier you have, and a search in the long B-tier list.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, Search } from "lucide-react";
-import { GameImage, Spinner } from "@/components/ui";
+import { Checkbox, GameImage, Spinner } from "@/components/ui";
 import { sanctumPath, tableOf, type IsOwned, type Lookup, type SanctumBanner, type SanctumContent, type SanctumOdds, type SanctumReward } from "@/lib/sanctum";
 import { fold } from "@/lib/searchText";
 import { t } from "@/i18n";
@@ -24,7 +24,7 @@ function Item({ item, gem }: { item: SanctumReward; gem: string | null }) {
         <span className="line-clamp-2">{rewardName(item)}</span>
       </div>
       <span
-        className={`absolute left-[5px] top-[5px] flex h-[17px] min-w-[17px] items-center justify-center rounded-[2px] px-[4px] text-[12px] font-semibold tabular-nums text-hex-black ${item.owned ? "bg-gold-3" : "bg-[#a09b8c]"}`}
+        className={`absolute left-[5px] top-[5px] flex h-[17px] min-w-[17px] items-center justify-center rounded-[2px] px-[4px] text-[12px] font-semibold tabular-nums text-hex-black ${item.owned ? "bg-gold-3" : "bg-grey-1"}`}
         title={item.owned ? t("Owned") : undefined}
       >
         {item.owned ? <Check size={12} strokeWidth={3} /> : percentText(item.odds)}
@@ -46,7 +46,7 @@ function Tier({ title, odds, colour, notes, high, owned, children }: { title?: s
         )}
         {high && <p className="px-[25px] pb-[8px] pt-[4px] font-display text-[12px] font-bold leading-[16px] text-[#c49b67]">{high}</p>}
         {notes.filter(Boolean).map((n) => (
-          <p key={n} className="px-[25px] pb-[14px] text-[12px] leading-[16px] text-[#a09b8c]">
+          <p key={n} className="px-[25px] pb-[14px] text-[12px] leading-[16px] text-grey-1">
             {n}
           </p>
         ))}
@@ -69,6 +69,7 @@ const share = (items: SanctumReward[]): [number, number] => [items.filter((i) =>
 
 export function DropTable({ banner, name, odds, look, owns, onClose }: { banner: SanctumBanner; name: string; odds: SanctumOdds | undefined; look: Lookup; owns: IsOwned; onClose: () => void }) {
   const [query, setQuery] = useState("");
+  const [missingOnly, setMissingOnly] = useState(false);
   // The few things the game data has no list for.
   const [extra, setExtra] = useState<Record<string, SanctumContent>>({});
   useEffect(() => {
@@ -87,7 +88,7 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
     return { s: of(odds.sTierRewards), a: of(odds.aTierRewards), b: of(odds.bTierRewards) };
   }, [odds, look, owns, extra]);
   const wanted = fold(query.trim());
-  const rows = useMemo(() => (table ? table.b.main.filter((r) => r.name && (!wanted || fold(r.name).includes(wanted))) : []), [table, wanted]);
+  const rows = useMemo(() => (table ? table.b.main.filter((r) => r.name && !(missingOnly && r.owned) && (!wanted || fold(r.name).includes(wanted))) : []), [table, wanted, missingOnly]);
   const gem = rarityOf(banner.bannerSkin.rarity).gem;
   const text = clientText;
   return (
@@ -139,14 +140,18 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
                 text("banner_drop_rates_disclaimer"),
               ]}
             >
-              <label className="m-[12px] flex h-[30px] w-[240px] items-center gap-[6px] border border-gold-4 bg-hex-black px-[8px] transition-colors focus-within:border-gold-3">
+              {/* Stays in sight over the hundreds of rows under it. */}
+              <div className="sticky top-0 z-[1] flex items-center gap-[20px] bg-hex-black p-[12px]">
+              <label className="flex h-[30px] w-[240px] items-center gap-[6px] border border-gold-4 bg-hex-black px-[8px] transition-colors focus-within:border-gold-3">
                 <Search size={13} className="shrink-0 text-gold-1" />
                 <input className="min-w-0 flex-1 bg-transparent text-[13px] text-gold-1 outline-none placeholder:text-grey-2" placeholder={t("Search")} spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} />
               </label>
+              <Checkbox checked={missingOnly} onChange={setMissingOnly} label={t("Only what I don't have")} />
+              </div>
               <ul className="grid min-h-[260px] grid-cols-2 content-start gap-x-[16px] px-[12px]">
                 {rows.map((r) => (
-                  <li key={r.key} className="flex h-[25px] items-center gap-[8px] text-[12px] text-[#a09b8c] [contain-intrinsic-size:auto_25px] [content-visibility:auto]">
-                    <span className={`flex h-[16px] min-w-[52px] shrink-0 items-center justify-center rounded-[2px] text-[11px] font-semibold tabular-nums text-hex-black ${r.owned ? "bg-gold-3" : "bg-[#a09b8c]"}`}>
+                  <li key={r.key} className="flex h-[25px] items-center gap-[8px] text-[12px] text-grey-1 [contain-intrinsic-size:auto_25px] [content-visibility:auto]">
+                    <span className={`flex h-[16px] min-w-[52px] shrink-0 items-center justify-center rounded-[2px] text-[11px] font-semibold tabular-nums text-hex-black ${r.owned ? "bg-gold-3" : "bg-grey-1"}`}>
                       {r.owned ? <Check size={11} strokeWidth={3} aria-label={t("Owned")} /> : percentText(r.odds)}
                     </span>
                     <span className="truncate" title={rewardName(r)}>
@@ -154,7 +159,7 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
                     </span>
                   </li>
                 ))}
-                {rows.length === 0 && <li className="col-span-2 py-[20px] text-[12px] text-[#5b5a56]">{t("Nothing found.")}</li>}
+                {rows.length === 0 && <li className="col-span-2 py-[20px] text-[12px] text-grey-2">{t("Nothing found.")}</li>}
               </ul>
             </Tier>
           </div>

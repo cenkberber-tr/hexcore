@@ -7,7 +7,8 @@ import { ChampionIcon, useQueueName } from "@/components/league";
 import { Spinner } from "@/components/ui";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { MORPH_DURATION, MorphDialog, MorphDialogHeader, MorphSource, useMorph, type Morph } from "@/components/MorphDialog";
-import { duration, formatNumber } from "@/lib/format";
+import { duration, formatDecimal, formatNumber } from "@/lib/format";
+import { isCustomMatch } from "@/lib/countedGames";
 import type { MatchGame } from "@/lib/types";
 import { localeTag, t, tk } from "@/i18n";
 
@@ -52,7 +53,7 @@ const RECORDS: RecordDef[] = [
     value: kdaRatio,
     show: (v, g) => {
       const s = g.participants[0]!.stats;
-      return `${v.toFixed(1)} (${s.kills}/${s.deaths}/${s.assists})`;
+      return `${formatDecimal(v, 1)} (${s.kills}/${s.deaths}/${s.assists})`;
     },
   },
   { id: "multi", label: tk("Biggest multi-kill"), value: multi, show: (v) => t(MULTI_LABEL[v] ?? "") },
@@ -65,7 +66,7 @@ const RECORDS: RecordDef[] = [
   },
   { id: "gold", label: tk("Most gold"), value: (g) => g.participants[0]!.stats.goldEarned, show: (v) => formatNumber(v) },
   { id: "cs", label: tk("Most CS"), applies: isRift, value: cs, show: (v) => String(v) },
-  { id: "csm", label: tk("Best CS per minute"), applies: (g) => isRift(g) && g.gameDuration >= 15 * 60, value: (g) => cs(g) / minutes(g), show: (v) => v.toFixed(1) },
+  { id: "csm", label: tk("Best CS per minute"), applies: (g) => isRift(g) && g.gameDuration >= 15 * 60, value: (g) => cs(g) / minutes(g), show: (v) => formatDecimal(v, 1) },
   { id: "vision", label: tk("Best vision score"), applies: isRift, value: (g) => g.participants[0]!.stats.visionScore, show: (v) => String(v) },
   { id: "turrets", label: tk("Most damage to turrets"), applies: isRift, value: (g) => g.participants[0]!.stats.damageDealtToTurrets ?? 0, show: (v) => formatNumber(v) },
   { id: "longest", label: tk("Longest match"), value: (g) => g.gameDuration, show: (v) => duration(v) },
@@ -79,15 +80,21 @@ const RECORDS: RecordDef[] = [
   },
 ];
 
+/** Beside the matches; the window has them all. */
+const FIRST = ["kills", "assists", "kda", "multi", "damage", "gold", "cs", "longest"];
+
 interface Found {
   def: RecordDef;
   game: MatchGame;
   value: number;
 }
 
-/** The record for each kind, from games that were played out (remakes and very short games left out). */
+/** Played out (no remakes or very short games), and against people: no custom game or Practice Tool. */
+const counts = (g: MatchGame) => g.gameDuration >= 300 && !!g.participants[0] && !isCustomMatch(g);
+
+/** The record for each kind, from the games that count. */
 export function findRecords(games: MatchGame[]): Found[] {
-  const played = games.filter((g) => g.gameDuration >= 300 && g.participants[0]);
+  const played = games.filter(counts);
   const out: Found[] = [];
   for (const def of RECORDS) {
     let best: Found | null = null;
@@ -108,7 +115,7 @@ export function findRecords(games: MatchGame[]): Found[] {
 /** The best `n` matches for one record, best first (ties: the most recent). */
 export function rankRecord(games: MatchGame[], def: RecordDef, n: number): { game: MatchGame; value: number }[] {
   return games
-    .filter((g) => g.gameDuration >= 300 && g.participants[0] && (!def.applies || def.applies(g)))
+    .filter((g) => counts(g) && (!def.applies || def.applies(g)))
     .map((g) => ({ game: g, value: def.value(g) }))
     .filter(({ value }) => Number.isFinite(value) && (def.lowest || value > 0))
     .sort((a, b) => (def.lowest ? a.value - b.value : b.value - a.value) || b.game.gameCreation - a.game.gameCreation)
@@ -186,48 +193,21 @@ export function PlayerRecords({
     />
     {/* The panel grows into the dialog and shrinks back into it. */}
     <MorphSource morph={morph} frameClassName="lol-panel flex flex-col" contentClassName="flex flex-col">
-            <div className="flex h-10 shrink-0 items-center justify-between border-b border-hex-line px-4">
-              <h2 className="lol-eyebrow flex items-center gap-1.5">
-                <Trophy size={12} /> {t("Notable stats")}
-              </h2>
-              <span className="flex items-center gap-3">
-                <span className="text-[11px] text-grey-faint">{scopeLabel}</span>
-                <button className="lol-btn-ghost lol-btn-sm" onClick={() => openOn(records[0]!.def.id)}>
-                  {t("See all")}
-                </button>
-              </span>
-            </div>
-            {/* Compact: one line per stat (icon, what, value), the match under it in small type. */}
-            <div className="grid grid-cols-2 gap-px bg-hex-line/60 lg:grid-cols-3 2xl:grid-cols-4">
-              {records.map(({ def, game, value }) => (
-                <button
-                  key={def.id}
-                  type="button"
-                  onClick={() => openOn(def.id)}
-                  title={t("See the best matches for this stat")}
-                  className="group flex items-center gap-2.5 bg-hex-panel px-3 py-1.5 text-left transition-colors hover:bg-hex-raised"
-                >
-                  <ChampionIcon id={game.participants[0]!.championId} size={26} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[10px] uppercase tracking-wider text-grey-faint">{t(def.label)}</span>
-                      <span className="shrink-0 text-[13px] font-semibold tabular-nums text-gold-1">{def.show(value, game)}</span>
-                    </span>
-                    <span className="block truncate text-[10px] text-grey-2">
-                      {queueName(game.queueId, game.gameMode, game.gameType)} · {dateFmt.format(new Date(game.gameCreation))}
-                    </span>
-                  </span>
-                </button>
-              ))}
-              {/* Empty cells after the last stat keep the grid's background even. */}
-              {Array.from({ length: (3 - (records.length % 3)) % 3 }, (_, i) => (
-                <span key={`pad${i}`} className="hidden bg-hex-panel lg:block 2xl:hidden" />
-              ))}
-              {Array.from({ length: (4 - (records.length % 4)) % 4 }, (_, i) => (
-                <span key={`pad4${i}`} className="hidden bg-hex-panel 2xl:block" />
-              ))}
-              {records.length % 2 === 1 && <span className="bg-hex-panel lg:hidden" />}
-            </div>
+      <div className="flex h-10 shrink-0 items-center justify-between border-b border-hex-line px-4">
+        <h2 className="lol-eyebrow">{t("Notable stats")}</h2>
+        <button type="button" className="text-[12px] text-gold-3 transition-colors hover:text-gold-1" onClick={() => openOn(records[0]!.def.id)}>
+          {t("See all")}
+        </button>
+      </div>
+      <div className="divide-y divide-hex-line/60">
+        {records.filter(({ def }) => FIRST.includes(def.id)).map(({ def, game, value }) => (
+          <button key={def.id} type="button" onClick={() => openOn(def.id)} title={`${queueName(game.queueId, game.gameMode, game.gameType)} · ${dateFmt.format(new Date(game.gameCreation))}`} className="flex h-[44px] w-full items-center gap-3 px-4 text-left transition-colors hover:bg-hex-raised">
+            <ChampionIcon id={game.participants[0]!.championId} size={28} />
+            <span className="line-clamp-2 min-w-0 flex-1 text-[12px] leading-[15px] text-grey-1">{t(def.label)}</span>
+            <span className="shrink-0 text-[14px] font-semibold tabular-nums text-gold-1">{def.id === "kda" ? formatDecimal(value, 1) : def.show(value, game)}</span>
+          </button>
+        ))}
+      </div>
     </MorphSource>
     </>
   );

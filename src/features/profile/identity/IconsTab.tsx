@@ -69,7 +69,7 @@ export function IconsTab({ owned, value, seen: [seen, markSeen], onPick }: { own
         ) : (
           groups.map((g) => (
             <section key={g.key}>
-              <h4 className="client-caps h-[41px] font-display text-[14px] font-bold leading-[24px] tracking-[0.075em] text-[#a09b8c]">{headingText(g.heading)}</h4>
+              <h4 className="client-caps h-[41px] font-display text-[14px] font-bold leading-[24px] tracking-[0.075em] text-grey-1">{headingText(g.heading)}</h4>
               <div className="flex flex-wrap">
                 {g.items.map((i) => {
                   const mark = gem(i.rarity);

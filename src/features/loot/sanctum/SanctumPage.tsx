@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { AnimatePresence, motion } from "framer-motion";
 import { CircleHelp, List, Play, Wand2 } from "lucide-react";
 import { ClientBackground } from "@/components/layout/ClientBackground";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { DURATION, FadeSwitch, useReduceMotion, useTransition } from "@/components/motion";
 import { useEscape, GameImage, PageHeader, Spinner } from "@/components/ui";
 import { useGameData } from "@/lib/gameData";
@@ -269,7 +269,7 @@ function Sanctum() {
               <RollButton key={n} count={n} busy={busy === n} disabled={busy > 0 || !odds || !ready || sparks === undefined} onClick={() => press(n)} />
             ))}
           </div>
-          <p className="mt-[13px] flex h-[20px] gap-[4px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">
+          <p className="mt-[13px] flex h-[20px] gap-[4px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">
             {left !== null && odds && (
               <>
                 <b style={{ color: rarity.colour }}>{goal}</b>
@@ -282,8 +282,8 @@ function Sanctum() {
 
         <div className="absolute bottom-[30px] left-[35px] flex flex-col gap-[8px]">
           {([["banner_drop_rates", <List key="i" size={14} />, () => setLayer("table")], ["banner_about", <CircleHelp key="i" size={15} />, () => setAbout(true)]] as const).map(([key, icon, run]) => (
-            <button key={key} type="button" onClick={run} className="group flex items-center gap-[8px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1">
-              <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 group-hover:border-gold-2 group-hover:text-gold-1">{icon}</span>
+            <button key={key} type="button" onClick={run} className="group flex items-center gap-[8px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1 transition-colors duration-150 hover:text-gold-1">
+              <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 group-hover:border-gold-2 group-hover:text-gold-1">{icon}</span>
               {clientText(key)}
             </button>
           ))}
@@ -329,7 +329,7 @@ const Empty = ({ children }: { children: ReactNode }) => (
     <ClientBackground>
       <img src={SANCTUM_BG} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
     </ClientBackground>
-    <div className="relative flex h-full flex-col items-center justify-center text-center text-[14px] leading-[20px] text-[#a09b8c]">
+    <div className="relative flex h-full flex-col items-center justify-center text-center text-[14px] leading-[20px] text-grey-1">
       <img src={`${STATIC_ART}/images/empty_states/sleeping-poro.svg`} alt="" className="mb-[14px] w-[140px]" />
       {children}
     </div>

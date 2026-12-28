@@ -68,7 +68,7 @@ export function TotalPanel({ value, label, children }: { value: number | string;
         <div className="bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text font-display text-[40px] font-bold leading-[44px] text-transparent">
           {typeof value === "number" ? formatNumber(value) : value}
         </div>
-        <div className="mt-[2px] max-w-[100px] text-center font-display text-[12px] leading-[16px] tracking-[0.05em] text-[#a09b8c]">{label}</div>
+        <div className="mt-[2px] max-w-[100px] text-center font-display text-[12px] leading-[16px] tracking-[0.05em] text-grey-1">{label}</div>
       </div>
       <div className="relative px-[14px]">{children}</div>
     </div>

@@ -23,7 +23,7 @@ import { notify } from "@/stores/notifications";
 import { usePageActive } from "@/components/PageActive";
 import { fold } from "@/lib/searchText";
 import { t } from "@/i18n";
-import { useRuneDetailsPref, type Draft } from "./RunesPage";
+import { useRuneDetailsPref, type Draft } from "./draft";
 
 const ART = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/perks/images";
 
@@ -224,13 +224,13 @@ export function RuneInventory() {
             disabled={!pages.some((p) => p.isDeletable)}
             onClick={() => setDeleteMode(!deleteMode)}
             className={`relative ml-[8px] h-[26px] w-[48px] rounded-full border transition-colors duration-200 disabled:opacity-40 ${
-              deleteMode ? "border-gold-2 bg-[#7a1f24]" : "border-gold-4 bg-[#1e2328]"
+              deleteMode ? "border-gold-2 bg-[#7a1f24]" : "border-gold-4 bg-grey-4"
             }`}
           >
             <motion.span
               animate={{ x: deleteMode ? 22 : 0 }}
               transition={enter}
-              className="absolute left-[-1px] top-[-1px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328] text-gold-1"
+              className="absolute left-[-1px] top-[-1px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-grey-4 text-gold-1"
             >
               <Trash2 size={13} />
             </motion.span>
@@ -267,7 +267,7 @@ export function RuneInventory() {
                       onClick={() => setDeleting(p)}
                       aria-label={t("Delete page")}
                       title={t("Delete page")}
-                      className="absolute right-[-13px] top-[-13px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328] text-gold-1 transition-colors hover:bg-[#7a1f24]"
+                      className="absolute right-[-13px] top-[-13px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-grey-4 text-gold-1 transition-colors hover:bg-[#7a1f24]"
                     >
                       <Trash2 size={12} />
                     </motion.button>
@@ -277,7 +277,7 @@ export function RuneInventory() {
             ))}
           </AnimatePresence>
         </div>
-        {!shown.length && <p className="pt-[20px] text-[12px] text-[#a09b8c]">{pages.length ? t("No rune pages match.") : t("You have no rune pages yet.")}</p>}
+        {!shown.length && <p className="pt-[20px] text-[12px] text-grey-1">{pages.length ? t("No rune pages match.") : t("You have no rune pages yet.")}</p>}
       </div>
 
       <AnimatePresence>
@@ -639,7 +639,7 @@ export function RuneEditor({
         }}
         onMouseEnter={() => locked || playSound("runeHover")}
         title={tip(perk)}
-        className={`group/rune absolute rounded-full bg-[#1e2328] ${locked ? "cursor-default" : ""}`}
+        className={`group/rune absolute rounded-full bg-grey-4 ${locked ? "cursor-default" : ""}`}
         style={{ left: x - size / 2, top: y - size / 2, width: size, height: size }}
       >
         {/* Not chosen: grey at half strength on its own dark disc, so it reads over any picture. */}
@@ -667,7 +667,7 @@ export function RuneEditor({
   );
   const node = (x: number, y: number, color: { light: string; dark: string }, size = 18) => (
     <span aria-hidden className="absolute rounded-full transition-[background] duration-300" style={{ left: x - size / 2, top: y - size / 2, width: size, height: size, padding: 2, background: down(color), boxShadow: "0 0 3px #000" }}>
-      <span className="flex h-full w-full items-center justify-center rounded-full bg-[#1e2328]">
+      <span className="flex h-full w-full items-center justify-center rounded-full bg-grey-4">
         <span className="rounded-full" style={{ width: size > 20 ? 10 : 8, height: size > 20 ? 10 : 8, background: `linear-gradient(180deg, #fff, ${color.light})`, filter: `drop-shadow(0 0 3px ${color.light})` }} />
       </span>
     </span>
@@ -782,7 +782,7 @@ export function RuneEditor({
             onClick={() => setRenaming(true)}
             title={t("Rename")}
             aria-label={t("Rename")}
-            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors enabled:hover:border-gold-1 disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
+            className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-grey-4/80 text-gold-1 transition-colors enabled:hover:border-gold-1 disabled:border-grey-2 disabled:text-grey-2"
           >
             <Pencil size={13} />
           </button>
@@ -825,7 +825,7 @@ export function RuneEditor({
             onClick={() => leave({ kind: "switch", id: "new" })}
             title={canAdd ? t("New rune page") : t("All your rune page slots are in use.")}
             aria-label={t("New rune page")}
-            className="ml-[12px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors hover:border-gold-1 disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
+            className="ml-[12px] flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-2 bg-grey-4/80 text-gold-1 transition-colors hover:border-gold-1 disabled:border-grey-2 disabled:text-grey-2"
           >
             <Plus size={13} />
           </button>
@@ -835,7 +835,7 @@ export function RuneEditor({
             onClick={() => page && onDelete(page)}
             title={t("Delete page")}
             aria-label={t("Delete page")}
-            className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-[#1e2328]/80 text-gold-1 transition-colors hover:border-gold-1 disabled:border-[#5b5a56] disabled:text-[#5b5a56]"
+            className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-gold-2 bg-grey-4/80 text-gold-1 transition-colors hover:border-gold-1 disabled:border-grey-2 disabled:text-grey-2"
           >
             <Trash2 size={13} />
           </button>
@@ -852,7 +852,7 @@ export function RuneEditor({
               }
               title={t("Make active")}
               aria-label={t("Make active")}
-              className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-teal-2/70 bg-[#1e2328]/80 text-[rgb(var(--cool-lit))] transition-colors hover:border-[rgb(var(--cool-lit))]"
+              className="ml-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full border border-teal-2/70 bg-grey-4/80 text-[rgb(var(--cool-lit))] transition-colors hover:border-[rgb(var(--cool-lit))]"
             >
               <Check size={14} />
             </button>
@@ -866,7 +866,7 @@ export function RuneEditor({
           onClick={() => leave({ kind: "close" })}
           title={t("Close")}
           aria-label={t("Close")}
-          className="absolute right-[17px] top-[-21px] flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft shadow-[0_0_8px_rgba(0,0,0,0.8)] transition-colors hover:border-gold-2 hover:text-gold-1"
+          className="absolute right-[17px] top-[-21px] flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft shadow-[0_0_8px_rgba(0,0,0,0.8)] transition-colors hover:border-gold-2 hover:text-gold-1"
         >
           <X size={16} strokeWidth={2.5} />
         </button>
@@ -906,7 +906,7 @@ export function RuneEditor({
         {s.rows.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SUB_Y[ri]!, 38, sel[4] === id || sel[5] === id, () => pickSub(id), sc, "rune")))}
         {p.shards.map((row, ri) => row.map((id, i) => rune(id, SUB_X[i] ?? SUB_X[0]! + i * 65, SHARD_Y[ri]!, 28, sel[ri + 6] === id, () => set(ri + 6, id), SHARD, "shard")))}
 
-        <label className={`absolute flex ${inWindow ? "right-[33px] top-[588px] h-[32px]" : "left-[35px] top-[598px]"} cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-[#a09b8c]`}>
+        <label className={`absolute flex ${inWindow ? "right-[33px] top-[588px] h-[32px]" : "left-[35px] top-[598px]"} cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-grey-1`}>
           <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
           {t("Show detailed descriptions while comparing (or hold SHIFT)")}
         </label>
@@ -964,7 +964,7 @@ function PageMenu({ pages, current, onPick, onClose }: { pages: RunePage[]; curr
           role="option"
           aria-selected={p.id === current}
           onClick={() => onPick(p.id)}
-          className={`flex h-[30px] w-full items-center gap-[8px] px-[12px] text-left text-[12px] transition-colors hover:bg-[#1e2328] ${p.id === current ? "text-gold-1" : "text-[#a09b8c]"}`}
+          className={`flex h-[30px] w-full items-center gap-[8px] px-[12px] text-left text-[12px] transition-colors hover:bg-grey-4 ${p.id === current ? "text-gold-1" : "text-grey-1"}`}
         >
           <PathGlyph id={p.primaryStyleId} size={14} small />
           <span className="truncate">{p.name}</span>

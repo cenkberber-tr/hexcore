@@ -14,9 +14,9 @@ import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
 
 /** Pages drawn edge to edge at the area's height (their own background art; nothing to scroll). */
-export const FULL_BLEED = new Set<PageId>(["lobby", "champselect", "home-event", "profile", "profile-challenges", "profile-ranked", "profile-matches", "loot", "sanctum"]);
+export const FULL_BLEED = new Set<PageId>(["lobby", "champselect", "home-event", "profile", "profile-challenges", "profile-ranked", "profile-matches", "loot", "sanctum", "clash", "pass"]);
 
-const NEVER_KEPT = new Set<PageId>(["lobby", "champselect"]);
+const NEVER_KEPT = new Set<PageId>(["lobby", "champselect", "pass"]);
 /** How often memory is checked, and how soon again while it's over the limit. */
 const CHECK_MS = 10_000;
 const OVER_MS = 3_000;
@@ -90,7 +90,7 @@ const PageView = memo(function PageView({ id, visible, render }: { id: PageId; v
     if (shownBefore.current && !reduceMotion) inner.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
     shownBefore.current = true;
   }, [visible, reduceMotion]);
-  const full = id === "home-event" || id === "lobby";
+  const full = id === "home-event" || id === "lobby" || id === "clash" || id === "pass";
   return (
     <PageActiveContext.Provider value={visible}>
       {/* Pages that fill the area with their own picture get no reserved scrollbar strip,

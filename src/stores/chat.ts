@@ -41,6 +41,12 @@ export const useChat = create<ChatStore>((set, get) => ({
     }),
 }));
 
+/** What is written but not sent yet, for each chat; for as long as Hexcore runs. */
+export const useChatDrafts = create<{ texts: Record<string, string>; write: (id: string, text: string | ((now: string) => string)) => void }>((set) => ({
+  texts: {},
+  write: (id, text) => set((s) => ({ texts: { ...s.texts, [id]: typeof text === "function" ? text(s.texts[id] ?? "") : text } })),
+}));
+
 /**
  * Opens the chat with a friend. A one-to-one conversation's id is the friend's
  * chat id ("puuid@region.pvp.net"); asking the client to open it first makes it

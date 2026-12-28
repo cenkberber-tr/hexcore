@@ -1,14 +1,14 @@
-// Settings › Hexcore › Client and data: the version (its notes a click away), what Hexcore talks to, and licenses.
+// Settings › App and data, at its end: the version, what Hexcore talks to, and licenses.
 // Seven clicks on the version open a box for a code word; the right one turns the developer
 // tools on (stores/developer.ts), which are turned off from the same place.
 import { useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { Panel, Toggle } from "@/components/ui";
+import { Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
+import { Box, Card, Group } from "@/features/panel/ui";
 import { isTauri } from "@/lib/lcu";
 import { DEVELOPER_WORD, useDeveloper, useDeveloperTools } from "@/stores/developer";
 import { notify } from "@/stores/notifications";
-import { useVersionNotes } from "@/stores/versionNotes";
 import { openDebug } from "@/shell/DebugDialog";
 import { t } from "@/i18n";
 import { Item } from "./parts";
@@ -49,8 +49,7 @@ export function AboutPanels() {
 
   return (
     <>
-      <Item id="about" flush>
-        <Panel title={t("About Hexcore")} bodyClassName="space-y-2 p-5 text-[13px]">
+        <Card title={t("About Hexcore")} bodyClassName="space-y-2 p-5 text-[13px]">
           <div className="flex justify-between">
             <span className="text-grey-muted">Hexcore</span>
             <button type="button" data-sound="none" className="cursor-default select-none text-gold-1" onClick={click}>
@@ -84,17 +83,11 @@ export function AboutPanels() {
               />
             )}
           </Collapse>
-          <div className="pt-1">
-            <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => useVersionNotes.getState().show()}>
-              {t("Version notes")}
-            </button>
-          </div>
           <div className="lol-divider !my-4 opacity-40" />
           <p className="text-[12px] leading-relaxed text-grey-faint">
             {t("Hexcore talks to the client and the Riot Client on this computer, Riot's own services, OP.GG, U.GG, GitHub (for updates), public game-asset mirrors and, if you use it, Rose; the full list is in SECURITY.md on GitHub. It never reads or changes the game, its memory or its network traffic, and leaves Vanguard's files alone. Rose, a separate app, does change the game's files. To show inside the client Hexcore uses Pengu Loader, which loads its plugin into the client. It is not endorsed by Riot Games.")}
           </p>
-        </Panel>
-      </Item>
+        </Card>
       <Item id="licenses" flush>
         <LicensesPanel />
       </Item>
@@ -139,9 +132,8 @@ function CodeBox({ onRight }: { onRight: () => void }) {
 function LicensesPanel() {
   const [open, setOpen] = useState(false);
   return (
-    <Panel
+    <Group
       title={t("Open-source licenses")}
-      bodyClassName="p-0"
       actions={
         <button type="button" className="text-[12px] text-grey-muted transition-colors hover:text-gold-1" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? t("Hide") : t("Show")}
@@ -149,6 +141,7 @@ function LicensesPanel() {
       }
     >
       <Collapse open={open}>
+      <Box>
       <p className="border-b border-hex-line px-5 py-3 text-[12px] leading-relaxed text-grey-faint">
         {t("Hexcore is built on these open-source projects. Each one is used under its own license, and the copyright stays with its authors.")}
       </p>
@@ -161,7 +154,8 @@ function LicensesPanel() {
           <span className="shrink-0 text-grey-faint">{lic}</span>
         </div>
       ))}
+      </Box>
       </Collapse>
-    </Panel>
+    </Group>
   );
 }

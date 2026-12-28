@@ -62,7 +62,7 @@ function Track({
       onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && move(e)}
       onLostPointerCapture={onDone}
       onKeyDown={key}
-      className={`relative cursor-pointer touch-none border border-[#3c3c41] outline-none focus-visible:border-gold-2 ${className}`}
+      className={`relative cursor-pointer touch-none border border-grey-3 outline-none focus-visible:border-gold-2 ${className}`}
       style={style}
     >
       {children}
@@ -178,14 +178,14 @@ export function ColourField({
             onChoose(typed);
           }}
           onBlur={() => setCode(saved ?? "")}
-          className="h-[26px] w-0 flex-1 border border-[#3c3c41] bg-[#0a1428] px-[7px] text-[12px] text-gold-1 outline-none transition-colors duration-150 placeholder:text-[#5b5a56] focus:border-gold-2"
+          className="h-[26px] w-0 flex-1 border border-grey-3 bg-[#0a1428] px-[7px] text-[12px] text-gold-1 outline-none transition-colors duration-150 placeholder:text-grey-2 focus:border-gold-2"
         />
         {clear && <button
           type="button"
           data-sound="social"
           disabled={!saved}
           onClick={() => choose(null)}
-          className="h-[26px] border border-[#3c3c41] px-[9px] text-[12px] text-gold-soft transition-[color,border-color,opacity] duration-150 enabled:hover:border-gold-2 enabled:hover:text-gold-1 disabled:cursor-default disabled:opacity-45"
+          className="h-[26px] border border-grey-3 px-[9px] text-[12px] text-gold-soft transition-[color,border-color,opacity] duration-150 enabled:hover:border-gold-2 enabled:hover:text-gold-1 disabled:cursor-default disabled:opacity-45"
         >
           {clear}
         </button>}

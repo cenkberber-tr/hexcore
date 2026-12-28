@@ -64,14 +64,14 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
     if (kind === "chat") {
       const mine = m.fromId === me?.id;
       return (
-        <span className={mine ? "text-[#a09b8c]" : undefined}>
-          {named(m, (name) => name && <span className={mine ? "text-[#16cae5]" : "text-[#a09b8c]"}>{name}: </span>)}
+        <span className={mine ? "text-grey-1" : undefined}>
+          {named(m, (name) => name && <span className={mine ? "text-[#16cae5]" : "text-grey-1"}>{name}: </span>)}
           <ChatText text={m.body} />
         </span>
       );
     }
-    if (kind === "room") return <span className="text-[#5b5a56]">{named(m, (name) => name && t(SYSTEM_LINES[m.body]!, { name }))}</span>;
-    return <span className={kind === "celebration" ? "text-[#fabe0a]" : "text-[#5b5a56]"}>{m.body}</span>;
+    if (kind === "room") return <span className="text-grey-2">{named(m, (name) => name && t(SYSTEM_LINES[m.body]!, { name }))}</span>;
+    return <span className={kind === "celebration" ? "text-[#fabe0a]" : "text-grey-2"}>{m.body}</span>;
   }
 
   return (
@@ -125,7 +125,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
           disabled={!path}
           aria-label={t("Type here...")}
           placeholder={t("Type here...")}
-          className="client-chat-box relative max-h-[96px] min-h-[32px] rounded-[1px] border border-[#3e3501] bg-hex-black text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]"
+          className="client-chat-box relative max-h-[96px] min-h-[32px] rounded-[1px] border border-[#3e3501] bg-hex-black text-[12px] leading-[16px] tracking-[0.025em] text-grey-1"
           pad="pl-[10px] pr-[34px] py-[6px]"
           inputClassName="client-chat-input"
         />

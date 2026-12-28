@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { EASE } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { masteryScene, type Category, type ChallengeUp, type HonorUp, type MasteryUp } from "@/lib/celebrations";
+import { masteryScene, type Category, type ChallengeUp, type HonorUp, type MasteryUp, type RankUp } from "@/lib/celebrations";
+import { profileIconUrl, rankEmblemUrl } from "@/lib/assets";
+import type { CurrentSummoner } from "@/lib/types";
 import { t } from "@/i18n";
 
 export const STATIC = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default";
@@ -57,10 +59,10 @@ export function MasteryScene({ c, still }: { c: MasteryUp; still: boolean }) {
         className="absolute inset-x-0 bottom-[130px] flex flex-col items-center px-[40px] text-center"
       >
         <h3 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-soft">{t("Mastery level {n}", { n: c.level })}</h3>
-        <p className="mt-[15px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">
+        <p className="mt-[15px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">
           {title ? t("You have reached mastery level {n} and unlocked the champion title.", { n: c.level }) : t("You have reached mastery level {n}.", { n: c.level })}
         </p>
-        <p className="text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{c.level < 4 ? t("Keep playing games to level up the crest.") : t("Advance milestones to acquire Marks of Mastery to level up.")}</p>
+        <p className="text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">{c.level < 4 ? t("Keep playing games to level up the crest.") : t("Advance milestones to acquire Marks of Mastery to level up.")}</p>
       </motion.div>
     </>
   );
@@ -167,6 +169,65 @@ export function ChallengeScene({ c, still }: { c: ChallengeUp; still: boolean })
 }
 
 // ---------------------------------------------------------------------------
+// Ranked
+
+/** The old crest breaks up, the new one is made, and it stays as a picture; your name comes in under it. */
+export function RankScene({ c, still }: { c: RankUp; still: boolean }) {
+  const [step, setStep] = useState<"from" | "to" | "done">(still ? "done" : "from");
+  const to = useRef<HTMLVideoElement>(null);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { keep: true });
+  /** As in the client, the next part starts a moment before this one ends. */
+  const before = (video: HTMLVideoElement, seconds: number, go: () => void) => {
+    timers.current.push(window.setTimeout(go, Math.max(0, (video.duration - video.currentTime - seconds) * 1000)));
+  };
+  const film = `${STATIC}/videos/ranked/tier-promotion`;
+  const place = "absolute left-0 top-0 h-[720px] w-[1280px] max-w-none";
+  return (
+    <>
+      {step === "done" && <img src={rankEmblemUrl(c.tier)} alt="" draggable={false} className={place} />}
+      {step === "from" && (
+        <motion.video
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.25 }}
+          src={`${film}-from-${(c.from ?? "unranked").toLowerCase()}.webm`}
+          autoPlay
+          muted
+          playsInline
+          onPlaying={(e) =>
+            before(e.currentTarget, 0.1, () => {
+              setStep("to");
+              void to.current?.play().catch(() => setStep("done"));
+            })
+          }
+          onError={() => setStep("done")}
+          className={place}
+        />
+      )}
+      {!still && (
+        <video ref={to} src={`${film}-to-${c.tier.toLowerCase()}.webm`} muted playsInline preload="auto" onPlaying={(e) => before(e.currentTarget, 0.15, () => setStep("done"))} onError={() => setStep("done")} className={place} style={{ opacity: step === "from" ? 0 : 1 }} />
+      )}
+      {me && (
+        <motion.div
+          initial={{ opacity: 0, y: still ? 0 : 9 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: still ? 0 : c.nameAt, duration: still ? 0 : 0.2, ease: "easeIn" }}
+          className="absolute inset-x-0 top-[522px] flex items-center justify-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1"
+        >
+          <span className="mr-[10px] h-[36px] w-[36px] rounded-full bg-gradient-to-b from-gold-3 to-gold-5 p-[3px] shadow-[0_0_1px_#000]">
+            <img src={profileIconUrl(me.profileIconId)} alt="" className="h-full w-full rounded-full" />
+          </span>
+          {me.gameName}
+          <span className="ml-[6px]">#{me.tagLine}</span>
+        </motion.div>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Honor
 
 /** Centred in the window, then moved as the client's own offsets do (`margin: auto` with them). */
@@ -233,7 +294,7 @@ export function HonorScene({ c, still }: { c: HonorUp; still: boolean }) {
       {c.emblem && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={still ? { duration: 0 } : { delay: 3.1, duration: 0.3 }} className="absolute inset-x-0 top-[526px] px-[40px] text-center">
           <h3 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{c.emblem.title}</h3>
-          <p className="mt-[6px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{c.emblem.body}</p>
+          <p className="mt-[6px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">{c.emblem.body}</p>
         </motion.div>
       )}
     </>

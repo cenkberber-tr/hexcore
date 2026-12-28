@@ -10,7 +10,7 @@ export function SlotTip({ title, lines, shift = 0 }: { title: string; lines: str
       <span className="flex flex-col items-center px-[16px] pb-[14px] pt-[12px] text-center" style={{ width: width - 2 }}>
         <span className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{title}</span>
         {lines.map((l) => (
-          <span key={l} className="mt-[7px] font-body text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+          <span key={l} className="mt-[7px] font-body text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
             {l}
           </span>
         ))}

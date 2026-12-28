@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Ban, Clock, Crown, MicOff, ShieldCheck, Shuffle, TriangleAlert, UserMinus, UserPlus, UserRound, UsersRound } from "lucide-react";
+import { analyseItem } from "@/components/PlayerMenu";
 import { ContextMenu, type MenuAt, type MenuItem } from "@/components/ContextMenu";
 import { HoverTip } from "@/components/HoverTip";
 import { DURATION, useTransition } from "@/components/motion";
@@ -55,6 +56,7 @@ export function useMemberMenu(lobby: Lobby) {
         disabled: !p.puuid,
         onPick: () => void openProfile(local ? undefined : { puuid: p.puuid, riotId: `${p.name}#${p.tag}` }),
       },
+      analyseItem({ gameName: p.name, tagLine: p.tag, puuid: p.puuid }),
     ];
     if (!local) {
       items.push({ key: "add", label: t("Add Friend"), icon: <UserPlus size={15} />, disabled: !quick.canAdd(p), onPick: () => quick.add(p) });
@@ -180,7 +182,7 @@ export function LobbyNotes({ notes }: { notes: LobbyNote[] }) {
                   </div>
                 ) : null
               }
-              className={`flex h-[30px] items-center justify-center rounded-full border border-[#a09b8c]/20 bg-[#1e2328] text-[12px] leading-[16px] tracking-[0.025em] text-gold-soft ${i === 0 ? "max-w-full gap-[7px] px-[11px]" : "w-[30px]"}`}
+              className={`flex h-[30px] items-center justify-center rounded-full border border-grey-1/20 bg-grey-4 text-[12px] leading-[16px] tracking-[0.025em] text-gold-soft ${i === 0 ? "max-w-full gap-[7px] px-[11px]" : "w-[30px]"}`}
             >
               <span role="img" aria-label={n.title} className="shrink-0">
                 {NOTE_ICON[n.icon]}

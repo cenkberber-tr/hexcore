@@ -3,6 +3,7 @@
 // the player, and the summoner spells; the player acting now is lit in gold. Each team has one clock.
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { playerMenu } from "@/components/PlayerMenu";
 import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
 import { RoundChampionIcon } from "@/components/league";
 import { GameImage } from "@/components/ui";
@@ -82,7 +83,7 @@ export function AllyColumn({
               {[p.spell1Id, p.spell2Id].map((s, n) => {
                 const spell = s ? spellOf(s) : undefined;
                 return (
-                  <SpellTip key={n} spell={spell} side="right" className="block h-[24px] w-[24px] overflow-hidden border border-[#1e2328] bg-hex-black">
+                  <SpellTip key={n} spell={spell} side="right" className="block h-[24px] w-[24px] overflow-hidden border border-grey-4 bg-hex-black">
                     {spell?.iconPath && <GameImage src={lcuAssetUrl(spell.iconPath)} alt="" className="h-full w-full" />}
                   </SpellTip>
                 );
@@ -90,24 +91,24 @@ export function AllyColumn({
             </div>
             )}
             <Portrait id={champId} faded={intentOnly} muted={muted} className="ml-[12px]" />
-            <div className="relative ml-[11px] min-w-0 flex-1 leading-none">
+            <div className="relative ml-[11px] min-w-0 flex-1 leading-none" onContextMenu={playerMenu({ gameName: p.gameName, tagLine: p.tagLine, puuid: p.puuid })}>
               {acting && mine && (
                 <div className="mb-[3px] text-[12px] font-bold leading-[14px] tracking-[0.025em] text-gold-1">
                   {acting === "ban" ? t("Banning...") : c.view.turn === "intent" ? t("Declaring intent") : t("Picking...")}
                 </div>
               )}
-              <div className={`text-[11px] uppercase leading-[14px] tracking-[0.1em] ${mine ? "font-bold text-gold-2" : "text-[#a09b8c]"}`}>{laneName(p.assignedPosition)}</div>
+              <div className={`text-[11px] uppercase leading-[14px] tracking-[0.1em] ${mine ? "font-bold text-gold-2" : "text-grey-1"}`}>{laneName(p.assignedPosition)}</div>
               <button
                 type="button"
                 disabled={!lookup}
                 onClick={lookup}
                 title={lookup ? t("Open in Profile Analysis") : undefined}
-                className={`mt-[3px] block max-w-full truncate text-left font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] ${mine ? "text-gold-1" : intentOnly ? "text-[#a09b8c]" : "text-gold-1"} ${lookup ? "hover:text-gold-1" : "cursor-default"}`}
+                className={`mt-[3px] block max-w-full truncate text-left font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] ${mine ? "text-gold-1" : intentOnly ? "text-grey-1" : "text-gold-1"} ${lookup ? "hover:text-gold-1" : "cursor-default"}`}
               >
                 {champ ?? shortNameOf(p)}
               </button>
               {/* The player under their champion; a stand-in where the client hides teammates' names. */}
-              {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-gold-2" : "text-[#a09b8c]"}`}>{name}</div>}
+              {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-gold-2" : "text-grey-1"}`}>{name}</div>}
               {(mutes.can(p) || reports.can(p)) && (
                 // The client's mute and report buttons: over the row's end while the pointer is on the row, or on focus.
                 <span className="pointer-events-none absolute inset-y-[-6px] right-0 flex items-center gap-[4px] bg-gradient-to-l from-hex-black from-55% to-transparent pl-[28px] pr-[8px] opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/row:opacity-100">
@@ -180,16 +181,16 @@ export function EnemyColumn({
               <Portrait id={p.championId} enemy />
               <div className="mr-[11px] min-w-[88px] text-right leading-none">
                 <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{champ ?? (acting === "ban" ? t("Banning...") : acting ? t("Picking...") : "")}</div>
-                <div className={`mt-[3px] flex items-center justify-end gap-[5px] text-[12px] leading-[14px] tracking-[0.025em] ${facing ? "text-gold-2" : "text-[#a09b8c]"}`}>
+                <div className={`mt-[3px] flex items-center justify-end gap-[5px] text-[12px] leading-[14px] tracking-[0.025em] ${facing ? "text-gold-2" : "text-grey-1"}`}>
                   {facing && <Swords size={12} aria-label={t("Your lane opponent")} className="shrink-0" />}
                   {/* The client hides enemy lanes: Hexcore's guess. */}
                   <span className="truncate">{lane ? laneName(lane) : t("Opponent {n}", { n: i + 1 })}</span>
                 </div>
               </div>
               {vs && vs.games > 0 && (
-                <span className="mr-[12px] shrink-0 border-r border-[#3c3c41] pr-[11px] text-right tabular-nums leading-none">
+                <span className="mr-[12px] shrink-0 border-r border-grey-3 pr-[11px] text-right tabular-nums leading-none">
                   <span className={`block text-[14px] font-bold leading-[18px] ${TONE[recordTone(vs.games, vs.winRate)]}`}>{formatPercent(Math.round(vs.winRate))}</span>
-                  <span className="mt-[3px] block text-[11px] leading-[14px] text-[#a09b8c]">{t("{w}W {l}L", { w: vs.wins, l: vs.losses })}</span>
+                  <span className="mt-[3px] block text-[11px] leading-[14px] text-grey-1">{t("{w}W {l}L", { w: vs.wins, l: vs.losses })}</span>
                 </span>
               )}
               {champ && p.championId > 0 && (
@@ -298,7 +299,7 @@ function Portrait({ id, faded, enemy, muted, className = "" }: { id: number; fad
       ) : id === BRAVERY_ID ? (
         <img src={CS_ART.braveryRound} alt="" className={`absolute inset-[2px] h-[58px] w-[58px] ${faded ? "opacity-55" : ""}`} />
       ) : (
-        <span className={`absolute inset-[2px] rounded-full border-2 ${enemy ? "border-[#3c1d22] bg-[#140a0d]" : "border-[#3c3c41] bg-[#0a1219]"}`} />
+        <span className={`absolute inset-[2px] rounded-full border-2 ${enemy ? "border-[#3c1d22] bg-[#140a0d]" : "border-grey-3 bg-[#0a1219]"}`} />
       )}
       <AnimatePresence initial={false}>
         {muted && (
@@ -336,7 +337,7 @@ function Clock({ row, clock, mirrored }: { row: number | null; clock: DraftClock
           style={{ height: ROW_H }}
           className={`pointer-events-none absolute top-0 flex items-center font-display text-[32px] font-bold leading-none tracking-[0.05em] text-gold-1 ${mirrored ? "left-[14px] flex-row-reverse" : "right-[14px]"}`}
         >
-          <span className={`mx-[4px] h-0 w-0 border-y-[6px] border-y-transparent ${mirrored ? "border-l-[7px] border-l-[#e84057]" : "border-r-[7px] border-r-[#0acbe6]"}`} />
+          <span className={`mx-[4px] h-0 w-0 border-y-[6px] border-y-transparent ${mirrored ? "border-l-[7px] border-l-loss" : "border-r-[7px] border-r-win"}`} />
           {left}
         </motion.span>
       )}

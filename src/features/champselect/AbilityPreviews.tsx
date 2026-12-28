@@ -11,7 +11,7 @@ import { useGameData } from "@/lib/gameData";
 import { t } from "@/i18n";
 
 /** Where the client takes the films from. */
-const VIDEOS = "https://lol.dyn.riotcdn.net/x/videos/";
+export const ABILITY_VIDEOS = "https://lol.dyn.riotcdn.net/x/videos/";
 
 interface Ability {
   name: string;
@@ -45,7 +45,7 @@ export function AbilityPreviews({ abilities }: { abilities: Ability[] }) {
   }, []);
   return (
     <>
-      {shown.abilityVideoPath && <Film key={shown.abilityVideoPath} src={VIDEOS + shown.abilityVideoPath} video={video} />}
+      {shown.abilityVideoPath && <Film key={shown.abilityVideoPath} src={ABILITY_VIDEOS + shown.abilityVideoPath} video={video} />}
       <div className="absolute left-[420px] top-[443px] flex w-[440px] flex-col items-center">
         <div className="mb-[15px] flex h-[56px] w-[320px] justify-between">
           {KEYS.map((k, i) => (
@@ -74,7 +74,7 @@ export function AbilityPreviews({ abilities }: { abilities: Ability[] }) {
           <span className="min-w-0 truncate font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{shown.name}</span>
         </div>
         {/* Keyed, so a new ability's text starts at its top. */}
-        <p key={key} className="h-[60px] w-full overflow-y-auto whitespace-pre-line px-[20px] text-[12px] leading-[16px] tracking-[0.02em] text-[#a09b8c] [scrollbar-gutter:stable]">
+        <p key={key} className="h-[60px] w-full overflow-y-auto whitespace-pre-line px-[20px] text-[12px] leading-[16px] tracking-[0.02em] text-grey-1 [scrollbar-gutter:stable]">
           {stripTags(shown.description).replace(/\n{2,}/g, "\n")}
         </p>
       </div>
@@ -100,7 +100,7 @@ function Film({ src, video }: { src: string; video: React.RefObject<HTMLVideoEle
 
 /** "View Abilities" and, while they show, "Return": in the same place under the skins, between the client's fine lines. */
 export function AbilitiesButton({ viewing, onClick }: { viewing: boolean; onClick: () => void }) {
-  const line = "relative h-[2px] flex-1 bg-[#1e2328] before:absolute before:h-[5px] before:w-[2px] before:bg-[#1e2328]";
+  const line = "relative h-[2px] flex-1 bg-grey-4 before:absolute before:h-[5px] before:w-[2px] before:bg-grey-4";
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE }} className="absolute left-[440px] top-[615px] flex w-[400px] items-end">
       <span aria-hidden className={`${line} before:-top-[3px] before:left-0`} />

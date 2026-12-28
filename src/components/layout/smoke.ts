@@ -101,19 +101,31 @@ const FRAME_MS = 1000 / 30;
 export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, tint: () => readonly number[] | null = () => null, startAt = Math.random() * 2000): (() => void) | null {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const start = () => {
-    const program = gl.createProgram();
-    if (!program) return null;
+  // Asked how compiling went, the graphics process stops until it is done, and with it every animation in the
+  // window: the client's loading screen stood still for 0.1 s twice (traced). So it is asked only once it is done.
+  const later = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
+  let program: WebGLProgram | null = null;
+  const start = (): boolean => {
+    program = gl.createProgram();
+    if (!program) return false;
     for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
       const shader = gl.createShader(type);
-      if (!shader) return null;
+      if (!shader) return false;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
       gl.deleteShader(shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+    return true;
+  };
+  /** What the frames need, once the program is compiled; null until then, and for good where it couldn't be. */
+  const ready = () => {
+    if (!program || (later && !gl.getProgramParameter(program, later.COMPLETION_STATUS_KHR))) return null;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      program = null;
+      return null;
+    }
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     // One triangle over the whole canvas.
@@ -123,8 +135,8 @@ export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, tint: 
     gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     return { size: gl.getUniformLocation(program, "size"), time: gl.getUniformLocation(program, "time"), tint: gl.getUniformLocation(program, "tint") };
   };
-  let uniforms = start();
-  if (!uniforms) return null;
+  let uniforms: ReturnType<typeof ready> = null;
+  if (!start()) return null;
 
   let time = startAt;
   let last = 0;
@@ -133,7 +145,9 @@ export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, tint: 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
     // A few ms early counts, or a 60 Hz screen would get every third frame.
-    if (!uniforms || now - last < FRAME_MS - 4) return;
+    if (now - last < FRAME_MS - 4) return;
+    uniforms ??= ready();
+    if (!uniforms) return;
     // Hidden, nothing asks for frames; it goes on from where it was.
     time += Math.min(now - last, 100) / 1000;
     last = now;
@@ -157,9 +171,10 @@ export function drawSmoke(canvas: HTMLCanvasElement, onFirst: () => void, tint: 
   const onLost = (e: Event) => {
     e.preventDefault();
     uniforms = null;
+    program = null;
   };
   const onRestored = () => {
-    uniforms = start();
+    start();
     canvas.width = 0;
   };
   canvas.addEventListener("webglcontextlost", onLost);

@@ -40,6 +40,8 @@ import { ChallengeTip } from "./ChallengeTip";
 import { PlayerActions, useQuickActions, type ActionsAt, type QuickActions } from "./PlayerActions";
 import { PG } from "./art";
 
+const MUTES = "/lol-chat/v1/player-mutes";
+
 const STAT_INFO: Record<ColumnStat, { label: string; icon: string; bar?: string; perMinute?: number }> = {
   totalDamageDealtToChampions: { label: tk("Damage dealt to champions"), icon: "scoreboard-sword-icon", bar: "#cdfafa" },
   totalDamageTaken: { label: tk("Damage taken from champions"), icon: "scoreboard-stat-switcher-shield", bar: "#1f995c" },
@@ -55,7 +57,7 @@ export const ARENA_TEAMS = [tk("Poro"), tk("Minion"), tk("Scuttle"), tk("Krug"),
 /** The client writes these without a thousands separator ("1055 / min"). */
 const decimals = (n: number, d: number) => n.toLocaleString(localeTag(), { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false });
 const BIG = "font-display text-[14px] font-bold tabular-nums leading-[18px] tracking-[0.065em] text-gold-1";
-const SMALL = "whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]";
+const SMALL = "whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-grey-1";
 
 /** A client icon drawn in the text colour. */
 function MaskIcon({ name, size, flip = false }: { name: string; size: number; flip?: boolean }) {
@@ -67,7 +69,7 @@ function Switcher({ options, value, onChange }: { options: ColumnStat[]; value: 
   const step = (by: number) => onChange(options[(options.indexOf(value) + by + options.length) % options.length]!);
   const info = STAT_INFO[value];
   return (
-    <div className="flex h-full w-[90px] items-center justify-center text-[#a09b8c]">
+    <div className="flex h-full w-[90px] items-center justify-center text-grey-1">
       <button type="button" onClick={() => step(-1)} aria-label={t("Previous stat")} className="transition-colors duration-150 hover:text-gold-1">
         <MaskIcon name="scoreboard-stat-switcher-arrow" size={20} />
       </button>
@@ -100,7 +102,7 @@ function StatCell({ game, player, stat, best, teamBest, className = "" }: { game
       </motion.span>
       <span className="flex h-[16px] items-center">
         {info.bar ? (
-          <span className="block h-[4px] w-[52px] bg-[#3c3c41]">
+          <span className="block h-[4px] w-[52px] bg-grey-3">
             <motion.span
               className="block h-full origin-left transition-colors duration-500"
               style={{ background: player.local ? "#fabe0a" : info.bar }}
@@ -132,7 +134,7 @@ function ChallengeCell({ gameId, player, me, onOpen }: { gameId: number; player:
       </HoverTip>
     </span>
   ) : (
-    <span className="block h-[28px] w-[28px] rounded-full border border-[#3c3c41]/70 bg-hex-black/30" />
+    <span className="block h-[28px] w-[28px] rounded-full border border-grey-3/70 bg-hex-black/30" />
   );
 }
 
@@ -145,7 +147,7 @@ interface Mine {
 /** The client's buttons that appear on a row: Invite and Add Friend. Report is in the row's menu, as there. */
 function RowButtons({ player, quick }: { player: PostPlayer; quick: QuickActions }) {
   const button = (label: string, on: boolean, onClick: () => void, icon: ReactNode) => (
-    <button type="button" aria-label={label} title={label} disabled={!on} onClick={onClick} className="flex h-[24px] w-[26px] items-center justify-center text-[#a09b8c] transition-colors duration-150 enabled:hover:text-gold-1 disabled:opacity-40">
+    <button type="button" aria-label={label} title={label} disabled={!on} onClick={onClick} className="flex h-[24px] w-[26px] items-center justify-center text-grey-1 transition-colors duration-150 enabled:hover:text-gold-1 disabled:opacity-40">
       {icon}
     </button>
   );
@@ -170,7 +172,7 @@ export function Augment({ id, all }: { id: number; all: Map<number, ClientAugmen
   const desc = stripTags(a?.augmentDescTRA ?? a?.descTRA ?? "").replace(/\s+/g, " ").trim();
   return (
     <span title={a ? [augmentLabel(a, id, t("Empower")), desc].filter(Boolean).join("\n") : undefined} className="relative block h-[24px] w-[24px] shrink-0 p-px" style={{ background: look.edge }}>
-      <span className={`block h-full w-full ${a ? "bg-hex-black" : "bg-[#1e2328]"}`} />
+      <span className={`block h-full w-full ${a ? "bg-hex-black" : "bg-grey-4"}`} />
       {mask && <span aria-hidden className="absolute inset-0" style={{ background: look.icon, mask, WebkitMask: mask }} />}
     </span>
   );
@@ -211,6 +213,7 @@ function Row({
   withAugments,
   queueId,
   away,
+  muted,
   quick,
   me,
   onCompare,
@@ -229,6 +232,8 @@ function Row({
   queueId?: number;
   /** Has left this screen. */
   away: boolean;
+  /** Riot muted this player (the client says so in the champion's place). */
+  muted: boolean;
   quick: QuickActions;
   me: Mine;
   onCompare: () => void;
@@ -271,7 +276,7 @@ function Row({
               <span className={`block truncate font-display text-[13px] font-bold leading-[18px] tracking-[0.045em] ${player.local ? "text-[#fabe0a]" : "text-gold-1"}`} title={player.tag ? `${player.name}#${player.tag}` : player.name}>
                 {player.name}
               </span>
-              <span className="block truncate text-[12px] leading-[15px] tracking-[0.025em] text-[#a09b8c]">{player.leaver ? t("Left the game") : (champs?.get(player.championId)?.name ?? "")}</span>
+              <span className={`block truncate text-[12px] leading-[15px] tracking-[0.025em] ${muted ? "text-loss" : "text-grey-1"}`}>{muted ? t("System Muted") : player.leaver ? t("Left the game") : (champs?.get(player.championId)?.name ?? "")}</span>
             </span>
             {!player.local && !player.bot && <RowButtons player={player} quick={quick} />}
             {!player.local && !player.bot ? (
@@ -284,7 +289,7 @@ function Row({
             )}
           </div>
         </div>
-        <span className="h-[26px] w-px shrink-0 bg-[#3c3c41]" />
+        <span className="h-[26px] w-px shrink-0 bg-grey-3" />
         {runes && <Runes player={player} />}
         <span className="ml-[3px] mr-[8px] flex w-[16px] shrink-0 flex-col gap-px">
           {player.spells.map((id, i) => (
@@ -351,6 +356,7 @@ export function Scoreboard({ game, queueId, live = true }: { game: PostGame; que
   const present = usePresent(live);
   // All of your challenges, asked for when the first card to compare them on opens.
   const [compare, setCompare] = useState(false);
+  const { data: mutes } = useLcuQuery<Record<string, { isSystemMuted?: boolean }>>(live ? MUTES : null, { refetchOn: [MUTES], retry: false });
   const { data: challenges } = useLcuQuery<Record<string, GameChallenge>>(compare ? "/lol-challenges/v1/challenges/local-player" : null, { retry: false });
   const self = playersOf(game).find((p) => p.local);
   const me: Mine = { name: self ? (self.tag ? `${self.name} #${self.tag}` : self.name) : "", challenges };
@@ -369,8 +375,8 @@ export function Scoreboard({ game, queueId, live = true }: { game: PostGame; que
         return (
           <section key={team.key} className={team.subteam ? "mb-[8px]" : ""}>
             <header className="flex h-[35px] items-center justify-between">
-              <div className="flex items-center whitespace-nowrap text-[#a09b8c]">
-                <h3 className={`font-display text-[17px] font-bold tracking-[0.075em] ${team.mine ? "text-[#0acbe6]" : "text-[#be1e37]"}`}>
+              <div className="flex items-center whitespace-nowrap text-grey-1">
+                <h3 className={`font-display text-[17px] font-bold tracking-[0.075em] ${team.mine ? "text-win" : "text-[#be1e37]"}`}>
                   {arenaName ? t(arenaName) : t("Team {n}", { n: ti + 1 })}
                 </h3>
                 {team.place ? (
@@ -406,7 +412,7 @@ export function Scoreboard({ game, queueId, live = true }: { game: PostGame; que
             {team.players.map((p) => (
               <div key={p.puuid || `${team.key}-${p.championId}`}>
                 <div className="h-px bg-[linear-gradient(90deg,#3c3c41_85%,transparent)]" />
-                <Row game={game} team={team} player={p} index={index++} stats={stats} best={best} teamBest={teamBest} away={!!present && !p.local && !p.bot && !present.has(p.puuid)} quick={quick} me={me} onCompare={() => setCompare(true)} augments={augments} withAugments={withAugments} queueId={queueId} onMenu={setMenu} sample={!live} />
+                <Row game={game} team={team} player={p} index={index++} stats={stats} best={best} teamBest={teamBest} away={!!present && !p.local && !p.bot && !present.has(p.puuid)} muted={!!mutes?.[p.puuid]?.isSystemMuted} quick={quick} me={me} onCompare={() => setCompare(true)} augments={augments} withAugments={withAugments} queueId={queueId} onMenu={setMenu} sample={!live} />
               </div>
             ))}
             <div className="h-px bg-[linear-gradient(90deg,#3c3c41_85%,transparent)]" />

@@ -38,7 +38,7 @@ export function PasswordInput({ className = "", onFocus, onBlur, ...input }: Omi
           aria-label={label}
           aria-pressed={show}
           title={label}
-          className="absolute right-0 top-0 flex h-full w-[34px] items-center justify-center text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
+          className="absolute right-0 top-0 flex h-full w-[34px] items-center justify-center text-grey-1 transition-colors duration-150 hover:text-gold-1"
         >
           <Icon size={15} strokeWidth={1.75} />
         </button>

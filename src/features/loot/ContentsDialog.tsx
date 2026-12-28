@@ -15,7 +15,7 @@ const percent = (chance: number) => {
 function Row({ row, depth }: { row: ContentRow; depth: number }) {
   return (
     <li>
-      <div className={`flex items-baseline justify-between gap-[16px] py-[5px] ${depth ? "text-[12px] text-[#a09b8c]" : "text-[13px] font-bold text-gold-1"}`}>
+      <div className={`flex items-baseline justify-between gap-[16px] py-[5px] ${depth ? "text-[12px] text-grey-1" : "text-[13px] font-bold text-gold-1"}`}>
         <span className="min-w-0">
           {row.quantity > 1 && <span className="mr-[5px] tabular-nums text-gold-2">{row.quantity}×</span>}
           {row.label}
@@ -24,7 +24,7 @@ function Row({ row, depth }: { row: ContentRow; depth: number }) {
       </div>
       {row.children.length > 0 && (
         <div className="mb-[6px] ml-[2px] border-l border-gold-5 pl-[12px]">
-          {row.children.length > 1 && <div className="pt-[2px] text-[11px] italic text-[#5b5a56]">{row.pick === "one" ? t("Contains one of:") : t("All of these together:")}</div>}
+          {row.children.length > 1 && <div className="pt-[2px] text-[11px] italic text-grey-2">{row.pick === "one" ? t("Contains one of:") : t("All of these together:")}</div>}
           <ul>
             {row.children.map((c, n) => (
               <Row key={n} row={c} depth={depth + 1} />
@@ -54,8 +54,8 @@ export function ContentsDialog({ recipeName, name, open, onClose }: { recipeName
   const part = (title: string, rows: ContentRow[]) =>
     rows.length > 0 && (
       <section className="mb-[14px]">
-        <h3 className="border-b border-gold-4 pb-[5px] font-display text-[13px] font-bold uppercase tracking-[0.05em] text-[#a09b8c]">{title}</h3>
-        <ul className="mt-[4px] divide-y divide-[#1e2328]">
+        <h3 className="border-b border-gold-4 pb-[5px] font-display text-[13px] font-bold uppercase tracking-[0.05em] text-grey-1">{title}</h3>
+        <ul className="mt-[4px] divide-y divide-grey-4">
           {rows.map((r, n) => (
             <Row key={n} row={r} depth={0} />
           ))}
@@ -73,12 +73,12 @@ export function ContentsDialog({ recipeName, name, open, onClose }: { recipeName
               <Spinner size={22} />
             </div>
           )}
-          {odds === "failed" && <p className="text-[13px] text-[#a09b8c]">{t("The client has no drop rates for this one.")}</p>}
+          {odds === "failed" && <p className="text-[13px] text-grey-1">{t("The client has no drop rates for this one.")}</p>}
           {list && (
             <>
               {part(t("Always contains"), list.always)}
               {part(t("May also contain"), list.maybe)}
-              {odds !== "failed" && odds?.hasPityRules && <p className="text-[12px] leading-[16px] text-[#5b5a56]">{t("Some rewards are guaranteed after enough openings without them.")}</p>}
+              {odds !== "failed" && odds?.hasPityRules && <p className="text-[12px] leading-[16px] text-grey-2">{t("Some rewards are guaranteed after enough openings without them.")}</p>}
             </>
           )}
         </div>

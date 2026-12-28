@@ -1,7 +1,7 @@
 // Experimental client bridge (see src-tauri/src/bridge.rs): the Hexcore plugin that runs inside
 // the client through Pengu Loader connects to Hexcore on 127.0.0.1. Hexcore greets it when it
 // connects; what it reports (the client's game flow phase for now) is kept in a small store.
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { isTauri } from "@/lib/lcu";
@@ -183,6 +183,13 @@ function serveClientUi(m: BridgeMessage): boolean {
     void off?.then((f) => f());
     reply(from, { type: "result", id, ok: true, value: null });
     return true;
+  }
+  // A channel's messages (the update's download) go back to the view that opened it.
+  for (const [name, value] of Object.entries(args)) {
+    const cb = typeof value === "string" ? /^__CHANNEL__:(\d+)$/.exec(value)?.[1] : undefined;
+    if (!cb) continue;
+    let index = 0;
+    args[name] = new Channel((message) => reply(from, { type: "event", cb: Number(cb), payload: { index: index++, message } }));
   }
   const call = invoke(cmd, args);
   if (cmd === "accounts_login" && typeof args.id === "string" && args.launchLeague !== false) followSignIn(args.id, call);

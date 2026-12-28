@@ -25,7 +25,7 @@ describe("i18n", () => {
   it("interpolates variables in both languages", () => {
     expect(t("Level {n}", { n: 660 })).toBe("Level 660");
     setLang("tr");
-    expect(t("Level {n}", { n: 660 })).toBe("Seviye 660");
+    expect(t("Level {n}", { n: 660 })).toBe("660. Seviye");
   });
 
   it("falls back to English for unknown keys", () => {

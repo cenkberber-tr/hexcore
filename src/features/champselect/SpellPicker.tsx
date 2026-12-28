@@ -23,7 +23,7 @@ export function SpellPicker({ slot, spells, current, onPick }: { slot: 1 | 2 | n
       <div className="relative w-[273px] border-2 border-gold-4 bg-hex-black px-[17px] pb-[20px] shadow-[0_0_24px_rgba(0,0,0,.6)]">
         <div className="flex h-[232px] flex-col items-center pt-[36px] text-center">
           <div className="font-display text-[20px] font-bold leading-[26px] text-gold-1">{shown?.name}</div>
-          <div className="mt-[6px] min-h-0 flex-1 overflow-hidden text-[12px] leading-[16px] text-[#a09b8c]">
+          <div className="mt-[6px] min-h-0 flex-1 overflow-hidden text-[12px] leading-[16px] text-grey-1">
             {shown?.description && <p>{stripTags(shown.description)}</p>}
             {!!shown?.cooldown && <p className="mt-[6px]">{t("Base cooldown: {n} seconds.", { n: shown.cooldown })}</p>}
           </div>
@@ -41,7 +41,7 @@ export function SpellPicker({ slot, spells, current, onPick }: { slot: 1 | 2 | n
               onFocus={() => setHovered(s.id)}
               onBlur={() => setHovered(null)}
               onClick={() => onPick(s.id)}
-              className={`h-[50px] w-[50px] overflow-hidden border outline-none transition-[border-color,filter] duration-150 hover:border-gold-1 hover:brightness-125 focus-visible:border-gold-1 ${s.id === current ? "border-gold-2" : "border-[#3c3c41]"}`}
+              className={`h-[50px] w-[50px] overflow-hidden border outline-none transition-[border-color,filter] duration-150 hover:border-gold-1 hover:brightness-125 focus-visible:border-gold-1 ${s.id === current ? "border-gold-2" : "border-grey-3"}`}
             >
               {s.iconPath && <GameImage src={lcuAssetUrl(s.iconPath)} alt="" className="h-full w-full" />}
             </button>

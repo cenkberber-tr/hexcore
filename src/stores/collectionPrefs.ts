@@ -54,6 +54,27 @@ export const defaultPrefs = (tab: PrefTab): TabPrefs => ({
   unavailable: false,
 });
 
+/** Grouping by favorites is only Hexcore's: the client is told its plain one, and this computer remembers. */
+const PLAIN: Partial<Record<PrefTab, string>> = { champions: "allChampions", skins: "all" };
+const favKey = (tab: PrefTab) => `hexcore.collection.${tab}.favorites`;
+function rememberFavorites(tab: PrefTab, on: boolean) {
+  if (!PLAIN[tab]) return;
+  try {
+    if (on) localStorage.setItem(favKey(tab), "1");
+    else localStorage.removeItem(favKey(tab));
+  } catch {
+    /* storage unavailable: the next start shows the plain grouping */
+  }
+}
+/** By favorites again, unless another grouping was chosen in the client since. */
+export function withFavorites(tab: PrefTab, p: TabPrefs): TabPrefs {
+  try {
+    return PLAIN[tab] === p.by && localStorage.getItem(favKey(tab)) ? { ...p, by: "favorites" } : p;
+  } catch {
+    return p;
+  }
+}
+
 /** The client's entry as ours; what it doesn't have, or another version of it, is the default. */
 export function readPrefs(tab: PrefTab, stored: Stored | null | undefined): TabPrefs {
   const start = defaultPrefs(tab);
@@ -73,7 +94,7 @@ export function readPrefs(tab: PrefTab, stored: Stored | null | undefined): TabP
 /** Ours as the client writes it. A sort only Hexcore has is left at the client's first. */
 export function writePrefs(tab: PrefTab, p: TabPrefs, now: number) {
   const data = {
-    groupingDropdownKey: KEYS[p.by] ?? p.by,
+    groupingDropdownKey: p.by === "favorites" ? PLAIN[tab] : (KEYS[p.by] ?? p.by),
     lastVisitTime: now,
     sortingDropdownKey: p.sort === "purchase" ? "firstLetterAscending" : (KEYS[p.sort] ?? p.sort),
   };
@@ -110,7 +131,7 @@ export function loadPrefs(tab: PrefTab): Promise<void> {
     };
     p = lcu
       .get<Stored>(prefsPath(tab))
-      .then((stored) => put({ ...readPrefs(tab, stored), lastVisit: stored?.data?.lastVisitTime ?? 0 }))
+      .then((stored) => put({ ...withFavorites(tab, readPrefs(tab, stored)), lastVisit: stored?.data?.lastVisitTime ?? 0 }))
       .catch(() => put({ ...defaultPrefs(tab), lastVisit: 0 }));
     asking.set(tab, p);
   }
@@ -118,6 +139,7 @@ export function loadPrefs(tab: PrefTab): Promise<void> {
 }
 
 function save(tab: PrefTab, p: TabPrefs, visited: number) {
+  rememberFavorites(tab, p.by === "favorites");
   const body = writePrefs(tab, p, visited);
   // The client changes its champions entry in place and replaces the others.
   void (tab === "champions" ? lcu.patch(prefsPath(tab), body) : lcu.put(prefsPath(tab), body)).catch(() => undefined);

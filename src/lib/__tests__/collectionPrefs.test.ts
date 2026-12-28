@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { lcu } from "@/lib/lcu";
-import { changePrefs, defaultPrefs, readPrefs, useCollectionPrefs, writePrefs } from "@/stores/collectionPrefs";
+import { changePrefs, defaultPrefs, readPrefs, useCollectionPrefs, withFavorites, writePrefs } from "@/stores/collectionPrefs";
 import { useConnection } from "@/stores/connection";
 
 describe("collection preferences", () => {
@@ -21,6 +21,19 @@ describe("collection preferences", () => {
     expect(w).toEqual({ schemaVersion: 2, data: { groupingDropdownKey: "set", sortingDropdownKey: "mostComplete", lastVisitTime: 7, unownedFilter: true, unavailableFilter: true } });
     expect(readPrefs("icons", w)).toEqual(p);
     expect(writePrefs("champions", { ...p, by: "role", sort: "purchase" }, 7).data).toMatchObject({ sortingDropdownKey: "firstLetterAscending", unownedFilter: "owned" });
+  });
+
+  it("keeps the grouping by favorites here, and tells the client its plain one", () => {
+    const w = writePrefs("skins", { by: "favorites", sort: "alpha", unowned: false, unavailable: false }, 7);
+    expect(w.data).toMatchObject({ groupingDropdownKey: "all", sortingDropdownKey: "alphabetical" });
+    const kept = new Map([["hexcore.collection.skins.favorites", "1"]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null });
+    expect(withFavorites("skins", readPrefs("skins", w)).by).toBe("favorites");
+    // Another one chosen in the client since.
+    expect(withFavorites("skins", { ...readPrefs("skins", w), by: "tier" }).by).toBe("tier");
+    kept.clear();
+    expect(withFavorites("skins", readPrefs("skins", w)).by).toBe("all");
+    vi.unstubAllGlobals();
   });
 
   it("saves a choice at once and keeps the last visit, but never to another account", () => {

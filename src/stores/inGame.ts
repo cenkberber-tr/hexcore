@@ -7,6 +7,8 @@ export interface InGameSample {
   mapBg?: string;
   mapIcon?: string;
   queueName?: string;
+  /** Its players are those of an Arena game. */
+  arena?: boolean;
 }
 
 interface InGameStore {

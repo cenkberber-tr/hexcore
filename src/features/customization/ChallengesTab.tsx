@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Lock, RotateCcw, Search, X } from "lucide-react";
 import { Collapse } from "@/components/motion";
-import { GameImage, InlineError, Notice, Panel, Spinner } from "@/components/ui";
+import { GameImage, InlineError, Notice, Section, Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { parseSelected, updateChallengePrefs } from "@/lib/challengePrefs";
@@ -184,7 +184,7 @@ function TitlePicker({
         aria-expanded={open}
         aria-label={t("Title")}
         onClick={toggleOpen}
-        className="flex h-9 w-full items-center justify-between gap-2 border border-[#3c3c41] bg-hex-black px-3 font-body text-[13px] text-gold-1 transition-colors hover:border-[#5b5a56] focus:border-gold-2 focus:outline-none"
+        className="flex h-9 w-full items-center justify-between gap-2 border border-grey-3 bg-hex-black px-3 font-body text-[13px] text-gold-1 transition-colors hover:border-grey-2 focus:border-gold-2 focus:outline-none"
       >
         <span className="flex min-w-0 items-center gap-2">
           {isUnownedActive && <Lock size={12} className="shrink-0 text-grey-2" />}
@@ -557,12 +557,12 @@ export function ChallengesTab() {
   const hasUnownedTitle = unownedByContentId.has(titleKey);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3.5">
-      <Panel
+    <div className="flex h-full min-h-0 flex-col gap-[20px]">
+      <Section
         className="shrink-0"
         title={t("Showcase tokens and title")}
         actions={busy ? <Spinner size={14} /> : undefined}
-        bodyClassName="flex flex-col gap-3 p-4"
+        bodyClassName="flex flex-col gap-3"
       >
         <div className="grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
           <div>
@@ -616,15 +616,15 @@ export function ChallengesTab() {
             </button>
           </Notice>
         </Collapse>
-      </Panel>
+      </Section>
 
-      <Panel
+      <Section
         className="min-h-0 flex-1"
         title={t("Challenges")}
         actions={<span className="text-[11px] tabular-nums text-grey-2">{t("{n} challenges", { n: visible.length })}</span>}
-        bodyClassName="flex min-h-0 flex-col p-0"
+        bodyClassName="flex min-h-0 flex-col"
       >
-        <div className="flex flex-wrap items-center gap-2 border-b border-hex-line p-3">
+        <div className="flex flex-wrap items-center gap-2 pb-[10px]">
           <div className="relative min-w-[200px] flex-1">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
             <input
@@ -665,14 +665,14 @@ export function ChallengesTab() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+        <div className="min-h-0 flex-1 overflow-y-auto pr-[4px] [scrollbar-gutter:stable]">
           <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2">
-            {visible.map((c) => {
+            {visible.map((c, i) => {
               const owned = earnedIds.has(c.id);
               const selected = slots.includes(c.id);
               const iconEl = (
-                <div className="relative h-10 w-10 shrink-0">
-                  <GameImage src={iconFor(c)} alt="" className={`h-10 w-10 object-contain ${owned ? "" : "opacity-65"}`} />
+                <div className="pic-wait h-10 w-10 shrink-0">
+                  <GameImage src={iconFor(c)} alt="" eager={i < 16} className={`h-10 w-10 object-contain ${owned ? "" : "opacity-65"}`} />
                   {!owned && (
                     <span className="absolute -bottom-0.5 -left-0.5 bg-hex-black/80 p-0.5 text-grey-1" title={t("Not earned")}>
                       <Lock size={10} />
@@ -718,7 +718,7 @@ export function ChallengesTab() {
             })}
           </div>
         </div>
-      </Panel>
+      </Section>
     </div>
   );
 }

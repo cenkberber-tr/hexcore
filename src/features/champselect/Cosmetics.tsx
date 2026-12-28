@@ -22,7 +22,7 @@ const EmotesTab = lazy(() => import("@/features/collection/EmotesTab").then((m) 
 /** The maps where the client lets you choose a ward skin. */
 const WARD_MAPS = [11, 21, 453];
 const SLOT = "WARD_SKIN_SLOT";
-const FRAME = "relative block h-[37px] w-[37px] overflow-hidden border bg-hex-black transition-colors duration-200 border-gold-4 enabled:hover:border-gold-2 disabled:cursor-default disabled:border-[#3c3c41]";
+const FRAME = "relative block h-[37px] w-[37px] overflow-hidden border bg-hex-black transition-colors duration-200 border-gold-4 enabled:hover:border-gold-2 disabled:cursor-default disabled:border-grey-3";
 
 export function Cosmetics({ left, mapId, ready, sample }: { left: number; mapId?: number; /** Your champion is locked in and the game isn't starting yet. */ ready: boolean; sample: boolean }) {
   return (
@@ -87,7 +87,7 @@ function WardButton({ ready, sample }: { ready: boolean; sample: boolean }) {
           <div className="mb-[8px] font-display text-[13px] font-bold tracking-[0.05em] text-gold-1">{t("Ward skin")}</div>
           <div className="grid max-h-[238px] grid-cols-5 gap-[6px] overflow-y-auto [scrollbar-gutter:stable]">
             {wards.map((w) => (
-              <button key={w.id} type="button" title={w.name} aria-pressed={w.id === current} onMouseEnter={() => playSound("gridHover")} onClick={() => (playSound("wardSelect"), void pick(w.id))} className={`h-[54px] border transition-[border-color,filter] duration-150 hover:brightness-125 ${w.id === current ? "border-gold-1" : "border-[#3c3c41]"}`}>
+              <button key={w.id} type="button" title={w.name} aria-pressed={w.id === current} onMouseEnter={() => playSound("gridHover")} onClick={() => (playSound("wardSelect"), void pick(w.id))} className={`h-[54px] border transition-[border-color,filter] duration-150 hover:brightness-125 ${w.id === current ? "border-gold-1" : "border-grey-3"}`}>
                 <GameImage src={lcuAssetUrl(w.wardImagePath)} alt="" className="h-full w-full object-contain p-[3px]" />
               </button>
             ))}
@@ -112,7 +112,7 @@ function EmotesButton({ ready }: { ready: boolean }) {
         </button>
       </span>
       <Modal open={open} onClose={() => setOpen(false)} label={label} className="w-[980px] max-w-[calc(100vw-32px)]">
-        <button type="button" onClick={() => setOpen(false)} aria-label={t("Close")} className="absolute right-[12px] top-[12px] z-20 text-[#a09b8c] transition-colors hover:text-gold-1">
+        <button type="button" onClick={() => setOpen(false)} aria-label={t("Close")} className="absolute right-[12px] top-[12px] z-20 text-grey-1 transition-colors hover:text-gold-1">
           <X size={18} />
         </button>
         <div className="h-[620px] overflow-hidden pt-[18px]">

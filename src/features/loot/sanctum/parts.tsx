@@ -41,7 +41,7 @@ export function RoundButton({ className = "", children, ...rest }: ButtonHTMLAtt
     <button
       type="button"
       {...rest}
-      className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:cursor-default disabled:opacity-50 ${className}`}
+      className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:cursor-default disabled:opacity-50 ${className}`}
     >
       {children}
     </button>

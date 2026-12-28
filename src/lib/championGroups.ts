@@ -3,7 +3,8 @@
 import { fold } from "@/lib/searchText";
 import type { ItemGroup } from "./collectionGroups";
 
-export const CHAMPION_GROUPS = ["allChampions", "position", "role", "ownership"] as const;
+/** The client's groups; "favorites" is Hexcore's own. */
+export const CHAMPION_GROUPS = ["allChampions", "favorites", "position", "role", "ownership"] as const;
 export type ChampionGroupBy = (typeof CHAMPION_GROUPS)[number];
 /** The client's sorts; "purchase" is Hexcore's own. */
 export const CHAMPION_SORTS = ["firstLetterAscending", "recentlyPlayed", "championMastery", "seasonalChampionMastery", "milestonesPassed", "purchase"] as const;
@@ -99,6 +100,7 @@ export interface ChampionLabels {
   position: Record<Position, string>;
   role: Record<Role, string>;
   ownership: Record<OwnershipGroup, string>;
+  favorites: { starred: string; others: string };
 }
 
 /**
@@ -109,12 +111,12 @@ export function groupChampions<T extends ChampionCard>(
   cards: T[],
   by: ChampionGroupBy,
   sort: ChampionSort,
-  { query = "", unowned = false, locale }: { query?: string; unowned?: boolean; locale: string },
+  { query = "", unowned = false, locale, starred = new Set() }: { query?: string; unowned?: boolean; locale: string; /** Favorites, by id: under "Favorites" they show whether you have them or not. */ starred?: ReadonlySet<number> },
   labels: ChampionLabels,
 ): ItemGroup<T>[] {
   const q = fold(query.trim());
   const list = sortChampions(
-    cards.filter((c) => (unowned || by === "ownership" || usable(c)) && (!q || fold(c.name).includes(q))),
+    cards.filter((c) => (unowned || by === "ownership" || usable(c) || (by === "favorites" && starred.has(c.id))) && (!q || fold(c.name).includes(q))),
     sort,
     locale,
   );
@@ -135,7 +137,9 @@ export function groupChampions<T extends ChampionCard>(
                 list.filter((c) => (o === "free" ? c.free : o === "rented" ? !!c.rental : o === "owned" ? c.owned : !c.owned)),
               ),
             )
-          : [group("all", "", list)];
+          : by === "favorites"
+            ? [group("starred", labels.favorites.starred, list.filter((c) => starred.has(c.id))), group("others", labels.favorites.others, list.filter((c) => !starred.has(c.id)))]
+            : [group("all", "", list)];
   return groups.filter((g) => g.items.length);
 }
 

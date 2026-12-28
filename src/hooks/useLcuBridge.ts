@@ -5,7 +5,7 @@ import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
-import { backendMessage } from "@/components/league";
+import { backendMessage } from "@/components/RequiresClient";
 
 /** The Rust side's own message while the client starts (translated by backendMessage). */
 const STARTING = "Client is starting…";

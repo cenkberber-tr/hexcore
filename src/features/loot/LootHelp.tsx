@@ -26,7 +26,7 @@ function Section({ id, text = id, pictures }: { id: string; text?: string; pictu
           ))}
         </div>
       )}
-      <p className="mt-[6px] text-[12px] leading-[18px] text-[#a09b8c]">{body}</p>
+      <p className="mt-[6px] text-[12px] leading-[18px] text-grey-1">{body}</p>
     </section>
   );
 }
@@ -36,7 +36,7 @@ export function LootHelp({ open, onClose }: { open: boolean; onClose: () => void
     <Modal open={open} onClose={onClose} label={t("Hextech Crafting")} className="w-[560px]">
       <div className="px-[28px] pb-[18px] pt-[24px] text-center">
         <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{t("Hextech Crafting")}</h2>
-        <p className="mt-[6px] text-[12px] text-[#a09b8c]">{t("Quick start guide to Hextech Crafting")}</p>
+        <p className="mt-[6px] text-[12px] text-grey-1">{t("Quick start guide to Hextech Crafting")}</p>
         <div className="mt-[8px] h-[430px] overflow-y-auto pr-[14px] [scrollbar-gutter:stable]">
           <Section
             id="essence_me"

@@ -7,13 +7,18 @@
 // Motion: the gold edge slides to the chosen clip; the player and name fade over to it.
 import { useEffect, useId, useState } from "react";
 import { motion } from "framer-motion";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
+import { RoundChampionIcon } from "@/components/league";
 import { DURATION, EASE, FadeSwitch } from "@/components/motion";
 import { ConfirmDialog, InlineError, PageHeader, Spinner } from "@/components/ui";
+import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { accounts } from "@/lib/accounts";
 import { errorMessage } from "@/lib/format";
-import { badNameCharacter, HIGHLIGHTS, HIGHLIGHTS_CONFIG, highlightUrl, MAX_HIGHLIGHT_NAME, type Highlight, type HighlightsConfig } from "@/lib/highlights";
+import { badNameCharacter, clipOf, HIGHLIGHTS, HIGHLIGHTS_CONFIG, highlightUrl, MAX_HIGHLIGHT_NAME, type Highlight, type HighlightsConfig } from "@/lib/highlights";
 import { lcu } from "@/lib/lcu";
+import { onlyPlayer } from "@/lib/recentGames";
+import type { CurrentSummoner, MatchDetail } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { localeTag, t } from "@/i18n";
 
@@ -35,7 +40,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
         <span className="mr-[8px] italic text-gold-soft">{n}</span>
         {title}
       </h3>
-      <p className="mt-[10px] text-[13px] leading-[24px] tracking-[0.025em] text-[#a09b8c]">{children}</p>
+      <p className="mt-[10px] text-[13px] leading-[24px] tracking-[0.025em] text-grey-1">{children}</p>
     </div>
   );
 }
@@ -47,7 +52,7 @@ function Empty() {
     <div className="flex h-full flex-col justify-center gap-[34px] px-[30px]">
       <div className="text-center">
         <h2 className="font-display text-[24px] font-bold uppercase leading-[30px] tracking-[0.04em] text-gold-1">{t("Watch your recorded Highlights here")}</h2>
-        <p className="mx-auto mt-[12px] max-w-[520px] text-[14px] leading-[24px] text-[#a09b8c]">{t("Highlights are clips you make from your replays, to keep and relive your best moments.")}</p>
+        <p className="mx-auto mt-[12px] max-w-[520px] text-[14px] leading-[24px] text-grey-1">{t("Highlights are clips you make from your replays, to keep and relive your best moments.")}</p>
       </div>
       <img src={`${ART}/decoration_line.png`} alt="" draggable={false} className="mx-auto max-w-full" />
       <div className="flex gap-[36px]">
@@ -146,6 +151,39 @@ function Name({ clip, bad, onRenamed }: { clip: Highlight; bad: string; onRename
   );
 }
 
+/**
+ * Match → the champion you played in it, on this account or another saved in Hexcore (the clips are the
+ * computer's, not an account's); 0: none of yours was in it, or the client no longer has it. They never change.
+ */
+const played = new Map<string, number>();
+
+function useClipChampions(clips: Highlight[] | null): (c: Highlight) => number {
+  const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner", { keep: true });
+  const [, setRead] = useState(0);
+  const puuid = me?.puuid ?? "";
+  const games = [...new Set((clips ?? []).flatMap((c) => clipOf(c.name)?.gameId ?? []))].join();
+  useEffect(() => {
+    if (!puuid || !games) return;
+    let alive = true;
+    void (async () => {
+      const others = (await accounts.list().catch(() => [])).map((a) => a.puuid).filter((id) => id && id !== puuid);
+      for (const id of games.split(",")) {
+        const key = `${puuid}:${id}`;
+        if (played.has(key)) continue;
+        const detail = await lcu.get<MatchDetail>(`/lol-match-history/v1/games/${id}`).catch(() => null);
+        if (!alive) return;
+        const mine = [puuid, ...others].map((who) => onlyPlayer(detail, who)).find(Boolean);
+        played.set(key, mine?.participants[0]?.championId ?? 0);
+        setRead((n) => n + 1);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [puuid, games]);
+  return (c) => played.get(`${puuid}:${clipOf(c.name)?.gameId}`) ?? 0;
+}
+
 function Highlights() {
   const rail = useId();
   const config = useLcuQuery<HighlightsConfig>(HIGHLIGHTS_CONFIG, { retry: false });
@@ -167,6 +205,8 @@ function Highlights() {
   const [busy, setBusy] = useState(false);
   const clips = Array.isArray(data) ? data : null;
   const clip = clips?.find((c) => c.id === picked) ?? clips?.[0];
+  const championOf = useClipChampions(clips);
+  const champions = useChampions();
 
   async function remove(c: Highlight) {
     setBusy(true);
@@ -190,7 +230,7 @@ function Highlights() {
     );
   if (!clips)
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-[13px] text-[#a09b8c]">
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-[13px] text-grey-1">
         <Spinner size={28} />
         {t("Your Highlights are loading...")}
       </div>
@@ -201,13 +241,21 @@ function Highlights() {
       <ul className="-ml-px h-full w-[262px] shrink-0 overflow-y-auto pr-[6px] [scrollbar-gutter:stable]" aria-label={t("Highlights")}>
         {clips.map((c) => {
           const on = c.id === clip.id;
+          const champion = championOf(c);
+          const own = clipOf(c.name);
+          // A clip still under its file name goes by its champion and number: the names differ only in their last digits.
+          const label = own ? `${champions?.get(champion)?.name ?? t("Highlight##clip")} #${own.n}` : c.name;
           return (
             <li key={c.id} className="group/clip relative flex h-[53px] items-center gap-[6px] pl-[12px] pr-[6px] transition-colors hover:bg-[linear-gradient(90deg,transparent,rgba(211,184,65,.15)_2%,transparent_70%)]">
               {on && (
                 <motion.span layoutId={`clip-${rail}`} transition={{ duration: DURATION.size, ease: EASE }} className="pointer-events-none absolute inset-0 border-l-[5px] border-gold-4 bg-[linear-gradient(90deg,rgb(var(--gold-4)),transparent),linear-gradient(90deg,rgb(var(--gold-4)),transparent)] bg-[length:100%_1px] bg-[position:0_0,0_100%] bg-no-repeat" />
               )}
-              <button type="button" aria-current={on || undefined} onClick={() => setPicked(c.id)} title={c.name} className={`relative line-clamp-2 h-full min-w-0 flex-1 break-words text-left text-[13px] leading-[17px] transition-colors ${on ? "text-gold-1" : "text-[#a09b8c] group-hover/clip:text-gold-1"}`}>
-                {c.name}
+              <button type="button" aria-current={on || undefined} onClick={() => setPicked(c.id)} title={c.name} className={`relative flex h-full min-w-0 flex-1 items-center gap-[9px] text-left transition-colors ${on ? "text-gold-1" : "text-grey-1 group-hover/clip:text-gold-1"}`}>
+                {champion > 0 && <RoundChampionIcon id={champion} size={30} ring={1} />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] leading-[17px]">{label}</span>
+                  <span className="block truncate text-[11px] leading-[15px] tabular-nums text-grey-2">{new Date(c.mtimeMsUtc).toLocaleString(localeTag(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                </span>
               </button>
               <span className="relative flex gap-[3px]">
                 <ArtButton art="btn_highlights_folder" size={30} label={t("Show Highlight in its folder")} onClick={() => show(c)} />
@@ -221,7 +269,7 @@ function Highlights() {
         <Player clip={clip} />
         <img src={`${ART}/decoration_line.png`} alt="" draggable={false} className="mx-auto mb-[4px] mt-[6px] max-w-full" />
         <Name clip={clip} bad={config.data?.invalidHighlightNameCharacters ?? '<>:"/\\|?*'} onRenamed={refetch} />
-        <p className="mt-[2px] text-center text-[12px] leading-[16px] text-[#a09b8c]">{new Date(clip.mtimeMsUtc).toLocaleDateString(localeTag(), { day: "2-digit", month: "2-digit", year: "numeric" })}</p>
+        <p className="mt-[2px] text-center text-[12px] leading-[16px] text-grey-1">{new Date(clip.mtimeMsUtc).toLocaleDateString(localeTag(), { day: "2-digit", month: "2-digit", year: "numeric" })}</p>
       </FadeSwitch>
       <ConfirmDialog open={deleting !== null} title={t("Delete Highlight?")} confirmLabel={t("Delete")} danger busy={busy} onCancel={() => setDeleting(null)} onConfirm={() => deleting && void remove(deleting)}>
         <p className="break-words text-gold-1">{(deleting ?? clip).name}</p>

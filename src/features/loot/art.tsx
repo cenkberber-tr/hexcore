@@ -108,7 +108,7 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: DURATION.micro }}
-      className="pointer-events-none fixed z-[200] w-[304px] border-2 border-gold-4 bg-[#1a1c21] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c] shadow-[0_0_20px_rgba(0,0,0,0.6)]"
+      className="pointer-events-none fixed z-[200] w-[304px] border-2 border-gold-4 bg-[#1a1c21] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1 shadow-[0_0_20px_rgba(0,0,0,0.6)]"
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
     >
       {/* The pointer to the tile, with the border on its two sides. */}
@@ -119,7 +119,7 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
       />
       {status && (
         <span className={`absolute inset-x-0 -top-[13px] z-10 flex justify-center`}>
-          <span className={`h-[24px] px-[2px] leading-[22px] ${status.bad ? "text-[#be1e37]" : "text-[#a09b8c]"}`} style={{ borderStyle: "solid", borderWidth: 1, borderImage: `url(${LOOT_ASSETS}/tooltips/action-banner.png) 49% fill / 50% 24px / 0 20px` }}>
+          <span className={`h-[24px] px-[2px] leading-[22px] ${status.bad ? "text-[#be1e37]" : "text-grey-1"}`} style={{ borderStyle: "solid", borderWidth: 1, borderImage: `url(${LOOT_ASSETS}/tooltips/action-banner.png) 49% fill / 50% 24px / 0 20px` }}>
             {status.label}
           </span>
         </span>
@@ -150,7 +150,7 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
         </div>
       </div>
       {(item.disenchantValue > 0 || item.upgradeEssenceValue > 0) && (
-        <div className="border-t border-[#1e2328] px-[16px] py-[10px]">
+        <div className="border-t border-grey-4 px-[16px] py-[10px]">
           {item.disenchantValue > 0 && line(t("Disenchant for essence"), item.disenchantValue)}
           {item.upgradeEssenceValue > 0 && line(t("Upgrade to permanent"), -item.upgradeEssenceValue)}
         </div>

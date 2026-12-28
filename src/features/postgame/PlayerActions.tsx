@@ -5,11 +5,12 @@
 //
 // Motion: the menu fades in at the cursor and keeps inside the window.
 
+import { analysePlayer } from "@/components/PlayerMenu";
 import { wholePixel } from "@/lib/wholePixel";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Ban, CircleAlert, Download, UserCheck, UserMinus, UserPlus, UserRound, UserX, UsersRound } from "lucide-react";
+import { Ban, CircleAlert, Download, UserCheck, UserMinus, UserPlus, UserRound, UserSearch, UserX, UsersRound } from "lucide-react";
 import { DURATION, useTransition } from "@/components/motion";
 import { ConfirmDialog } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -222,6 +223,12 @@ export function PlayerActions({ at, onClose, onLeave, onBlocked }: { at: Actions
                   onLeave?.();
                   void openProfile(p.local ? undefined : { puuid: p.puuid, riotId: riotId(p) });
                 })}
+              />
+              <Item
+                icon={<UserSearch size={16} />}
+                label={t("Open in Profile Analysis")}
+                disabled={!p.name || !p.tag}
+                onClick={run(() => analysePlayer({ gameName: p.name, tagLine: p.tag, puuid: p.puuid, onLeave }))}
               />
               {block ? (
                 <Item

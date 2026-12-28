@@ -71,7 +71,7 @@ export function ChallengeCard({ c }: { c: CollectionChallenge }) {
         tabIndex={collects ? 0 : undefined}
         className={`group/card relative h-full w-[185px] transition-transform duration-100 ease-out ${collects ? "cursor-pointer" : ""}`}
       >
-        <div className={`relative top-[4px] h-[calc(100%-12px)] w-[185px] transition-[filter,border-color] duration-200 group-hover/card:brightness-125 ${boxed ? "border border-[#3c3c41] group-hover/card:border-[#62615e]" : ""}`}>
+        <div className={`relative top-[4px] h-[calc(100%-12px)] w-[185px] transition-[filter,border-color] duration-200 group-hover/card:brightness-125 ${boxed ? "border border-grey-3 group-hover/card:border-[#62615e]" : ""}`}>
           <span aria-hidden className={`${fill} bg-[linear-gradient(180deg,#1a1c21,#090c14)]`} style={cut} />
           <span aria-hidden className={`${fill} bg-[length:100%_100%] ${started ? "" : "opacity-30"}`} style={{ ...cut, backgroundImage: `url(${art(`challenge-card-background-${artLevel(c)}.png`)})` }} />
           {started && <span aria-hidden className="challenge-card-light absolute inset-0 opacity-0 transition-opacity duration-200 group-hover/card:opacity-100" style={cut} />}
@@ -97,7 +97,7 @@ export function ChallengeCard({ c }: { c: CollectionChallenge }) {
             </div>
             <div className={`mx-[10px] text-center font-body text-[14px] font-medium leading-[17px] tracking-[0.025em] text-[#ccc4b3] transition-colors duration-200 group-hover/card:text-gold-1 ${c.isCapstone ? "mt-[10px]" : ""} ${next ? "line-clamp-1" : "line-clamp-2"}`}>{tx.name}</div>
             {!c.isCapstone && (
-              <div className={`mx-[10px] my-[4px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c] ${next ? "line-clamp-3" : "line-clamp-4"}`}>
+              <div className={`mx-[10px] my-[4px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-grey-1 ${next ? "line-clamp-3" : "line-clamp-4"}`}>
                 <Rich text={tx.short} className={collects ? "text-gold-3 underline" : ""} />
               </div>
             )}

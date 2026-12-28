@@ -135,7 +135,7 @@ export function ProfileSearch() {
           />
           <Hint typed={name} rest={nameHint} className="left-[8px]" />
         </div>
-        <Hash size={11} strokeWidth={2.5} className="shrink-0 text-[#a09b8c]" />
+        <Hash size={11} strokeWidth={2.5} className="shrink-0 text-grey-1" />
         <div className="relative h-full w-[58px] shrink-0">
           <input
             ref={tagRef}
@@ -193,7 +193,7 @@ export function ProfileSearch() {
         title={t("Set profile background")}
         aria-label={t("Set profile background")}
         // The client's round gear: a gold ring on a dark face.
-        className="flex h-[32px] w-[32px] items-center justify-center rounded-full border-2 border-[rgb(var(--edge-soft))] bg-[#1e2328] text-gold-soft shadow-[inset_0_0_0_1px_rgb(var(--hex-black))] transition-colors hover:border-gold-2 hover:text-gold-1"
+        className="flex h-[32px] w-[32px] items-center justify-center rounded-full border-2 border-[rgb(var(--edge-soft))] bg-grey-4 text-gold-soft shadow-[inset_0_0_0_1px_rgb(var(--hex-black))] transition-colors hover:border-gold-2 hover:text-gold-1"
       >
         <Settings size={17} strokeWidth={2.2} />
       </button>

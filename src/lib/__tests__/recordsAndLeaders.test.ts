@@ -41,6 +41,7 @@ describe("player records", () => {
       game(1, { kills: 12, deaths: 2, assists: 3, totalMinionsKilled: 200 }),
       game(2, { kills: 20, deaths: 9, assists: 1, pentaKills: 1 }),
       game(3, { kills: 30 }, { gameDuration: 200 }), // remake: ignored
+      game(5, { kills: 90, goldEarned: 135_102 }, { queueId: 3140, gameMode: "PRACTICETOOL" }), // Practice Tool: ignored
       game(4, { kills: 3, assists: 20 }, { mapId: 12, queueId: 450 }), // ARAM: no CS record
     ];
     const byId = new Map(findRecords(games).map((r) => [r.def.id, r.game.gameId]));

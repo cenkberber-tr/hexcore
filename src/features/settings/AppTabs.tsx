@@ -1,12 +1,13 @@
-// Settings › Hexcore: the parts of General (language, starting, motion, window) and of Client and data
-// (attaching, caching, what is kept here). A line under a setting only where its name doesn't say it
-// all. Which parts make a page: HexcorePages.tsx.
+// Settings › App and data: language, starting, motion and Hexcore's own window, its place in the
+// client, caching, what is kept here, and what Hexcore is made of (AboutTab.tsx). A line under a
+// setting only where its name doesn't say it all.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { FolderOpen, Trash2 } from "lucide-react";
-import { Panel, Select, Toggle } from "@/components/ui";
+import { Select, Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
+import { Box, Choice, Group } from "@/features/panel/ui";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
 import { pagesMemoryMb } from "@/lib/appMemory";
@@ -23,6 +24,8 @@ import { notify } from "@/stores/notifications";
 import { usePastNamesArchive } from "@/stores/pastNamesArchive";
 import { CACHE_LIMITS, SAVED_PROFILES, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
 import { t, tk } from "@/i18n";
+import { AboutPanels } from "./AboutTab";
+import { ClientControlPanel } from "./ClientControl";
 import { Item, Row, Rows } from "./parts";
 
 const LANGUAGES: { id: LanguagePref; label: string }[] = [
@@ -32,7 +35,7 @@ const LANGUAGES: { id: LanguagePref; label: string }[] = [
 ];
 
 /** Language and how Hexcore starts and closes. */
-export function StartPanels() {
+function StartPanels() {
   const s = useSettings();
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => {
@@ -50,13 +53,9 @@ export function StartPanels() {
   return (
     <>
       <Item id="language" flush>
-        <Panel title={t("Language")} bodyClassName="flex gap-2 p-4">
-          {LANGUAGES.map((l) => (
-            <button key={l.id} className="lol-card flex-1 px-3 py-2.5 text-center text-[13px]" data-selected={s.language === l.id} onClick={() => s.set("language", l.id)}>
-              {l.id === "auto" ? t(l.label) : l.label}
-            </button>
-          ))}
-        </Panel>
+        <Group title={t("Language")}>
+          <Choice label={t("Language")} value={s.language} onChange={(id) => s.set("language", id)} options={LANGUAGES.map((l) => ({ id: l.id, label: l.id === "auto" ? t(l.label) : l.label }))} />
+        </Group>
       </Item>
       <Rows title={t("Opening and closing")}>
         <Item id="autostart">
@@ -75,8 +74,8 @@ export function StartPanels() {
   );
 }
 
-/** Settings › General: motion, and Hexcore's own window. */
-export function OwnWindowPanels() {
+/** Motion, and Hexcore's own window. */
+function OwnWindowPanels() {
   const s = useSettings();
   return (
     <>
@@ -138,7 +137,7 @@ function WindowSizeRow() {
 }
 
 /** Hexcore inside the client (Pengu Loader and our plugin): one button, in or out. */
-export function ClientIntegrationPanel() {
+function ClientIntegrationPanel() {
   const [state, setState] = useState<ClientIntegration | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -164,7 +163,8 @@ export function ClientIntegrationPanel() {
 
   return (
     <Item id="attach" flush>
-    <Panel title={t("Hexcore in the client")} bodyClassName="divide-y divide-hex-line px-5 py-1">
+    <Group title={t("Hexcore in the client")}>
+    <Box className="px-5">
       {/* Does it at once: no dialog of ours, only Windows' own approval. */}
       {inside ? (
         <Row
@@ -194,13 +194,14 @@ export function ClientIntegrationPanel() {
         </Row>
       )}
       <p className="py-3 text-[12px] text-grey-faint">{t("Pengu Loader shows Hexcore in the client and lets it change the client's own screens, in a way Riot does not approve: use it at your own risk.")}</p>
-    </Panel>
+    </Box>
+    </Group>
     </Item>
   );
 }
 
 /** Caching mode, its memory limit and what is in use now. */
-export function CachePanel() {
+function CachePanel() {
   const on = useSettings((s) => s.cacheMode);
   const limit = useSettings((s) => s.cacheLimitGb);
   const set = useSettings((s) => s.set);
@@ -256,7 +257,7 @@ interface DataDirs {
   portable: boolean;
 }
 
-export function SavedDataPanel() {
+function SavedDataPanel() {
   const [cacheKb, setCacheKb] = useState(() => Math.round(cacheSize() / 1024));
   const [savedSeasons, setSavedSeasons] = useState(() => savedSeasonCount());
   const [profiles, setProfiles] = useState(() => savedProfileCount());
@@ -355,3 +356,15 @@ export function SavedDataPanel() {
     </Rows>
   );
 }
+
+export const AppSection = () => (
+  <div className="flex flex-col gap-[22px]">
+    <StartPanels />
+    <OwnWindowPanels />
+    <ClientIntegrationPanel />
+    <ClientControlPanel />
+    <CachePanel />
+    <SavedDataPanel />
+    <AboutPanels />
+  </div>
+);

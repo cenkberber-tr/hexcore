@@ -27,7 +27,7 @@ export function PenaltyDialog({ penalty, left, nameOf, me }: { penalty: SearchEr
       {shown && (
         <div className="px-[36px] pb-[20px] pt-[22px] text-center">
           <h2 className="font-display text-[18px] font-bold leading-[24px] tracking-[0.03em] text-gold-1">{title}</h2>
-          <p className="mt-[10px] text-[13px] leading-[18px] text-[#a09b8c]">{penaltyText(shown, nameOf, me)}</p>
+          <p className="mt-[10px] text-[13px] leading-[18px] text-grey-1">{penaltyText(shown, nameOf, me)}</p>
           {timed && (
             <div className="mt-[8px]">
               <div className="font-display text-[13px] font-bold leading-[18px] tracking-[0.03em] text-gold-soft">{t("Time until you can queue")}</div>

@@ -33,7 +33,7 @@ function Cell({ name, onPick, onName, children }: { name: string; onPick: () => 
       onClick={onPick}
       onMouseEnter={() => onName(name)}
       onFocus={() => onName(name)}
-      className="flex h-[36px] w-[36px] items-center justify-center text-[22px] leading-none outline-none transition-colors duration-150 hover:bg-[#1e2328] focus-visible:bg-[#1e2328]"
+      className="flex h-[36px] w-[36px] items-center justify-center text-[22px] leading-none outline-none transition-colors duration-150 hover:bg-grey-4 focus-visible:bg-grey-4"
     >
       {children}
     </button>
@@ -41,7 +41,7 @@ function Cell({ name, onPick, onName, children }: { name: string; onPick: () => 
 }
 
 const Heading = ({ children }: { children: ReactNode }) => (
-  <div className="px-[2px] pb-[4px] pt-[8px] font-display text-[11px] font-bold uppercase tracking-[0.06em] text-[#a09b8c]">{children}</div>
+  <div className="px-[2px] pb-[4px] pt-[8px] font-display text-[11px] font-bold uppercase tracking-[0.06em] text-grey-1">{children}</div>
 );
 
 function Picker({ onPick }: { onPick: (text: string) => void }) {
@@ -76,7 +76,7 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
   if (found) {
     body =
       found.emotes.length + found.emoji.length === 0 ? (
-        <p className="pt-[70px] text-center text-[12px] text-[#a09b8c]">{t("Nothing found")}</p>
+        <p className="pt-[70px] text-center text-[12px] text-grey-1">{t("Nothing found")}</p>
       ) : (
         <>
           {found.emotes.length > 0 && <Heading>{t("Emotes")}</Heading>}
@@ -97,7 +97,7 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
             }),
           )
         ) : (
-          <p className="pt-[50px] text-center text-[12px] text-[#a09b8c]">{t("The ones you use show here.")}</p>
+          <p className="pt-[50px] text-center text-[12px] text-grey-1">{t("The ones you use show here.")}</p>
         )}
       </>
     );
@@ -112,7 +112,7 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
     body = (
       <>
         <Heading>{t("Emotes")}</Heading>
-        <p className="px-[2px] pb-[6px] text-[11px] leading-[15px] text-[#a09b8c]">{t("Hexcore users see the picture, everyone else sees its code.")}</p>
+        <p className="px-[2px] pb-[6px] text-[11px] leading-[15px] text-grey-1">{t("Hexcore users see the picture, everyone else sees its code.")}</p>
         {grid(CHAT_EMOTES.map(emote))}
       </>
     );
@@ -120,7 +120,7 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
 
   return (
     <>
-      <label className="mx-[10px] mt-[10px] flex h-[30px] shrink-0 items-center gap-[7px] border border-[#3c3c41] bg-[#0a1428] px-[8px] text-[#a09b8c] transition-colors duration-150 focus-within:border-gold-2">
+      <label className="mx-[10px] mt-[10px] flex h-[30px] shrink-0 items-center gap-[7px] border border-grey-3 bg-[#0a1428] px-[8px] text-grey-1 transition-colors duration-150 focus-within:border-gold-2">
         <Search size={13} className="shrink-0" />
         <input
           value={query}
@@ -129,10 +129,10 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
           spellCheck={false}
           placeholder={t("Search emoji")}
           aria-label={t("Search emoji")}
-          className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-[#5b5a56]"
+          className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-grey-2"
         />
       </label>
-      <div role="tablist" className="mx-[10px] mt-[6px] flex h-[34px] shrink-0 border-b border-[#1e2328]">
+      <div role="tablist" className="mx-[10px] mt-[6px] flex h-[34px] shrink-0 border-b border-grey-4">
         {tabs.map((x) => {
           const on = !found && x.id === tab;
           return (
@@ -147,7 +147,7 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
               onMouseDown={keepFocus}
               onClick={() => (setQuery(""), setTab(x.id))}
               className={`flex flex-1 items-center justify-center border-b-2 text-[17px] leading-none transition-[border-color,opacity,color] duration-150 ${
-                on ? "border-gold-2 text-gold-1" : "border-transparent text-[#a09b8c] opacity-60 hover:text-gold-1 hover:opacity-100"
+                on ? "border-gold-2 text-gold-1" : "border-transparent text-grey-1 opacity-60 hover:text-gold-1 hover:opacity-100"
               }`}
             >
               {x.icon}
@@ -160,7 +160,7 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
           {body}
         </FadeSwitch>
       </div>
-      <div className="flex h-[28px] shrink-0 items-center border-t border-[#1e2328] px-[12px] text-[11px] text-[#a09b8c]">
+      <div className="flex h-[28px] shrink-0 items-center border-t border-grey-4 px-[12px] text-[11px] text-grey-1">
         <span className="truncate">{name}</span>
       </div>
     </>
@@ -263,7 +263,7 @@ export function EmojiButton({
           input.current?.focus({ preventScroll: true });
           setOpen((o) => !o);
         }}
-        className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center transition-[color,opacity] duration-150 enabled:hover:text-gold-1 disabled:opacity-40 ${open ? "text-gold-2" : "text-[#a09b8c]"} ${className}`}
+        className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center transition-[color,opacity] duration-150 enabled:hover:text-gold-1 disabled:opacity-40 ${open ? "text-gold-2" : "text-grey-1"} ${className}`}
       >
         <Smile size={16} />
       </button>

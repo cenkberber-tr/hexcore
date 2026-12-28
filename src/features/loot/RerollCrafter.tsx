@@ -277,7 +277,7 @@ function Slot({ slot, busy, onRemove }: { slot: CrafterSlot | undefined; busy: b
         </AnimatePresence>
       </button>
       <span className="text-[12px] font-bold tabular-nums text-gold-1">
-        <span className={slot ? "" : "text-[#e84057]"}>{slot ? 1 : 0}</span> / 1
+        <span className={slot ? "" : "text-loss"}>{slot ? 1 : 0}</span> / 1
       </span>
     </div>
   );

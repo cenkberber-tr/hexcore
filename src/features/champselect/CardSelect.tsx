@@ -109,7 +109,7 @@ function Card({ id, index, lucky, champ, state, disabled, onPick }: { id: number
       {/* The frame: gold edge, a lighter one on hover; the Blessing card gets a brighter gold. */}
       <div
         className={`absolute inset-0 overflow-hidden rounded-[4px] border-[3px] bg-hex-black transition-[border-color,box-shadow] duration-150 ${
-          lift ? "border-gold-1 shadow-[0_0_18px_rgb(var(--gold-1)/0.35)]" : lucky ? "border-gold-2 shadow-[0_0_12px_rgb(var(--gold-2)/0.3)]" : "border-[#a09b8c]"
+          lift ? "border-gold-1 shadow-[0_0_18px_rgb(var(--gold-1)/0.35)]" : lucky ? "border-gold-2 shadow-[0_0_12px_rgb(var(--gold-2)/0.3)]" : "border-grey-1"
         }`}
         style={{ backgroundImage: `url(${splash})`, backgroundSize: bravery ? "cover" : "auto 100%", backgroundPosition: "center" }}
       >

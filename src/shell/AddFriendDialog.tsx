@@ -31,7 +31,7 @@ import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
 const NO_RECENT: string[] = [];
-const field = "h-full w-full bg-transparent pl-[7px] pr-[4px] text-[13px] text-gold-1 outline-none placeholder:text-[#a09b8c]";
+const field = "h-full w-full bg-transparent pl-[7px] pr-[4px] text-[13px] text-gold-1 outline-none placeholder:text-grey-1";
 
 export function AddFriendDialog({ open, onClose, draft = false }: { open: boolean; onClose: () => void; draft?: boolean }) {
   const answers = useRequestAnswers(open);
@@ -163,7 +163,7 @@ export function AddFriendDialog({ open, onClose, draft = false }: { open: boolea
   const group = <T,>(title: string, list: T[], draw: (x: T) => ReactNode) =>
     list.length > 0 && (
       <section className="mb-[10px]">
-        <h3 className="mb-[2px] flex h-[24px] items-center font-display text-[12px] font-bold tracking-[0.05em] text-[#a09b8c]">
+        <h3 className="mb-[2px] flex h-[24px] items-center font-display text-[12px] font-bold tracking-[0.05em] text-grey-1">
           {title} ({list.length})
         </h3>
         <div className="grid grid-cols-3">
@@ -242,7 +242,7 @@ export function AddFriendDialog({ open, onClose, draft = false }: { open: boolea
               {group(t("Recently honored"), recent.honored, recentCell)}
               {group(t("Recently played with"), recent.played, recentCell)}
               {recent.honored.length + recent.played.length === 0 && (
-                <div className="flex h-[56px] items-center justify-center gap-2 text-[12px] text-[#5b5a56]">{recent.loading ? <Spinner size={14} /> : t("There is nobody new from your recent games.")}</div>
+                <div className="flex h-[56px] items-center justify-center gap-2 text-[12px] text-grey-2">{recent.loading ? <Spinner size={14} /> : t("There is nobody new from your recent games.")}</div>
               )}
             </div>
           </div>

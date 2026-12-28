@@ -22,3 +22,9 @@ export const badNameCharacter = (name: string, bad: string): string | null => [.
 
 /** Where the clip plays from (src-tauri/src/bridge.rs, `highlight_url`). */
 export const highlightUrl = (id: number) => invoke<string>("highlight_url", { id });
+
+/** The match and the number in a clip's own name ("16-23_TR1-1761178202_05"); null once it is renamed. */
+export function clipOf(name: string): { gameId: number; n: number } | null {
+  const m = /^\d+-\d+_[A-Z0-9]+-(\d+)_(\d+)$/.exec(name);
+  return m ? { gameId: Number(m[1]), n: Number(m[2]) } : null;
+}

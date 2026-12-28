@@ -105,7 +105,7 @@ export function ChromaPicker({ skin, ground, selected, onPick }: { skin: Carouse
             })}
             <div className="absolute inset-x-[12px] bottom-[10px] text-center font-display text-[24px] font-bold leading-[28px] text-[#f7f0de] [text-shadow:0_0_6px_rgb(var(--hex-black)),0_1px_2px_rgb(var(--hex-black))]">
               {shown.name}
-              {!shown.unlocked && <div className="font-sans text-[12px] font-normal italic leading-[16px] text-[#a09b8c]">{t("Not owned")}</div>}
+              {!shown.unlocked && <div className="font-sans text-[12px] font-normal italic leading-[16px] text-grey-1">{t("Not owned")}</div>}
             </div>
           </div>
           <div className="flex max-h-[106px] min-h-[54px] flex-wrap items-center justify-center overflow-y-auto py-[7px]">

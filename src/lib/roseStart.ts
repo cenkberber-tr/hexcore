@@ -1,4 +1,4 @@
-// Hexcore Settings › Rose › "Start Rose with Hexcore": Rose is started once per run of Hexcore, through the
+// Settings › Rose › "Start Rose with Hexcore": Rose is started once per run of Hexcore, through the
 // same command as the "Start Rose" button (Windows asks for administrator approval).
 import { invoke } from "@tauri-apps/api/core";
 import { lcu } from "@/lib/lcu";
@@ -19,7 +19,7 @@ export async function startRoseNow(): Promise<void> {
   if (!status?.path || status.running) return;
   const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => "None");
   if (BUSY.includes(phase)) {
-    notify.info(t("Rose was not started"), t("Rose restarts the client's window as it starts, so not during champion select or a game. Start it later in Hexcore Settings."));
+    notify.info(t("Rose was not started"), t("Rose restarts the client's window as it starts, so not during champion select or a game. Start it later in Settings › Rose."));
     return;
   }
   await invoke("rose_start").catch((e: unknown) => notify.error(t("Could not start Rose"), roseError(e)));

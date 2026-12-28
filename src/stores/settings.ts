@@ -11,6 +11,10 @@ export interface Settings {
   language: LanguagePref;
   notifyOnConnection: boolean;
   notifyOnPhase: boolean;
+  /** Your Clash team's lock in: a quarter of an hour before, and as it opens. */
+  notifyOnClash: boolean;
+  /** A friend's message or game invite, while neither Hexcore nor the client is in front. */
+  notifyOnSocial: boolean;
   reduceMotion: boolean;
   backgroundVideo: boolean;
   /** The client's own backgrounds on the pages that have one; off: Hexcore's stands behind them too. */
@@ -41,7 +45,7 @@ export interface Settings {
   autoMultiSearch: boolean;
   /** Champion card: load 4K splash art from Nerfplz (off by default; a third-party site). */
   hdSplash: boolean;
-  /** Window size, of Hexcore's own window (Settings › Hexcore › General); the client's three. */
+  /** Window size, of Hexcore's own window (Settings › App and data); the client's three. */
   windowSize: WindowSize;
   /** Keep the window above other windows. */
   alwaysOnTop: boolean;
@@ -102,6 +106,8 @@ const defaults: Settings = {
   language: "auto",
   notifyOnConnection: true,
   notifyOnPhase: false,
+  notifyOnClash: true,
+  notifyOnSocial: true,
   // Starts as Windows' own "Show animations" choice says.
   reduceMotion: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   backgroundVideo: true,

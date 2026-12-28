@@ -1,20 +1,15 @@
-// The pieces every section of Settings and of Hexcore Settings is made of.
+// The pieces the sections of Settings are made of.
 import { useEffect, type ReactNode, type RefObject } from "react";
-import { Panel } from "@/components/ui";
+import { Box, Group } from "@/features/panel/ui";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettingsDialog } from "@/stores/settingsDialog";
 
-/** A section's page: its panels under each other. */
-export function Page({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-4">{children}</div>;
-}
-
-/** A panel of rows with a line between them. */
+/** A group of rows with a line between them. */
 export function Rows({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Panel title={title} bodyClassName="divide-y divide-hex-line py-1">
-      {children}
-    </Panel>
+    <Group title={title}>
+      <Box>{children}</Box>
+    </Group>
   );
 }
 

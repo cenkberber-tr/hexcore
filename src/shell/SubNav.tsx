@@ -14,6 +14,7 @@ import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
 import { LootWallet } from "./LootWallet";
 import { ProfileSearch } from "./ProfileSearch";
 import { StoreSubNav } from "./StoreSubNav";
+import { ClashSubNav } from "./ClashSubNav";
 import { CollectionSubNav } from "./CollectionSubNav";
 import { SECTIONS, sectionOf } from "./sections";
 
@@ -40,7 +41,7 @@ function useRetiring(page: string, on: boolean): { tip: string; fresh: boolean }
 export function SubNav() {
   const page = useNav((s) => s.page);
   const go = useNav((s) => s.go);
-  const sectionId = sectionOf(page);
+  const sectionId = useNav((s) => sectionOf(s.page));
   const section = SECTIONS[sectionId];
   const inProfile = sectionId === "profile";
   const retiring = useRetiring(page, inProfile);
@@ -49,6 +50,7 @@ export function SubNav() {
   // The Store's sub-tabs are views of one page (its catalog, cart and dialogs stay loaded).
   if (sectionId === "store") return <StoreSubNav />;
   if (sectionId === "collection") return <CollectionSubNav />;
+  if (sectionId === "clash") return <ClashSubNav />;
   // The LoL tab has the client's left menu instead (features/home/HomeRail).
   if (sectionId === "home") return null;
   // Create Lobby has the client's own tab row in this place; champion select covers the window.

@@ -15,8 +15,10 @@ if (!CHROME) throw new Error("No Chrome or Edge found");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** How each menu is opened (page script), and the box to watch. */
+/** How each menu is opened (page script), what has to stand there first (`before`), and the box to watch. */
 const byLabel = (en, tr) => `[...document.querySelectorAll('button')].find(b=>['${en}','${tr}'].includes(b.getAttribute('aria-label')))`;
+/** Clash's sample team, opened before the filming starts. */
+const CLASH = `app('/src/features/clash/sample.ts').then(async(m)=>{m.startClashSample('team');await w(1200)})`;
 const MENUS = [
   { name: "runes", open: `${byLabel("Edit runes", "Rünleri düzenle")}.click()`, box: "[role=dialog]" },
   { name: "recommended", open: `${byLabel("Recommended runes", "Önerilen rünler")}.click()`, box: "[role=dialog]" },
@@ -24,6 +26,9 @@ const MENUS = [
   { name: "ward", open: `${byLabel("Ward skin", "Totem Görünümü")}.click()`, box: "[data-pop]" },
   { name: "chromas", open: `${byLabel("Chromas", "Renkler")}.click()`, box: "[data-pop]" },
   { name: "emoji", open: `app('/src/stores/chat.ts').then(async(m)=>{m.useChat.getState().show('sample@tr1');await w(400);document.querySelector('[data-sound=social] textarea').parentElement.parentElement.querySelector('button').click()})`, box: "[data-emoji]" },
+  { name: "clash-identity", before: CLASH, open: `${byLabel("Team Identity", "Takım Kimliği")}.click()`, box: "[role=dialog]" },
+  { name: "clash-invite", before: CLASH, open: `[...document.querySelectorAll('button')].find(b=>['Invite a player','Oyuncu davet et'].includes(b.textContent)).click()`, box: "[role=dialog]" },
+  { name: "clash-ticket", before: CLASH, open: `document.querySelector('img[src*="/tickets/ticket-local"]').parentElement.click()`, box: "[role=menu]" },
   { name: "settings", open: `app('/src/stores/settingsDialog.ts').then(m=>m.openSettings())`, box: "[role=dialog]" },
 ];
 
@@ -211,6 +216,7 @@ try {
       // Once unseen, so pictures come from the cache as they do in use.
       let result;
       for (let round = 0; round < 2; round++) {
+        if (menu.before) await tab.run(`${APP} const w = (ms) => new Promise((r) => setTimeout(r, ms)); await ${menu.before};`);
         tab.frames.length = 0;
         if (round) await tab.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
         result = await tab.run(film(menu)).catch((e) => ({ error: e.message.split("\n")[0] }));

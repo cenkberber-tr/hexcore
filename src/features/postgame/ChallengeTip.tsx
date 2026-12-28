@@ -36,9 +36,9 @@ function Standing({ c }: { c: GameChallenge }) {
       </span>
       <div className="min-w-0">
         <div className="font-display text-[14px] font-bold leading-[19px] tracking-[0.05em] text-gold-1">{c.name}</div>
-        <div className="font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] text-[#a09b8c]">{c.currentLevel === "NONE" ? t("Not started") : tierName(c.currentLevel)}</div>
+        <div className="font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] text-grey-1">{c.currentLevel === "NONE" ? t("Not started") : tierName(c.currentLevel)}</div>
         {rare > 0 && c.currentLevel !== "NONE" && (
-          <div className={`flex items-center gap-[4px] whitespace-nowrap text-[12px] italic leading-[17px] ${top ? "text-gold-2" : "text-[#a09b8c]"}`}>
+          <div className={`flex items-center gap-[4px] whitespace-nowrap text-[12px] italic leading-[17px] ${top ? "text-gold-2" : "text-grey-1"}`}>
             <img src={art(top ? "icon_people_gold.svg" : "icon_people.svg")} alt="" className="h-[12px] w-[12px]" />
             {t("{n}% of players have earned this", { n: rare.toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
           </div>
@@ -60,16 +60,16 @@ export function ChallengeTip({ challenge: c, mine, me }: { challenge: GameChalle
     <div className="w-[314px] pb-[14px] pt-[38px]">
       <PointsCorner c={c} />
       {map && (
-        <div className="absolute right-[10px] top-[9px] flex items-center gap-[6px] text-[12px] tracking-[0.025em] text-[#5b5a56]">
+        <div className="absolute right-[10px] top-[9px] flex items-center gap-[6px] text-[12px] tracking-[0.025em] text-grey-2">
           <img src={art(`icon-map-${map}.svg`)} alt="" className="h-[20px] w-[20px]" />
           {t(ONLY[map])}
         </div>
       )}
       <div className="px-[15px]">
         <Standing c={c} />
-        {c.description && <p className="mt-[10px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{stripTags(c.description)}</p>}
+        {c.description && <p className="mt-[10px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{stripTags(c.description)}</p>}
         {!me && !c.isApex && c.nextThreshold > 0 && (
-          <div className="relative mt-[10px] h-[19px] border border-[#3c3c41] bg-[#1e282d]">
+          <div className="relative mt-[10px] h-[19px] border border-grey-3 bg-[#1e282d]">
             <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),rgb(var(--teal-3))_58%,rgb(var(--cool-pale)))]" style={{ width: `${levelShare(c) * 100}%` }} />
             <span className="absolute inset-0 flex items-center justify-center text-[12px] font-semibold tabular-nums text-gold-1">
               {formatNumber(c.currentValue)}/{formatNumber(c.nextThreshold)}
@@ -77,19 +77,19 @@ export function ChallengeTip({ challenge: c, mine, me }: { challenge: GameChalle
           </div>
         )}
         {group && (
-          <div className="mt-[8px] flex items-center gap-[9px] text-[13px] tracking-[0.025em] text-[#a09b8c]">
+          <div className="mt-[8px] flex items-center gap-[9px] text-[13px] tracking-[0.025em] text-grey-1">
             <img src={art("icon-capstone.svg")} alt="" className="h-[20px] w-[20px]" />
             {group}
           </div>
         )}
         {me && mine && (
           <>
-            <span aria-hidden className="mt-[8px] block h-px bg-[#1e2328]" />
+            <span aria-hidden className="mt-[8px] block h-px bg-grey-4" />
             <div className="mb-[10px] mt-[10px] font-display text-[12px] font-bold tracking-[0.025em] text-gold-3">{me}</div>
             <Standing c={mine} />
           </>
         )}
-        {earned > 0 && <div className="mt-[8px] text-[12px] tracking-[0.025em] text-[#5b5a56]">{t("Earned on {date}", { date: day(earned) })}</div>}
+        {earned > 0 && <div className="mt-[8px] text-[12px] tracking-[0.025em] text-grey-2">{t("Earned on {date}", { date: day(earned) })}</div>}
       </div>
     </div>
   );

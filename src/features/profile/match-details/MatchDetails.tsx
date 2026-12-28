@@ -133,7 +133,7 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
           <ResultIcon key={row.gameId} image={icons.image} video={icons.video} />
           <div className="ml-[15px] min-w-0 flex-1">
             <h2 className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{title}</h2>
-            <p className="mt-[3px] flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+            <p className="mt-[3px] flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
               {facts.map((x, i) => (
                 <span key={i} className="flex items-center gap-[10px]">
                   {i > 0 && <Dot />}
@@ -171,7 +171,7 @@ export function MatchDetails({ game: row, onClose, onAnalyse, replays }: { game:
           ) : (
             <div className="flex h-full items-center justify-center">
               {error && !loading ? (
-                <p className="max-w-[560px] text-center text-[14px] leading-[20px] text-[#a09b8c]">{t("Couldn't reach the match history service. Wait a moment and open the match again.")}</p>
+                <p className="max-w-[560px] text-center text-[14px] leading-[20px] text-grey-1">{t("Couldn't reach the match history service. Wait a moment and open the match again.")}</p>
               ) : (
                 <Spinner size={28} />
               )}

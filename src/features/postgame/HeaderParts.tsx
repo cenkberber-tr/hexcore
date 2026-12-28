@@ -42,7 +42,7 @@ export function CopyId({ id }: { id: number }) {
           })
           .catch(() => notify.error(t("Couldn't access the clipboard")))
       }
-      className="flex items-center gap-[4px] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
+      className="flex items-center gap-[4px] text-grey-1 transition-colors duration-150 hover:text-gold-1"
     >
       {t("Game ID")}
       <span className="relative flex h-[14px] w-[12px] items-center justify-center">
@@ -56,4 +56,4 @@ export function CopyId({ id }: { id: number }) {
   );
 }
 
-export const Dot = () => <span aria-hidden className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#3c3c41]" />;
+export const Dot = () => <span aria-hidden className="h-[5px] w-[5px] shrink-0 rounded-full bg-grey-3" />;

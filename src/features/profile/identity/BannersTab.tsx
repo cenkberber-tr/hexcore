@@ -79,8 +79,8 @@ export function BannersTab({ all, pastRank, value, seen: [seen, markSeen], onPic
                   </span>
                   {!b.owned && !b.empty && <img src={challengeArtUrl("banner-skin-locked.svg")} alt="" draggable={false} className="absolute left-[62px] top-[60px] w-[22px]" />}
                   <span className="absolute inset-x-[2px] top-[196px] flex flex-col items-center font-body">
-                    <span className={`line-clamp-2 text-[14px] leading-[16px] tracking-[0.04em] ${b.empty ? "text-[#a09b8c]" : "text-[#ccc4b3]"}`}>{b.name}</span>
-                    {b.detail && <span className={`mt-[4px] line-clamp-1 max-w-[132px] text-[12px] leading-[16px] tracking-[0.05em] ${on ? "text-[#a09b8c]" : "text-[#5b5a56]"}`}>{b.detail}</span>}
+                    <span className={`line-clamp-2 text-[14px] leading-[16px] tracking-[0.04em] ${b.empty ? "text-grey-1" : "text-[#ccc4b3]"}`}>{b.name}</span>
+                    {b.detail && <span className={`mt-[4px] line-clamp-1 max-w-[132px] text-[12px] leading-[16px] tracking-[0.05em] ${on ? "text-grey-1" : "text-grey-2"}`}>{b.detail}</span>}
                   </span>
                   {isNew(b.acquired, seen) && <Pip className="right-[10px] top-[10px]" />}
                 </button>

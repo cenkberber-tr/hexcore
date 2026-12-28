@@ -18,7 +18,7 @@ function explain(error: string | null): string {
   return error;
 }
 
-/** Rich Presence settings (Hexcore Settings › Social). */
+/** Rich Presence settings (Settings › Social). */
 export function DiscordPanel() {
   const s = useSettings();
   const status = useDiscordStatus();

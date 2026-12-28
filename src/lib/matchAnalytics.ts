@@ -3,6 +3,7 @@
 // with LCU fallback, frequent teammates tally, and season encounter matching.
 import { invoke } from "@tauri-apps/api/core";
 import { registerExternalMatchMeta } from "./externalProfile";
+import { isBot, isCustomMatch } from "./countedGames";
 import { errorMessage } from "./format";
 import { lcu } from "./lcu";
 import { regionOf } from "./riotIdSuggest";
@@ -116,6 +117,7 @@ export function computeFrequentTeammates(details: MatchDetail[], focusPuuid: str
 
   const map = new Map<string, FrequentTeammate>();
   for (const d of details) {
+    if (isCustomMatch(d)) continue;
     const myId = d.participantIdentities.find((x) => x.player.puuid === focusPuuid)?.participantId;
     if (!myId) continue;
     const myPart = d.participants.find((p) => p.participantId === myId);
@@ -123,7 +125,7 @@ export function computeFrequentTeammates(details: MatchDetail[], focusPuuid: str
     const win = !!myPart.stats.win;
     for (const id of d.participantIdentities) {
       const rawPuuid = id.player.puuid;
-      if (!rawPuuid || rawPuuid === focusPuuid) continue;
+      if (!rawPuuid || rawPuuid === focusPuuid || isBot(id.player)) continue;
       const part = d.participants.find((p) => p.participantId === id.participantId);
       if (!part || part.teamId !== myPart.teamId) continue;
       const name = id.player.gameName || "";
@@ -366,6 +368,7 @@ function parseSgpEntry(entry: SgpGameEntry, focusPuuid: string): { game: MatchGa
     gameCreation: j.gameCreation ?? 0,
     gameDuration: j.gameDuration ?? 0,
     queueId: j.queueId ?? 0,
+    gameType: j.gameType,
     gameMode: j.gameMode ?? "",
     platformId: j.platformId ?? "",
     participants,

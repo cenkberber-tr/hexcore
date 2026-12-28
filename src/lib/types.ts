@@ -134,6 +134,7 @@ export interface FriendRequest {
 }
 
 export interface SummonerById {
+  puuid?: string;
   summonerId: number;
   gameName: string;
   tagLine: string;
@@ -457,6 +458,8 @@ export interface MatchDetail {
   gameCreation: number;
   queueId: number;
   gameMode: string;
+  /** "CUSTOM_GAME" for custom lobbies; not every source says it. */
+  gameType?: string;
   platformId: string;
   participants: { participantId: number; teamId: number; championId: number; spell1Id?: number; spell2Id?: number; stats: MatchParticipantStats }[];
   participantIdentities: {

@@ -390,6 +390,40 @@ function studio() {
   return room;
 }
 
+/** What of three's generator is used here besides its public face: where it draws, with which material. */
+type Reflections = THREE.PMREMGenerator & { _renderCube?: (target: THREE.WebGLRenderTarget, lod: number, material: THREE.Material) => void };
+
+/**
+ * The studio as reflections. Its shaders take the graphics card over 0.1 s to compile, and waiting for them holds
+ * up everything drawn in the client's window, its loading screen too (traced). So it is gone through once
+ * without drawing, to learn the shaders; they are compiled meanwhile, and only then is it drawn.
+ */
+async function reflections(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  const room = studio();
+  const made = new THREE.PMREMGenerator(renderer) as Reflections;
+  if (typeof made._renderCube === "function") {
+    const camera = new THREE.PerspectiveCamera();
+    const later: { target: THREE.WebGLRenderTarget; material: THREE.Material }[] = [];
+    made._renderCube = (target, _, material) => {
+      if (!later.some((x) => x.material === material)) later.push({ target, material });
+    };
+    const compile = async (target: THREE.WebGLRenderTarget, what: THREE.Object3D) => {
+      renderer.setRenderTarget(target);
+      const compiled = renderer.compileAsync(what, camera);
+      renderer.setRenderTarget(null);
+      await compiled;
+    };
+    const unused = made.fromScene(room, 0.02);
+    const box = new THREE.BoxGeometry();
+    await Promise.all(later.map(({ target, material }) => compile(target, new THREE.Mesh(box, material))));
+    unused.dispose();
+    box.dispose();
+    // The generator's own again.
+    delete made._renderCube;
+  }
+  return made.fromScene(room, 0.02).texture;
+}
+
 export interface CoreScene {
   resize(width: number, height: number, ratio: number): void;
   /** Where the pointer is, -1 to 1 from the window's middle. */
@@ -416,7 +450,6 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement): Co
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 10, 6000);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(studio(), 0.02).texture;
   scene.environmentIntensity = 1;
 
   const key = new THREE.DirectionalLight("#fff0d2", 0.35);
@@ -953,7 +986,8 @@ export function createCoreScene(canvas: OffscreenCanvas | HTMLCanvasElement): Co
       pose(t, gone);
       composer.render();
     },
-    ready() {
+    async ready() {
+      scene.environment = await reflections(renderer);
       // Compiled for the target the passes draw into: for the canvas they are other shaders.
       pose(LOCK, 0);
       renderer.setRenderTarget(composer.renderTarget1);

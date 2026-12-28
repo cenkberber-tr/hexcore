@@ -61,7 +61,7 @@ function Choice<T extends string>({ label, options, value, disabled, onChange }:
           aria-pressed={o.id === value}
           disabled={disabled}
           onClick={() => onChange(o.id)}
-          className={`h-full whitespace-nowrap px-[10px] text-[12px] transition-colors duration-150 disabled:opacity-50 ${o.id === value ? "bg-[#1e2328] font-bold text-gold-1" : "text-[#a09b8c] enabled:hover:text-gold-1"}`}
+          className={`h-full whitespace-nowrap px-[10px] text-[12px] transition-colors duration-150 disabled:opacity-50 ${o.id === value ? "bg-grey-4 font-bold text-gold-1" : "text-grey-1 enabled:hover:text-gold-1"}`}
         >
           {t(o.label)}
         </button>

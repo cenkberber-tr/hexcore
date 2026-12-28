@@ -159,12 +159,12 @@ function MythicCard({ item, mythicIcon, wide, showTimer, onClick }: { item: Stor
       type="button"
       onClick={onClick}
       disabled={item.owned}
-      className={`group relative h-[235px] overflow-hidden border border-[#1e2328] bg-hex-black text-center transition-colors hover:border-gold-4 ${wide ? "col-span-2" : ""} ${item.owned ? "cursor-default" : ""}`}
+      className={`group relative h-[235px] overflow-hidden border border-grey-4 bg-hex-black text-center transition-colors hover:border-gold-4 ${wide ? "col-span-2" : ""} ${item.owned ? "cursor-default" : ""}`}
     >
       <GameImage
         src={img}
         alt={item.name}
-        className={splash || item.subInventoryType === "finisher" ? "absolute inset-0 h-full w-full object-cover object-[center_20%]" : "absolute inset-x-0 top-4 mx-auto h-[150px] w-[85%] object-contain"}
+        className={splash || item.subInventoryType === "finisher" ? "absolute inset-0 h-full w-full object-cover object-[center_20%]" : `absolute inset-x-0 top-4 mx-auto w-[85%] object-contain ${item.name.length > 28 ? "h-[126px]" : "h-[150px]"}`}
       />
       <div className="absolute inset-0 bg-gradient-to-t from-hex-black via-hex-black/50 to-transparent" />
       {left && (
@@ -173,7 +173,7 @@ function MythicCard({ item, mythicIcon, wide, showTimer, onClick }: { item: Stor
         </span>
       )}
       <div className="absolute inset-x-3 bottom-3 flex flex-col items-center gap-1">
-        <div className="line-clamp-2 text-[15px] font-semibold leading-tight text-gold-1">{item.name}</div>
+        <div className="text-[15px] font-semibold leading-tight text-gold-1">{item.name}</div>
         {item.owned ? (
           <div className="flex items-center gap-1 text-[13px] font-semibold text-teal-soft">
             <Check size={13} strokeWidth={3} /> {t("Owned")}
@@ -217,7 +217,7 @@ function PurchaseWindow({
   return (
     <Modal open onClose={onClose} label={item.name} className="relative w-[700px] max-w-[92vw]">
         <button
-          className="absolute -right-4 -top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft hover:border-gold-2 hover:text-gold-1"
+          className="absolute -right-4 -top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft hover:border-gold-2 hover:text-gold-1"
           onClick={onClose}
           aria-label={t("Close")}
         >
@@ -241,12 +241,12 @@ function PurchaseWindow({
               <Check size={14} strokeWidth={3} /> {t("You already own this.")}
             </p>
           ) : (
-            !enough && <p className="text-[14px] text-[#e84057]">{t("Not enough balance.")}</p>
+            !enough && <p className="text-[14px] text-loss">{t("Not enough balance.")}</p>
           )}
           <button
             disabled={!canBuy || busy}
             onClick={onBuy}
-            className="mt-1 flex min-w-[110px] items-center justify-center gap-2 border-2 border-gold-4 bg-[#1e2328] px-5 py-1.5 text-[16px] font-bold text-gold-1 transition-colors enabled:hover:border-gold-2 enabled:hover:bg-[#2a2f36] disabled:border-[#3c3c41] disabled:text-grey-2"
+            className="mt-1 flex min-w-[110px] items-center justify-center gap-2 border-2 border-gold-4 bg-grey-4 px-5 py-1.5 text-[16px] font-bold text-gold-1 transition-colors enabled:hover:border-gold-2 enabled:hover:bg-[#2a2f36] disabled:border-grey-3 disabled:text-grey-2"
           >
             {busy ? <Spinner size={14} /> : mythicIcon && <GameImage src={mythicIcon} alt="" className="h-4 w-4 object-contain" />}
             {formatNumber(price)}
@@ -394,7 +394,7 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
                 disabled={!has}
                 onClick={() => jump(s.id)}
                 className={`border-l-2 px-4 py-2.5 text-left text-[16px] font-bold transition-colors ${
-                  active === s.id && has ? "border-gold-3 bg-[#1e2328] text-gold-1" : has ? "border-transparent text-grey-1 hover:text-gold-1" : "border-transparent text-grey-3"
+                  active === s.id && has ? "border-gold-3 bg-grey-4 text-gold-1" : has ? "border-transparent text-grey-1 hover:text-gold-1" : "border-transparent text-grey-3"
                 }`}
               >
                 {t(s.label)}

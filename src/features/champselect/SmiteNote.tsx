@@ -11,7 +11,7 @@ export function SmiteNote({ active }: { active: boolean }) {
   const [closed, setClosed] = useState(false);
   return (
     <Pop show={active && assigned === true && !closed} className="absolute bottom-[48px] left-1/2 z-[140] -ml-[130px]">
-      <div role="status" className="relative flex w-[260px] items-start gap-[8px] border-2 border-[rgb(var(--gold-tip))] bg-[#1a1c21] px-[12px] py-[10px] text-[12px] leading-[16px] text-[#a09b8c] shadow-[0_0_14px_rgba(0,0,0,0.6)]">
+      <div role="status" className="relative flex w-[260px] items-start gap-[8px] border-2 border-[rgb(var(--gold-tip))] bg-[#1a1c21] px-[12px] py-[10px] text-[12px] leading-[16px] text-grey-1 shadow-[0_0_14px_rgba(0,0,0,0.6)]">
         <span>{t("One of your summoner spells is now Smite, because you've been assigned the jungle.")}</span>
         <button type="button" onClick={() => setClosed(true)} aria-label={t("Close")} className="shrink-0 transition-colors hover:text-gold-1">
           <X size={14} />

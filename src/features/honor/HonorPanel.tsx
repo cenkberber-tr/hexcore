@@ -62,7 +62,7 @@ function Standing() {
         </section>
         <section className="mt-[24px]">
           <h3 className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-[#ccc4b3]">{t("Behavior Signals")}</h3>
-          <p className="mb-[12px] mt-[8px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{t("We monitor these signals to help keep games fair and disruption-free.")}</p>
+          <p className="mb-[12px] mt-[8px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{t("We monitor these signals to help keep games fair and disruption-free.")}</p>
           {SIGNALS.map((c) => (
             <Signals key={c.title} {...c} />
           ))}
@@ -131,7 +131,7 @@ function LevelTip({ level }: { level: number }) {
 
 function Tip({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-[4px] whitespace-nowrap p-[16px] text-left text-[12px] leading-[16px] tracking-[0.6px] text-[#a09b8c]">
+    <div className="flex flex-col gap-[4px] whitespace-nowrap p-[16px] text-left text-[12px] leading-[16px] tracking-[0.6px] text-grey-1">
       <div className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.98px] text-gold-1">{title}</div>
       <div>{children}</div>
     </div>
@@ -260,9 +260,9 @@ function Signals({ title, signals }: (typeof SIGNALS)[number]) {
             <li key={s.name}>
               <div className="flex items-center gap-[8px]">
                 <span aria-hidden className="ml-[2px] h-[10px] w-[10px] shrink-0 rotate-45 border border-hex-black bg-[#ccc4b3]" />
-                <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.6px] text-[#a09b8c]">{t(s.name)}</span>
+                <span className="client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.6px] text-grey-1">{t(s.name)}</span>
               </div>
-              <p className="ml-[20px] mt-[2px] text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{t(s.text)}</p>
+              <p className="ml-[20px] mt-[2px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">{t(s.text)}</p>
             </li>
           ))}
         </ul>

@@ -18,6 +18,10 @@ interface UpdateStore {
   progress: number | null;
   error: string | null;
   checkedAt: number | null;
+  /** When Hexcore looks again by itself; null before the first check. */
+  nextAt: number | null;
+  /** Checks that failed one after another. */
+  fails: number;
   /** Resolves false when the check failed. */
   checkNow: (opts?: { silent?: boolean }) => Promise<boolean>;
   install: () => Promise<void>;
@@ -27,12 +31,15 @@ interface UpdateStore {
   dismissPrompt: () => void;
 }
 
-/** Startup check delay, retries after a failed background check, and the re-check interval. */
+/** Startup check delay, waits after failed checks in a row, and the time between checks. */
 const FIRST_CHECK_MS = 4_000;
 const RETRY_MS = [30_000, 120_000, 600_000];
 const RECHECK_MS = 60 * 60_000;
-/** Window focus re-checks when the last check is older than this. */
-const STALE_MS = 60 * 60_000;
+/** How often it is asked whether a check is due. */
+const LOOK_MS = 10_000;
+
+/** When to look again: an hour after a check, sooner after a failed one. Pure. */
+export const nextCheck = (now: number, fails: number) => now + (fails ? (RETRY_MS[fails - 1] ?? RECHECK_MS) : RECHECK_MS);
 
 let promptedVersion: string | null = null;
 
@@ -42,6 +49,8 @@ export const useUpdate = create<UpdateStore>((set, get) => ({
   progress: null,
   error: null,
   checkedAt: null,
+  nextAt: null,
+  fails: 0,
   prompt: false,
   dismissPrompt: () => set({ prompt: false }),
   checkNow: async (opts) => {
@@ -49,7 +58,7 @@ export const useUpdate = create<UpdateStore>((set, get) => ({
     set({ status: "checking", error: null });
     try {
       const update = await check({ timeout: 30_000 });
-      set({ update, status: update ? "available" : "none", checkedAt: Date.now() });
+      set({ update, status: update ? "available" : "none", checkedAt: Date.now(), nextAt: nextCheck(Date.now(), 0), fails: 0 });
       // An automatic check asks with a dialog in the middle of the screen, once per version per run.
       // (A manual check happens on the Updates panel, which already shows the version.)
       if (update && opts?.silent && promptedVersion !== update.version) {
@@ -58,7 +67,8 @@ export const useUpdate = create<UpdateStore>((set, get) => ({
       }
       return true;
     } catch (e) {
-      set({ status: "error", error: errorMessage(e), checkedAt: Date.now() });
+      const fails = get().fails + 1;
+      set({ status: "error", error: errorMessage(e), checkedAt: Date.now(), nextAt: nextCheck(Date.now(), fails), fails });
       if (!opts?.silent) notify.error(t("Could not check for updates"), errorMessage(e));
       return false;
     }
@@ -86,41 +96,28 @@ export const useUpdate = create<UpdateStore>((set, get) => ({
   },
 }));
 
+/** A new version waits to be installed. */
+export const useUpdateReady = () => useUpdate((s) => !!s.update && (s.status === "available" || s.status === "downloading"));
+
 /**
- * Automatic checks, always on: right after startup (with retries), every hour while
- * the app runs (it often lives in the tray for days), and when the window
- * comes back into focus after a long time. Returns a cleanup function.
+ * Automatic checks, always on: right after startup and every hour while the app runs (it often lives
+ * in the tray for days; after sleep the due one comes at once), sooner after a failed one. Returns a
+ * cleanup function.
  */
 export function startAutoUpdateChecks(): () => void {
   if (!isTauri()) return () => undefined;
-  let stopped = false;
-  let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-  async function backgroundCheck(attempt = 0): Promise<void> {
-    if (stopped) return;
-    const s = useUpdate.getState().status;
-    if (s === "available" || s === "downloading") return;
-    if (!(await useUpdate.getState().checkNow({ silent: true })) && !stopped) {
-      const delay = RETRY_MS[attempt];
-      if (delay !== undefined) {
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(() => void backgroundCheck(attempt + 1), delay);
-      }
-    }
-  }
-
-  const first = setTimeout(() => void backgroundCheck(), FIRST_CHECK_MS);
-  const every = setInterval(() => void backgroundCheck(), RECHECK_MS);
-  const onFocus = () => {
-    const at = useUpdate.getState().checkedAt;
-    if (!at || Date.now() - at > STALE_MS) void backgroundCheck();
+  const look = () => {
+    const { status, nextAt, checkNow } = useUpdate.getState();
+    if (status === "available" || status === "downloading" || (nextAt && Date.now() < nextAt)) return;
+    void checkNow({ silent: true });
   };
-  window.addEventListener("focus", onFocus);
+  let every: ReturnType<typeof setInterval> | undefined;
+  const first = setTimeout(() => {
+    look();
+    every = setInterval(look, LOOK_MS);
+  }, FIRST_CHECK_MS);
   return () => {
-    stopped = true;
     clearTimeout(first);
-    clearTimeout(retryTimer);
     clearInterval(every);
-    window.removeEventListener("focus", onFocus);
   };
 }

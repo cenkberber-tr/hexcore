@@ -11,6 +11,7 @@ const labels: ChampionLabels = {
   position: { top: "Top", jungle: "Jungle", middle: "Mid", bottom: "Bot", support: "Sup" },
   role: { assassin: "A", fighter: "F", mage: "M", marksman: "K", support: "S", tank: "T" },
   ownership: { free: "Free", rented: "Rented", owned: "Owned", unowned: "Unowned" },
+  favorites: { starred: "Favorites", others: "Others" },
 };
 const ids = (l: ChampionCard[]) => l.map((c) => c.id);
 
@@ -33,6 +34,10 @@ describe("champion groups", () => {
     expect(g.map((x) => [x.title, ids(x.items)])).toEqual([["Top", [1]], ["Sup", [1]]]);
   });
 
+  it("puts favorites first, also those you don't have", () => {
+    const g = groupChampions([card(1), card(2, { owned: false }), card(3, { owned: false })], "favorites", "firstLetterAscending", { locale: "en", starred: new Set([2]) }, labels);
+    expect(g.map((x) => [x.title, x.items.map((c) => c.id)])).toEqual([["Favorites", [2]], ["Others", [1]]]);
+  });
   it("ownership shows what you don't have", () => {
     const g = groupChampions([card(1), card(2, { owned: false, free: true })], "ownership", "firstLetterAscending", { locale: "en" }, labels);
     expect(g.map((x) => [x.title, ids(x.items)])).toEqual([["Free", [2]], ["Owned", [1]], ["Unowned", [2]]]);

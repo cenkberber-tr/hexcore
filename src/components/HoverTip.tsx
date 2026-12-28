@@ -89,7 +89,7 @@ export function TipCard({ anchor, side, tip, onClose }: { anchor: HTMLElement | 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={fade}
-      className="pointer-events-none fixed z-[200] w-max border-2 border-[rgb(var(--gold-tip))] bg-[#1a1c21] text-[12px] leading-[16px] text-[#a09b8c] shadow-[0_0_14px_rgba(0,0,0,0.6)]"
+      className="pointer-events-none fixed z-[200] w-max border-2 border-[rgb(var(--gold-tip))] bg-[#1a1c21] text-[12px] leading-[16px] text-grey-1 shadow-[0_0_14px_rgba(0,0,0,0.6)]"
       style={at ? { left: at.left, top: at.top } : { left: 0, top: 0, visibility: "hidden" }}
     >
       <span aria-hidden className={`absolute h-[10px] w-[10px] rotate-45 border-[rgb(var(--gold-tip))] bg-[#1a1c21] ${pointer}`} style={at ? { [across ? "left" : "top"]: at.point - 6 } : undefined} />

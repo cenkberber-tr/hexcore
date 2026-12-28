@@ -16,6 +16,7 @@ mod pengu;
 mod riotclient;
 mod rose;
 mod startup;
+mod storefront;
 mod tray;
 mod vanguard;
 mod window;
@@ -133,6 +134,8 @@ pub fn run() {
             startup::startup_set,
             commands::live_game,
             commands::sgp_match_history,
+            storefront::store_history,
+            storefront::store_refund,
             commands::ugg_profile,
             commands::ugg_matches,
             commands::ugg_match_detail,
@@ -165,10 +168,12 @@ pub fn run() {
             paths::log_tail,
             window::window_match_client,
             paths::data_dirs,
+            file_dialog::app_in_front,
             file_dialog::file_dialog_front,
             file_dialog::folder_pick,
             file_dialog::json_file_open,
             file_dialog::json_file_save,
+            file_dialog::picture_save,
             own_media::own_media_list,
             own_media::own_media_add,
             own_media::own_media_still,

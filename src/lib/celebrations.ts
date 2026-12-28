@@ -1,6 +1,9 @@
 // The level-ups the client celebrates over its own screens, which Hexcore covers: champion mastery
 // (/lol-champion-mastery/v1/notifications), overall challenge level (/lol-challenges/v1/notifications)
-// and honor (/lol-honor-v2/v1/level-change-notifications). Pure: which there are, what they say, when.
+// honor (/lol-honor-v2/v1/level-change-notifications) and a new rank (/lol-ranked/v1/notifications).
+// Pure: which there are, what they say, when.
+import { formatRank } from "@/lib/format";
+import { isRankCelebration, rankedQueueName, type RankedNotification } from "@/lib/rankedNotices";
 import { t } from "@/i18n";
 
 export interface MasteryNotice {
@@ -62,7 +65,48 @@ export interface HonorNote {
   title: string;
   body: string;
 }
-export type Celebration = MasteryUp | ChallengeUp | HonorUp | HonorNote;
+export interface RankUp {
+  kind: "ranked";
+  key: string;
+  id: number;
+  tier: string;
+  /** The tier the crest changes from; null after placements. */
+  from: string | null;
+  /** Seconds until the name comes in under the crest. */
+  nameAt: number;
+  title: string;
+  body: string;
+}
+export type Celebration = MasteryUp | ChallengeUp | HonorUp | HonorNote | RankUp;
+
+const RANKS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
+const NAME_AT_TIER: Record<string, number> = { BRONZE: 5.1, SILVER: 5, GOLD: 5.3, PLATINUM: 5.3, DIAMOND: 5, MASTER: 6.1, GRANDMASTER: 6.2, CHALLENGER: 7 };
+const NAME_AT_PLACED: Record<string, number> = { IRON: 4, BRONZE: 5.1, DIAMOND: 4.7 };
+
+/** A new rank, or the first one after placements. */
+export function rankUps(list: RankedNotification[] | undefined | null): RankUp[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter(isRankCelebration).map((n) => {
+    const tier = n.tier!.toUpperCase();
+    const division = n.division ?? "NA";
+    const at = RANKS.indexOf(tier);
+    const placed = n.notifyReason === "COMPLETED_PROVISIONALS";
+    const newTier = at >= RANKS.indexOf("MASTER") || division === "IV";
+    const queue = rankedQueueName(n.queueType!);
+    const rank = formatRank(tier, division);
+    return {
+      kind: "ranked",
+      // Ids start again with every sign-in.
+      key: `ranked:${n.gameId ?? 0}:${n.queueType}:${tier}:${division}`,
+      id: n.id,
+      tier,
+      from: placed ? null : newTier ? RANKS[Math.max(0, at - 1)]! : tier,
+      nameAt: placed ? (NAME_AT_PLACED[tier] ?? 4.3) : newTier ? (NAME_AT_TIER[tier] ?? 5) : 4.4,
+      title: placed ? t("Placements complete: {rank}", { rank: `${rank} ${n.leaguePoints ?? 0} LP` }) : t("Promoted to {rank}", { rank }),
+      body: placed ? t("Congratulations on completing your Ranked {queue} placements.", { queue }) : t("Ranked {queue}", { queue }),
+    };
+  });
+}
 
 export function masteryUp(n: MasteryNotice | undefined | null): MasteryUp | null {
   if (!n?.championLevelUp || !n.gameId || !n.championId || (n.championLevel ?? 0) <= 1) return null;
@@ -163,8 +207,12 @@ const PHASES: Record<Celebration["kind"], readonly string[]> = {
   challenge: ["None", "Lobby", "Matchmaking"],
   honor: ["None", "Lobby", "EndOfGame"],
   note: ["None", "Lobby", "EndOfGame"],
+  ranked: ["None", "Lobby", "Matchmaking", "EndOfGame"],
 };
-export const canShow = (kind: Celebration["kind"], phase: string | null | undefined) => !!phase && PHASES[kind].includes(phase);
+/** The step before the end of game in which the client waits until a new rank was seen. */
+export const RANKED_STEP = "ranked-celebration";
+export const canShow = (kind: Celebration["kind"], phase: string | null | undefined, step?: string) =>
+  !!phase && (PHASES[kind].includes(phase) || (kind === "ranked" && phase === "PreEndOfGame" && step === RANKED_STEP));
 
 /** The client's vignette sizes: how far its top and bottom banners reach into the window. */
 export function bannerHeight(c: Celebration): number {

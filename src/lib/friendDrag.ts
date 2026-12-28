@@ -15,3 +15,6 @@ export function readDraggedFriend(data: DataTransfer): DraggedFriend | null {
     return null;
   }
 }
+
+/** On every friend's row: a folder takes it, and the friend moves there. */
+export const FRIEND_MOVE_TYPE = "application/x-hexcore-friend-move";

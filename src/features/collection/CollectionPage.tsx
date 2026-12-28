@@ -3,7 +3,7 @@
 // of their own.
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { GameImage, PageHeader } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
@@ -90,7 +90,7 @@ function SpellsTab() {
             <div className="relative h-[45px]">
               <h2 className="absolute bottom-0 font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{spell.name}</h2>
             </div>
-            <div className="h-[19px] font-display text-[14px] font-bold leading-[19px] tracking-[0.05em] text-[#a09b8c]">{t("Summoner level {n}", { n: spell.summonerLevel })}</div>
+            <div className="h-[19px] font-display text-[14px] font-bold leading-[19px] tracking-[0.05em] text-grey-1">{t("Summoner level {n}", { n: spell.summonerLevel })}</div>
           </div>
           <button
             type="button"
@@ -103,9 +103,9 @@ function SpellsTab() {
           />
         </div>
         <div className="relative h-[33px]">
-          <span className="absolute bottom-0 text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{modes.join(", ")}</span>
+          <span className="absolute bottom-0 text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{modes.join(", ")}</span>
         </div>
-        <div className="mt-[16px] w-[319px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+        <div className="mt-[16px] w-[319px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
           <p>{spell.description}</p>
           <p className="mt-[10px]">{t("Cooldown: {n} seconds", { n: spell.cooldown })}</p>
         </div>
@@ -130,7 +130,7 @@ function SpellButton({ spell, index, active, locked, onClick }: { spell: Spell; 
         <GameImage
           src={lcuAssetUrl(spell.iconPath)}
           alt={spell.name}
-          className={`block h-[61px] w-[61px] border border-[#3c3c41] p-[1px] transition-[opacity,filter] duration-150 group-hover:brightness-[1.3] ${
+          className={`block h-[61px] w-[61px] border border-grey-3 p-[1px] transition-[opacity,filter] duration-150 group-hover:brightness-[1.3] ${
             locked ? "opacity-30 group-hover:opacity-40" : active ? "opacity-100" : "opacity-80 group-hover:opacity-100"
           }`}
         />
@@ -142,7 +142,7 @@ function SpellButton({ spell, index, active, locked, onClick }: { spell: Spell; 
           style={{ backgroundImage: `url(${COLLECTIONS_ART}/images/spells/icon-lock-small.png)` }}
         />
       )}
-      <div className={`relative h-[34px] w-full text-[12px] leading-[16px] tracking-[0.1em] transition-colors duration-150 ${active ? "text-gold-1" : "text-[#a09b8c]"}`}>
+      <div className={`relative h-[34px] w-full text-[12px] leading-[16px] tracking-[0.1em] transition-colors duration-150 ${active ? "text-gold-1" : "text-grey-1"}`}>
         <span className="absolute left-1/2 top-[10px] min-w-[90px] -translate-x-1/2 text-center">{spell.name}</span>
       </div>
     </motion.div>

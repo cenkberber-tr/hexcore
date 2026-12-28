@@ -109,8 +109,8 @@ export function TitlesTab({ owned, value, seen: [seen, markSeen], onPick }: { ow
 const CARD = "relative flex h-[97px] w-[214px] flex-col items-center border font-body text-[14px] leading-[20px] tracking-[0.025em]";
 const look = (selected: boolean, owned: boolean) =>
   !owned
-    ? "cursor-default border-[rgba(60,60,65,0.4)] bg-[#090c14] text-[#5b5a56]"
-    : `bg-[linear-gradient(180deg,#1a1c21,#090c14)] text-[#a09b8c] transition-colors ${selected ? "border-gold-1" : "border-[rgba(91,90,86,0.8)] hover:border-gold-3 hover:text-gold-1"}`;
+    ? "cursor-default border-[rgba(60,60,65,0.4)] bg-[#090c14] text-grey-2"
+    : `bg-[linear-gradient(180deg,#1a1c21,#090c14)] text-grey-1 transition-colors ${selected ? "border-gold-1" : "border-[rgba(91,90,86,0.8)] hover:border-gold-3 hover:text-gold-1"}`;
 
 function TitleCard({ item, selected, fresh, onPick, over }: { item: TitleItem; selected: boolean; fresh: boolean; onPick: (id: number) => void; over: ReturnType<typeof useTips>["over"] }) {
   const { text } = useCollection();
@@ -133,7 +133,7 @@ function TitleCard({ item, selected, fresh, onPick, over }: { item: TitleItem; s
       {fresh && <Pip className="right-[8px] top-[8px]" />}
       <span className="flex min-h-0 flex-1 items-center px-[19px] text-center">{item.name}</span>
       {!starter && (
-        <span className={`flex h-[30px] w-full shrink-0 items-center justify-center border-t border-[#3c3c41] bg-[rgba(30,35,40,0.75)] px-[6px] text-[12px] leading-[16px] text-[#a09b8c] ${owned ? "" : "opacity-50"}`}>
+        <span className={`flex h-[30px] w-full shrink-0 items-center justify-center border-t border-grey-3 bg-[rgba(30,35,40,0.75)] px-[6px] text-[12px] leading-[16px] text-grey-1 ${owned ? "" : "opacity-50"}`}>
           {challenge ? <LevelIcon level={title.challengeTitleData!.level} /> : title.iconPath ? <img src={lcuAssetUrl(title.iconPath) ?? ""} alt="" className="h-[20px] w-[20px]" /> : null}
           <span className="ml-[3px] truncate">{challenge ? text(challenge).name : title.titleAcquisitionName}</span>
         </span>
@@ -149,7 +149,7 @@ function TitleTip({ item: { title, name, owned, acquired } }: { item: TitleItem 
       {isStarterTitle(title) && <span>{t("Everyone starts with this title.")}</span>}
       {title.titleAcquisitionName && <span className="font-bold text-gold-soft">{title.titleAcquisitionName}</span>}
       {title.titleRequirementDescription && <span>{title.titleRequirementDescription}</span>}
-      {owned && acquired > 0 ? <span className="text-gold-3">{t("Acquired on {date}", { date: new Date(acquired).toLocaleDateString(localeTag()) })}</span> : !owned && <span className="text-[#5b5a56]">{t("Not earned yet")}</span>}
+      {owned && acquired > 0 ? <span className="text-gold-3">{t("Acquired on {date}", { date: new Date(acquired).toLocaleDateString(localeTag()) })}</span> : !owned && <span className="text-grey-2">{t("Not earned yet")}</span>}
     </div>
   );
 }

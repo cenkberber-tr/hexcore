@@ -7,7 +7,7 @@
 //    "not enough IP" even with enough Blue Essence, so they aren't used as a
 //    pre-check; the server decides, and the catalog is re-read afterwards.
 //  - With a champion shard: the shard's UPGRADE loot recipe, like Loot Manager.
-// Champion purchases with Blue Essence can't be refunded.
+// Champions bought with Blue Essence can be given back from Purchase History; ones unlocked with a shard can't.
 import { lcu } from "./lcu";
 import { letClientRest } from "./purchasePace";
 import type { LootItem, LootRecipe } from "./types";

@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { HoverTip } from "@/components/HoverTip";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { Slot, useLookup } from "@/components/Loadout";
 import { DURATION, EASE, useTransition } from "@/components/motion";
 import { PageCover } from "@/components/PageCover";
@@ -18,7 +18,7 @@ import { GameImage, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl } from "@/lib/assets";
-import { formatNumber } from "@/lib/format";
+import { formatDecimal, formatNumber } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { formOf, historyResult, mostPlayed, type SummaryGame } from "@/lib/matchOverview";
 import { useRecentGames } from "@/lib/recentGames";
@@ -97,13 +97,13 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
           </span>
           <span aria-hidden className="absolute inset-0" style={{ background: `url(${MH}/champion_frame.png) 0 100% / 100% no-repeat` }} />
           <span aria-hidden className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: `url(${MH}/champion_frame.png) 0 0 / 100% no-repeat` }} />
-          <span className="absolute bottom-[1px] right-[-4px] flex h-[22px] w-[22px] items-center justify-center rounded-full border border-gold-3 bg-hex-black font-display text-[12px] font-bold text-[#a09b8c]">{s.champLevel}</span>
+          <span className="absolute bottom-[1px] right-[-4px] flex h-[22px] w-[22px] items-center justify-center rounded-full border border-gold-3 bg-hex-black font-display text-[12px] font-bold text-grey-1">{s.champLevel}</span>
         </span>
         <span className="ml-[20px] block w-[157px] shrink-0">
           <span className="block truncate font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em]" style={{ color: look.color }}>
             {t(look.label)}
           </span>
-          <span className={`mb-[5px] mt-[2px] block truncate text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c] ${light}`}>{g.gameType === "CUSTOM_GAME" ? t("Custom") : queue?.description || queue?.name || g.gameMode}</span>
+          <span className={`mb-[5px] mt-[2px] block truncate text-[12px] leading-[16px] tracking-[0.025em] text-grey-1 ${light}`}>{g.gameType === "CUSTOM_GAME" ? t("Custom") : queue?.description || queue?.name || g.gameMode}</span>
           <span className="flex">
             {[p.spell1Id, p.spell2Id].map((id, i) => (
               <span key={i} className="-ml-px block border border-gold-5 first:ml-0 [&_img]:border-0">
@@ -112,17 +112,18 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
             ))}
           </span>
         </span>
-        <span className="block shrink-0 pt-[4px]">
+        {/* As wide as the longest row (with a role quest's boots): what follows starts at one line in every row. */}
+        <span className="block w-[279px] shrink-0 pt-[4px]">
           <span className="flex">
             {slots.map(cell)}
             {/* The boots a role quest gives in Summoner's Rift, beside the bag as in the client. */}
             {s.roleBoundItem ? <span className="-mr-[5px] ml-[10px]">{cell(s.roleBoundItem, "role")}</span> : null}
           </span>
-          <span className={`ml-[25px] mt-[9px] flex pr-[10px] font-display text-[16px] font-bold tabular-nums leading-[18px] tracking-[0.05em] text-[#a09b8c] ${light}`}>
+          <span className={`ml-[25px] mt-[9px] flex pr-[10px] font-display text-[16px] font-bold tabular-nums leading-[18px] tracking-[0.05em] text-grey-1 ${light}`}>
             <span className="min-w-[98px] whitespace-nowrap">
               {s.kills} / {s.deaths} / {s.assists}
             </span>
-            <span className="mx-[9px] flex items-center">
+            <span className="mx-[9px] flex min-w-[48px] items-center justify-end">
               {s.totalMinionsKilled + s.neutralMinionsKilled}
               <img src={`${MH}/icon_minions.png`} alt={t("Minions")} className="relative ml-[3px] h-[14px] w-[13px] opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
             </span>
@@ -132,11 +133,11 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
             </span>
           </span>
         </span>
-        <span className={`ml-[20px] block w-[155px] min-w-0 whitespace-nowrap text-[12px] leading-[21px] tracking-[0.025em] text-[#a09b8c] ${light}`}>
+        <span className={`ml-[16px] block w-[146px] min-w-0 whitespace-nowrap text-[12px] leading-[21px] tracking-[0.025em] text-grey-1 ${light}`}>
           <span className="mb-[4px] block truncate">{maps.name(g)}</span>
           <span className="flex items-center tabular-nums">
             {durationText(g.gameDuration)}
-            <span className="mx-[6px] text-[#3c3c41]">•</span>
+            <span className="mx-[6px] text-grey-3">•</span>
             {dateText(g.gameCreation)}
           </span>
         </span>
@@ -180,7 +181,7 @@ function MasteryTip({ name, mastery, games }: { name: string; mastery?: Mastery;
       <div className="whitespace-nowrap">
         <div className="font-display text-[14px] font-bold leading-[18px] tracking-[0.05em] text-gold-1">{name}</div>
         {mastery && <div className="mt-[3px] tabular-nums">{until > 0 ? t("{current} / {next} pts", { current: formatNumber(since), next: formatNumber(since + until) }) : t("{n} pts", { n: formatNumber(mastery.championPoints) })}</div>}
-        <div className="mt-[3px] tabular-nums">{t("{w} W {l} L · {kda} KDA", { w: form.wins, l: form.losses, kda: form.kda.toFixed(1) })}</div>
+        <div className="mt-[3px] tabular-nums">{t("{w} W {l} L · {kda} KDA", { w: form.wins, l: form.losses, kda: formatDecimal(form.kda, 1) })}</div>
       </div>
     </div>
   );
@@ -203,8 +204,8 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
     return n;
   }, [games, champs]);
   return (
-    <aside className="absolute right-[34px] top-[56px] w-[240px]">
-      <div className="mb-[12px] border-b border-[#1e2328] pb-[21px] pt-[13px]">
+    <motion.aside initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.fade, ease: EASE }} className="absolute right-[34px] top-[56px] w-[240px]">
+      <div className="mb-[12px] border-b border-grey-4 pb-[21px] pt-[13px]">
         <h3 className="mb-[13px] whitespace-nowrap text-center font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">{t("Recently played champions")}</h3>
         <div className="ml-[3px] flex gap-[16px]">
           {top.map(({ championId: id, share }) => {
@@ -222,7 +223,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                   className={`relative block h-[137px] w-[67px] transition-[filter,opacity] duration-200 hover:brightness-125 ${only !== null && only !== id ? "opacity-45" : ""}`}
                 >
                   <img src={`${SHARED}/mastery-banner-${ribbonOf(level)}`} alt="" draggable={false} className="absolute max-w-none object-contain" style={level ? { top: 38, left: 0, width: 67, height: 80 } : { top: 38, left: 3, width: "90%", height: 72 }} />
-                  <span className={`absolute left-0 top-0 block h-[67px] w-[67px] overflow-hidden border transition-colors duration-200 ${only === id ? "border-gold-2" : "border-[#3c3c41]"}`}>
+                  <span className={`absolute left-0 top-0 block h-[67px] w-[67px] overflow-hidden border transition-colors duration-200 ${only === id ? "border-gold-2" : "border-grey-3"}`}>
                     <GameImage src={championIconUrl(id)} alt={name} className="absolute left-[-4px] top-[-4px] h-[calc(100%+8px)] w-[calc(100%+8px)] max-w-none" />
                   </span>
                   {level > 0 && (
@@ -234,13 +235,13 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                       style={{ top: level >= 5 && level <= 9 ? 36 : 40, width: level >= 10 ? 62 : 67, left: level >= 10 ? 2 : 0 }}
                     />
                   )}
-                  <span className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgb(var(--gold-soft)),rgb(var(--gold-2))_35%,rgb(var(--gold-4)))] bg-clip-text text-center font-display text-[16px] font-bold italic leading-[20px] tracking-[0.05em] text-transparent">{share}%</span>
+                  <span className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgb(var(--gold-soft)),rgb(var(--gold-2))_35%,rgb(var(--gold-4)))] bg-clip-text text-center font-display text-[16px] font-bold italic leading-[20px] tracking-[0.05em] text-transparent">{t("{n}%", { n: share })}</span>
                 </button>
               </HoverTip>
             );
           })}
         </div>
-        <p className="mt-[15px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{t("% of games played")}</p>
+        <p className="mt-[15px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{t("% of games played")}</p>
       </div>
       <div className="pb-[21px] pt-[15px]">
         <h3 className="mb-[13px] text-center font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">{t("Recent activity")}</h3>
@@ -273,25 +274,25 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
           })}
         </div>
       </div>
-      <div className="flex justify-between border-t border-[#1e2328] px-[8px] pt-[14px] text-center">
+      <div className="flex justify-between border-t border-grey-4 px-[8px] pt-[14px] text-center">
         {[
           { value: `${form.wins} - ${form.losses}`, label: t("Wins - Losses") },
-          { value: `${form.rate}%`, label: t("Win rate") },
-          { value: form.kda.toFixed(2), label: t("KDA") },
+          { value: t("{n}%", { n: form.rate }), label: t("Win rate") },
+          { value: formatDecimal(form.kda, 2), label: t("KDA") },
         ].map((x) => (
           <span key={x.label} className="min-w-[60px]">
             <span className="block font-display text-[16px] font-bold tabular-nums leading-[20px] tracking-[0.05em] text-gold-1">{x.value}</span>
-            <span className="block whitespace-nowrap text-[11px] leading-[16px] text-[#a09b8c]">{x.label}</span>
+            <span className="block whitespace-nowrap text-[11px] leading-[16px] text-grey-1">{x.label}</span>
           </span>
         ))}
       </div>
-    </aside>
+    </motion.aside>
   );
 }
 
 function NoGames() {
   return (
-    <div className="pl-[35px] pt-[60px] text-[#a09b8c]">
+    <div className="pl-[35px] pt-[60px] text-grey-1">
       <h2 className="font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{t("We didn't find any matches for this player.")}</h2>
       <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This might be because...")}</h3>
       <ul className="list-disc space-y-[6px] pl-[18px] text-[14px] leading-[20px]">
@@ -368,7 +369,7 @@ function Matches() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: DURATION.fade, ease: EASE }}
                 onClick={() => setPicked(null)}
-                className="ml-auto text-[12px] leading-[30px] tracking-[0.025em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
+                className="ml-auto text-[12px] leading-[30px] tracking-[0.025em] text-grey-1 transition-colors duration-150 hover:text-gold-1"
               >
                 {t("Only {champion} games ({n}). Show all", { champion: champs?.get(only)?.name ?? "", n: shown.length })}
               </motion.button>
@@ -387,11 +388,18 @@ function Matches() {
               {shown.map((g, i) => (
                 <Row key={g.gameId} g={g} index={i} last={i === shown.length - 1} onOpen={() => useNav.getState().setView("match", g.gameId)} replays={replays} />
               ))}
+              {/* The client's list was short: the rest is on its way. */}
+              {recent.filling && only === null && (
+                <div className="flex h-[72px] items-center gap-[10px] pl-[20px] text-[13px] text-grey-1">
+                  <Spinner size={18} /> {t("Loading more games...")}
+                </div>
+              )}
             </div>
           )}
         </div>
       </section>
-      {games.length > 0 && <Summary games={summary} puuid={puuid} only={only} onOnly={(id) => setPicked(id === null ? null : { puuid, id })} />}
+      {/* Its shares are of all the games: it waits for the last of them. */}
+      {games.length > 0 && !recent.filling && <Summary games={summary} puuid={puuid} only={only} onOnly={(id) => setPicked(id === null ? null : { puuid, id })} />}
       <PageCover>
         <AnimatePresence>{open && <MatchDetails key={open.gameId} game={open} onClose={close} onAnalyse={() => analyse(open)} replays={replays} />}</AnimatePresence>
       </PageCover>

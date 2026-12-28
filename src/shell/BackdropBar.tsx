@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ChevronRight, ExternalLink, ImagePlus, Search, Settings as Gear, Trash2, Volume2, VolumeX, X } from "lucide-react";
-import { Collapse, DURATION, useTransition } from "@/components/motion";
+import { Check, ChevronRight, ExternalLink, ImagePlus, Search, Settings as Gear, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Collapse, DURATION, FadeSwitch, useTransition } from "@/components/motion";
 import { ToolbarPopover } from "@/components/Popover";
-import { Checkbox, Spinner, Toggle } from "@/components/ui";
+import { Spinner, Tabs, Toggle } from "@/components/ui";
 import { t, tk } from "@/i18n";
 import { isTauri } from "@/lib/lcu";
 import { useOwnMedia } from "@/lib/ownMedia";
@@ -75,7 +75,7 @@ export function BackdropBar({ login, onShow: seen }: { login: LoginBackdrop; onS
       >
         <Gear size={16} />
       </button>
-      <ToolbarPopover open={menu} anchorRef={gear} onClose={() => setMenu(false)} className="w-[340px]">
+      <ToolbarPopover open={menu} anchorRef={gear} onClose={() => setMenu(false)} className="w-[392px]">
         <BackdropMenu login={login} onShow={onShow} coming={coming} moving={moving} />
       </ToolbarPopover>
     </div>
@@ -202,15 +202,17 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
   // A search goes through everything, the kinds that are off too.
   const list = useMemo(() => {
     const found = searchBackdrops(login.all, typed);
-    return BACKDROP_KINDS.flatMap((k) => (typed.trim() || !s.loginKindsOff.includes(k) ? found.filter((b) => b.kind === k) : []));
-  }, [login.all, s.loginKindsOff, typed]);
+    return BACKDROP_KINDS.map((kind) => ({ kind, items: found.filter((b) => b.kind === kind) }));
+  }, [login.all, typed]);
+  const searching = !!typed.trim();
+  const [tab, setTab] = useState<"videos" | "settings">("videos");
   const picked = login.backdrop?.key ?? onShow.key;
   // Opens at the one that plays.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const row = box.current?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (box.current && row) box.current.scrollTop = row.offsetTop - box.current.offsetTop - 100;
-  }, []);
+    if (box.current && row) box.current.scrollTop += row.getBoundingClientRect().top - box.current.getBoundingClientRect().top - 110;
+  }, [tab]);
   // One the pointer rests on gets ready already.
   const { hint } = login;
   const resting = useRef(0);
@@ -268,112 +270,130 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
     if (!useOwnMedia.getState().items.length && onlyOwn) s.set("loginKindsOff", []);
   };
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="flex max-h-[calc(100vh-62px)] flex-col">
-      <div className="flex flex-col gap-[10px] px-[16px] pt-[14px]">
-        <span className="lol-eyebrow">{t("Background videos")}</span>
-        <div className="grid grid-cols-2 gap-x-[12px] gap-y-[8px]">
-          {kinds.map((k) => (
-            <Checkbox key={k} label={t(KIND_LABEL[k])} checked={!s.loginKindsOff.includes(k)} onChange={(on) => toggle(k, on)} />
-          ))}
-        </div>
-        <button className="lol-btn-ghost w-full justify-center" disabled={own.adding || !isTauri()} onClick={() => void add()}>
-          {own.adding ? <Spinner size={14} /> : <ImagePlus size={14} />} {own.adding ? t("Adding…") : t("Add photo or video")}
-        </button>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade} className="flex h-[min(560px,calc(100vh-62px))] flex-col">
+      <div className="shrink-0 px-[16px] pt-[8px]">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "videos", label: t("Videos") },
+            { id: "settings", label: t("Settings") },
+          ]}
+        />
       </div>
-      <div className="mx-[16px] mt-[8px] border-t border-hex-line">
-        <Collapse open={hasOwn}>
-          <div className="border-b border-hex-line">
-            <Toggle label={t("Show only my own")} checked={onlyOwn} onChange={setOnlyOwn} />
-          </div>
-        </Collapse>
-        <Toggle label={t("Change automatically")} detail={t("When this is off, the current video plays again and again.")} checked={s.loginRotate} onChange={(v) => s.set("loginRotate", v)} />
-        {s.reduceMotion ? (
-          <p className="border-t border-hex-line py-[10px] text-[12px] leading-[17px] text-grey-faint">{t("Only still pictures show while Reduce motion is on in Settings.")}</p>
-        ) : (
-          <div className="border-t border-hex-line pb-[4px]">
-            <Toggle label={t("Play the videos")} detail={t("When this is off, only their still pictures show.")} checked={s.loginVideo} onChange={(v) => s.set("loginVideo", v)} />
-            <Collapse open={s.loginVideo}>
-              <div className="border-t border-hex-line">
-                <Toggle label={t("Video sound")} checked={s.loginSound} onChange={(v) => s.set("loginSound", v)} />
-                <Collapse open={s.loginSound}>
-                  <div className="flex items-center gap-[10px] pb-[10px] text-grey-muted">
-                    <Volume2 size={14} className="shrink-0" />
-                    <input
-                      type="range"
-                      min={5}
-                      max={100}
-                      value={s.loginVolume}
-                      onChange={(e) => s.set("loginVolume", Number(e.target.value))}
-                      aria-label={t("Video volume")}
-                      className="lol-range min-w-0 flex-1"
-                      style={{ "--fill": `${((s.loginVolume - 5) / 95) * 100}%` } as CSSProperties}
-                    />
-                    <span className="w-[30px] text-right text-[12px] tabular-nums">{s.loginVolume}</span>
-                  </div>
-                </Collapse>
-                <div className="border-t border-hex-line">
-                  <Toggle
-                    label={t("Best video quality")}
-                    detail={t("Videos are shown in the highest quality possible.")}
-                    checked={s.loginBestQuality}
-                    onChange={(v) => s.set("loginBestQuality", v)}
-                  />
-                </div>
+      <FadeSwitch id={tab} className="flex min-h-0 flex-1 flex-col">
+        {tab === "settings" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-[4px] [scrollbar-gutter:stable]">
+            <Collapse open={hasOwn}>
+              <div className="border-b border-hex-line">
+                <Toggle label={t("Show only my own")} checked={onlyOwn} onChange={setOnlyOwn} />
               </div>
             </Collapse>
-          </div>
-        )}
-      </div>
-      <label className="mx-[16px] mb-[10px] flex h-[30px] shrink-0 items-center gap-[8px] border border-grey-3 bg-hex-black/60 px-[8px] text-grey-muted transition-colors focus-within:border-gold-3 hover:border-gold-5">
-        <Search size={14} className="shrink-0" />
-        <input
-          value={typed}
-          onChange={(e) => {
-            setTyped(e.target.value);
-            if (box.current) box.current.scrollTop = 0;
-          }}
-          placeholder={t("Search videos")}
-          aria-label={t("Search videos")}
-          spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent text-[12px] text-grey-1 outline-none placeholder:text-grey-faint"
-        />
-        {typed && (
-          <button type="button" className="shrink-0 transition-colors hover:text-gold-1" onClick={() => setTyped("")} aria-label={t("Clear")}>
-            <X size={14} />
-          </button>
-        )}
-      </label>
-      <div ref={box} className="h-[212px] min-h-[96px] shrink overflow-y-auto border-t border-hex-line py-[6px] [scrollbar-gutter:stable]">
-        {!list.length && <p className="px-[16px] py-[10px] text-[12px] text-grey-faint">{t("No videos found")}</p>}
-        {list.map((b, i) => (
-          <div key={b.key} className="group relative">
-            {list[i - 1]?.kind !== b.kind && <div className="lol-eyebrow px-[16px] pb-[4px] pt-[8px]">{t(KIND_LABEL[b.kind])}</div>}
-            <button
-              className={`flex h-[44px] w-full items-center gap-[10px] px-[16px] text-left text-[12px] transition-colors hover:bg-gold-5/20 hover:text-gold-1 ${b.key === picked ? "bg-gold-5/25 text-gold-1" : "text-grey-1"}`}
-              onClick={() => login.choose(b)}
-              onPointerEnter={() => moving && rest(b)}
-              onPointerLeave={() => rest(null)}
-              aria-pressed={b.key === picked}
-            >
-              <img src={b.thumb} alt="" loading="lazy" draggable={false} className={`h-[36px] w-[64px] shrink-0 border object-cover transition-colors ${b.key === picked ? "border-gold-3" : "border-hex-line"}`} />
-              <span className="line-clamp-2 min-w-0 flex-1 leading-[15px]">{b.name}</span>
-              {coming?.key === b.key && <Spinner size={14} />}
-              {/* Room for the button that lies over the row's end. */}
-              {b.kind === "own" && <span className="w-[24px] shrink-0" />}
-            </button>
-            {b.kind === "own" && (
-              <button
-                className="absolute bottom-[8px] right-[12px] flex h-[28px] w-[28px] items-center justify-center text-grey-muted transition-colors hover:text-gold-1"
-                onClick={() => void remove(b)}
-                aria-label={t("Remove {name}", { name: b.name })}
-                title={`${t("Remove")}\n${t("Your original file stays where it is.")}`}
-              >
-                <Trash2 size={14} />
-              </button>
+            <Toggle label={t("Change automatically")} detail={t("When this is off, the current video plays again and again.")} checked={s.loginRotate} onChange={(v) => s.set("loginRotate", v)} />
+            {s.reduceMotion ? (
+              <p className="border-t border-hex-line py-[10px] text-[12px] leading-[17px] text-grey-faint">{t("Only still pictures show while Reduce motion is on in Settings.")}</p>
+            ) : (
+              <div className="border-t border-hex-line">
+                <Toggle label={t("Play the videos")} detail={t("When this is off, only their still pictures show.")} checked={s.loginVideo} onChange={(v) => s.set("loginVideo", v)} />
+                <Collapse open={s.loginVideo}>
+                  <div className="border-t border-hex-line">
+                    <Toggle
+                      label={t("Best video quality")}
+                      detail={t("Videos are shown in the highest quality possible.")}
+                      checked={s.loginBestQuality}
+                      onChange={(v) => s.set("loginBestQuality", v)}
+                    />
+                    <div className="border-t border-hex-line pt-[10px]">
+                      <span className="text-[13px] text-gold-1">{t("Video sound")}</span>
+                      <div className="-mx-[10px]">
+                        <VolumeSlider />
+                      </div>
+                    </div>
+                  </div>
+                </Collapse>
+              </div>
             )}
           </div>
-        ))}
-      </div>
+        ) : (
+          <>
+            <div className="flex shrink-0 items-center gap-[8px] px-[16px] py-[12px]">
+              <label className="flex h-[32px] min-w-0 flex-1 items-center gap-[8px] border border-grey-3 bg-hex-black/60 px-[8px] text-grey-muted transition-colors focus-within:border-gold-3 hover:border-gold-5">
+                <Search size={14} className="shrink-0" />
+                <input
+                  value={typed}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    if (box.current) box.current.scrollTop = 0;
+                  }}
+                  placeholder={t("Search videos")}
+                  aria-label={t("Search videos")}
+                  spellCheck={false}
+                  className="min-w-0 flex-1 bg-transparent text-[12px] text-grey-1 outline-none placeholder:text-grey-faint"
+                />
+                {typed && (
+                  <button type="button" className="shrink-0 transition-colors hover:text-gold-1" onClick={() => setTyped("")} aria-label={t("Clear")}>
+                    <X size={14} />
+                  </button>
+                )}
+              </label>
+              <button className="lol-btn-ghost h-[32px] shrink-0 px-[10px]" disabled={own.adding || !isTauri()} onClick={() => void add()} title={t("Add photo or video")} aria-label={t("Add photo or video")}>
+                {own.adding ? <Spinner size={14} /> : <ImagePlus size={15} />}
+              </button>
+            </div>
+            <div ref={box} className="min-h-0 flex-1 overflow-y-auto border-t border-hex-line pb-[12px] pl-[16px] pr-[6px] [scrollbar-gutter:stable]">
+              {!list.some((g) => g.items.length) && <p className="py-[12px] text-[12px] text-grey-faint">{t("No videos found")}</p>}
+              {list.map(({ kind, items }) => {
+                if (!items.length) return null;
+                const on = !s.loginKindsOff.includes(kind);
+                return (
+                  <section key={kind}>
+                    {/* The kind's own box: off, it doesn't play and folds away here. A search looks through every kind. */}
+                    <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(kind, !on)} title={on ? t("Playing. Click to leave these out.") : t("Left out. Click to play these too.")} className="group flex h-[40px] w-full items-center gap-[10px] text-left">
+                      <span className={`flex h-[16px] w-[16px] shrink-0 items-center justify-center border transition-colors ${on ? "border-gold-3 bg-gold-6 text-gold-1" : "border-grey-3 text-transparent group-hover:border-gold-4"}`}>
+                        <Check size={11} strokeWidth={3} />
+                      </span>
+                      <span className={`font-display text-[12px] font-bold uppercase tracking-[0.075em] transition-colors ${on ? "text-gold-2 group-hover:text-gold-1" : "text-grey-2 group-hover:text-grey-1"}`}>{t(KIND_LABEL[kind])}</span>
+                      <span className="text-[11px] tabular-nums text-grey-faint">{items.length}</span>
+                      <span aria-hidden className="h-px flex-1 bg-hex-line" />
+                    </button>
+                    <Collapse open={on || searching}>
+                      <div className="grid grid-cols-2 gap-[10px] pb-[8px]">
+                        {items.map((b) => (
+                          <div key={b.key} className="group/video relative">
+                            <button className="block w-full text-left" onClick={() => login.choose(b)} onPointerEnter={() => moving && rest(b)} onPointerLeave={() => rest(null)} aria-pressed={b.key === picked}>
+                              <span className={`relative block aspect-video overflow-hidden border bg-hex-black transition-colors duration-150 ${b.key === picked ? "border-gold-2" : "border-hex-line group-hover/video:border-gold-4"}`}>
+                                <img src={b.thumb} alt="" loading="lazy" draggable={false} className={`h-full w-full object-cover transition-opacity duration-150 group-hover/video:opacity-100 ${b.key === picked ? "" : "opacity-75"}`} />
+                                {coming?.key === b.key && (
+                                  <span className="absolute inset-0 flex items-center justify-center bg-hex-black/60">
+                                    <Spinner size={18} />
+                                  </span>
+                                )}
+                              </span>
+                              <span className={`mt-[5px] block truncate text-[11.5px] leading-[16px] transition-colors ${b.key === picked ? "text-gold-1" : "text-grey-1 group-hover/video:text-gold-1"}`} title={b.name}>
+                                {b.name}
+                              </span>
+                            </button>
+                            {b.kind === "own" && (
+                              <button
+                                className="absolute right-[4px] top-[4px] flex h-[26px] w-[26px] items-center justify-center bg-hex-black/80 text-grey-1 opacity-0 transition-[color,opacity] hover:text-gold-1 focus-visible:opacity-100 group-hover/video:opacity-100"
+                                onClick={() => void remove(b)}
+                                aria-label={t("Remove {name}", { name: b.name })}
+                                title={`${t("Remove")}\n${t("Your original file stays where it is.")}`}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </Collapse>
+                  </section>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </FadeSwitch>
     </motion.div>
   );
 }

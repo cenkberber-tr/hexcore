@@ -87,6 +87,8 @@ export interface StoreItem {
   stackable?: boolean;
   /** The catalog's own marks ("legendary", "ultimate", "limited availability"…). */
   tags?: string[];
+  /** Bundles: how many things are in it. */
+  parts?: number;
   /** Bundles: which tabs' Bundles list they are on. */
   bundleTabs?: BundleTab[];
   /** Chroma bundles: the champion and skin they are for. */
@@ -410,6 +412,7 @@ export function toBundleItems(rows: LootCatalogItem[], locale: string, owned: Re
       prices: { RP: rp },
       regular: left.length && full > rp ? { RP: full } : undefined,
       saleEnds: r.inactiveDate ? leavesAt(Date.parse(r.inactiveDate)) : undefined,
+      parts: parts.length,
       bundleTabs: tabs,
       bundleFor:
         sub === "CHROMA_BUNDLE"
@@ -507,7 +510,7 @@ export function toEmporiumItems(rows: EmporiumCatalogItem[], locale: string): St
       skinId: group === "skin" ? r.itemId : undefined,
       releaseDate: r.releaseDate ? Date.parse(r.releaseDate) : 0,
       prices: rp > 0 ? { IP: ip, RP: rp } : { IP: ip },
-      saleEnds: (saleIp ? sale!.endDate : r.inactiveDate) ?? undefined,
+      saleEnds: leavesAt(Date.parse((saleIp ? sale!.endDate : r.inactiveDate) ?? "")),
       emporium: group,
       requires: r.itemRequirements ?? undefined,
       stackable: r.inventoryType === "HEXTECH_CRAFTING",
@@ -590,7 +593,8 @@ export function toFeaturedItems(rows: FeaturedCatalogItem[]): Map<string, StoreI
       releaseDate: r.releaseDate ?? 0,
       prices,
       regular: was ? { RP: was } : undefined,
-      saleEnds: r.sale?.endDate ?? r.inactiveDate,
+      saleEnds: leavesAt(Date.parse(r.sale?.endDate ?? r.inactiveDate ?? "")),
+      parts: r.bundleItems?.length,
       requires: r.requirements,
     });
   }

@@ -22,14 +22,14 @@ export function Points({ c, dim = false }: { c: CollectionChallenge; dim?: boole
       className="pointer-events-none absolute left-0 top-0 block h-[41px] w-[49px] bg-[length:100%_100%] bg-no-repeat"
       style={{ backgroundImage: `url(${art(`challenge-card-points-container-${artLevel(c)}${off ? "-inactive" : ""}.png`)})` }}
     >
-      <span className={`mt-[5px] block w-[25px] text-center font-display font-bold leading-[18px] ${(c.pointsAwarded ?? 0) >= 100 ? "text-[12px]" : "text-[14px] tracking-[0.075em]"} ${off ? "text-[#a09b8c]" : "text-gold-1"}`}>
+      <span className={`mt-[5px] block w-[25px] text-center font-display font-bold leading-[18px] ${(c.pointsAwarded ?? 0) >= 100 ? "text-[12px]" : "text-[14px] tracking-[0.075em]"} ${off ? "text-grey-1" : "text-gold-1"}`}>
         {c.pointsAwarded ?? 0}
       </span>
     </span>
   );
 }
 
-const Line = () => <span aria-hidden className="mx-auto block h-px w-[90%] bg-[#1e2328]" />;
+const Line = () => <span aria-hidden className="mx-auto block h-px w-[90%] bg-grey-4" />;
 
 /** The ladder of Master and above: where you stand between this level and the next one. */
 function Ladder({ c }: { c: CollectionChallenge }) {
@@ -42,7 +42,7 @@ function Ladder({ c }: { c: CollectionChallenge }) {
   const left = (ladderUpdate - Date.now()) / 60_000;
   return (
     <div className="relative flex h-[96px] flex-col items-center bg-cover" style={{ backgroundImage: `url(${art("background-leaderboard.png")})` }}>
-      <div className="relative mt-[35px] h-[8px] w-[calc(100%-50px)] border border-black/50 bg-[#3c3c41]">
+      <div className="relative mt-[35px] h-[8px] w-[calc(100%-50px)] border border-black/50 bg-grey-3">
         <span className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgb(var(--teal-4)),rgb(var(--teal-3))_81.77%,rgb(var(--teal-3)))]" style={{ width: `${share * 100}%` }} />
         <span className="absolute -left-[8px] -top-[8px] flex flex-col items-start">
           <LevelIcon level={c.currentLevel} size={24} />
@@ -65,7 +65,7 @@ function Ladder({ c }: { c: CollectionChallenge }) {
         </span>
       </div>
       {left > 0 && (
-        <div className="mt-[28px] w-full text-center font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-[#5b5a56]">
+        <div className="mt-[28px] w-full text-center font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-grey-2">
           {t("Ladder update {time}", { time: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}` })}
         </div>
       )}
@@ -123,11 +123,11 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
   // Some count levels instead of points ("Gold / Platinum").
   const mapped = (rank: number) => (c.valueMapping === "tierNames" ? levelName(["CHALLENGER", "GRANDMASTER", "MASTER", "DIAMOND", "PLATINUM", "GOLD", "SILVER", "BRONZE", "IRON", "NONE"][rank]) : rank);
   return (
-    <div className="relative w-[316px] pt-[5px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+    <div className="relative w-[316px] pt-[5px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
       {!legacy && <Points c={c} />}
       <div className="mx-[10px] mb-[5px] mt-[5px] flex h-[24px] items-start justify-end">
         {about && (
-          <span className="flex h-[20px] items-center text-[#5b5a56]">
+          <span className="flex h-[20px] items-center text-grey-2">
             <img src={art(`${icon}.svg`)} alt="" className={gone ? "mr-[6px] h-[16px] w-[10px]" : "mr-[5px] h-[20px] w-[20px]"} />
             {about}
           </span>
@@ -144,7 +144,7 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
             {c.isApex && (c.position ?? 0) > 0 && ` #${c.position}`}
           </div>
           {!!c.percentile && c.currentLevel !== "NONE" && (
-            <div className={`mt-[2px] flex items-center whitespace-nowrap italic ${c.isApex ? "text-gold-2" : "text-[#5b5a56]"}`}>
+            <div className={`mt-[2px] flex items-center whitespace-nowrap italic ${c.isApex ? "text-gold-2" : "text-grey-2"}`}>
               <img src={art(c.isApex ? "icon_people_gold.svg" : "icon_people.svg")} alt="" className="-ml-[2px] -mt-[2px] mr-[2px] h-[16px] w-[16px]" />
               {t("{n}% of players have earned this", { n: percent(c.percentile) })}
             </div>
@@ -169,7 +169,7 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
         />
       )}
       {!c.nextLevel && c.currentLevel !== "CHALLENGER" && c.currentLevel !== "NONE" && c.currentLevelAchievedTime > 0 && (
-        <div className="mb-[10px] ml-[15px] mt-[2px] text-[#5b5a56]">{t("Earned on {date}", { date: day(c.currentLevelAchievedTime) })}</div>
+        <div className="mb-[10px] ml-[15px] mt-[2px] text-grey-2">{t("Earned on {date}", { date: day(c.currentLevelAchievedTime) })}</div>
       )}
       {ladder && <Ladder c={c} />}
       {parent && (
@@ -202,7 +202,7 @@ export function CollectionTip({ c }: { c: CollectionChallenge }) {
 /** The strip at the foot of a card: the title it leads to, and at which level. */
 export function RewardFooter({ reward, wide = false }: { reward: { text: string; level: string }; wide?: boolean }) {
   return (
-    <div className="flex h-[32px] w-full shrink-0 items-center border-t border-[#3c3c41] bg-[#1e2328]/75 text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+    <div className="flex h-[32px] w-full shrink-0 items-center border-t border-grey-3 bg-grey-4/75 text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
       <img src={art("icon_reward_title.svg")} alt="" className="ml-[6px] mr-[2px] h-[20px] w-[20px] shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{reward.text}</span>
       {wide && <span className="client-caps mx-[5px]">{levelName(reward.level)}</span>}
@@ -216,7 +216,7 @@ export function RewardFooter({ reward, wide = false }: { reward: { text: string;
 /** The crystal's and the categories' hover card. */
 export function StandingTip({ picture, title, level, percentile, earned, description, current, next }: { picture: ReactNode; title: string; level?: string; percentile?: number; earned?: number; description: string; current?: number; next?: number }) {
   return (
-    <div className="px-[5px] py-[10px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+    <div className="px-[5px] py-[10px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
       <div className="mx-[15px] mb-[5px] flex w-[256px] items-center">
         <span className="relative mt-[2px] h-[45px] w-[45px] shrink-0">{picture}</span>
         <div className="ml-[10px] min-w-0 flex-1">
@@ -271,7 +271,7 @@ export function HeadingTip({ icon, title, children }: { icon: string; title: str
         <img src={art(`${icon}.svg`)} alt="" className="mr-[4px] h-[16px] w-[16px]" />
         {title}
       </div>
-      <p className="mt-[8px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{children}</p>
+      <p className="mt-[8px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{children}</p>
     </div>
   );
 }

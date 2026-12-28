@@ -61,6 +61,19 @@ export function Panel({
   );
 }
 
+/** A part of a page without a box: its heading over a line, then what belongs to it. */
+export function Section({ title, actions, children, className = "", bodyClassName = "" }: { title: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
+  return (
+    <section className={`flex flex-col ${className}`}>
+      <div className="mb-[12px] flex h-[34px] shrink-0 items-center justify-between gap-3 border-b border-gold-5/60">
+        <h2 className="font-display text-[14px] font-bold uppercase tracking-[0.05em] text-gold-1">{english(title)}</h2>
+        {actions}
+      </div>
+      <div className={`min-h-0 flex-1 ${bodyClassName}`}>{children}</div>
+    </section>
+  );
+}
+
 export function Stat({ label, value, accent }: { label: string; value: ReactNode; accent?: boolean }) {
   return (
     <div>
@@ -148,7 +161,7 @@ function useClientCopy(src: string | null): { url: string | null; failed: () => 
   };
 }
 
-/** Lazy image that fades in and degrades to `fallback` (or a dark tile) on error. */
+/** Lazy image that fades in (in a `pic-wait` box, which glows softly until then) and degrades to `fallback` (or a dark tile) on error. */
 export function GameImage({ src, alt, className = "", fallback, eager }: { src: string | null; alt: string; className?: string; fallback?: string; /** Asked for at once: the browser's own "lazy" waits until a picture inside a scroll box is on screen. */ eager?: boolean }) {
   const { url, failed } = useClientCopy(src);
   const [state, setState] = useState<"loading" | "ok" | "error">(src && shownImages.has(src) ? "ok" : "loading");
@@ -747,7 +760,7 @@ export function Select({
     variant === "display"
       ? "min-h-7 border-0 bg-transparent px-0 py-0.5 font-display text-[18px] font-bold leading-tight text-gold-1 hover:text-gold-2 focus:outline-none focus-visible:text-gold-2"
       : variant === "ghost"
-        ? `${SELECT_SIZE_CLASSES[size]} border border-transparent bg-transparent font-body text-gold-1 hover:border-[#3c3c41] hover:bg-hex-black/50 focus:border-gold-2 focus:outline-none`
+        ? `${SELECT_SIZE_CLASSES[size]} border border-transparent bg-transparent font-body text-gold-1 hover:border-grey-3 hover:bg-hex-black/50 focus:border-gold-2 focus:outline-none`
         : `${SELECT_SIZE_CLASSES[size]} lol-select border font-body focus:outline-none`;
 
   const framed = variant === "default";
@@ -843,7 +856,7 @@ export function Select({
                       opt.disabled
                         ? "cursor-not-allowed text-grey-2/70 opacity-50"
                         : highlighted
-                          ? "bg-[#1e2328] text-gold-1"
+                          ? "bg-grey-4 text-gold-1"
                           : "text-gold-soft"
                     }`}
                   >

@@ -4,8 +4,9 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowRight, Check, ChevronDown, ExternalLink, History, Search, Star, UserRound } from "lucide-react";
-import { EmptyState, GameImage, InlineError, PageHeader, Panel, Select, Spinner, Tabs } from "@/components/ui";
+import { ArrowRight, Check, ChevronDown, ExternalLink, History, MessageSquareText, Search, Star, UserRound } from "lucide-react";
+import { RoundChampionIcon } from "@/components/league";
+import { EmptyState, GameImage, InlineError, PageHeader, Select, Spinner, Tabs } from "@/components/ui";
 import { useDDragonChampions } from "@/hooks/useDDragon";
 import { useItems } from "@/hooks/useItems";
 import { changeBlocks, entityKey, rankParts, safeImage, type ChangeBlock, type ChangeLine, type PatchDoc, type PatchEntry } from "@/lib/patchNotes";
@@ -49,9 +50,7 @@ export default function PatchNotesPage() {
           </div>
         )
       ) : list.length === 0 ? (
-        <Panel>
-          <EmptyState title={t("No patch notes found")} />
-        </Panel>
+        <EmptyState title={t("No patch notes found")} />
       ) : tab === "read" ? (
         <Reader list={list} />
       ) : tab === "compare" ? (
@@ -111,16 +110,16 @@ function Reader({ list }: { list: PatchEntry[] }) {
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
-      <Panel bodyClassName="p-0" className="lg:sticky lg:top-0 lg:max-h-[calc(100vh-180px)] lg:self-start">
-        <div className="border-b border-hex-line p-2">
+      <div className="border-gold-5/40 lg:sticky lg:top-0 lg:max-h-[calc(100vh-158px)] lg:self-start lg:border-r lg:pr-[10px]">
+        <div className="pb-2">
           <input className="lol-input h-8" placeholder={t("Find a patch")} value={listQ} onChange={(e) => setListQ(e.target.value)} />
         </div>
-        <div className="max-h-[60vh] overflow-y-auto lg:max-h-[calc(100vh-240px)]">
+        <div className="max-h-[60vh] overflow-y-auto lg:max-h-[calc(100vh-223px)]">
           {shownList.map((p) => (
             <button
               key={p.path}
               onClick={() => setPath(p.path)}
-              className={`flex w-full items-center justify-between gap-2 border-b border-hex-line px-3 py-2 text-left last:border-0 ${p.path === current.path ? "bg-gold-6/60" : "hover:bg-hex-raised"}`}
+              className={`flex w-full items-center justify-between gap-2 border-l-2 px-3 py-[7px] text-left transition-colors duration-150 ${p.path === current.path ? "border-gold-2 bg-gradient-to-r from-gold-6/70 to-transparent" : "border-transparent hover:bg-grey-4/50"}`}
             >
               <span>
                 <span className={`block font-display text-[13px] font-bold ${p.path === current.path ? "text-gold-1" : "text-grey-muted"}`}>{p.patch}</span>
@@ -137,7 +136,7 @@ function Reader({ list }: { list: PatchEntry[] }) {
             </button>
           </div>
         </div>
-      </Panel>
+      </div>
 
       <div className="flex min-w-0 flex-col gap-5">
         <Masthead entry={current} doc={doc} />
@@ -149,30 +148,32 @@ function Reader({ list }: { list: PatchEntry[] }) {
         )}
         {doc && (
           <>
-            <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-hex-bg/95 px-1 py-2 backdrop-blur">
-              <div className="relative w-56">
+            {/* One row at every size: the filters are icons, their names in the tips. */}
+            <div className="sticky top-0 z-10 -mx-1 flex h-[48px] items-center gap-[8px] border-b border-gold-5/40 bg-hex-bg/95 px-1 backdrop-blur">
+              <div className="relative min-w-0 flex-1">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
                 <input className="lol-input h-8 pl-9" placeholder={t("Search champions or items")} value={q} onChange={(e) => setQ(e.target.value)} />
               </div>
-              <button className={onlyFavs ? "lol-btn lol-btn-sm" : "lol-btn-ghost lol-btn-sm"} onClick={() => setOnlyFavs((v) => !v)} title={t("Only champions you marked as favorite")}>
-                <Star size={12} fill={onlyFavs ? "currentColor" : "none"} /> {t("Favorites")}
-              </button>
-              <button
-                className={onlyMine ? "lol-btn lol-btn-sm" : "lol-btn-ghost lol-btn-sm"}
+              <FilterIcon on={onlyFavs} label={t("Favorites")} detail={t("Only champions you marked as favorite")} onClick={() => setOnlyFavs((v) => !v)}>
+                <Star size={15} fill={onlyFavs ? "currentColor" : "none"} />
+              </FilterIcon>
+              <FilterIcon
+                on={onlyMine}
                 disabled={myNames.size === 0 && !onlyMine}
+                label={t("My champions")}
+                detail={myNames.size ? t("Only the champions you played most this season") : t("Open your profile in Profile Analysis once to know your champions")}
                 onClick={() => setOnlyMine((v) => !v)}
-                title={myNames.size ? t("Only the champions you played most this season") : t("Open your profile in Profile Analysis once to know your champions")}
               >
-                <UserRound size={12} /> {t("My champions")}
-              </button>
-              <button className={notes ? "lol-btn-ghost lol-btn-sm" : "lol-btn-ghost lol-btn-sm opacity-60"} onClick={() => setNotes((v) => !v)}>
-                {notes ? t("Hide developer notes") : t("Show developer notes")}
-              </button>
+                <UserRound size={15} />
+              </FilterIcon>
+              <FilterIcon on={notes} label={notes ? t("Hide developer notes") : t("Show developer notes")} onClick={() => setNotes((v) => !v)}>
+                <MessageSquareText size={15} />
+              </FilterIcon>
               {/* One menu instead of a row of section buttons, which wrapped over several lines. */}
               {doc.sections.some((sec) => sec.title) && (
                 <Select
                   size="sm"
-                  className="w-48"
+                  className="w-[170px] shrink-0"
                   value=""
                   placeholder={t("Go to section")}
                   aria-label={t("Go to section")}
@@ -188,14 +189,14 @@ function Reader({ list }: { list: PatchEntry[] }) {
               const blocks = sec.blocks.filter((b) => (b.kind === "change" ? filterBlock(b) : !filtering && (notes || !(intro || !sec.title && si === 0))));
               if (!blocks.length) return null;
               return (
-                <section key={sec.id} id={`pn-${sec.id}`} className="scroll-mt-32">
-                  {sec.title && <h2 className="lol-title mb-3 text-[20px]">{sec.title}</h2>}
-                  <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+                <section key={sec.id} id={`pn-${sec.id}`} className="scroll-mt-[60px]">
+                  {sec.title && <h2 className="mb-1 border-b border-gold-4/60 pb-[8px] font-display text-[18px] font-bold uppercase leading-[24px] tracking-[0.05em] text-gold-1">{sec.title}</h2>}
+                  <div className="flex flex-col">
                     {blocks.map((b, i) =>
                       b.kind === "change" ? (
                         <ChangeCard key={`${b.id}-${i}`} block={b} notes={notes} onOpen={openerFor(b.title)} />
                       ) : (
-                        <div key={i} className="lol-panel p-4 2xl:col-span-2">
+                        <div key={i} className="py-[10px]">
                           <PatchContent node={b.node} />
                         </div>
                       ),
@@ -214,22 +215,41 @@ function Reader({ list }: { list: PatchEntry[] }) {
   );
 }
 
+/** A filter of the reader's bar: an icon that stays lit while it is on. */
+function FilterIcon({ on, label, detail, disabled, onClick, children }: { on: boolean; label: string; detail?: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={on}
+      disabled={disabled}
+      title={detail ? `${label}: ${detail}` : label}
+      onClick={onClick}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center border transition-colors duration-150 disabled:opacity-40 ${on ? "border-gold-2 bg-gold-6/60 text-gold-1" : "border-gold-5 bg-hex-black/60 text-gold-soft enabled:hover:border-gold-2 enabled:hover:text-gold-1"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function Masthead({ entry, doc }: { entry: PatchEntry; doc: PatchDoc | null }) {
   const banner = doc?.banner ?? safeImage(entry.image);
   const site = `https://www.leagueoflegends.com${entry.path}`;
   return (
-    <div className="lol-panel relative overflow-hidden">
+    <div className="relative overflow-hidden border border-hex-line">
       {banner && <GameImage src={banner} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" />}
       <div className="absolute inset-0 bg-gradient-to-r from-hex-black via-hex-black/80 to-transparent" />
-      <div className="relative flex min-h-[150px] flex-col justify-end gap-2 p-6">
-        <div className="font-display text-[11px] font-semibold uppercase tracking-client text-gold-3">{fmtDate(doc?.date || entry.date)}</div>
-        <h2 className="lol-title text-[26px] leading-tight">{doc?.title || entry.title}</h2>
-        {(doc?.description || entry.description) && <p className="max-w-2xl text-[13px] text-grey-1">{doc?.description || entry.description}</p>}
-        <div>
-          <button className="lol-btn-ghost lol-btn-sm mt-1" onClick={() => void openUrl(site)}>
-            <ExternalLink size={12} /> {t("Open on the website")}
-          </button>
+      <div className="relative flex min-h-[112px] items-end justify-between gap-4 p-[20px]">
+        <div className="min-w-0">
+          <div className="text-[12px] font-bold text-gold-soft">{fmtDate(doc?.date || entry.date)}</div>
+          <h2 className="mt-[4px] font-display text-[24px] font-bold leading-[28px] tracking-[0.02em] text-gold-1">
+            {entry.patch} {t("Patch Notes")}
+          </h2>
+          {(doc?.description || entry.description) && <p className="mt-[4px] text-[13px] leading-[18px] text-grey-1">{doc?.description || entry.description}</p>}
         </div>
+        <button className="lol-btn-ghost lol-btn-sm shrink-0" onClick={() => void openUrl(site)}>
+          <ExternalLink size={12} /> {t("Open on the website")}
+        </button>
       </div>
     </div>
   );
@@ -275,8 +295,8 @@ function LineView({ line }: { line: ChangeLine }) {
 
 export function ChangeCard({ block, notes = true, compact, onOpen, aside }: { block: ChangeBlock; notes?: boolean; compact?: boolean; onOpen?: () => void; /** At the right of the title. */ aside?: ReactNode }) {
   return (
-    <article className="lol-panel flex flex-col">
-      <header className="flex items-center gap-3 border-b border-hex-line px-4 py-3">
+    <article className="flex flex-col border-b border-gold-5/40 py-[14px]">
+      <header className="flex items-center gap-3">
         {block.icon &&
           (onOpen ? (
             <button type="button" onClick={onOpen} className="shrink-0 transition-[filter] hover:brightness-125" title={t("Open {name}", { name: block.title })}>
@@ -297,7 +317,7 @@ export function ChangeCard({ block, notes = true, compact, onOpen, aside }: { bl
         </div>
         {aside && <div className="ml-auto shrink-0">{aside}</div>}
       </header>
-      <div className="flex flex-col gap-3 px-4 py-3">
+      <div className="mt-[10px] flex flex-col gap-3">
         {notes && block.context && !compact && <p className="border-l-2 border-gold-5 pl-3 text-[12px] italic leading-relaxed text-grey-faint">{block.context}</p>}
         {block.details.map((d, i) => (
           <div key={i}>
@@ -556,7 +576,7 @@ function Compare({ list }: { list: PatchEntry[] }) {
   return (
     <div className="flex flex-col gap-4">
       {/* 1. Which two patches: older on the left, newer on the right. */}
-      <Panel bodyClassName="flex flex-wrap items-end gap-3 p-4">
+      <div className="flex flex-wrap items-end gap-3 border-b border-gold-4/60 pb-[16px]">
         <label className="flex min-w-[220px] flex-1 flex-col gap-1">
           <span className="text-[10px] font-semibold uppercase tracking-client text-grey-faint">{t("Older patch")}</span>
           <Select aria-label={t("Older patch")} value={oldPath} onChange={setOld} options={patchOptions} />
@@ -578,7 +598,7 @@ function Compare({ list }: { list: PatchEntry[] }) {
           </button>
         )}
         {same && <span className="w-full text-[11px] text-loss">{t("Both sides are the same patch. Pick another one.")}</span>}
-      </Panel>
+      </div>
 
       {(dOld.error || dNew.error) && <InlineError message={(dOld.error || dNew.error)!} />}
       {!rows && !dOld.error && !dNew.error && (
@@ -588,16 +608,16 @@ function Compare({ list }: { list: PatchEntry[] }) {
       )}
 
       {rows && (
-        <Panel bodyClassName="p-0">
+        <div>
           {/* 2. Narrow it down: search, section, and which patch changed it. */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-hex-line p-3">
-            <div className="relative w-56">
+          <div className="flex flex-wrap items-center gap-2 pb-[10px]">
+            <div className="relative min-w-[150px] flex-1">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
               <input className="lol-input h-8 pl-9" placeholder={t("Search champions or items")} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <Select
               size="sm"
-              className="w-44"
+              className="w-[150px]"
               value={section}
               onChange={setSection}
               aria-label={t("Section")}
@@ -620,7 +640,7 @@ function Compare({ list }: { list: PatchEntry[] }) {
           </div>
 
           {/* 3. One row per champion, item or system: a column per patch. */}
-          <div className="grid grid-cols-[minmax(0,1fr)_120px_120px_24px] items-center gap-3 border-b border-hex-line bg-hex-bg2 px-4 py-2 text-[10px] font-semibold uppercase tracking-client text-grey-faint">
+          <div className="grid grid-cols-[minmax(0,1fr)_120px_120px_24px] items-center gap-3 border-b border-gold-5/60 px-[8px] py-2 text-[11px] font-semibold uppercase tracking-client text-grey-faint">
             <span>{t("What changed")}</span>
             <span>{t("Patch {patch}", { patch: pOld?.patch ?? "" })}</span>
             <span>{t("Patch {patch}", { patch: pNew?.patch ?? "" })}</span>
@@ -630,8 +650,8 @@ function Compare({ list }: { list: PatchEntry[] }) {
             const isOpen = open.has(r.key);
             const summary = (r.new ?? r.old)?.summary;
             return (
-              <div key={r.key} className="border-b border-hex-line last:border-0">
-                <button className="grid w-full grid-cols-[minmax(0,1fr)_120px_120px_24px] items-center gap-3 px-4 py-2 text-left hover:bg-hex-raised" onClick={() => toggle(r.key)}>
+              <div key={r.key} className="border-b border-gold-5/40 last:border-0">
+                <button className="grid w-full grid-cols-[minmax(0,1fr)_120px_120px_24px] items-center gap-3 px-[8px] py-2 text-left transition-colors duration-150 hover:bg-grey-4/50" onClick={() => toggle(r.key)}>
                   <span className="flex min-w-0 items-center gap-3">
                     {r.icon ? <GameImage src={r.icon} alt="" className="h-8 w-8 shrink-0 border border-gold-5" /> : <span className="h-8 w-8 shrink-0" />}
                     <span className="min-w-0">
@@ -644,7 +664,7 @@ function Compare({ list }: { list: PatchEntry[] }) {
                   <ChevronDown size={14} className={`shrink-0 text-grey-2 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                 </button>
                 {isOpen && (
-                  <div className="grid grid-cols-1 gap-3 bg-hex-bg p-3 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-x-[24px] gap-y-3 bg-hex-black/40 px-[8px] pb-[6px] pt-[10px] lg:grid-cols-2">
                     <Side label={t("Older patch")} patch={pOld?.patch} block={r.old} icon={r.icon} />
                     <Side label={t("Newer patch")} patch={pNew?.patch} block={r.new} icon={r.icon} />
                   </div>
@@ -653,7 +673,7 @@ function Compare({ list }: { list: PatchEntry[] }) {
             );
           })}
           {shown.length === 0 && <div className="p-10 text-center text-[12px] text-grey-faint">{t("Nothing matches.")}</div>}
-        </Panel>
+        </div>
       )}
     </div>
   );
@@ -666,7 +686,7 @@ function Side({ label, patch, block, icon }: { label: string; patch?: string; bl
         <span className="font-display text-[11px] font-semibold uppercase tracking-client text-gold-3">{t("Patch {patch}", { patch: patch ?? "" })}</span>
         <span className="text-[10px] uppercase tracking-client text-grey-faint">{label}</span>
       </div>
-      {block ? <ChangeCard block={block.icon ? block : { ...block, icon }} /> : <div className="lol-panel p-4 text-[12px] text-grey-faint">{t("No changes in this patch.")}</div>}
+      {block ? <ChangeCard block={block.icon ? block : { ...block, icon }} /> : <div className="py-[14px] text-[12px] text-grey-1">{t("No changes in this patch.")}</div>}
     </div>
   );
 }
@@ -870,6 +890,12 @@ function NameSuggestInput({
 function ChangeHistory({ list }: { list: PatchEntry[] }) {
   const { champions } = useDDragonChampions();
   const { shop } = useItems();
+  const { top } = useMyPlay();
+  // Your champions, to start from with a click.
+  const mine = useMemo(() => {
+    const names = new Map((champions ?? []).map((c) => [Number(c.key), c.name]));
+    return top.flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)! }] : []));
+  }, [champions, top]);
   const [query, setQuery] = useSessionState("patchnotes.historyQuery", "");
   const [savedDepth, setDepth] = useSessionState("patchnotes.historyDepth", 12);
   // A depth from an older version (6) falls back to the default.
@@ -913,6 +939,14 @@ function ChangeHistory({ list }: { list: PatchEntry[] }) {
     );
   };
 
+  // An emptied box brings your champions back.
+  const typed = (v: string) => {
+    setQuery(v);
+    if (v.trim()) return;
+    runId.current++;
+    setResult(null);
+  };
+
   useEffect(() => {
     if (query) run(query, depth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -924,7 +958,7 @@ function ChangeHistory({ list }: { list: PatchEntry[] }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Panel>
+      <div className="border-b border-gold-4/60 pb-[16px]">
         <form
           className="flex flex-wrap items-center gap-3"
           onSubmit={(e) => {
@@ -933,7 +967,7 @@ function ChangeHistory({ list }: { list: PatchEntry[] }) {
           }}
         >
           <History size={16} className="text-gold-3" />
-          <NameSuggestInput names={names} placeholder={t("Champion or item name")} value={query} onChange={setQuery} onPick={(name) => run(name, depth)} />
+          <NameSuggestInput names={names} placeholder={t("Champion or item name")} value={query} onChange={typed} onPick={(name) => run(name, depth)} />
           <Select
             className="w-40"
             size="md"
@@ -955,16 +989,35 @@ function ChangeHistory({ list }: { list: PatchEntry[] }) {
           )}
         </form>
         {(depth === 0 || depth >= 50) && <p className="mt-2 text-[11px] text-grey-faint">{t("The first search downloads the older patch notes (about 300 KB each); after that they are kept on this computer.")}</p>}
-      </Panel>
-      {!result && (
-        <Panel>
+      </div>
+      {!result &&
+        (mine.length > 0 ? (
+          <section>
+            <h3 className="font-display text-[16px] font-bold uppercase tracking-[0.05em] text-gold-1">{t("Your champions")}</h3>
+            <p className="mb-[14px] mt-[4px] text-[13px] text-grey-1">{t("Pick one to see every change it got, newest first, or type any champion or item above.")}</p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-[8px] gap-y-[14px]">
+              {mine.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-sound="gridClick"
+                  onClick={() => {
+                    setQuery(c.name);
+                    run(c.name, depth);
+                  }}
+                  className="group flex min-w-0 flex-col items-center gap-[6px] text-[12px] text-grey-1 transition-[color,filter] duration-150 hover:text-gold-1 hover:brightness-125"
+                >
+                  <RoundChampionIcon id={c.id} size={48} />
+                  <span className="w-full truncate text-center">{c.name}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
           <EmptyState icon={<History size={28} />} title={t("Follow a champion or item")} detail={t("Every change it got in the patches you choose, newest first.")} />
-        </Panel>
-      )}
+        ))}
       {result && result.done === result.total && result.hits.length === 0 && (
-        <Panel>
-          <EmptyState title={t("No changes found")} detail={t("Check the name as the patch notes write it.")} />
-        </Panel>
+        <EmptyState title={t("No changes found")} detail={t("Check the name as the patch notes write it.")} />
       )}
       {result && result.failed > 0 && <InlineError message={t("{n} patches could not be loaded.", { n: result.failed })} />}
       {result && result.hits.length > 0 && (

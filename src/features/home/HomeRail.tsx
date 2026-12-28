@@ -15,6 +15,7 @@ import { useConnection } from "@/stores/connection";
 import { useHomeSeen } from "@/stores/homeSeen";
 import { useNav } from "@/stores/navigation";
 import { t } from "@/i18n";
+import { preloadHomePages } from "./preloadPages";
 
 const MAGIC = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/activity-center";
 
@@ -57,6 +58,17 @@ export function HomeRail() {
     window.addEventListener("resize", fadeEnds);
     return () => window.removeEventListener("resize", fadeEnds);
   }, [fadeEnds, items.length]);
+  // After the open page's own pictures have had their moment.
+  const ids = items.map((i) => i.navigationItemID).join("|");
+  useEffect(() => {
+    if (!ids) return;
+    let stop = () => {};
+    const id = window.setTimeout(() => (stop = preloadHomePages(ids.split("|"))), 800);
+    return () => {
+      window.clearTimeout(id);
+      stop();
+    };
+  }, [ids]);
   const open = (id: string) => {
     const nav = useNav.getState();
     if (nav.page === "home-event") nav.setView("homeTab", id);
@@ -91,7 +103,7 @@ export function HomeRail() {
         ))}
       </div>
       <div className="shrink-0">
-        <div className="mx-[25px] mb-[16px] h-px bg-[#1e2328] opacity-50 mix-blend-screen" />
+        <div className="mx-[25px] mb-[16px] h-px bg-grey-4 opacity-50 mix-blend-screen" />
         <RailItem className="h-[32px]" active={page === "patch-notes"} onClick={() => useNav.getState().go("patch-notes")} icon={<ScrollText size={17} strokeWidth={1.8} />} label={t("Patch Notes")} />
       </div>
     </nav>
@@ -102,7 +114,7 @@ export function HomeRail() {
       aria-expanded={!hidden}
       title={hidden ? t("Show menu") : t("Hide menu")}
       onClick={toggle}
-      className="group absolute right-0 top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-gold-5 bg-hex-black/70 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:bg-[#1e2328] hover:text-gold-1"
+      className="group absolute right-0 top-1/2 flex h-[72px] w-[16px] -translate-y-1/2 items-center justify-center border border-gold-5 bg-hex-black/70 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:bg-grey-4 hover:text-gold-1"
     >
       <ChevronLeft size={13} strokeWidth={2.2} className={`transition-transform duration-300 ${hidden ? "rotate-180" : ""}`} />
     </button>

@@ -1,4 +1,4 @@
-// Hexcore Settings › Look: the theme, what stands behind the pages, the opening, and which pictures move.
+// Settings › Look: the theme, what stands behind the pages, the opening, and which pictures move.
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Expand, ImageIcon, Pipette, Play, Volume2, Wind } from "lucide-react";
@@ -145,13 +145,13 @@ function Pictures() {
           <Option
             icon={ImageIcon}
             label={t("The client's own backgrounds")}
-            detail={t("Event pages, champion select, Loot, The Sanctum, Challenges, match details, the game, honor and celebration screens and the social panel show the client's background. Off, Hexcore's stands everywhere.")}
+            detail={t("Champion select, Loot, The Sanctum, Challenges, match details, the game, honor and celebration screens show the client's background. Off, Hexcore's stands everywhere.")}
             checked={s.clientBackgrounds}
             onChange={(v) => s.set("clientBackgrounds", v)}
           />
         </Item>
         <Item id="hdSplash" flush>
-          <Option icon={Expand} label={t("4K splash art")} detail={t("Champion Info shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash} onChange={(v) => s.set("hdSplash", v)} />
+          <Option icon={Expand} label={t("4K splash art")} detail={t("The champion's card shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash} onChange={(v) => s.set("hdSplash", v)} />
         </Item>
       </Box>
     </Group>

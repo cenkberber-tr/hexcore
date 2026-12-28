@@ -101,6 +101,7 @@ function convertDetail(detail: MatchDetail, identity: PlayerIdentity): MatchGame
     gameCreation: detail.gameCreation,
     gameDuration: detail.gameDuration,
     gameMode: detail.gameMode,
+    gameType: detail.gameType,
     queueId: qid,
     mapId,
     platformId: detail.platformId,
@@ -115,7 +116,11 @@ function convertDetail(detail: MatchDetail, identity: PlayerIdentity): MatchGame
   };
 }
 
-/** Merge incoming MatchDetail arrays, deduplicating by exact gameId first then cross-provider timestamp+champ, keeping the richer roster. */
+/** How many of a match's players came with their numbers: U.GG's pages name the other nine and no more. */
+const withNumbers = (d: MatchDetail) => d.participants.filter((p) => p.stats.champLevel > 0 || p.stats.goldEarned > 0).length;
+const fuller = (a: MatchDetail, b: MatchDetail) => a.participants.length > b.participants.length || (a.participants.length === b.participants.length && withNumbers(a) > withNumbers(b));
+
+/** Merge incoming MatchDetail arrays, deduplicating by exact gameId first then cross-provider timestamp+champ, keeping the one that knows more of its players. */
 export function mergeSeasonMatchDetails(
   existing: MatchDetail[],
   incoming: MatchDetail[],
@@ -158,7 +163,7 @@ export function mergeSeasonMatchDetails(
       out.push(cand);
       byGameId.set(cand.gameId, nextIdx);
       myChampByIdx.push(candMe?.championId);
-    } else if (cand.participants.length > out[idx]!.participants.length) {
+    } else if (fuller(cand, out[idx]!)) {
       byGameId.delete(out[idx]!.gameId);
       out[idx] = cand;
       byGameId.set(cand.gameId, idx);

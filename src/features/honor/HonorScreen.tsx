@@ -56,11 +56,11 @@ function HonorTooltip() {
         <div className="font-display text-[12px] font-bold uppercase tracking-[0.06em] text-gold-1">
           {t("HONOR VOTES UPDATE")}
         </div>
-        <div className="mt-1.5 space-y-2 font-body text-[12px] leading-[17px] text-[#a09b8c]">
+        <div className="mt-1.5 space-y-2 font-body text-[12px] leading-[17px] text-grey-1">
           <p>{t("You earn 1 honor vote each game and can store up to 4 total. Unused votes are available next game.")}</p>
           <div>
             <p className="text-gold-soft">{t("Earn additional votes from:")}</p>
-            <ul className="mt-1 list-disc pl-5 text-[#a09b8c]">
+            <ul className="mt-1 list-disc pl-5 text-grey-1">
               <li>{t("Being Honored Last Game")}</li>
               <li>{t("Being Honor Level 5")}</li>
             </ul>
@@ -190,13 +190,13 @@ function HonorCard({
         <span
           className={`max-w-full truncate font-display font-bold tracking-[0.03em] transition-colors duration-200 ${
             ally ? "text-[14px] leading-[18px]" : "text-[12px] leading-[16px]"
-          } ${selected ? "text-gold-1" : "text-[#a09b8c] group-enabled:group-hover:text-gold-1"}`}
+          } ${selected ? "text-gold-1" : "text-grey-1 group-enabled:group-hover:text-gold-1"}`}
         >
           {playerName}
         </span>
         <span
           className={`max-w-full truncate font-body text-[12px] leading-[18px] transition-colors duration-200 ${
-            selected ? "text-[#a09b8c]" : "text-[#7a766e] group-enabled:group-hover:text-[#a09b8c]"
+            selected ? "text-grey-1" : "text-[#7a766e] group-enabled:group-hover:text-grey-1"
           }`}
         >
           {championName}
@@ -435,11 +435,11 @@ export default function HonorScreen({
 
       {/* Footer: Next button + countdown */}
       <div className="relative z-10 mt-[14px] flex flex-col items-center">
-        <RoundButton plain label={t("Continue")} size={36} disabled={submitting} onClick={finish}>
+        <RoundButton plain quiet label={t("Continue")} size={36} disabled={submitting} onClick={finish}>
           <ChevronRight size={18} />
         </RoundButton>
         <div
-          className={`mt-[4px] font-body text-[14px] leading-[20px] text-[#a09b8c] tabular-nums transition-opacity duration-300 ${
+          className={`mt-[4px] font-body text-[14px] leading-[20px] text-grey-1 tabular-nums transition-opacity duration-300 ${
             submitting ? "opacity-0" : "opacity-100"
           }`}
         >

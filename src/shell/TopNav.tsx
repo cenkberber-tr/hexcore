@@ -33,6 +33,10 @@ import { useNav, type PageId } from "@/stores/navigation";
 import { YOUR_SHOP_ICON, useYourShop } from "@/lib/yourShop";
 import { t } from "@/i18n";
 import { ConnectionIndicator, NotificationCenter, WindowControls } from "./ShellParts";
+import { openPass } from "@/features/pass/passView";
+import { usePasses } from "@/lib/passes";
+import { CLIENT_HOST } from "@/host/clientHost";
+import { CLASH_ICON } from "@/features/clash/data";
 import { SECTIONS, sectionOf, type SectionId } from "./sections";
 import { presenceOf, PRESENCE_TEXT, type ChatMe, type Presence } from "./presence";
 import { errorMessage, formatNumber } from "@/lib/format";
@@ -51,14 +55,16 @@ const STATIC = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static
 
 /** The page last shown in each section, so its top tab returns there (like the client). */
 const lastInSection = new Map<SectionId, PageId>();
-useNav.subscribe((s) => lastInSection.set(sectionOf(s.page), s.page));
+useNav.subscribe((s) => {
+  lastInSection.set(sectionOf(s.page), s.page);
+});
 
 function openSection(id: SectionId) {
   useNav.getState().go(lastInSection.get(id) ?? SECTIONS[id].pages[0]!.id);
 }
 
 function useSection(): SectionId {
-  return sectionOf(useNav((s) => s.page));
+  return useNav((s) => sectionOf(s.page));
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +252,7 @@ function PlayButton() {
             className={`flex h-full w-[calc(100%-16px)] items-center justify-center font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] transition-colors ${
               // On the Play pages the text dims with the click burst (its light is gone in about
               // half a second), not after it.
-              grey || (active && !canRestoreInGame && enabled) ? "text-[#3c3c41] duration-500" : "text-gold-1 duration-200"
+              grey || (active && !canRestoreInGame && enabled) ? "text-grey-3 duration-500" : "text-gold-1 duration-200"
             }`}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -289,7 +295,7 @@ function IconTab({ id, icon }: { id: SectionId; icon: string }) {
   // These pages need the client: dimmed while it is closed, still open (they offer to start it).
   const connected = useConnection((s) => s.status.state === "connected");
   const label = t(SECTIONS[id].label);
-  const mask = `url(${STATIC}/${icon}) center / contain no-repeat`;
+  const mask = `url(${icon.startsWith("http") ? icon : `${STATIC}/${icon}`}) center / contain no-repeat`;
   return (
     <button
       type="button"
@@ -403,7 +409,7 @@ function LevelIcon({ me }: { me: CurrentSummoner }) {
         <svg width="34" height="18" viewBox="0 0 34 18" className="absolute inset-0" aria-hidden>
           <path d="M5.5.75h23l4.6 8.25-4.6 8.25h-23L.9 9z" fill="#1e2328" stroke="rgb(var(--gold-ring))" strokeWidth="1.5" />
         </svg>
-        <span className="relative font-display text-[12px] font-bold leading-none tracking-[0.05em] text-[#a09b8c]">{me.summonerLevel}</span>
+        <span className="relative font-display text-[12px] font-bold leading-none tracking-[0.05em] text-grey-1">{me.summonerLevel}</span>
       </span>
     </div>
   );
@@ -484,7 +490,7 @@ function StatusLine({ chat, presence, away }: { chat: ChatMe | undefined; presen
                 key={s.id}
                 type="button"
                 onClick={() => (setOpen(false), void put({ availability: s.id }))}
-                className={`flex w-full items-center gap-[8px] px-[12px] py-[6px] text-left text-[13px] transition-colors hover:bg-[#1e2328] ${chat?.availability === s.id ? "text-gold-1" : "text-gold-soft"}`}
+                className={`flex w-full items-center gap-[8px] px-[12px] py-[6px] text-left text-[13px] transition-colors hover:bg-grey-4 ${chat?.availability === s.id ? "text-gold-1" : "text-gold-soft"}`}
               >
                 <span className={`presence-${s.presence}`}>
                   <span className="presence-dot" />
@@ -627,6 +633,36 @@ function PlayerCard() {
   );
 }
 
+/** The client's own tickets for the event passes. */
+const PASS_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/event-hub/passes.svg";
+
+/** The client's button for the event passes, left of its other icons while one is open; one for them all, as there. */
+function PassTab() {
+  const passes = usePasses();
+  const active = useSection() === "pass";
+  // Only inside the client: the page is the client's own, seen through Hexcore.
+  if (!CLIENT_HOST || !passes.length) return null;
+  const label = t("Events");
+  const mask = `url("${PASS_ICON}") center / contain no-repeat`;
+  return (
+    <>
+      <button
+        type="button"
+        data-sound="tab"
+        onClick={() => openPass()}
+        title={label}
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        className={`nav-tab group relative flex h-full w-[50px] items-center justify-center transition-colors duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
+      >
+        <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
+        {passes.some((p) => p.showPip) && <span aria-hidden className="absolute right-[10px] top-[24px] h-[6px] w-[6px] rotate-45 bg-gold-2" />}
+      </button>
+      <IconDivider />
+    </>
+  );
+}
+
 /**
  * The client's Your Shop icon, left of Collection: lit while the client has the shop open,
  * greyed otherwise (the dev app still opens its sample page).
@@ -646,7 +682,7 @@ function YourShopTab() {
       aria-disabled={!live}
       aria-current={active ? "page" : undefined}
       className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${
-        live || active ? (active ? "text-gold-1" : "text-gold-soft hover:text-gold-1") : `text-[#5b5a56] opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
+        live || active ? (active ? "text-gold-1" : "text-gold-soft hover:text-gold-1") : `text-grey-2 opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
       }`}
     >
       <span aria-hidden className="relative block h-[24px] w-[18px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
@@ -693,6 +729,9 @@ export function TopNav() {
       <div className="flex items-stretch">
         {/* No Missions or Profile tabs: the player card opens the profile, the bottom bar the Objectives window. */}
         <RoseTab divider={<IconDivider />} />
+        <PassTab />
+        <IconTab id="clash" icon={CLASH_ICON} />
+        <IconDivider />
         <YourShopTab />
         <IconDivider />
         <IconTab id="collection" icon="nav-icon-collections.svg" />

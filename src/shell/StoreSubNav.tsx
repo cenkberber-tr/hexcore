@@ -3,7 +3,7 @@
 // own payment page, lib/payments.ts) and Hexcore's cart (pick items on any tab, buy them together).
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, Plus, ShoppingCart, Ticket, Trash2, X } from "lucide-react";
+import { History, Minus, Plus, ShoppingCart, Ticket, Trash2, X } from "lucide-react";
 import { DURATION, useTransition } from "@/components/motion";
 import { Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -11,6 +11,7 @@ import { formatNumber } from "@/lib/format";
 import { ESSENCE_ICON } from "@/lib/assets";
 import { openPayments, usePayments, type PaymentPage } from "@/lib/payments";
 import { lineQuantity, MAX_QUANTITY, type Currency } from "@/lib/store";
+import { PurchaseHistory } from "@/features/collection/PurchaseHistory";
 import { STORE_TABS, storeTabOf } from "@/features/collection/storeTabs";
 import { useNav } from "@/stores/navigation";
 import { cartTotals, useStoreCart } from "@/stores/storeCart";
@@ -48,6 +49,7 @@ export function StoreSubNav() {
         );
       })}
       <div className="ml-auto flex items-center gap-[8px]">
+        <HistoryButton />
         <PaymentButton page="rp" label={t("Buy RP")} />
         <PaymentButton page="codes" label={t("Redeem Codes")} />
         <CartButton />
@@ -56,6 +58,27 @@ export function StoreSubNav() {
   );
 }
 
+/** What was bought, and giving it back (the client has it on its Store's account page). */
+function HistoryButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        data-sound="button"
+        onClick={() => setOpen(true)}
+        title={t("Purchase History")}
+        aria-label={t("Purchase History")}
+        className="flex h-[28px] w-[32px] items-center justify-center border border-gold-5 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1"
+      >
+        <History size={14} />
+      </button>
+      <PurchaseHistory open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** A picture only: with its words the row is wider than the window beside the friends list. */
 function PaymentButton({ page, label }: { page: PaymentPage; label: string }) {
   const opening = usePayments((s) => s.opening);
   return (
@@ -64,11 +87,11 @@ function PaymentButton({ page, label }: { page: PaymentPage; label: string }) {
       data-sound="button"
       disabled={opening !== null}
       onClick={() => void openPayments(page)}
-      title={t("Opens Riot's own payment page")}
-      className="flex h-[28px] items-center gap-[7px] whitespace-nowrap border border-gold-5 px-[12px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-60"
+      title={`${label}\n${t("Opens Riot's own payment page")}`}
+      aria-label={label}
+      className="flex h-[28px] w-[32px] items-center justify-center border border-gold-5 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-60"
     >
-      {opening === page ? <Spinner size={13} /> : page === "rp" ? <img src={ESSENCE_ICON.rp} alt="" className="h-[13px] w-[13px]" draggable={false} /> : <Ticket size={13} />}
-      {label}
+      {opening === page ? <Spinner size={13} /> : page === "rp" ? <img src={ESSENCE_ICON.rp} alt="" className="h-[13px] w-[13px]" draggable={false} /> : <Ticket size={14} />}
     </button>
   );
 }
@@ -98,7 +121,7 @@ function CartButton() {
         data-sound="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={`flex h-[28px] items-center gap-[7px] border-2 bg-[#1e2328] px-[14px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-1 transition-colors duration-150 hover:border-gold-2 ${
+        className={`flex h-[28px] items-center gap-[7px] border-2 bg-grey-4 px-[14px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-1 transition-colors duration-150 hover:border-gold-2 ${
           open ? "border-gold-2" : "border-gold-4"
         }`}
       >
@@ -112,7 +135,7 @@ function CartButton() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.4, opacity: 0 }}
               transition={pop}
-              className="flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[rgb(var(--badge))] px-[4px] font-body text-[10.5px] font-bold text-[#1e2328]"
+              className="flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[rgb(var(--badge))] px-[4px] font-body text-[10.5px] font-bold text-grey-4"
             >
               {units}
             </motion.span>
@@ -144,11 +167,12 @@ function CartBody({ onBuy }: { onBuy: () => void }) {
   const { total } = cartTotals(lines);
   const short = (["IP", "RP", "ME"] as const).filter((c) => total[c] > wallet[c]);
   const busy = !!cart.buying;
+  const shortText = t("Not enough {currency}", { currency: short.map((c) => (c === "IP" ? t("Blue Essence") : c === "ME" ? t("Mythic Essence") : "RP")).join(", ") });
   return (
     <div className="flex flex-col">
       <div className="border-b border-gold-5 px-4 py-2.5">
         <span className="lol-eyebrow">{t("Cart")}</span>
-        <div className="mt-0.5 text-[11px] text-grey-faint">{t("Click items to add them; buy them together here.")}</div>
+        <div className="mt-0.5 text-[11px] text-grey-faint">{t("Ctrl + click an item, or press the cart on its picture, to add it. Buy them together here.")}</div>
       </div>
       {lines.length === 0 ? (
         <p className="px-4 py-5 text-center text-[12px] text-grey-faint">{t("The cart is empty.")}</p>
@@ -206,6 +230,7 @@ function CartBody({ onBuy }: { onBuy: () => void }) {
             ))}
         </div>
       )}
+      {short.length > 0 && <p className="px-4 pb-2.5 text-[12px] text-loss">{shortText}</p>}
       <div className="flex items-stretch gap-2 border-t border-hex-line px-3 py-2.5">
         {busy ? (
           <button className="lol-btn-ghost lol-btn-sm shrink-0" disabled={cart.stopping} onClick={cart.stop} title={t("The item being bought is finished; the rest stay in the cart.")}>
@@ -219,7 +244,6 @@ function CartBody({ onBuy }: { onBuy: () => void }) {
         <button
           className="lol-btn lol-btn-sm min-w-0 flex-1 whitespace-nowrap"
           disabled={busy || lines.length === 0 || short.length > 0}
-          title={short.length ? t("Not enough {currency}", { currency: short.map((c) => (c === "IP" ? t("Blue Essence") : c === "ME" ? t("Mythic Essence") : "RP")).join(", ") }) : undefined}
           onClick={() => {
             onBuy();
             cart.setConfirm(true);

@@ -5,13 +5,15 @@
 import { fold } from "@/lib/searchText";
 
 export type CollectibleTab = "skins" | "icons" | "wards" | "chromas" | "finishers";
-export type GroupBy = "mine" | "all" | "champion" | "set" | "esports" | "tier";
+/** "favorites" is Hexcore's own. */
+export type GroupBy = "mine" | "favorites" | "all" | "champion" | "set" | "esports" | "tier";
 export type GroupSort = "acquired" | "released" | "alpha" | "mastery" | "rarest" | "owned" | "complete" | "event" | "team" | "universe" | "tier";
 
 /** The sorts each tab offers per group; the first group and the keys' order are the client's. */
 export const GROUP_SORTS: Record<CollectibleTab, Partial<Record<GroupBy, GroupSort[]>>> = {
   skins: {
     mine: ["acquired", "released", "alpha"],
+    favorites: ["acquired", "released", "alpha"],
     all: ["released", "alpha"],
     champion: ["mastery", "owned", "complete", "alpha"],
     set: ["owned", "complete", "alpha", "universe"],
@@ -90,20 +92,21 @@ export interface GroupLabels {
   released: (year: number) => string;
   others: string;
   tier: (rarity: number) => string;
+  favorites?: string;
   locale: string;
 }
 
-/** What the filters let through: your own things, then what can still be had, then everything. */
-export function filterItems<T extends GroupItem>(items: T[], query: string, unowned: boolean, unavailable: boolean): T[] {
+/** `always`: those that show in any case (favorites). What the filters let through: your own things, then what can still be had, then everything. */
+export function filterItems<T extends GroupItem>(items: T[], query: string, unowned: boolean, unavailable: boolean, always?: ReadonlySet<number>): T[] {
   const q = fold(query.trim());
   return items.filter(
     (i) =>
-      (i.owned || (unowned && (unavailable || i.available))) &&
+      (i.owned || (unowned && (unavailable || i.available)) || !!always?.has(i.id)) &&
       (!q || fold(i.name).includes(q) || fold(i.champion?.name ?? "").includes(q)),
   );
 }
 
-export function groupItems<T extends GroupItem>(items: T[], by: GroupBy, sort: GroupSort, labels: GroupLabels, champions: number[] = []): ItemGroup<T>[] {
+export function groupItems<T extends GroupItem>(items: T[], by: GroupBy, sort: GroupSort, labels: GroupLabels, champions: number[] = [], starred: ReadonlySet<number> = new Set()): ItemGroup<T>[] {
   const name = (a: string, b: string) => a.localeCompare(b, labels.locale);
   const byName = (a: T, b: T) => name(a.name, b.name);
   const byOwned = (a: T, b: T) => Number(b.owned) - Number(a.owned) || byName(a, b);
@@ -149,6 +152,10 @@ export function groupItems<T extends GroupItem>(items: T[], by: GroupBy, sort: G
     });
   };
 
+  if (by === "favorites") {
+    const list = [...items].sort((a, b) => (sort === "acquired" ? b.bought - a.bought : sort === "released" ? b.released - a.released : 0) || byName(a, b));
+    return [group(labels.favorites ?? "", list.filter((i) => starred.has(i.id)), { key: "starred" }), group(labels.others, list.filter((i) => !starred.has(i.id)), { key: "others" })].filter((g) => g.items.length);
+  }
   if (by === "tier") {
     return [7, 6, 5, 4, 3, 2, 1, 0]
       .map((r) => group(labels.tier(r), items.filter((i) => i.rarity === r).sort(byOwned), { tier: r }))

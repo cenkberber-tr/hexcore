@@ -23,9 +23,10 @@ import { loadItems } from "@/lib/items";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { normalizeLane } from "@/lib/laneMeta";
 import { baseChampionId } from "@/lib/champions";
-import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
+import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, isChoice, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
 import { forLane } from "@/lib/automationRules";
+import { aramWishes, benchToTake, byMostPlayed, cardToTake, leftByHand } from "@/lib/aramTake";
 import { useAutomation } from "@/stores/automation";
 import { useClientBridge } from "@/lib/clientBridge";
 import { useConnection } from "@/stores/connection";
@@ -36,6 +37,9 @@ interface ReadyCheck {
   state: string; // "InProgress" | "Invalid" | ...
   playerResponse: string; // "None" | "Accepted" | "Declined"
 }
+
+/** The champions a mode deals you to choose from (ARAM). */
+const CARDS = "/lol-lobby-team-builder/champ-select/v1/subset-champion-list";
 
 /** The automation settings as they are now. */
 const settings = () => useAutomation.getState();
@@ -198,7 +202,84 @@ export function useAutomationEngine() {
     }
 
     const wantsSession = (s: ReturnType<typeof useAutomation.getState>) =>
-      s.autoBan || s.autoPick || s.autoSpells || s.autoRunes || s.autoItemSet || s.autoChat;
+      s.autoBan || s.autoPick || s.autoSpells || s.autoRunes || s.autoItemSet || s.autoChat || s.aramTake || s.aramMost;
+
+    /** ARAM: what was dealt, and how taking goes in this champion select. */
+    const freshAram = (game: number) => ({ game, wanted: "", dealt: [] as number[], mine: 0, stopped: false, tries: new Map<number, number>() });
+    let aram = freshAram(-1);
+    let aramAgain: ReturnType<typeof setTimeout> | undefined;
+    let mostPlayed: number[] | null = null;
+    const ARAM_TRIES = 12;
+
+    const lookAgain = async () => {
+      const session = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+      if (session) void onSession(session);
+    };
+
+    /**
+     * ARAM and ARAM: Mayhem: chooses a wanted champion among the cards dealt to you, and takes a more
+     * wanted one from the bench. Others' cards open only once the team has picked (benchQueue.ts), and the
+     * client says yes without giving one, so it counts as taken only when it is yours. True: a card was chosen.
+     */
+    async function takeInAram(session: ChampSelectSession, s: ReturnType<typeof useAutomation.getState>, gameKey: number): Promise<boolean> {
+      if (aram.game !== gameKey) aram = freshAram(gameKey);
+      if (s.aramMost && !mostPlayed) mostPlayed = await lcu.get<{ championId: number; championPoints: number }[]>("/lol-champion-mastery/v1/local-player/champion-mastery").then(byMostPlayed, () => null);
+      const wishes = aramWishes(s, mostPlayed ?? []);
+      if (!wishes.length) return false;
+      // Other wishes: what was refused or left before counts no more.
+      if (aram.wanted !== wishes.join()) aram = { ...aram, wanted: wishes.join(), stopped: false, tries: new Map() };
+      if (session.allowSubsetChampionPicks) {
+        const dealt = await lcu.get<number[]>(CARDS).catch(() => []);
+        if (dealt.length) aram.dealt = dealt;
+      }
+      const again = (id: number, why: string) => {
+        const n = (aram.tries.get(id) ?? 0) + 1;
+        aram.tries.set(id, n);
+        if (n === 1 || n === ARAM_TRIES) logInfo(`aram: champion ${id} not taken (try ${n}): ${why}`);
+        clearTimeout(aramAgain);
+        if (n < ARAM_TRIES) aramAgain = setTimeout(() => void lookAgain(), 350);
+      };
+      const free = (id: number) => (aram.tries.get(id) ?? 0) < ARAM_TRIES;
+
+      const pick = myOpenPick(session);
+      const phase = session.timer?.phase;
+      if (pick?.isInProgress && phase === "BAN_PICK") {
+        const card = cardToTake(wishes, aram.dealt.filter(free));
+        if (!card) return false;
+        try {
+          await completeAction(pick.id, card, true);
+          aram.mine = card;
+          notify.success(t("Taken automatically"), await nameOf(card));
+        } catch (e) {
+          again(card, errorMessage(e));
+        }
+        return true;
+      }
+
+      const mine = session.myTeam.find((p) => p.cellId === session.localPlayerCellId)?.championId ?? 0;
+      // Away from a wanted champion by your own hand: nothing more is taken in this game.
+      if (mine !== aram.mine && leftByHand(wishes, aram.mine, mine)) aram.stopped = true;
+      aram.mine = mine;
+      if (aram.stopped || !isChoice(mine) || mine < 0 || phase === "GAME_STARTING") return false;
+      const open = (id: number) => free(id) && (phase !== "BAN_PICK" || aram.dealt.includes(id));
+      const id = benchToTake(wishes, mine, (session.benchChampions ?? []).map((b) => b.championId), open);
+      if (!id) return false;
+      try {
+        await lcu.post(`/lol-champ-select/v1/session/bench/swap/${id}`);
+        for (let i = 0; i < 7; i++) {
+          await new Promise((r) => setTimeout(r, 120));
+          const now = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+          if (now?.myTeam.find((p) => p.cellId === now.localPlayerCellId)?.championId !== id) continue;
+          aram.mine = id;
+          notify.success(t("Taken automatically"), await nameOf(id));
+          return false;
+        }
+        again(id, "the client said yes and gave nothing");
+      } catch (e) {
+        again(id, errorMessage(e));
+      }
+      return false;
+    }
 
     /**
      * Champion-select chat: each line is a message, the set is sent chatRepeat
@@ -368,6 +449,8 @@ export function useAutomationEngine() {
           }
         }
 
+        if (session.benchEnabled && (s.aramTake || s.aramMost) && (await takeInAram(session, s, gameKey))) return;
+
         // Bans and picks only count in BAN_PICK (see actionsToHandle).
         const mine = actionsToHandle(session, (a) => handled.get(`${gameKey}:${a.id}`) === signature(s, a.type));
         if (!mine.length) return;
@@ -389,9 +472,11 @@ export function useAutomationEngine() {
               }
             }
           } else if (action.type === "pick" && s.autoPick && s.pickChampions.length) {
-            const pickable = await lcu.get<number[]>("/lol-champ-select/v1/pickable-champion-ids").catch(() => null);
-            // No answer isn't "none": asked again with the next update.
-            if (!pickable) continue;
+            // Where a mode offers a few champions, the client still lists every one as pickable: only the offer counts.
+            const few = !!session.allowSubsetChampionPicks;
+            const pickable = await lcu.get<number[]>(few ? CARDS : "/lol-champ-select/v1/pickable-champion-ids").catch(() => null);
+            // No answer isn't "none", nor is an offer not dealt yet: asked again with the next update.
+            if (!pickable || (few && pickable.length === 0)) continue;
             const choice = choosePick(session, s.pickChampions, pickable);
             if (choice) {
               handled.set(`${gameKey}:${action.id}`, signature(s, "pick"));
@@ -509,7 +594,7 @@ export function useAutomationEngine() {
       }
     }, 1500);
 
-    if (isTauri()) void subscribe(["/lol-perks/v1/currentpage"]).catch(() => undefined);
+    if (isTauri()) void subscribe(["/lol-perks/v1/currentpage", CARDS]).catch(() => undefined);
     const off = addListener((e: LcuEvent) => {
       if (e.uri === "/lol-gameflow/v1/gameflow-phase") phase = typeof e.data === "string" ? e.data : null;
       if (e.uri === "/lol-lobby/v2/received-invitations" && e.eventType !== "Delete") void onInvites(e.data as Parameters<typeof onInvites>[0]);
@@ -519,6 +604,8 @@ export function useAutomationEngine() {
         if (page?.id) logInfo(`runes: page ${page.id}${page.name === APP_RUNE_PAGE ? " (Hexcore)" : ""}${page.isTemporary ? " temporary" : ""}, recommended for ${page.recommendationChampionId ?? 0}, by hand for ${runesByHand() ?? 0}: ${page.selectedPerkIds?.join()}`);
         void keepRunes(page);
       }
+      // The cards come a moment after the draft opened: chosen at once, not at the next look.
+      else if (e.uri === CARDS && e.eventType !== "Delete" && (settings().aramTake || settings().aramMost)) void lookAgain();
       else if (e.uri === "/lol-matchmaking/v1/ready-check") onReadyCheck(e.eventType === "Delete" ? null : (e.data as ReadyCheck));
       else if (e.uri === "/lol-champ-select/v1/session") {
         if (e.eventType === "Delete") {
@@ -541,6 +628,9 @@ export function useAutomationEngine() {
           itemSetDoneFor = null;
           dodgedFor = null;
           intentFor = null;
+          clearTimeout(aramAgain);
+          aram = freshAram(-1);
+          mostPlayed = null;
         } else void onSession(e.data as ChampSelectSession);
       }
     });
@@ -586,6 +676,7 @@ export function useAutomationEngine() {
       offSpells();
       offSettings();
       clearTimeout(kick);
+      clearTimeout(aramAgain);
       clearTimeout(runesTimer);
       clearTimeout(acceptTimer);
       clearInterval(poll);

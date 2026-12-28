@@ -31,7 +31,7 @@ export function winRate(wins: number, losses: number): string {
 }
 
 export function kda(k: number, d: number, a: number): string {
-  return d === 0 ? t("Perfect") : ((k + a) / d).toFixed(2);
+  return d === 0 ? t("Perfect") : formatDecimal((k + a) / d, 2);
 }
 
 export function duration(seconds: number): string {
@@ -61,7 +61,9 @@ export function timeLeft(ms: number): string | null {
   return t("{m}m left", { m: Math.max(1, m) });
 }
 
-export const formatNumber =(n: number) => n.toLocaleString(localeTag());
+export const formatNumber = (n: number) => n.toLocaleString(localeTag());
+/** With `digits` places after the point, written as the language does ("2,50"). */
+export const formatDecimal = (n: number, digits: number) => n.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 const PHASES: Record<string, string> = {
   None: tk("In the main menu"),

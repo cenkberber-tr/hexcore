@@ -1,12 +1,13 @@
-// Items: every item in the shop with its current stats, a build maker with
-// total stats and gold value, and how items changed patch by patch.
-// Data: Riot's Data Dragon (item.json per patch), no client needed.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+// Collection › Items: one catalogue of the shop's items on the left, and beside it what you do with
+// them: your item sets (dragged into), an item's stats, recipe and history, a build with its total
+// stats and gold value, and what changed patch by patch.
+// Data: Riot's Data Dragon (item.json per patch), no client needed; only the item sets need it.
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, FlaskConical, History, Play, Plus, Save, ScrollText, Search, X } from "lucide-react";
+import { Check, FlaskConical, History, Info, ListPlus, Play, Plus, Save, ScrollText, Search, X } from "lucide-react";
 import { openPatchNotesFor } from "@/lib/links";
 import { motion } from "framer-motion";
-import { EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
+import { Collapse, EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
 import { ConfirmDialog, EmptyState, InlineError, PageHeader, Panel, Select, Spinner, Tabs } from "@/components/ui";
 import { GameText } from "@/components/GameText";
 import { useItems, ddVersions, useTooltipPack } from "@/hooks/useItems";
@@ -16,14 +17,15 @@ import { descriptionBody, diffAll, goldWorth, itemHistory, loadItems, patchLabel
 import type { ShopId } from "@/lib/modeItems";
 import { formatPercent, formatStat, statLabel } from "@/lib/statNames";
 import { formatNumber, errorMessage } from "@/lib/format";
-import { setSessionValue, useSessionState } from "@/stores/sessionState";
+import { getSessionValue, setSessionValue, useSessionState } from "@/stores/sessionState";
 import { useItemBuilds } from "@/stores/itemBuilds";
 import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { localeTag, t, tk } from "@/i18n";
-import { BuildSlots, CATEGORY_LABEL, CATEGORY_ORDER, ChangeList, FilterRow, StatFilters, ItemIcon, matchesSearch, Segmented, StatRows, TAG_FILTERS } from "./ItemParts";
+import { BuildSlots, CATEGORY_LABEL, CATEGORY_ORDER, ChangeList, StatFilters, ItemIcon, matchesSearch, StatRows, TAG_FILTERS } from "./ItemParts";
+import { SetsPane } from "@/features/item-sets/SetsPane";
+import { setDesk, TO_NEW_SET, TO_OPEN_SET, type PaneId } from "./itemDesk";
 
-type TabId = "catalog" | "build" | "changes";
 const SHOP_LABELS: { id: ShopId; label: string }[] = [
   { id: "sr", label: tk("Summoner's Rift") },
   { id: "aram", label: tk("Howling Abyss") },
@@ -34,57 +36,215 @@ const SHOP_LABELS: { id: ShopId; label: string }[] = [
 /** Saved choices from before the mode shops (map ids). */
 const OLD_IDS: Record<string, ShopId> = { "11": "sr", "12": "aram", "30": "arena" };
 
+/** Into the build's first free slot. */
+function addToBuild(item: Item, quiet = false) {
+  if (item.raw) return;
+  const build = getSessionValue<string[]>("items.build") ?? [];
+  const slots = Array.from({ length: 6 }, (_, i) => build[i] ?? "");
+  const free = slots.findIndex((x) => !x);
+  if (free < 0) return void notify.info(t("The build is full"));
+  slots[free] = item.id;
+  setSessionValue("items.build", slots);
+  if (!quiet) notify.success(t("Added to the build ({n}/6)", { n: slots.filter(Boolean).length }), item.name);
+}
+
 export default function ItemsPage() {
   const [saved, setMap] = useSessionState<string>("items.map", "sr");
   const map: ShopId = OLD_IDS[saved] ?? (SHOP_LABELS.some((m) => m.id === saved) ? (saved as ShopId) : "sr");
-  const [tab, setTab] = useSessionState<TabId>("items.tab", "catalog");
+  const [pane, setPane] = useSessionState<PaneId>("items.tab", "sets");
+  const [selectedId, setSelectedId] = useSessionState<string | null>("items.selected", null);
+  /** Under the catalogue, while a set or the build is open beside it. */
+  const [quickId, setQuickId] = useState<string | null>(null);
   const data = useItems(map);
+  const { shop, byId, version, gold, keep, locale } = data;
+  const ready = shop && byId && version && gold && keep ? { shop, byId, version, gold, keep } : null;
+  // What this mode's shop sells now: items it builds into that left the game aren't offered.
+  const sold = useMemo(() => new Set((shop ?? []).map((i) => i.id)), [shop]);
+  const selected = (selectedId && byId?.get(selectedId)) || null;
+  const beside = pane === "sets" || pane === "build";
+  const quick = (beside && quickId && byId?.get(quickId)) || null;
+
+  const paneRef = useRef(pane);
+  paneRef.current = pane;
+  const open = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      setPane("item");
+    },
+    [setSelectedId, setPane],
+  );
+  /** A click on an item: its page, or a quick look when that would hide the set or build at hand. */
+  const look = useCallback((id: string) => (setDesk.current || paneRef.current === "build" ? setQuickId(id) : open(id)), [open]);
+  const add = useCallback((item: Item) => (setDesk.current ? setDesk.current.add(Number(item.raw ? 0 : item.id)) : addToBuild(item, paneRef.current === "build")), []);
+  const lookNumber = useCallback((id: number) => look(String(id)), [look]);
+  const toBuild = useCallback(
+    (ids: string[]) => {
+      setSessionValue("items.build", ids);
+      setPane("build");
+    },
+    [setPane],
+  );
+
+  const wait = !data.error && (
+    <div className="flex h-60 items-center justify-center">
+      <Spinner size={26} />
+    </div>
+  );
   return (
     <>
-      <PageHeader
-        title={t("Item Info")}
-        subtitle={data.version && data.shop ? t("{n} items · patch {patch}", { n: data.shop.length, patch: patchLabel(data.version) }) : t("Loading Data Dragon…")}
-        actions={
-          <Select
-            className="w-48"
-            size="md"
-            aria-label={t("Game mode")}
-            value={map}
-            onChange={setMap}
-            options={SHOP_LABELS.map((m) => ({ value: m.id, label: t(m.label) }))}
-          />
-        }
-      />
-      {data.error && <InlineError message={data.error} />}
-      <div className="mb-4">
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: "catalog", label: t("Items") },
-            { id: "build", label: t("Build") },
-            { id: "changes", label: t("Patch changes") },
-          ]}
-        />
-      </div>
-      {!data.shop || !data.byId || !data.version || !data.gold || !data.keep ? (
-        !data.error && (
-          <div className="flex h-60 items-center justify-center">
-            <Spinner size={26} />
-          </div>
-        )
-      ) : (
-        <FadeSwitch id={tab}>
-          {tab === "catalog" ? (
-            <Catalog shop={data.shop} byId={data.byId} version={data.version} locale={data.locale} gold={data.gold} archive={data.archive} />
-          ) : tab === "build" ? (
-            <BuildTab shop={data.shop} byId={data.byId} version={data.version} gold={data.gold} />
+      <PageHeader title={t("Items")} />
+      <div className="-mb-5 flex h-[calc(100vh-138px)] min-h-[500px] gap-[22px]">
+        <aside data-item-grid className="flex w-[372px] shrink-0 flex-col">
+          {data.error && <InlineError message={data.error} />}
+          {ready ? (
+            <Catalog shop={ready.shop} version={ready.version} locale={locale} archive={data.archive} map={map} onMap={setMap} selectedId={beside ? quickId : selectedId} onLook={look} onAdd={add} />
           ) : (
-            <ChangesTab map={map} keep={data.keep} shop={data.shop} byId={data.byId} version={data.version} locale={data.locale} />
+            wait
           )}
-        </FadeSwitch>
-      )}
+          {ready && <QuickLook item={quick} byId={ready.byId} sold={sold} version={ready.version} gold={ready.gold} onLook={setQuickId} onAdd={add} onOpen={open} onClose={() => setQuickId(null)} />}
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Tabs
+            value={pane}
+            onChange={setPane}
+            tabs={[
+              { id: "sets", label: t("My item sets") },
+              { id: "item", label: t("Item") },
+              { id: "build", label: t("Build") },
+              { id: "changes", label: t("Patch changes") },
+            ]}
+          />
+          <FadeSwitch id={pane === "item" ? `item/${selected?.id}` : pane} className={`mt-[14px] min-h-0 flex-1 ${pane === "sets" ? "" : "overflow-y-auto pb-5 pr-1 [scrollbar-gutter:stable]"}`}>
+            {pane === "sets" ? (
+              <SetsPane onLook={lookNumber} onBuild={toBuild} />
+            ) : !ready ? (
+              wait
+            ) : pane === "build" ? (
+              <BuildTab shop={ready.shop} byId={ready.byId} version={ready.version} gold={ready.gold} />
+            ) : pane === "changes" ? (
+              <ChangesTab map={map} keep={ready.keep} shop={ready.shop} byId={ready.byId} version={ready.version} locale={locale} />
+            ) : selected ? (
+              <ItemDetail item={selected} byId={ready.byId} sold={sold} version={ready.version} locale={locale} gold={ready.gold} onOpen={setSelectedId} />
+            ) : (
+              <Panel>
+                <EmptyState icon={<FlaskConical size={28} />} title={t("Pick an item")} detail={t("Its stats, recipe, gold value and patch history show here.")} />
+              </Panel>
+            )}
+          </FadeSwitch>
+        </div>
+      </div>
     </>
+  );
+}
+
+/** What an item is, under the catalogue: enough to choose by, without leaving the set or build. */
+function QuickLook({
+  item,
+  byId,
+  sold,
+  version,
+  gold,
+  onLook,
+  onAdd,
+  onOpen,
+  onClose,
+}: {
+  item: Item | null;
+  byId: Map<string, Item>;
+  sold: Set<string>;
+  version: string;
+  gold: Partial<Record<StatKey, number>>;
+  onLook: (id: string) => void;
+  onAdd: (item: Item) => void;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}) {
+  // The last one stays drawn while the panel closes.
+  const last = useRef(item);
+  if (item) last.current = item;
+  const it = last.current;
+  const worth = it ? goldWorth(it.totals, gold) : 0;
+  const into = (it?.into ?? []).map((id) => byId.get(id)).filter((i): i is Item => !!i && sold.has(i.id));
+  const from = (it?.from ?? []).map((id) => byId.get(id)).filter((i): i is Item => !!i);
+  return (
+    <Collapse open={!!item} className="shrink-0">
+      {it && (
+        <div className="lol-panel mb-5 mt-[10px] p-[12px]">
+          <div className="flex items-start gap-[10px]">
+            <ItemIcon version={version} item={it} size={40} className="border-gold-3" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-display text-[13px] font-bold text-gold-1">{it.name}</div>
+              <div className="mt-0.5 flex gap-3 text-[12px] tabular-nums">
+                <span className="text-gold-3">{t("{n} gold", { n: formatNumber(it.gold.total) })}</span>
+                {worth > 0 && it.gold.total > 0 && <span className="text-grey-faint">{t("Gold efficiency")} {formatPercent((worth / it.gold.total) * 100)}</span>}
+              </div>
+            </div>
+            <button type="button" onClick={() => onAdd(it)} title={t("Add")} aria-label={t("Add")} className="text-gold-2 transition-colors hover:text-gold-1">
+              <Plus size={16} />
+            </button>
+            <button type="button" onClick={() => onOpen(it.id)} title={t("All about it")} aria-label={t("All about it")} className="text-gold-2 transition-colors hover:text-gold-1">
+              <Info size={15} />
+            </button>
+            <button type="button" data-sound="close" onClick={onClose} aria-label={t("Close")} className="text-grey-1 transition-colors hover:text-gold-1">
+              <X size={15} />
+            </button>
+          </div>
+          {it.stats.length > 0 && (
+            <div className="mt-[8px] flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-grey-1">
+              {it.stats.map((s, k) => (
+                <span key={k}>{s.key ? `${formatStat(s.key, s.value)} ${statLabel(s.key)}` : s.text}</span>
+              ))}
+            </div>
+          )}
+          {(from.length > 0 || into.length > 0) && (
+            <div className="mt-[8px] flex gap-[16px] border-t border-hex-line pt-[8px]">
+              {(
+                [
+                  [t("Recipe"), from],
+                  [t("Builds into"), into],
+                ] as const
+              ).map(
+                ([label, list]) =>
+                  list.length > 0 && (
+                    <div key={label} className="min-w-0">
+                      <div className="mb-[4px] text-[11px] text-grey-faint">{label}</div>
+                      <div className="flex max-h-[61px] flex-wrap gap-[5px] overflow-y-auto">
+                        {list.map((i, k) => (
+                          <ItemPress key={k} item={i} onLook={onLook} onAdd={onAdd} title={i.name}>
+                            <ItemIcon version={version} item={i} size={28} />
+                          </ItemPress>
+                        ))}
+                      </div>
+                    </div>
+                  ),
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Collapse>
+  );
+}
+
+/** An item anywhere outside a set: click to look, right-click to add, drag into the open set. */
+function ItemPress({ item, onLook, onAdd, children, className = "", ...rest }: { item: Item; onLook: (id: string) => void; onAdd?: (item: Item) => void; children: ReactNode; className?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">) {
+  return (
+    <button
+      type="button"
+      aria-label={item.name}
+      {...rest}
+      onPointerDown={(e) => !item.raw && setDesk.current?.grab(e, Number(item.id))}
+      onDragStart={(e) => e.preventDefault()}
+      onClick={() => !setDesk.current?.dragged() && onLook(item.id)}
+      onContextMenu={(e) => {
+        if (!onAdd) return;
+        e.preventDefault();
+        onAdd(item);
+      }}
+      className={`hover:brightness-125 ${className}`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -110,15 +270,32 @@ const ITEM_SORTS: { id: ItemSort; label: string }[] = [
   { id: "name-desc", label: tk("Name: Z–A") },
 ];
 
-function Catalog({ shop, byId, version, locale, gold, archive }: DataProps & { locale: string; archive: ArchiveState }) {
-  // What this mode's shop sells now: items it builds into that left the game aren't offered.
-  const sold = useMemo(() => new Set(shop.map((i) => i.id)), [shop]);
+/** Apart from the panes, so a drag or a change in a set doesn't draw every item again. */
+const Catalog = memo(function Catalog({
+  shop,
+  version,
+  locale,
+  archive,
+  map,
+  onMap,
+  selectedId,
+  onLook,
+  onAdd,
+}: {
+  shop: Item[];
+  version: string;
+  locale: string;
+  archive: ArchiveState;
+  map: ShopId;
+  onMap: (id: string) => void;
+  selectedId: string | null;
+  onLook: (id: string) => void;
+  onAdd: (item: Item) => void;
+}) {
   const [q, setQ] = useSessionState("items.query", "");
   const [cat, setCat] = useSessionState<ItemCategory | "all">("items.category", "all");
   const [sort, setSort] = useSessionState<ItemSort>("items.sort", "default");
   const [tags, setTags] = useSessionState<string[]>("items.tags", []);
-  const [selectedId, setSelectedId] = useSessionState<string | null>("items.selected", null);
-  const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
 
   const searching = q.trim().length > 0;
   const list = useMemo(
@@ -163,113 +340,84 @@ function Catalog({ shop, byId, version, locale, gold, archive }: DataProps & { l
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   const renderCard = (i: Item) => (
-    <button
+    <ItemPress
       key={i.id}
-      className="lol-card group flex flex-col items-center gap-1 p-1.5"
+      item={i}
+      className="lol-card group flex flex-col items-center gap-1 p-1 hover:brightness-100"
       data-selected={selectedId === i.id}
-      aria-label={i.name}
-      onClick={() => {
+      onLook={(id) => {
         endHover();
-        setSelectedId(i.id);
+        onLook(id);
       }}
+      onAdd={onAdd}
       onMouseEnter={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         clearTimeout(hoverTimer.current);
-        hoverTimer.current = setTimeout(() => setHover({ item: i, rect }), 220);
+        // Not while something is dragged past.
+        if (!e.buttons) hoverTimer.current = setTimeout(() => setHover({ item: i, rect }), 220);
       }}
       onMouseLeave={endHover}
     >
-      <ItemIcon version={version} item={i} size={44} tip={false} />
+      <ItemIcon version={version} item={i} size={42} tip={false} />
       <span className="text-[11px] tabular-nums text-gold-3">{formatNumber(i.gold.total)}</span>
-    </button>
+    </ItemPress>
   );
+  const grid = "grid grid-cols-6 gap-[6px]";
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <>
       {hover && <ItemHoverCard item={hover.item} rect={hover.rect} version={version} pack={pack} />}
-      <Panel bodyClassName="p-0">
-        <div className="flex flex-col gap-3 border-b border-hex-line p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
-              <input className="lol-input pl-9" placeholder={t("Search items")} value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
-            <Select
-              className="w-44 shrink-0"
-              size="md"
-              aria-label={t("Sort items")}
-              value={sort}
-              onChange={(v) => setSort(v as ItemSort)}
-              options={ITEM_SORTS.map((s) => ({ value: s.id, label: t(s.label) }))}
-            />
-          </div>
-          <FilterRow label={t("Item type")}>
-            <Segmented
-              fill
-              options={[
-                { id: "all" as const, label: t("All") },
-                ...CATEGORY_ORDER.filter((c) => shop.some((i) => i.category === c)).map((c) => ({ id: c, label: t(CATEGORY_LABEL[c]) })),
-              ]}
-              value={cat}
-              onChange={setCat}
-            />
-          </FilterRow>
-          <FilterRow
-            label={t("Stats")}
-            extra={
-              tags.length > 0 && (
-                <>
-                  <span className="min-w-0 truncate text-[11px] normal-case tracking-normal text-gold-1">
-                    {TAG_FILTERS.filter((f) => tags.includes(f.tag))
-                      .map((f) => t(f.label))
-                      .join(" · ")}
-                  </span>
-                  <button className="shrink-0 text-[11px] normal-case tracking-normal text-grey-faint hover:text-gold-1" onClick={() => setTags([])}>
-                    {t("Clear filters")}
-                  </button>
-                </>
-              )
-            }
-          >
-            <StatFilters tags={usedTags} selected={tags} onToggle={(tag) => setTags((v) => (v.includes(tag) ? v.filter((x) => x !== tag) : [...v, tag]))} />
-          </FilterRow>
+      <div className="flex shrink-0 flex-col gap-[8px]">
+        <div className="relative">
+          <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
+          <input className="lol-input h-[32px] pl-[26px] text-[12px]" placeholder={t("Search items")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <FadeSwitch id={`${cat}|${sort}|${tags.join(",")}`} className="flex flex-col gap-5 p-4">
+        <div className="grid grid-cols-3 gap-[8px]">
+          <Select size="sm" aria-label={t("Game mode")} value={map} onChange={onMap} options={SHOP_LABELS.map((m) => ({ value: m.id, label: t(m.label) }))} />
+          <Select
+            size="sm"
+            aria-label={t("Item type")}
+            value={cat}
+            onChange={(v) => setCat(v as ItemCategory | "all")}
+            options={[{ value: "all", label: t("All") }, ...CATEGORY_ORDER.filter((c) => shop.some((i) => i.category === c)).map((c) => ({ value: c, label: t(CATEGORY_LABEL[c]) }))]}
+          />
+          <Select size="sm" aria-label={t("Sort items")} value={sort} onChange={(v) => setSort(v as ItemSort)} options={ITEM_SORTS.map((s) => ({ value: s.id, label: t(s.label) }))} />
+        </div>
+        <StatFilters tags={usedTags} selected={tags} onToggle={(tag) => setTags((v) => (v.includes(tag) ? v.filter((x) => x !== tag) : [...v, tag]))} />
+        <div className="flex h-[16px] items-center justify-between gap-3 text-[11px] text-grey-faint">
+          <span className="truncate">
+            {tags.length > 0
+              ? TAG_FILTERS.filter((f) => tags.includes(f.tag))
+                  .map((f) => t(f.label))
+                  .join(" · ")
+              : t("{n} items · patch {patch}", { n: shop.length, patch: patchLabel(version) })}
+          </span>
+          {tags.length > 0 && (
+            <button type="button" className="shrink-0 transition-colors hover:text-gold-1" onClick={() => setTags([])}>
+              {t("Clear filters")}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="mt-[6px] min-h-0 flex-1 overflow-y-auto border-t border-gold-5/60 pr-1 pt-[10px] [scrollbar-gutter:stable]">
+        <FadeSwitch id={`${map}|${cat}|${sort}|${tags.join(",")}`} className="flex flex-col gap-[14px] pb-5">
           {archive && <ArchiveNote archive={archive} />}
-          {sort === "default" ? (
-            groups.map((g) => (
-              <section key={g.c}>
-                <div className="lol-eyebrow mb-2">
-                  {t(CATEGORY_LABEL[g.c])} <span className="text-grey-2">{g.items.length}</span>
-                </div>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">{g.items.map(renderCard)}</div>
-              </section>
-            ))
-          ) : sortedList.length > 0 ? (
-            <section>
-              <div className="lol-eyebrow mb-2">
-                {t("Items")} <span className="text-grey-2">{sortedList.length}</span>
-              </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">{sortedList.map(renderCard)}</div>
-            </section>
-          ) : null}
+          {sort === "default"
+            ? groups.map((g) => (
+                <section key={g.c}>
+                  <div className="lol-eyebrow mb-[6px]">
+                    {t(CATEGORY_LABEL[g.c])} <span className="text-grey-2">{g.items.length}</span>
+                  </div>
+                  <div className={grid}>{g.items.map(renderCard)}</div>
+                </section>
+              ))
+            : sortedList.length > 0 && <div className={grid}>{sortedList.map(renderCard)}</div>}
           {list.length === 0 && <div className="p-10 text-center text-[12px] text-grey-faint">{t("No items match.")}</div>}
         </FadeSwitch>
-      </Panel>
-      <div className="xl:sticky xl:top-0 xl:self-start">
-        {selected ? (
-          <FadeSwitch id={selected.id}>
-          <ItemDetail key={selected.id} item={selected} byId={byId} sold={sold} version={version} locale={locale} gold={gold} onOpen={setSelectedId} />
-          </FadeSwitch>
-        ) : (
-          <Panel>
-            <EmptyState icon={<FlaskConical size={28} />} title={t("Pick an item")} detail={t("Its stats, recipe, gold value and patch history show here.")} />
-          </Panel>
-        )}
       </div>
-    </div>
+    </>
   );
-}
+});
 
 /** A client-style card next to a hovered item: name, price, stats and the start of its passive. */
 function ItemHoverCard({ item, rect, version, pack }: { item: Item; rect: DOMRect; version: string; pack: ReturnType<typeof useTooltipPack> }) {
@@ -330,7 +478,14 @@ function ItemHoverCard({ item, rect, version, pack }: { item: Item; rect: DOMRec
       ) : (
         item.plaintext && <div className="mt-2 border-t border-hex-line pt-2 text-[11.5px] text-grey-faint">{item.plaintext}</div>
       )}
-      <div className="mt-2 text-[10.5px] text-grey-faint">{t("Click for recipe and patch history")}</div>
+      {setDesk.current && !item.raw ? (
+        <div className="mt-2 text-[10.5px] text-teal-2">
+          <div>{t("Drag and drop to add it to a block")}</div>
+          <div>{t("Right-click to add it to the highlighted block")}</div>
+        </div>
+      ) : (
+        <div className="mt-2 text-[10.5px] text-grey-faint">{t("Click for recipe and patch history")}</div>
+      )}
     </motion.div>,
     document.body,
   );
@@ -356,19 +511,19 @@ function ArchiveNote({ archive }: { archive: NonNullable<ArchiveState> }) {
   return archive.count > 0 ? <div className="text-[11px] text-grey-faint">{t("Includes {n} items from older patches, shown as they were in the last patch they were in.", { n: archive.count })}</div> : null;
 }
 
-function RecipeTree({ id, byId, version, onOpen, depth = 0 }: { id: string; byId: Map<string, Item>; version: string; onOpen: (id: string) => void; depth?: number }) {
+function RecipeTree({ id, byId, version, onOpen, onAdd, depth = 0 }: { id: string; byId: Map<string, Item>; version: string; onOpen: (id: string) => void; onAdd?: (item: Item) => void; depth?: number }) {
   const item = byId.get(id);
   if (!item) return null;
   return (
     <div className="flex flex-col items-center">
-      <button onClick={() => onOpen(id)} className="flex flex-col items-center gap-0.5 hover:brightness-125" title={item.name}>
+      <ItemPress item={item} onLook={onOpen} onAdd={onAdd} className="flex flex-col items-center gap-0.5" title={item.name}>
         <ItemIcon version={version} item={item} size={depth === 0 ? 40 : 30} />
         <span className="text-[10px] tabular-nums text-gold-3">{formatNumber(item.gold.total)}</span>
-      </button>
+      </ItemPress>
       {item.from.length > 0 && depth < 3 && (
         <div className="mt-1 flex gap-2 border-t border-hex-line2 pt-1.5">
           {item.from.map((f, k) => (
-            <RecipeTree key={`${f}-${k}`} id={f} byId={byId} version={version} onOpen={onOpen} depth={depth + 1} />
+            <RecipeTree key={`${f}-${k}`} id={f} byId={byId} version={version} onOpen={onOpen} onAdd={onAdd} depth={depth + 1} />
           ))}
         </div>
       )}
@@ -399,21 +554,12 @@ function ItemDetail({
   const pack = useTooltipPack(item.raw ? null : version, locale);
   const into = item.into.map((id) => byId.get(id)).filter((i): i is Item => !!i && (!sold || sold.has(i.id)));
   // The build lives in session state, so this shows what is in it right now.
-  const [build, setBuild] = useSessionState<string[]>("items.build", []);
-  const [, setTab] = useSessionState<TabId>("items.tab", "catalog");
+  const [build] = useSessionState<string[]>("items.build", []);
+  const [openSet] = useSessionState<string | null>("itemSets.open", null);
+  const [, setTab] = useSessionState<PaneId>("items.tab", "sets");
   const slots = Array.from({ length: 6 }, (_, i) => build[i] ?? "");
   const filled = slots.filter(Boolean).length;
   const inBuild = slots.filter((x) => x === item.id).length;
-  const addToBuild = () => {
-    const free = slots.findIndex((x) => !x);
-    if (free < 0) {
-      notify.info(t("The build is full"));
-      return;
-    }
-    const next = [...slots];
-    next[free] = item.id;
-    setBuild(next);
-  };
   return (
     <div className="flex flex-col gap-4">
       <Panel>
@@ -454,10 +600,22 @@ function ItemDetail({
         <GameText markup={(pack && itemTooltip(item.id, pack)) ?? descriptionBody(item.description)} className="mt-3 border-t border-hex-line pt-3 empty:hidden" />
         {!item.raw && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button className="lol-btn-ghost lol-btn-sm" onClick={addToBuild} disabled={filled >= 6}>
+            <button className="lol-btn-ghost lol-btn-sm" onClick={() => addToBuild(item, true)} disabled={filled >= 6}>
               {inBuild > 0 ? <Check size={12} className="text-[#7fe39a]" /> : <Plus size={12} />}
               {filled >= 6 ? t("The build is full") : inBuild > 0 ? t("Add another") : t("Add to build")}
             </button>
+            {openSet && (
+              <button
+                type="button"
+                className="lol-btn-ghost lol-btn-sm"
+                onClick={() => {
+                  setSessionValue(TO_OPEN_SET, item.id);
+                  setTab("sets");
+                }}
+              >
+                <ListPlus size={12} /> {t("Add to the open item set")}
+              </button>
+            )}
             {filled > 0 && (
               <button type="button" className="text-[11.5px] text-grey-faint transition-colors hover:text-gold-1" onClick={() => setTab("build")}>
                 {inBuild > 0 ? t("In the build ({n}/6)", { n: filled }) : t("Build: {n}/6", { n: filled })} · <span className="underline underline-offset-2">{t("Go to build")}</span>
@@ -603,7 +761,7 @@ function ItemHistory({ item, byId, version, locale }: { item: Item; byId: Map<st
 
 function BuildTab({ shop, byId, version, gold }: DataProps) {
   const [build, setBuild] = useSessionState<string[]>("items.build", []);
-  const [, setTab] = useSessionState<TabId>("items.tab", "catalog");
+  const [, setTab] = useSessionState<PaneId>("items.tab", "sets");
   const { builds, save, remove } = useItemBuilds();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
@@ -619,12 +777,9 @@ function BuildTab({ shop, byId, version, gold }: DataProps) {
   }, [totals, items]);
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="flex flex-col gap-5">
-        <Panel
-          title={t("Build")}
-          actions={
-            <div className="flex gap-2">
+    <div className="flex flex-col gap-4">
+        <Panel>
+            <div className="mb-4 flex flex-wrap gap-2">
               <button className="lol-btn-ghost lol-btn-sm" disabled={!items.length} onClick={() => setBuild([])}>
                 <X size={12} /> {t("Clear")}
               </button>
@@ -641,9 +796,17 @@ function BuildTab({ shop, byId, version, gold }: DataProps) {
               >
                 <Play size={12} /> {t("Open in Scenario builder")}
               </button>
+              <button
+                className="lol-btn-ghost lol-btn-sm"
+                disabled={!items.length}
+                onClick={() => {
+                  setSessionValue(TO_NEW_SET, items.map((i) => i.id));
+                  setTab("sets");
+                }}
+              >
+                <ListPlus size={12} /> {t("Make it an item set")}
+              </button>
             </div>
-          }
-        >
           <BuildSlots items={build} byId={byId} shop={shop} version={version} onChange={setBuild} size={60} />
           {items.length > 0 ? (
             <div className="mt-5 grid grid-cols-3 gap-3 border-t border-hex-line pt-4">
@@ -655,15 +818,35 @@ function BuildTab({ shop, byId, version, gold }: DataProps) {
             <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-hex-line pt-4 text-[12px] text-grey-faint">
               <span>
                 {builds.length > 0
-                  ? t("Click a slot to choose an item, add items from the Items tab, or load a saved build.")
-                  : t("Click a slot to choose an item, or add items from the Items tab.")}
+                  ? t("Right-click items in the list to add them, click a slot to choose one, or load a saved build.")
+                  : t("Right-click items in the list to add them, or click a slot to choose one.")}
               </span>
-              <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => setTab("catalog")}>
-                {t("Go to Items")}
-              </button>
             </div>
           )}
         </Panel>
+      <div className="grid grid-cols-2 items-start gap-4">
+        <Panel title={t("Total stats")}>
+          {items.length ? <StatRows totals={totals} max={per} /> : <div className="text-[12px] text-grey-faint">{t("Add items to see what they give together.")}</div>}
+        </Panel>
+        <Panel title={t("Saved builds")} bodyClassName="p-0">
+          {builds.length === 0 && <div className="p-4 text-[12px] text-grey-faint">{t("Saved builds show here.")}</div>}
+          {builds.map((b) => (
+            <div key={b.id} className="group flex items-center gap-2 border-b border-hex-line px-3 py-2 last:border-0">
+              <button className="min-w-0 flex-1 text-left" onClick={() => setBuild(b.items)} title={t("Load")}>
+                <div className="truncate text-[12px] text-gold-1">{b.name}</div>
+                <div className="mt-1 flex gap-1">
+                  {b.items.filter(Boolean).map((id, k) => (
+                    <ItemIcon key={k} version={version} id={id} item={byId.get(id)} size={22} />
+                  ))}
+                </div>
+              </button>
+              <button className="text-grey-2 opacity-0 hover:text-loss group-hover:opacity-100" onClick={() => remove(b.id)} aria-label={t("Delete")}>
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </Panel>
+      </div>
         {items.length > 0 && (
           <Panel title={t("Item by item")} bodyClassName="p-0">
             {items.map((i, k) => {
@@ -688,30 +871,6 @@ function BuildTab({ shop, byId, version, gold }: DataProps) {
             })}
           </Panel>
         )}
-      </div>
-      <div className="flex flex-col gap-5">
-        <Panel title={t("Total stats")}>
-          {items.length ? <StatRows totals={totals} max={per} /> : <div className="text-[12px] text-grey-faint">{t("Add items to see what they give together.")}</div>}
-        </Panel>
-        <Panel title={t("Saved builds")} bodyClassName="p-0">
-          {builds.length === 0 && <div className="p-4 text-[12px] text-grey-faint">{t("Saved builds show here.")}</div>}
-          {builds.map((b) => (
-            <div key={b.id} className="group flex items-center gap-2 border-b border-hex-line px-3 py-2 last:border-0">
-              <button className="min-w-0 flex-1 text-left" onClick={() => setBuild(b.items)} title={t("Load")}>
-                <div className="truncate text-[12px] text-gold-1">{b.name}</div>
-                <div className="mt-1 flex gap-1">
-                  {b.items.filter(Boolean).map((id, k) => (
-                    <ItemIcon key={k} version={version} id={id} item={byId.get(id)} size={22} />
-                  ))}
-                </div>
-              </button>
-              <button className="text-grey-2 opacity-0 hover:text-loss group-hover:opacity-100" onClick={() => remove(b.id)} aria-label={t("Delete")}>
-                <X size={14} />
-              </button>
-            </div>
-          ))}
-        </Panel>
-      </div>
       <ConfirmDialog
         open={saving}
         title={t("Save build")}
@@ -1349,12 +1508,12 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
               }
               actions={
                 <span className="border border-gold-5/50 bg-gold-6/20 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-gold-1">
-                  {t("{n} items", { n: sec.items.length })}
+                  {t("{n} items##shop", { n: sec.items.length })}
                 </span>
               }
               bodyClassName="p-0"
             >
-              <div className="grid grid-cols-1 gap-px bg-hex-line lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-px bg-hex-line">
                 {sec.items.map((x) => (
                   <div key={`${sec.version}-${x.id}`} className="flex gap-3 bg-hex-panel p-4">
                     <ItemIcon version={sec.version} id={x.id} size={40} />
@@ -1371,7 +1530,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
       )}
 
       {byItemEntries && byItemEntries.length > 0 && viewMode === "item" && (
-        <FadeSwitch id={`item|${key}`} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <FadeSwitch id={`item|${key}`} className="flex flex-col gap-4">
           {byItemEntries.map((itemEntry) => (
             <Panel key={itemEntry.id} bodyClassName="p-4">
               <div className="flex items-center gap-3 border-b border-hex-line pb-3">

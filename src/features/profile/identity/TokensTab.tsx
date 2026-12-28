@@ -57,7 +57,7 @@ export function TokensTab({ list, tokens, slot, slots, seen: [seen, markSeen], o
     <>
       <Controls>
         <span className="flex w-[124px] shrink-0 gap-[4px]">{slots}</span>
-        <span aria-hidden className="h-[30px] w-px bg-[#1e2328]" />
+        <span aria-hidden className="h-[30px] w-px bg-grey-4" />
         <SearchBox value={query} onChange={setQuery} />
         <Select className={SELECT} buttonClassName={SELECT_BUTTON} size="sm" value={order} onChange={setOrder} options={ORDERS.map((o) => ({ value: o.value, label: t(o.label) }))} aria-label={t("Sort by")} />
         <Select className={SELECT} buttonClassName={SELECT_BUTTON} size="sm" value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c.value, label: t(c.label) }))} aria-label={t("Category")} />

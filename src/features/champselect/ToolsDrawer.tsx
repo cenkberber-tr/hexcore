@@ -14,10 +14,10 @@ import { useSessionState } from "@/stores/sessionState";
 import { useSettings } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 import { DraftTrolls } from "./DraftTrolls";
-import { AUTOMATION_RISK_TEXT, AutomationPanel, useAutomationsOn } from "../client-tools/AutomationPanel";
+import { AUTOMATION_RISK_TEXT, AutomationPanel, useAutomationsOn, type DraftHas } from "../client-tools/AutomationPanel";
 import { ItemAdvicePanel } from "../client-tools/ItemAdvicePanel";
 import { MatchupTips } from "../client-tools/MatchupTips";
-import { PickAdvisor, TopPicks } from "../client-tools/PickAdvisor";
+import { PickAdvisor, pickHighlights, TopPicks } from "../client-tools/PickAdvisor";
 import { REVEAL_RISK_TEXT, TeamReveal } from "../client-tools/TeamReveal";
 import type { PickAdvice } from "../client-tools/usePickAdvice";
 
@@ -43,6 +43,7 @@ export function ToolsDrawer({
   buildMode,
   mapId,
   sample,
+  has,
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,12 +58,15 @@ export function ToolsDrawer({
   buildMode: "ranked" | "aram" | null;
   mapId?: number;
   sample: boolean;
+  has: DraftHas;
 }) {
   // Its own name for each mount: a new mount never slides in from where an old one was.
   const rail = useId();
   const [tab, setTab] = useSessionState<Tab>("champselect.drawerTab", "advice");
   const here = TABS.find((x) => x.id === tab) ?? TABS[0]!;
   const running = useAutomationsOn();
+  // Without them (your pick is made, nothing to suggest yet) the list has the whole width.
+  const highlights = pickHighlights(advice).length > 0;
   const risk = tab === "automation" ? AUTOMATION_RISK_TEXT : tab === "reveal" ? REVEAL_RISK_TEXT : null;
   // Searching the team automatically doesn't need the tab open.
   const reveal = useSettings((s) => s.revealTeamNames);
@@ -87,7 +91,7 @@ export function ToolsDrawer({
                 type="button"
                 aria-current={active || undefined}
                 onClick={() => setTab(x.id)}
-                className={`group relative flex h-[52px] items-center gap-[12px] px-[20px] text-left transition-colors duration-150 ${active ? "text-gold-1" : "text-[#a09b8c] hover:bg-gold-1/5 hover:text-gold-1"}`}
+                className={`group relative flex h-[52px] items-center gap-[12px] px-[20px] text-left transition-colors duration-150 ${active ? "text-gold-1" : "text-grey-1 hover:bg-gold-1/5 hover:text-gold-1"}`}
               >
                 {active && <motion.span layoutId={`cs-assistant-rail-${rail}`} transition={{ duration: 0.25, ease: EASE }} className="absolute inset-0 border-l-[3px] border-gold-2 bg-gradient-to-r from-gold-3/25 to-transparent" />}
                 <x.icon size={18} className={`relative shrink-0 transition-colors duration-150 ${active ? "text-gold-2" : ""}`} />
@@ -105,21 +109,21 @@ export function ToolsDrawer({
           <header className="shrink-0 px-[26px] pb-[14px] pt-[20px]">
             <FadeSwitch id={tab}>
               <h3 className="font-display text-[20px] font-bold leading-[24px] tracking-[0.03em] text-gold-1">{t(here.label)}</h3>
-              <p className="mt-[3px] text-[13px] leading-[18px] text-[#a09b8c]">{t(here.about)}</p>
+              <p className="mt-[3px] text-[13px] leading-[18px] text-grey-1">{t(here.about)}</p>
             </FadeSwitch>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-[26px] pb-[24px] [scrollbar-gutter:stable]">
             <FadeSwitch id={tab}>
               {risk && (
                 <div className="mb-[16px] flex items-start gap-[10px] border border-[#be1e37]/50 bg-[#be1e37]/10 px-[14px] py-[9px] text-[12px] leading-[17px] text-[#e8b4b4]">
-                  <AlertTriangle size={15} className="mt-[1px] shrink-0 text-[#e84057]" />
+                  <AlertTriangle size={15} className="mt-[1px] shrink-0 text-loss" />
                   {t(risk)}
                 </div>
               )}
               {tab === "advice" ? (
-                <div className="grid grid-cols-[minmax(0,1fr)_250px] items-start gap-[18px]">
+                <div className={highlights ? "grid grid-cols-[minmax(0,1fr)_250px] items-start gap-[18px]" : ""}>
                   <PickAdvisor advice={advice} />
-                  <TopPicks advice={advice} />
+                  {highlights && <TopPicks advice={advice} />}
                 </div>
               ) : tab === "matchup" ? (
                 myChampionId > 0 || session.theirTeam.some((p) => p.championId > 0) ? (
@@ -143,7 +147,7 @@ export function ToolsDrawer({
                 )
               ) : tab === "automation" ? (
                 <>
-                  <AutomationPanel />
+                  <AutomationPanel has={has} />
                   <DraftTrolls session={session} />
                 </>
               ) : (
@@ -158,4 +162,4 @@ export function ToolsDrawer({
   );
 }
 
-const Empty = ({ children }: { children: ReactNode }) => <p className="py-[90px] text-center text-[14px] text-[#a09b8c]">{children}</p>;
+const Empty = ({ children }: { children: ReactNode }) => <p className="py-[90px] text-center text-[14px] text-grey-1">{children}</p>;

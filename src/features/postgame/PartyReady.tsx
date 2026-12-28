@@ -50,7 +50,7 @@ function Waiting() {
       {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
-          className="block h-[4px] w-[4px] rounded-full bg-[#a09b8c]"
+          className="block h-[4px] w-[4px] rounded-full bg-grey-1"
           animate={still ? undefined : { y: [0, -3, 0] }}
           transition={{ duration: 1, repeat: Infinity, delay: i * 0.1, ease: "easeInOut" }}
         />
@@ -66,7 +66,7 @@ function Member({ who, state }: { who: Who; state: State }) {
         <GameImage src={who.icon ? profileIconUrl(who.icon) : null} alt="" className="absolute inset-[1px] h-[28px] w-[28px] rounded-full bg-hex-black" />
         <span aria-hidden className="absolute inset-0 bg-contain" style={{ backgroundImage: `url(${PG}/party-status-ring-${state === "ready" ? "ready" : "default"}.svg)` }} />
       </span>
-      <span className={`min-w-0 flex-1 truncate pl-[10px] pr-[16px] text-[14px] leading-[18px] tracking-[0.025em] ${state === "ready" ? "text-gold-1" : state === "waiting" ? "text-[#a09b8c]" : "text-[#5b5a56]"}`}>
+      <span className={`min-w-0 flex-1 truncate pl-[10px] pr-[16px] text-[14px] leading-[18px] tracking-[0.025em] ${state === "ready" ? "text-gold-1" : state === "waiting" ? "text-grey-1" : "text-grey-2"}`}>
         {who.name}
       </span>
       {state === "waiting" ? <Waiting /> : <img src={`${PG}/${state === "ready" ? "party-status-icon-ready" : "party-status-player-left"}.svg`} alt="" className="h-[16px] w-[16px]" />}
@@ -93,10 +93,10 @@ export function PartyReady({ status, game }: { status: EogStatus | undefined; ga
   const mask = `url(${PG}/party-status-icon.svg) center / contain no-repeat`;
   return (
     <HoverTip
-      className="group flex h-[24px] cursor-default items-center gap-[8px] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
+      className="group flex h-[24px] cursor-default items-center gap-[8px] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-grey-1 transition-colors duration-150 hover:text-gold-1"
       tip={
         <div className="w-[270px] px-[10px] pb-[10px]">
-          <div className="uppercase border-b border-[#1e2328] py-[10px] font-display text-[12px] font-bold tracking-[0.1em] text-[#a09b8c]">{t("Ready to play")}</div>
+          <div className="uppercase border-b border-grey-4 py-[10px] font-display text-[12px] font-bold tracking-[0.1em] text-grey-1">{t("Ready to play")}</div>
           <div className="mt-[12px] flex flex-col gap-[10px]">
             {rows.map((r) => (
               <Member key={r.id} who={who(r.id)} state={r.state} />

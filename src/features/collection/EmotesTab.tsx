@@ -284,7 +284,7 @@ export function EmotesTab() {
   return (
     // Measured on the client at 1280 x 720: a 329 wide column from x 10 (title, search, sort with
     // "Show unowned", a line, four columns of 73 tiles) and the wheel on a disc to its right.
-    <div className="-mb-[30px] flex h-[calc(100vh-138px)] min-h-[500px]">
+    <div className="-mb-5 flex h-[calc(100vh-138px)] min-h-[500px]">
       {/* Above the wheel's side: the list reaches 18 past the column, and its scrollbar lies there. */}
       <aside className="relative z-[1] ml-[10px] flex w-[329px] shrink-0 flex-col">
         <div className="flex items-baseline gap-[10px]">
@@ -300,17 +300,18 @@ export function EmotesTab() {
         <div className="mt-[12px] flex h-[32px] items-center gap-[6px]">
           <Select
             size="sm"
-            className="w-[168px] shrink-0"
+            className="min-w-0 flex-1"
+            buttonClassName="!gap-[4px] !px-[6px]"
             value={sort}
             onChange={(v) => setSort(v as Sort)}
             options={(["purchase", "alpha"] as Sort[]).map((v) => ({ value: v, label: ({ purchase: t("Sort by purchase date"), alpha: t("Sort alphabetically") })[v as "purchase" | "alpha"] }))}
           />
-          <label className="flex cursor-pointer items-center gap-[6px] text-[12px] leading-[15px] tracking-[0.1em] text-[#a09b8c]">
+          <label className="flex shrink-0 cursor-pointer items-center gap-[6px] whitespace-nowrap text-[12px] leading-[15px] text-grey-1">
             <input type="checkbox" checked={showUnowned} onChange={(e) => setShowUnowned(e.target.checked)} />
             {t("Show unowned")}
           </label>
         </div>
-        <div className="mt-[10px] h-px bg-[#3c3c41]" />
+        <div className="mt-[10px] h-px bg-grey-3" />
         <div data-emote-list className="relative -mr-[18px] mt-[10px] min-h-0 flex-1">
           <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
             {list.length === 0 && <div className="p-6 text-[13px] text-grey-2">{t("Nothing to show.")}</div>}
@@ -358,7 +359,7 @@ export function EmotesTab() {
               key={v}
               type="button"
               onClick={() => setView(v)}
-              className={`relative pb-[5px] font-display text-[13px] font-bold tracking-[0.03em] transition-colors duration-150 ${view === v ? "text-gold-1" : "text-[#a09b8c] hover:text-gold-1"}`}
+              className={`relative pb-[5px] font-display text-[13px] font-bold tracking-[0.03em] transition-colors duration-150 ${view === v ? "text-gold-1" : "text-grey-1 hover:text-gold-1"}`}
             >
               {v === "wheel" ? t("Emote Wheel") : t("Reactions")}
               {view === v && <motion.span layoutId={`emote-view-${rail}`} transition={swap} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" />}
@@ -389,7 +390,7 @@ export function EmotesTab() {
               {REACTIONS.map((r) => (
                 <div key={r.slot} className="absolute flex flex-col items-center gap-[6px]" style={{ left: `calc(50% + ${r.x}px - 45px)`, top: `calc(50% + ${r.y}px - 60px)`, width: 90 }}>
                   <span className="text-[13px] font-bold text-gold-1">{t(r.label)}</span>
-                  <div className="relative h-[84px] w-[84px] rounded-full border-[3px] border-[#3c3c41] bg-hex-black shadow-[inset_0_0_14px_rgba(0,0,0,0.8)]">
+                  <div className="relative h-[84px] w-[84px] rounded-full border-[3px] border-grey-3 bg-hex-black shadow-[inset_0_0_14px_rgba(0,0,0,0.8)]">
                     {slot(r.slot, 0, 0, 78)}
                   </div>
                 </div>
@@ -437,7 +438,7 @@ function EmoteTile({ emote, fresh, selected, onGrab, onClick, onPlace }: { emote
           onPlace();
         }}
         onMouseEnter={() => setSeen(true)}
-        className={`block h-full w-full touch-none border bg-hex-black p-[5px] transition-[border-color,box-shadow] duration-150 ${selected ? "border-gold-1 shadow-[0_0_10px_rgb(var(--gold-2)/0.45)]" : "border-[#3c3c41] hover:border-gold-3"}`}
+        className={`block h-full w-full touch-none border bg-hex-black p-[5px] transition-[border-color,box-shadow] duration-150 ${selected ? "border-gold-1 shadow-[0_0_10px_rgb(var(--gold-2)/0.45)]" : "border-grey-3 hover:border-gold-3"}`}
       >
         <GameImage src={emote.image} alt="" className={`pointer-events-none h-full w-full object-contain transition-[opacity,filter] duration-150 ${emote.owned ? "" : "opacity-50 grayscale hover:opacity-80"}`} />
       </button>

@@ -62,7 +62,7 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
   const cs = (s.totalMinionsKilled ?? 0) + (s.neutralMinionsKilled ?? 0);
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={enter} className="mb-[12px]">
-      <div className="flex h-[66px] items-center bg-[#1e2328]/60">
+      <div className="flex h-[66px] items-center bg-grey-4/60">
         <span className="ml-[22px] flex w-[18px] shrink-0 flex-col gap-[2px]">
           {player.spells.map((id, i) => (
             <Slot key={i} entry={id ? spells?.get(id) : undefined} size={18} />
@@ -77,14 +77,14 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
           )}
         </span>
         <span className="ml-[44px] w-[200px] min-w-0 shrink-0">
-          <span className={`block truncate font-display text-[13px] font-bold leading-[18px] ${mine ? "text-[#0acbe6]" : "text-[#e84057]"}`} title={player.tag ? `${player.name}#${player.tag}` : player.name}>
+          <span className={`block truncate font-display text-[13px] font-bold leading-[18px] ${mine ? "text-win" : "text-loss"}`} title={player.tag ? `${player.name}#${player.tag}` : player.name}>
             {player.name}
           </span>
-          <span className="block truncate text-[12px] leading-[16px] text-[#a09b8c]">{paths.join(" / ")}</span>
+          <span className="block truncate text-[12px] leading-[16px] text-grey-1">{paths.join(" / ")}</span>
         </span>
-        <span className="ml-[19px] flex shrink-0 border border-[#3c3c41]/60">
+        <span className="ml-[19px] flex shrink-0 border border-grey-3/60">
           {player.items.map((id, i) => (
-            <span key={i} className="border-r border-[#3c3c41]/60 last:border-r-0">
+            <span key={i} className="border-r border-grey-3/60 last:border-r-0">
               <Slot entry={id ? items?.get(id) : undefined} size={30} />
             </span>
           ))}
@@ -108,7 +108,7 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
         const perk = perks?.get(s[`perk${slot}`] ?? 0);
         if (!perk) return null;
         return (
-          <div key={slot} className="flex h-[66px] items-center border-b border-[#1e2328] last:border-b-0">
+          <div key={slot} className="flex h-[66px] items-center border-b border-grey-4 last:border-b-0">
             <span className="ml-[62px] flex w-[56px] shrink-0 justify-center" title={[perk.name, stripTags(perk.shortDesc ?? "")].filter(Boolean).join("\n")}>
               {slot === 0 ? (
                 <GameImage src={lcuAssetUrl(perk.iconPath)} alt={perk.name} className="h-[52px] w-[52px] object-contain" />
@@ -119,7 +119,7 @@ function PlayerRunes({ player, mine, index, perks }: { player: PostPlayer; mine:
               )}
             </span>
             <span className="ml-[44px] w-[219px] shrink-0 truncate font-display text-[12px] font-bold text-gold-soft">{perk.name}</span>
-            <span className="flex min-w-0 flex-1 flex-col text-[12px] leading-[17px] text-[#a09b8c]">
+            <span className="flex min-w-0 flex-1 flex-col text-[12px] leading-[17px] text-grey-1">
               {(perk.endOfGameStatDescs ?? []).map((d, i) => (
                 <span key={i} className="truncate">
                   {statLine(d, player, slot)}

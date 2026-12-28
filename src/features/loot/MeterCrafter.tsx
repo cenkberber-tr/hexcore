@@ -134,7 +134,7 @@ export function MeterCrafter({
             {outCount > 1 && `${outCount}× `}
             {output ? nameOf(output) : (recipe.description ?? recipeText(recipe, "name"))}
           </span>
-          {output && <span className="block text-[12px] text-[#a09b8c] [text-shadow:0_0_6px_#000,0_0_6px_#000]">{once && output.isRental ? t("Permanent") : kindOf(output)}</span>}
+          {output && <span className="block text-[12px] text-grey-1 [text-shadow:0_0_6px_#000,0_0_6px_#000]">{once && output.isRental ? t("Permanent") : kindOf(output)}</span>}
         </span>
 
         {/* Crafting, and how many times. */}
@@ -144,7 +144,7 @@ export function MeterCrafter({
               <Minus size={14} />
             </Round>
           )}
-          <HoverTip className="inline-flex" side="right" tip={why && <span className="block max-w-[240px] px-[4px] text-[12px] leading-[17px] text-[#a09b8c]">{why}</span>}>
+          <HoverTip className="inline-flex" side="right" tip={why && <span className="block max-w-[240px] px-[4px] text-[12px] leading-[17px] text-grey-1">{why}</span>}>
             <button
               type="button"
               disabled={!ready || busy}
@@ -187,7 +187,7 @@ export function MeterCrafter({
         <div className="absolute inset-x-0 top-[504px] flex justify-center">
           <HoverTip
             tip={
-              <div className="max-w-[260px] px-[4px] text-[12px] leading-[17px] text-[#a09b8c]">
+              <div className="max-w-[260px] px-[4px] text-[12px] leading-[17px] text-grey-1">
                 <b className="block text-gold-1">{recipe.description || recipeText(recipe, "name") || label}</b>
                 {recipe.requirementText || recipeText(recipe, "desc") || t("Fill every slot to craft it. The counts are what you have and what it takes.")}
               </div>
@@ -239,7 +239,7 @@ function Part({ fill, n, part, choice, onClear }: { fill: SlotFill; n: number; p
         {face}
       </button>
       <span className="whitespace-nowrap text-[12px] font-bold tabular-nums text-gold-1">
-        <span className={enough ? "" : "text-[#e84057]"}>{formatNumber(fill.have)}</span> / {formatNumber(need)}
+        <span className={enough ? "" : "text-loss"}>{formatNumber(fill.have)}</span> / {formatNumber(need)}
       </span>
     </span>
   );

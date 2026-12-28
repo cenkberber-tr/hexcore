@@ -21,6 +21,13 @@ describe("LP after a ranked game", () => {
     expect(lpChange({ ...base, notifyReason: "LEAGUE_DEMOTED" }, { gameId: 7, won: false })).toMatchObject({ tone: "down", from: null });
   });
 
+  it("titles the screen with a new rank only", () => {
+    expect(lpChange(base, game)).toMatchObject({ tagline: null, moved: false });
+    const up = lpChange({ ...base, notifyReason: "LEAGUE_PROMOTED", tier: "MASTER", division: "NA" }, game)!;
+    expect(up.moved).toBe(true);
+    expect(up.tagline).toContain(up.rank);
+  });
+
   it("says how many placement games are left, before and after there is a rank", () => {
     const first = lpChange({ gameId: 7, tier: "NONE", provisionalGamesRemaining: 3, leaguePointsDelta: 0 }, game)!;
     expect(first.tier).toBeNull();

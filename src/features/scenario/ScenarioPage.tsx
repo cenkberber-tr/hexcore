@@ -147,7 +147,7 @@ export default function ScenarioPage() {
       return { ...st, list };
     });
 
-  // A build sent from the Items page, or a champion from Champion Info.
+  // A build sent from the Items page, or a champion from the champion's card.
   useEffect(() => {
     const sent = getSessionValue<string[]>("scenario.items");
     if (sent?.length) {

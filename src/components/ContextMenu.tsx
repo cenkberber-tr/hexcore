@@ -87,7 +87,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt | null; onClose: () =>
           onContextMenu={(e) => e.preventDefault()}
           className="fixed z-[150] min-w-[200px] max-w-[320px] origin-top-left border border-gold-4 bg-[#1a1c21] py-[2px] shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
         >
-          {at.title && <div className="border-b border-[#3c3c41] px-[12px] py-[8px] text-[12px] leading-[16px] text-[#a09b8c]">{at.title}</div>}
+          {at.title && <div className="border-b border-grey-3 px-[12px] py-[8px] text-[12px] leading-[16px] text-grey-1">{at.title}</div>}
           {at.items.map((i) => (
             <button
               key={i.key}
@@ -99,7 +99,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt | null; onClose: () =>
                 i.onPick();
               }}
               className={`flex min-h-[32px] w-full items-center gap-[10px] px-[12px] py-[6px] text-left text-[13px] leading-[16px] outline-none transition-colors duration-100 enabled:hover:bg-teal-1/[0.08] focus-visible:bg-teal-1/[0.08] disabled:cursor-default disabled:opacity-40 ${
-                i.danger ? "text-[#e84057]" : "text-gold-soft enabled:hover:text-gold-1"
+                i.danger ? "text-loss" : "text-gold-soft enabled:hover:text-gold-1"
               }`}
             >
               {i.icon && <span className="flex w-[16px] shrink-0 justify-center">{i.icon}</span>}

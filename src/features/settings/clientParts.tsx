@@ -74,7 +74,7 @@ export function Check({
 }
 
 /** The slider's own label, over it. */
-export const Caption = ({ children }: { children: ReactNode }) => <div className="mb-[4px] text-[12px] leading-[16px] text-[#a09b8c]">{children}</div>;
+export const Caption = ({ children }: { children: ReactNode }) => <div className="mb-[4px] text-[12px] leading-[16px] text-grey-1">{children}</div>;
 
 /**
  * A 0 to 100 slider, saved when it is let go, as the client does. `label` names it with the value
@@ -162,7 +162,7 @@ export function Drop({
 }) {
   return (
     <Line id={id} className={className}>
-      <div className="mb-[8px] text-[12px] leading-[16px] text-[#a09b8c]">{label}</div>
+      <div className="mb-[8px] text-[12px] leading-[16px] text-grey-1">{label}</div>
       <Select size="sm" className="w-[234px]" value={value} onChange={onChange} options={options} disabled={disabled} aria-label={label} />
     </Line>
   );

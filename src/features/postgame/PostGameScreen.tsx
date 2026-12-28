@@ -28,8 +28,8 @@ import { useNav } from "@/stores/navigation";
 import { notify } from "@/stores/notifications";
 import { usePostGame, type EogStatus, type PostGamePlace, type ReceivedHonor, type SampleProgress } from "@/stores/postGame";
 import { t } from "@/i18n";
-import { RoomChat } from "../champselect/BottomBar";
-import { FindMatchButton } from "../client-tools/PlayScreen";
+import { RoomChat, type Message } from "../champselect/BottomBar";
+import { FindMatchButton } from "@/features/client-tools/play/FindMatchButton";
 import { AdvancedDetails } from "./AdvancedDetails";
 import { HonorNotice } from "./HonorNotice";
 import { PartyReady } from "./PartyReady";
@@ -83,7 +83,7 @@ function StayMeter() {
 /** The client's chat mark: crossed out while the chat is put away, plain while it is in use. */
 function ChatMark({ open }: { open: boolean }) {
   return (
-    <span aria-hidden className="relative mr-[8px] block h-[20px] w-[28px] border-r border-[#3c3c41]">
+    <span aria-hidden className="relative mr-[8px] block h-[20px] w-[28px] border-r border-grey-3">
       {(["chat-disabled", "chat-enabled"] as const).map((name) => (
         <img key={name} src={challengeArtUrl(`buttons/${name}.png`)} alt="" className={`absolute left-0 top-0 h-[20px] w-[20px] transition-opacity duration-150 ${(name === "chat-enabled") === open ? "opacity-100" : "opacity-0"}`} />
       ))}
@@ -95,9 +95,9 @@ function ChatMark({ open }: { open: boolean }) {
 function EnterPrompt() {
   const [before, after = ""] = t("Click or {key} to view").split("{key}");
   return (
-    <span className="flex items-center whitespace-nowrap text-[12px] text-[#5b5a56]">
+    <span className="flex items-center whitespace-nowrap text-[12px] text-grey-2">
       {before}
-      <kbd className="mx-[3px] rounded-[2px] bg-[#3c3c41] px-[4px] font-sans text-[11px] leading-[16px] text-[#a09b8c]">Enter</kbd>
+      <kbd className="mx-[3px] rounded-[2px] bg-grey-3 px-[4px] font-sans text-[11px] leading-[16px] text-grey-1">Enter</kbd>
       {after}
     </span>
   );
@@ -169,7 +169,7 @@ export default function PostGameScreen({
   }, []);
 
   const players = playersOf(game);
-  const title = game.result === "place" ? t(PLACES[(game.place ?? 1) - 1] ?? PLACES[0]!) : t(RESULT[game.result]);
+  const title = lp?.tagline ?? (game.result === "place" ? t(PLACES[(game.place ?? 1) - 1] ?? PLACES[0]!) : t(RESULT[game.result]));
   const queue = place.queueName || (place.queueId !== undefined ? queueName(place.queueId, game.gameMode, game.gameType) : "");
   const parts = [
     ...(game.gameType === "CUSTOM_GAME" ? [t("Custom")] : [place.mapName, queue]),
@@ -211,6 +211,13 @@ export default function PostGameScreen({
   }
 
   const self = players.find((p) => p.local);
+  const senderOf = (m: Message) => players.find((p) => (p.puuid ? m.fromId.startsWith(p.puuid) : false) || (p.summonerId > 0 && p.summonerId === m.fromSummonerId));
+  // In the scoreboard's colours: you in yellow, your team in blue, the others in red.
+  const senderColour = (m: Message) => {
+    const p = senderOf(m);
+    if (!p) return "";
+    return p.local ? "text-[#fabe0a]" : game.teams.some((x) => x.mine && x.players.includes(p)) ? "text-win" : "text-loss";
+  };
   const splash = (self?.splash && lcuAssetUrl(self.splash)) || (self ? skinSplashUrl(self.championId * 1000) : null);
   const mapArt = place.mapArt ? lcuAssetUrl(place.mapArt.startsWith("/") ? place.mapArt : `/${place.mapArt}`) : null;
   const onProgress = tab === "progression" && !details;
@@ -238,8 +245,8 @@ export default function PostGameScreen({
       <header data-tauri-drag-region className="absolute inset-x-[24px] top-0 flex h-[80px] items-center">
         {icon ? <GameImage src={icon} alt="" className="h-[42px] w-[42px] shrink-0 object-contain" /> : <span className="w-[42px]" />}
         <div className="ml-[12px] min-w-0 flex-1">
-          <h2 className="uppercase mt-[-3px] font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{title}</h2>
-          <p className="mt-[3px] flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+          <h2 className="uppercase whitespace-nowrap mt-[-3px] font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{title}</h2>
+          <p className="mt-[3px] flex items-center gap-[10px] whitespace-nowrap text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
             {parts.map((x, i) => (
               <span key={i} className="flex items-center gap-[10px]">
                 {i > 0 && <Dot />}
@@ -274,7 +281,7 @@ export default function PostGameScreen({
           </AnimatePresence>
         </div>
       </header>
-      <span aria-hidden className={`absolute inset-x-[24px] top-[80px] h-px transition-colors duration-200 ${details ? "bg-gold-4" : "bg-[#3c3c41]"}`} />
+      <span aria-hidden className={`absolute inset-x-[24px] top-[80px] h-px transition-colors duration-200 ${details ? "bg-gold-4" : "bg-grey-3"}`} />
       <span aria-hidden className={`absolute inset-x-[24px] top-[83px] h-px bg-gold-5 transition-opacity duration-200 ${details ? "opacity-100" : "opacity-0"}`} />
       <AnimatePresence initial={false}>
         {details && (
@@ -308,8 +315,10 @@ export default function PostGameScreen({
               <RoomChat
                 sample={sample}
                 pick={(c) => c.type === "postGame"}
-                senderName={(m) => players.find((p) => p.summonerId === m.fromSummonerId || m.fromId.startsWith(p.puuid))?.name ?? ""}
+                senderName={(m) => senderOf(m)?.name ?? ""}
+                senderColour={senderColour}
                 notes={grades}
+                arrivals
                 prompt={<EnterPrompt />}
                 log={{ rest: 38, open: 220 }}
                 lead={(open) => <ChatMark open={open} />}

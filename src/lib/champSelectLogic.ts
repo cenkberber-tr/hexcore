@@ -64,6 +64,8 @@ export function chooseIntent(session: ChampSelectSession, pickList: number[], pi
 
 /** Bravery, the client's champion picked for you: it stands in every id's place until the game says who it is. */
 export const BRAVERY_ID = -3;
+/** "None" in the client's ban grid: your ban is given up. */
+export const NO_BAN_ID = -1;
 /** Whether this is a choice at all: a champion, or Bravery. */
 export const isChoice = (id: number | undefined): id is number => !!id && (id > 0 || id === BRAVERY_ID);
 

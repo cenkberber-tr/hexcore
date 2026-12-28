@@ -86,8 +86,8 @@ async function clientStarted() {
 /* ---- The cover ---- */
 
 // The first thing in the client's window and the topmost: dark, with Hexcore's core alive where the
-// opening lights it: gold frames turn round it, light runs along them, sparks are drawn in, and a
-// line says what is being waited for, as the client can take a while. The opening's own parts come
+// opening lights it: a crystal whose faces light up one after another, a gold frame with light running along
+// it, two leaning rings of light round both and a little dust, and a line says what is being waited for, as the client can take a while. The opening's own parts come
 // after it, so the emblem isn't shown yet. The cover comes before the client draws anything (init
 // runs before its plugins) and goes once Hexcore's UI is whole. Without Hexcore it must not stay:
 // the client is then its own. It hangs on the page's root: the client re-creates its body.
@@ -111,20 +111,37 @@ let coverStage = "client";
 const hexagon = (r) => `M${[0, 1, 2, 3, 4, 5].map((k) => `${(r * Math.sin((k * Math.PI) / 3)).toFixed(1)} ${(-r * Math.cos((k * Math.PI) / 3)).toFixed(1)}`).join("L")}Z`;
 const drawing = (r, inside) => `<svg viewBox="${-r} ${-r} ${2 * r} ${2 * r}" width="${2 * r}" height="${2 * r}" fill="none">${inside}</svg>`;
 
+/** A ring with a light going round it that draws a tail: one still picture, so only its turning costs anything. */
+function comet(r, light, line) {
+  const at = (deg) => `${(r * Math.cos((deg * Math.PI) / 180)).toFixed(2)} ${(r * Math.sin((deg * Math.PI) / 180)).toFixed(2)}`;
+  const PARTS = 44;
+  const STEP = 5;
+  const tail = Array.from({ length: PARTS }, (_, n) => `<path d="M${at(-(n + 1) * STEP)}A${r} ${r} 0 0 1 ${at(-n * STEP + 0.4)}" stroke="${light}" stroke-opacity="${((1 - n / PARTS) ** 1.8).toFixed(3)}" stroke-width="${(3.2 - (2.2 * n) / PARTS).toFixed(2)}"/>`).join("");
+  return `<i class="ring">${drawing(r + 12, `<circle r="${r}" stroke="${line}" stroke-opacity=".45"/>${tail}<circle cx="${r}" r="9" fill="${light}" fill-opacity=".22"/><circle cx="${r}" r="4" fill="#fff"/>`)}</i>`;
+}
+
 function showCover() {
   const cover = document.createElement("div");
   cover.className = "hexcore-cover";
-  // Dashes in shares of one side, so each frame is open in the same places on every side.
-  const frame = (r, dash, colour, width) => drawing(r + 6, `<path d="${hexagon(r)}" pathLength="600" stroke="${colour}" stroke-width="${width}" stroke-dasharray="${dash}"/>`);
-  const sparks = Array.from({ length: 14 }, (_, k) => `<b style="rotate:${(k * 137.5) % 360}deg"><i class="spark" style="animation-delay:${(-k * 0.37).toFixed(2)}s;animation-duration:${(3.2 + (k % 5) * 0.45).toFixed(2)}s"></i></b>`).join("");
-  cover.innerHTML = `<div class="mid">
-      <i class="pulse">${drawing(132, `<path d="${hexagon(130)}" stroke="#5fd8ff" stroke-width="1.5"/>`)}</i>
-      <i class="pulse late">${drawing(132, `<path d="${hexagon(130)}" stroke="#5fd8ff" stroke-width="1.5"/>`)}</i>
-      <i class="turn">${frame(128, "62 38", "#785a28", 1.5)}</i>
-      <i class="turn back">${frame(104, "24 12 28 36", "#c8aa6e", 2.5)}</i>
-      <i class="turn slow">${frame(80, "80 20", "#0a96aa", 1)}</i>
+  // One face of the crystal, drawn once and turned to its six places.
+  const [w, h] = [(78 * Math.sin(Math.PI / 3)) / 2, 78 * Math.cos(Math.PI / 6)];
+  const face = drawing(84, `<defs><linearGradient id="hexcore-face" x1="0" y1="0" x2="0" y2="${-h}" gradientUnits="userSpaceOnUse"><stop stop-color="#d8f7ff" stop-opacity=".95"/><stop offset=".45" stop-color="#2fa8ff" stop-opacity=".78"/><stop offset="1" stop-color="#0c66b4" stop-opacity=".55"/></linearGradient></defs>
+    <path d="M0 -5L${39 - 2} ${-h}L${-(39 - 2)} ${-h}Z" fill="url(#hexcore-face)" stroke="#9feaff" stroke-opacity=".8" stroke-width="1" stroke-linejoin="round"/>`);
+  const faces = Array.from({ length: 6 }, (_, n) => `<b style="rotate:${n * 60 + 30}deg"><i class="face" style="animation-delay:${(n * 0.55 - 3.3).toFixed(2)}s">${face}</i></b>`).join("");
+  // Dust that rises slowly round it, always in the same places.
+  const dust = Array.from({ length: 14 }, (_, n) => {
+    const [a, r] = [n * 2.4, 90 + ((n * 53) % 150)];
+    return `<b style="left:${(r * 1.25 * Math.cos(a)).toFixed(0)}px;top:${Math.min(140, r * Math.sin(a)).toFixed(0)}px"><i class="dust" style="animation-delay:${(-n * 0.83).toFixed(2)}s;animation-duration:${(6 + (n % 4) * 1.1).toFixed(1)}s"></i></b>`;
+  }).join("");
+  cover.innerHTML = `<i class="aura"></i><i class="aura warm"></i>
+    <div class="mid">
+      <i class="halo"></i>
+      ${dust}
+      <b class="lean">${comet(172, "#e8c87a", "#785a28")}</b>
+      <b class="lean other">${comet(172, "#7fe4ff", "#0a5a78")}</b>
+      <i>${drawing(134, `<path d="${hexagon(128)}" stroke="#c8aa6e" stroke-opacity=".75" stroke-width="1.5"/><path d="${hexagon(118)}" stroke="#5fd8ff" stroke-opacity=".16"/>`)}</i>
       <div class="track"><i></i></div>
-      ${sparks}
+      ${faces}
       <i class="core"></i>
     </div>
     <p><span class="what"></span><u><i></i></u><small></small></p>`;
@@ -301,6 +318,10 @@ async function openFrame(url) {
 }
 
 let settling = 0;
+/** Longest wait for the scene to begin, in ms; it gives up by itself a little before (player.ts). */
+const BEGIN_MS = 5500;
+/** The cover draws itself into its core. */
+const gather = () => coverEl()?.classList.add("go");
 
 /** The UI comes over the client now: with the effect, or at once if a match is on its way. */
 function start(url) {
@@ -308,8 +329,8 @@ function start(url) {
   const frame = frameEl();
   if (frame?.dataset.url !== url || leaving || !frame.classList.contains("over")) return;
   frame.classList.add("up");
-  // The scene lights its own core in the same place.
-  coverEl()?.classList.add("go");
+  // The cover goes on until the scene has begun ("begun"), which lights its own core in the same place.
+  setTimeout(gather, BEGIN_MS);
   const plain = typeof lastPhase !== "string" || BUSY.includes(lastPhase);
   frame.contentWindow.postMessage({ type: "hexcore-enter", plain }, "*");
   clearTimeout(settling);
@@ -351,7 +372,8 @@ function stayAhead(frame) {
 let returned = [];
 function keepFocus(e) {
   const frame = frameEl();
-  if (!frame || !shown || e.target === frame || frame.classList.contains("over")) return;
+  // Typing in the client's own page, seen through Hexcore, is meant.
+  if (!frame || !shown || pass || e.target === frame || frame.classList.contains("over")) return;
   const now = performance.now();
   returned = returned.filter((at) => now - at < 1000);
   // Something that insists on the cursor gets it, rather than both fighting over it for good.
@@ -405,12 +427,15 @@ function onViewMessage(e) {
   if (!frame || e.source !== frame.contentWindow || e.data?.type !== "hexcore-view") return;
   if (e.data.state === "up") {
     frame.dataset.up = "1";
+    // A page that has just come asked for no pass: one still open is an earlier page's, reloaded while it showed.
+    closePass();
     // The page was reloaded (F5) after it had come, or on its way: it comes again.
     if (!leaving && (!frame.classList.contains("over") || frame.classList.contains("up"))) {
       frame.classList.add("over");
       start(frame.dataset.url);
     }
   }
+  if (e.data.state === "begun") gather();
   if (e.data.state === "in" && !leaving) settle(frame);
   if (e.data.state === "left") gone();
 }
@@ -426,7 +451,7 @@ const COVERED_MS = 400;
 let coveredAt = 0;
 
 /** Hexcore is a whole, solid layer: shown, not on its way in or out. */
-const covers = (frame) => !!frame && shown && !leaving && !["over", "hidden", "hexcore-gone"].some((c) => frame.classList.contains(c));
+const covers = (frame) => !!frame && shown && !leaving && !pass && !veiled && !["over", "hidden", "hexcore-gone"].some((c) => frame.classList.contains(c));
 
 function restClient() {
   const frame = frameEl();
@@ -452,7 +477,7 @@ function layout() {
   if (frame) frame.classList.toggle("hidden", !shown);
   // The button only while Hexcore runs and its layer is put away: without Hexcore the client
   // looks as it always does.
-  if (button) button.style.display = visible || !connected ? "none" : "";
+  if (button) button.style.display = (visible && !pass?.wayBack) || !connected ? "none" : "";
   restClient();
 }
 
@@ -595,6 +620,191 @@ function toast(text) {
   }, 3000);
 }
 
+/* ---- The client's own page through Hexcore ---- */
+
+// The event pass is the client's own page. Hexcore's UI turns see-through over the page's place, and its frame
+// is cut open there: what lies there is the client itself, with its clicks, wheel and films. Hexcore's top bar
+// and friends stay around it, and so do its chat, menus and dialogs (`keep`), which the cut leaves out.
+// What the client opens over its whole window (a film, a purchase, a reward) can't fit the opening: whatever
+// lies over the client's own bars means one is up, however Riot names it, and Hexcore steps aside until it goes.
+// Should Riot change the page so that it isn't known any more, Hexcore steps aside for it with a button to come back.
+const HUB = "rcp-fe-lol-event-hub";
+/** Longest wait for the client's page, in ms. */
+const PASS_MS = 6000;
+/** Longest wait for the page the client goes to instead, in ms. */
+const NEXT_MS = 700;
+/** The client is seen until Hexcore's own page has come over it, in ms (PassVeil.tsx). */
+const VEIL_MS = 420;
+/** Aside for this long, the way back shows too: the bars may have changed and only look covered, in ms. */
+const ASIDE_MS = 5000;
+/** Places outside the opening, as shares of the window: on the client's top bar and its friends. */
+const BARS = [[0.3, 0.03], [0.62, 0.09], [0.93, 0.5], [0.93, 0.8]];
+/** The client builds the page anew when it is asked for, in several goes: quiet for this long, it is whole, in ms. */
+const QUIET_MS = 180;
+/** It starts on that this long after it was asked, with the old page still there until then, in ms. */
+const STARTS_MS = 450;
+/** Longest wait for a page that never gets quiet, in ms. */
+const RESTLESS_MS = 2500;
+/** Hexcore's own background melts away over the client before the frame is cut open, in ms (index.css). */
+const MELT_MS = 320;
+let toNavigation = null;
+/** The event the client's page stands on, as far as is known: its own tabs change it (init). */
+let hubEvent = "";
+let pass = null;
+let veiled = 0;
+
+const tellPass = (state, screen) => frameEl()?.contentWindow.postMessage({ type: "hexcore-pass", state, screen }, "*");
+
+/** The client's elements at a place, the top one first, without Hexcore's own. */
+const clientAt = (x, y) => document.elementsFromPoint(x * innerWidth, y * innerHeight).filter((e) => !e.closest('[class*="hexcore-"]') && e !== document.body && e !== document.documentElement);
+
+/** The client's page on screen, by its name. */
+const screenNow = () => [...document.querySelectorAll(".rcp-fe-viewport-main [data-screen-name]")].find((e) => e.offsetWidth > 0)?.dataset.screenName;
+
+/** The client's event page is on screen and fills the opening. */
+function hubShows([l, t, r, b]) {
+  const hub = [...document.querySelectorAll(`[data-screen-name="${HUB}"]`)].find((e) => e.offsetWidth > 0)?.getBoundingClientRect();
+  if (!hub) return false;
+  const x = innerWidth * 0.03;
+  const y = innerHeight * 0.03;
+  return hub.left <= l * innerWidth + x && hub.top <= t * innerHeight + y && hub.right >= r * innerWidth - x && hub.bottom >= b * innerHeight - y;
+}
+
+/** What lies there is a window of the client's, not its page, its bars or its friends. */
+function isWindow(top) {
+  if (!top || top.closest(".rcp-fe-viewport-main, .rcp-fe-viewport-sidebar, .rcp-fe-viewport-persistent")) return false;
+  // The top bar and the window's buttons are kept on the layer of the windows.
+  const screen = top.closest("[data-screen-name]");
+  return !screen || !(screen.dataset.screenName === "window-controls" || screen.querySelector("lol-uikit-navigation-item"));
+}
+const overBars = () => BARS.some(([x, y]) => isWindow(clientAt(x, y)[0]));
+
+/** How far a page-sized window's round X reaches over the top bar, in px at 1280 x 720. */
+const X_REACH = 24;
+
+/** A page-sized window fits the opening, but for its round X on the top bar's edge: where that is, from left to right. */
+function closeButton([l, t, r, b]) {
+  if (!isWindow(clientAt((l + r) / 2, (t + b) / 2)[0])) return null;
+  const px = 1 / 1280;
+  let from = 0;
+  let to = 0;
+  for (let x = r - 6 * px; x > r - 120 * px; x -= 6 * px) {
+    if (!isWindow(clientAt(x, t - 8 / 720)[0])) continue;
+    to ||= x;
+    from = x;
+  }
+  return to ? [Math.max(l, from - 14 * px), Math.min(r, to + 14 * px)] : null;
+}
+
+function cutFrame(hole, keep = []) {
+  const frame = frameEl();
+  if (!frame) return;
+  let cut = "";
+  if (hole) {
+    const [l, t, r, b] = hole;
+    const x = closeButton(hole);
+    const up = t - X_REACH / 720;
+    const notch = x ? [[x[0], t], [x[0], up], [x[1], up], [x[1], t]] : [];
+    // Each kept place is a hole in the hole, and the way back to the corner undoes itself.
+    const kept = keep.flatMap(([kl, kt, kr, kb]) => [[kl, kt], [kr, kt], [kr, kb], [kl, kb], [kl, kt], [0, 0]]);
+    const path = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0], [l, t], ...notch, [r, t], [r, b], [l, b], [l, t], [0, 0], ...kept];
+    cut = `polygon(evenodd, ${path.map((p) => p.map((n) => `${(n * 100).toFixed(4)}%`).join(" ")).join(", ")})`;
+  }
+  if (frame.style.clipPath !== cut) frame.style.clipPath = cut;
+}
+
+/** The pass goes; the client is still seen for a moment, until Hexcore's own page has come over it. */
+function closePass() {
+  if (!pass) return;
+  clearInterval(pass.clock);
+  pass.changes?.disconnect();
+  pass = null;
+  cutFrame(null);
+  frameEl()?.classList.remove("aside");
+  clearTimeout(veiled);
+  veiled = setTimeout(() => {
+    veiled = 0;
+    if (pass) return;
+    frameEl()?.classList.remove("through");
+    restClient();
+  }, VEIL_MS);
+  layout();
+}
+
+function leavePass(screen) {
+  closePass();
+  tellPass("left", screen);
+}
+
+/** The client's page can't be shown through Hexcore: the client's own screens, and a button back. */
+function giveWay() {
+  const back = pass?.back;
+  leavePass();
+  shown = false;
+  if (buttonEl() && back) buttonEl().textContent = back;
+  layout();
+}
+
+function watchPass() {
+  if (frameEl() !== pass.frame || !shown || leaving) return closePass();
+  if (BUSY.includes(lastPhase)) return leavePass();
+  const now = performance.now();
+  if (!hubShows(pass.hole)) {
+    if (!pass.open) return void (now - pass.asked > PASS_MS && giveWay());
+    pass.goneAt ||= now;
+    const next = screenNow();
+    if (next !== HUB && (next || now - pass.goneAt > NEXT_MS)) leavePass(next);
+    return;
+  }
+  pass.goneAt = 0;
+  const aside = overBars();
+  if (!aside) pass.asideAt = 0;
+  else pass.asideAt ||= now;
+  frameEl().classList.toggle("aside", aside);
+  const wayBack = aside && now - pass.asideAt > ASIDE_MS;
+  if (wayBack !== !!pass.wayBack) {
+    pass.wayBack = wayBack;
+    if (buttonEl()) buttonEl().textContent = pass.back;
+    layout();
+  }
+  if (!pass.open) {
+    const whole = !pass.changes || (now - pass.asked > STARTS_MS && now - pass.changedAt > QUIET_MS) || now - pass.asked > RESTLESS_MS;
+    if (!whole) return;
+    pass.changes?.disconnect();
+    pass.open = true;
+    pass.openAt = now;
+    tellPass("open");
+  }
+  if (now - pass.openAt > MELT_MS) cutFrame(pass.hole, pass.keep);
+}
+
+function openPass(ask) {
+  if (!ask) return closePass();
+  if (pass?.eventId === ask.eventId) {
+    Object.assign(pass, ask);
+    if (pass.open && performance.now() - pass.openAt > MELT_MS) cutFrame(pass.hole, pass.keep);
+    return;
+  }
+  if (pass) closePass();
+  clearTimeout(veiled);
+  pass = { ...ask, frame: frameEl(), open: false, asked: performance.now() };
+  // Drawn again under Hexcore before it is seen.
+  restClient();
+  frameEl().classList.add("through");
+  // Without the client's navigation the player opens the pass there.
+  if (!toNavigation) return giveWay();
+  pass.clock = setInterval(watchPass, 60);
+  // It is there still from the last time: asked for again, the client would build it anew before the player's eyes.
+  if (hubShows(ask.hole) && (ask.any || hubEvent === ask.eventId)) return watchPass();
+  hubEvent = ask.eventId;
+  pass.changedAt = 0;
+  pass.changes = new MutationObserver((all) => {
+    if (pass && all.some((m) => m.target instanceof Element && m.target.closest(`[data-screen-name="${HUB}"]`))) pass.changedAt = performance.now();
+  });
+  pass.changes.observe(document.body, { subtree: true, childList: true });
+  toNavigation.setActive({ id: `${HUB}#${ask.eventId}` }, true, { eventId: ask.eventId });
+}
+
 /** The Hexcore mark for small sizes; written by scripts/make-logo.py. */
 const MARK = "data:image/png;base64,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";
 
@@ -609,11 +819,15 @@ const CSS = `
 .hexcore-btn[data-on="1"]:hover::before{filter:drop-shadow(0 0 5px #3aa8ff)}
 .hexcore-frame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9990;background:#010a13;
   transition:opacity .25s;color-scheme:normal}
+/* Over the client's own page: Hexcore's UI says itself where it is see-through. */
+.hexcore-frame.through{background:transparent}
+/* The client's own slip on ARAM: Mayhem's page: a name on two lines (Turkish) stood to the left. */
+.summary-page-group-name{text-align:center}
 /* See-through needs the same color scheme on both sides of the frame: it never changes, or the frame is drawn anew. */
 .hexcore-frame.ahead{z-index:2147483001}
 .hexcore-frame.over{z-index:2147483001;background:transparent;pointer-events:none}
 .hexcore-frame.over.up{pointer-events:auto}
-.hexcore-frame.hidden{opacity:0;pointer-events:none}
+.hexcore-frame.hidden,.hexcore-frame.aside{opacity:0;pointer-events:none}
 [data-hexcore-under]{visibility:hidden!important}
 .hexcore-gone{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;opacity:0;pointer-events:none}
 .hexcore-cover{position:fixed;inset:0;z-index:2147483000;transition:opacity .35s;
@@ -623,20 +837,27 @@ const CSS = `
 .hexcore-cover.on .mid{opacity:1;scale:1}
 .hexcore-cover .mid i,.hexcore-cover .mid b{position:absolute;left:0;top:0;width:0;height:0;display:block}
 .hexcore-cover svg{display:block;transform:translate(-50%,-50%)}
-.hexcore-cover .mid .core{width:150px;height:150px;margin:-75px;border-radius:50%;animation:hexcore-core 2.4s ease-in-out infinite;
-  background:radial-gradient(circle,#f2feff 0%,#9feaff 11%,rgba(47,168,255,.55) 28%,rgba(22,99,199,.18) 50%,transparent 70%)}
-.hexcore-cover .turn{animation:hexcore-turn 24s linear infinite}
-.hexcore-cover .back{animation-duration:15s;animation-direction:reverse}
-.hexcore-cover .slow{animation-duration:36s}
-.hexcore-cover .pulse{opacity:0;animation:hexcore-pulse 3.6s cubic-bezier(.2,.6,.4,1) infinite}
-.hexcore-cover .late{animation-delay:1.8s}
+/* Two soft lights that drift behind everything. */
+.hexcore-cover .aura{position:absolute;left:50%;top:43%;width:900px;height:700px;margin:-350px -450px;opacity:.75;
+  background:radial-gradient(closest-side,rgba(22,110,190,.34),rgba(10,60,120,.12) 55%,transparent);animation:hexcore-drift 14s ease-in-out infinite alternate}
+.hexcore-cover .warm{background:radial-gradient(closest-side,rgba(10,200,185,.13),transparent 80%);animation-duration:19s;animation-direction:alternate-reverse}
+.hexcore-cover .mid .halo{width:420px;height:420px;margin:-210px;border-radius:50%;animation:hexcore-core 3.3s ease-in-out infinite;
+  background:radial-gradient(circle,rgba(95,216,255,.3),rgba(22,99,199,.14) 42%,transparent 68%)}
+.hexcore-cover .mid .core{width:110px;height:110px;margin:-55px;border-radius:50%;animation:hexcore-core 3.3s ease-in-out infinite;
+  background:radial-gradient(circle,#fff 0%,#c9f5ff 9%,rgba(95,200,255,.6) 24%,rgba(47,140,255,.16) 48%,transparent 70%)}
+.hexcore-cover .mid .face{opacity:.45;animation:hexcore-face 3.3s ease-in-out infinite}
+.hexcore-cover .mid .lean{transform:rotate(-24deg) rotateX(68deg)}
+.hexcore-cover .mid .other{transform:rotate(24deg) rotateX(68deg)}
+.hexcore-cover .ring{animation:hexcore-turn 5.6s linear infinite}
+.hexcore-cover .other .ring{animation-duration:7.4s;animation-direction:reverse}
+.hexcore-cover .other .ring svg{transform:translate(-50%,-50%) scaleY(-1)}
+.hexcore-cover .mid .dust{width:8px;height:8px;margin:-4px;border-radius:50%;opacity:0;background:radial-gradient(circle,#e6fbff 0 16%,rgba(127,228,255,.5) 34%,transparent 70%);
+  animation:hexcore-dust 6s ease-in-out infinite}
 /* The light that runs along the outer frame: a turning beam, seen only through the frame. */
 .hexcore-cover .track{position:absolute;left:-134px;top:-134px;width:268px;height:268px;overflow:hidden;
   -webkit-mask:var(--hexcore-track) center/100% 100% no-repeat}
-.hexcore-cover .mid .track i{left:50%;top:50%;width:400px;height:400px;margin:-200px;animation:hexcore-turn 2.8s linear infinite;
+.hexcore-cover .mid .track i{left:50%;top:50%;width:400px;height:400px;margin:-200px;animation:hexcore-turn 4.4s linear infinite;
   background:conic-gradient(transparent 0 58%,rgba(95,216,255,.5) 84%,#eafcff 99%,transparent)}
-.hexcore-cover .mid .spark{width:3px;height:14px;margin:-7px -1.5px;border-radius:2px;opacity:0;
-  background:linear-gradient(transparent,#8fe6ff);animation:hexcore-spark 4s ease-in infinite}
 .hexcore-cover p{position:absolute;left:0;right:0;top:calc(43% + 176px);margin:0;text-align:center;color:#c8aa6e;opacity:0;
   font:700 14px/20px "LoL Display",Georgia,serif;letter-spacing:.14em;transition:opacity .6s .25s}
 .hexcore-cover.on.said p{opacity:1}
@@ -647,11 +868,12 @@ const CSS = `
 .hexcore-cover.long small{opacity:1}
 /* The opening takes over: everything is drawn into the core, whose light it lights again. */
 .hexcore-cover.go .mid{scale:.12;opacity:0;transition:scale .5s cubic-bezier(.5,0,.8,.4),opacity .2s .32s}
-.hexcore-cover.go p{opacity:0;transition:opacity .2s}
-@keyframes hexcore-core{0%,100%{opacity:.6;transform:scale(.82)}50%{opacity:1;transform:scale(1.04)}}
+.hexcore-cover.on.said.go p{opacity:0;transition:opacity .2s}
+@keyframes hexcore-core{0%,100%{opacity:.65;transform:scale(.9)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes hexcore-face{0%,60%,100%{opacity:.28}22%{opacity:1}}
+@keyframes hexcore-drift{from{transform:translate(-90px,-30px)}to{transform:translate(90px,40px) scale(1.12)}}
 @keyframes hexcore-turn{to{transform:rotate(360deg)}}
-@keyframes hexcore-pulse{0%{opacity:0;transform:scale(.3)}30%{opacity:.5}100%{opacity:0;transform:scale(1.32)}}
-@keyframes hexcore-spark{0%{opacity:0;transform:translateY(-168px)}25%{opacity:.9}85%{opacity:.8}100%{opacity:0;transform:translateY(-26px) scaleY(1.6)}}
+@keyframes hexcore-dust{0%{opacity:0;transform:translateY(26px)}35%{opacity:.75}100%{opacity:0;transform:translateY(-54px)}}
 @keyframes hexcore-run{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.hexcore-cover i{animation:none!important}.hexcore-cover .track{display:none}}
 .hexcore-toast{position:fixed;left:50%;top:84px;z-index:10000;transform:translate(-50%,-6px);opacity:0;
@@ -683,6 +905,9 @@ const startedByHexcore = new Map();
 /** The client's last sound that was skipped because Hexcore already plays it. */
 let skippedClient = { url: "", at: 0 };
 
+/** The file alone: some of the client's pages (its chat) write the whole address of the same sound. */
+const soundFile = (url) => String(url ?? "").replace(/^https?:\/\/127\.0\.0\.1:\d+(?=\/)/, "");
+
 const isDevUi = () => (frameEl()?.dataset.url ?? "").startsWith("http://localhost:");
 function soundLog(entry) {
   if (isDevUi()) send({ type: "sound-log", ...entry });
@@ -710,7 +935,7 @@ function hookAudio(api) {
     return loading;
   };
   proto.play = function (options) {
-    const url = this.get("url");
+    const url = soundFile(this.get("url"));
     const now = Date.now();
     const mine = this.hexcore === true;
     const other = (mine ? startedByClient : startedByHexcore).get(url) ?? 0;
@@ -831,6 +1056,17 @@ export function init(context) {
   }
   window.addEventListener("message", onUiMessage);
   window.addEventListener("message", onViewMessage);
+  window.addEventListener("message", (e) => {
+    if (frameEl() && e.source === frameEl().contentWindow && e.data?.type === "hexcore-pass") openPass(e.data.ask);
+  });
+  document.addEventListener("click", (e) => e.target instanceof Element && e.target.closest(`.${HUB}-sub-nav`) && (hubEvent = ""), true);
+  try {
+    context.rcp?.postInit("rcp-fe-lol-navigation", (api) => {
+      toNavigation = api;
+    });
+  } catch {
+    /* no way to the client's pages: Hexcore says it couldn't open the pass */
+  }
   context.socket.observe("/lol-gameflow/v1/gameflow-phase", (e) => {
     lastPhase = e.data;
     send({ type: "phase", phase: e.data });
@@ -851,7 +1087,9 @@ export function load() {
       if (!(e.target instanceof Element) || !e.target.closest(".hexcore-btn")) return;
       e.stopPropagation();
       if (frameEl()) {
+        if (pass) leavePass();
         shown = true;
+        e.target.closest(".hexcore-btn").textContent = "Hexcore";
         layout();
       } else send({ type: "open" });
     },
@@ -859,6 +1097,8 @@ export function load() {
   );
   setConnected(connected);
   // The client adds screens, and can put the frame anew: looked at now and then.
+  // What the client opens under Hexcore meanwhile (its end of game screen, a window) rests at once, not at the next look.
+  new MutationObserver(restClient).observe(document.body, { childList: true });
   setInterval(restClient, 1000);
   pageIsLoaded();
 }

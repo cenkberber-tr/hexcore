@@ -1,17 +1,14 @@
-// Hexcore Settings › Champion select: what happens as the draft opens, how Hexcore helps during it, and what the
+// Settings › Champion select: what happens as the draft opens, how Hexcore helps during it, and what the
 // game screen shows after it.
 import { BarChart3, Eye, LayoutPanelTop, LogIn, Maximize2, Search, Timer, Zap } from "lucide-react";
 import { Collapse } from "@/components/motion";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { Item } from "@/features/settings/parts";
 import { matchClientWindow } from "@/lib/bringForward";
-import { usePanel } from "@/stores/panel";
+import { openSettings } from "@/stores/settingsDialog";
 import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
 import { Box, Group, Option, Way } from "./ui";
-
-/** Those the menu counts as on. */
-export const CHAMP_SELECT_SWITCHES = ["followChampSelect", "benchQueue", "revealTeamNames", "autoMultiSearch", "liveGame"] as const;
 
 export function ChampSelectSection() {
   const s = useSettings();
@@ -64,7 +61,7 @@ export function ChampSelectSection() {
       </Group>
       <Group title={t("See also")}>
         <Box>
-          <Way icon={Zap} label={t("Automatic bans, picks, runes and spells")} detail={t("They are under Automation, in the order they happen.")} onClick={() => usePanel.getState().setSection("automation")} />
+          <Way icon={Zap} label={t("Automatic bans, picks, runes and spells")} detail={t("They are under Automation, in the order they happen.")} onClick={() => openSettings("automation")} />
         </Box>
       </Group>
     </div>

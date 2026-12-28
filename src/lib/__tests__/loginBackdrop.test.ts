@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { backdropPool, namesSkin, ownBackdrop, pickBackdrop, searchBackdrops, stayFor } from "../loginBackdrop";
 import { stillSize } from "../ownMedia";
+import { useSettings } from "@/stores/settings";
 import { OLD_LOGINS, oldLoginName } from "../oldLogins";
 import { barShare, sideShare, zoomFor } from "@/shell/useBarZoom";
 
@@ -47,6 +48,18 @@ describe("old login screens", () => {
     const titles = new Map([["Lucian", "Arındırıcı"]]);
     expect(oldLoginName("Lucian, the Purifier", titles)).toBe("Lucian, Arındırıcı");
     expect(oldLoginName("High Noon Lucian", titles)).toBe("High Noon Lucian");
+    expect(oldLoginName("High Noon Lucian", titles, "Vahşi Batılı Lucian")).toBe("Vahşi Batılı Lucian");
+  });
+  it("finds a title however the English one is written, for two champions, and for Nunu", () => {
+    const tr = new Map([["Zyra", "Dikenli Cazibe"], ["Xayah", "Asi"], ["Rakan", "Gönülçelen"], ["Nunu ve Willump", "Yeti Süvarisi"]]);
+    expect(oldLoginName("Zyra, Rise of the Thorns", tr)).toBe("Zyra, Dikenli Cazibe");
+    expect(oldLoginName("Xayah & Rakan, the Rebel & the Charmer", tr)).toBe("Xayah, Asi & Rakan, Gönülçelen");
+    expect(oldLoginName("Nunu & Willump, the Boy and his Yeti", tr)).toBe("Nunu ve Willump, Yeti Süvarisi");
+  });
+  it("names events in the app's language and keeps their year", () => {
+    useSettings.setState({ language: "tr" });
+    expect(["Snowdown 2013", "Lunar Revel 2014", "PROJECT: Reckoning", "K/DA: POP/STARS", "MSI 2016"].map((n) => oldLoginName(n, new Map()))).toEqual(["Kartopu Savaşı 2013", "Ay Festivali 2014", "KOD ADI: Hesaplaşma", "K/DA: POP/STARS", "MSI 2016"]);
+    useSettings.setState({ language: "en" });
   });
   it("stay a minute, not for the whole song", () => {
     expect(stayFor(170)).toBe(60_000);

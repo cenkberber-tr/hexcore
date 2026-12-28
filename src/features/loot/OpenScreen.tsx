@@ -130,7 +130,7 @@ export function OpenScreen({
         {recipe.lootMilestoneIds?.[0] && <MilestoneTracker trackId={recipe.lootMilestoneIds[0]} preview={hovered} count={inventory.get(item.lootId)?.count ?? 0} onClaim={onClaim} />}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: busy ? 0 : 1 }} transition={fade} className={`flex justify-center gap-[20px] ${recipe.lootMilestoneIds?.[0] ? "pb-[15px]" : "pb-[30px]"}`}>
                     {can < 1 ? (
-            <HoverTip className="inline-flex" tip={<span className="block px-[4px] text-[12px] text-[#a09b8c]">{missingText(fills, inventory, item)}</span>}>
+            <HoverTip className="inline-flex" tip={<span className="block px-[4px] text-[12px] text-grey-1">{missingText(fills, inventory, item)}</span>}>
               {/* Lets the pointer through, so the tip opens over a disabled button too. */}
               <button type="button" className={`${button} pointer-events-none`} disabled>
                 {t("Open")}

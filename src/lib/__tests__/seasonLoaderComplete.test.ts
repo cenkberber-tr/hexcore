@@ -142,3 +142,13 @@ describe("season loader: complete flag", () => {
     expect(sgpPages).toHaveLength(1);
   });
 });
+
+describe("merging one match from two sources", () => {
+  it("takes the one with every player's numbers over a roster of names, whichever came first", async () => {
+    const { mergeSeasonMatchDetails } = await import("../seasonMatchLoader");
+    const names = detail(1, 1);
+    const full = { ...detail(1, 1), participants: names.participants.map((p) => ({ ...p, stats: { ...p.stats, champLevel: 18, goldEarned: 9000 } })) } as MatchDetail;
+    expect(mergeSeasonMatchDetails([names], [full], { puuid: "me" })).toEqual([full]);
+    expect(mergeSeasonMatchDetails([full], [names], { puuid: "me" })).toEqual([full]);
+  });
+});

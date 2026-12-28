@@ -12,13 +12,13 @@ import { TipCard } from "@/components/HoverTip";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { GameImage } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { championIconUrl } from "@/lib/assets";
+import { championIconUrl, lcuAssetUrl } from "@/lib/assets";
 import type { ChampionRecord } from "@/lib/banSuggest";
 import { aliasFitsLane, LANES, type Lane } from "@/lib/laneMeta";
 import { errorMessage } from "@/lib/format";
 import { loadChampionSounds, playChampionVoice, playSound } from "@/lib/sounds";
 import type { ChampionSummary } from "@/lib/types";
-import { BRAVERY_ID } from "@/lib/champSelectLogic";
+import { BRAVERY_ID, NO_BAN_ID } from "@/lib/champSelectLogic";
 import { useGridSort, type GridSort } from "@/stores/gridSort";
 import { notify } from "@/stores/notifications";
 import { fold } from "@/lib/searchText";
@@ -26,6 +26,7 @@ import { localeTag, t, tk } from "@/i18n";
 import { CS_ART } from "./art";
 import { ChampionCard, type Mastery } from "./ChampionCard";
 import type { GridChampions } from "./gridChampions";
+import { useFullEffects, useSphere } from "./gridSphere";
 import { nextTile, startsSearch } from "./gridKeys";
 import "./banShowcase.css";
 import { useHeldOrder, type OrderSource } from "./heldOrder";
@@ -157,13 +158,18 @@ export function ChampionGrid({
         : view.taken.has(id) || (!banning && view.allyIntents.has(id))
           ? t("Selected")
           : undefined;
-  const unavailable = (id: number) => blockedBy(id) !== undefined;
+  // Any number of players may ban nobody.
+  const unavailable = (id: number) => id !== NO_BAN_ID && blockedBy(id) !== undefined;
   // The suggestions marked on their tiles: the first few still available.
   const marked = useMemo(() => new Set(suggestions.filter((s) => !unavailable(s.championId)).slice(0, banning ? 6 : 5).map((s) => s.championId)), [suggestions, view, banning]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Another lane, order or search: champions glide to their new places and new ones fade in.
   const gridRef = useRef<HTMLDivElement>(null);
-  useTilesGlide(gridRef, useMemo(() => list.map((c) => c.id).join(), [list]), !reduceMotion);
+  const order = useMemo(() => list.map((c) => c.id).join(), [list]);
+  useTilesGlide(gridRef, order, !reduceMotion);
+  // As the inside of a ball, unless effects are turned down in the client or here.
+  const fullEffects = useFullEffects();
+  useSphere(gridRef, `${order}|${banning}|${bravery}|${!!offered}|${query}`, fullEffects && !reduceMotion);
 
   async function hover(id: number) {
     if (!canAct || !action || busy || unavailable(id)) return;
@@ -203,7 +209,7 @@ export function ChampionGrid({
     }
   }
 
-  const lockable = canAct && (view.turn === "ban" || view.turn === "pick") && (selected > 0 || (selected === BRAVERY_ID && !banning)) && !unavailable(selected) && !conflict?.blocked;
+  const lockable = canAct && (view.turn === "ban" || view.turn === "pick") && (selected > 0 || selected === (banning ? NO_BAN_ID : BRAVERY_ID)) && !unavailable(selected) && !conflict?.blocked;
 
   // One card for the whole grid, over the champion the pointer rests on.
   const [card, setCard] = useState<{ id: number; anchor: HTMLElement } | null>(null);
@@ -275,7 +281,7 @@ export function ChampionGrid({
                 aria-label={laneName(l)}
                 aria-pressed={on}
                 onClick={() => setLane(on ? null : l)}
-                className={`group flex h-[28px] w-[28px] items-center justify-center transition-colors duration-200 ${on ? "text-gold-1" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
+                className={`group flex h-[28px] w-[28px] items-center justify-center transition-colors duration-200 ${on ? "text-gold-1" : "text-grey-2 hover:text-grey-1"}`}
               >
                 <span aria-hidden className="block h-[22px] w-[22px] bg-current" style={maskOf(l)} />
               </button>
@@ -284,8 +290,8 @@ export function ChampionGrid({
         </div>
         <div className="flex-1" />
         <Select size="sm" className="mr-[3px] w-[170px]" value={sort} onChange={(v) => setSort(v as GridSort)} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} />
-        <label className="relative flex h-[24px] w-[195px] items-center border border-[#1e2328] bg-hex-black/80 focus-within:border-gold-4">
-          <Search size={12} className="ml-[8px] shrink-0 text-[#5b5a56]" />
+        <label className="relative flex h-[24px] w-[195px] items-center border border-grey-4 bg-hex-black/80 focus-within:border-gold-4">
+          <Search size={12} className="ml-[8px] shrink-0 text-grey-2" />
           <input
             ref={search}
             onKeyDown={(e) => {
@@ -299,7 +305,7 @@ export function ChampionGrid({
                 if (first) void hover(first.id);
               }
             }}
-            value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search")} className="h-full min-w-0 flex-1 bg-transparent px-[6px] text-[12px] text-gold-1 outline-none placeholder:text-[#5b5a56]" />
+            value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search")} className="h-full min-w-0 flex-1 bg-transparent px-[6px] text-[12px] text-gold-1 outline-none placeholder:text-grey-2" />
         </label>
       </div>
       {sort === "recommended" && <LoadMark loading={loading} />}
@@ -335,6 +341,10 @@ export function ChampionGrid({
           )}
           {bravery && !banning && !offered && (
             <Tile id={BRAVERY_ID} name={t("Bravery")} img={CS_ART.braveryTile} disabled={false} idle={!canAct} selected={selected === BRAVERY_ID} banning={false} onClick={() => void hover(BRAVERY_ID)} />
+          )}
+          {/* The client's first tile in a ban: nobody. */}
+          {banning && (!query.trim() || fold(t("None")).includes(fold(query.trim()))) && (
+            <Tile id={NO_BAN_ID} name={t("None")} img={lcuAssetUrl("/lol-game-data/assets/v1/champion-icons/-1.png")!} disabled={false} idle={!canAct} selected={selected === NO_BAN_ID} banning onClick={() => void hover(NO_BAN_ID)} />
           )}
           {list.map((c) => (
             <Tile
@@ -410,7 +420,7 @@ export function ChampionGrid({
               onClick={() => void lock()}
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
               onMouseEnter={() => lockable && !busy && playSound(banning ? "banHover" : "lockInHover")}
-              className={`group pointer-events-auto absolute left-[311px] top-[5px] flex h-[42px] w-[178px] items-center justify-center pb-[2px] font-display text-[14px] font-bold uppercase tracking-[0.0325em] transition-colors duration-150 disabled:cursor-default disabled:text-[#5c5b57] ${
+              className={`group pointer-events-auto absolute left-[311px] top-[5px] flex h-[42px] w-[178px] items-center justify-center pb-[2px] font-display text-[14px] font-bold uppercase tracking-[0.0325em] transition-colors duration-150 disabled:cursor-default disabled:text-grey-2 ${
                 banning ? "text-[#be1e37] enabled:hover:text-[#ff2345] enabled:active:text-[#802626]" : "text-[#b2d9db] enabled:hover:text-teal-1 enabled:active:text-teal-4"
               }`}
             >
@@ -445,7 +455,9 @@ function useTilesGlide(grid: RefObject<HTMLDivElement | null>, order: string, on
   useLayoutEffect(() => {
     const box = grid.current?.parentElement;
     if (!box) return;
-    const read = () => new Map([...box.querySelectorAll<HTMLElement>("[data-tile]")].map((el) => [el.dataset.tile!, { el, x: el.offsetLeft, y: el.offsetTop - box.scrollTop }]));
+    // A tile stands in a place of its own, which the ball bends.
+    const place = (el: HTMLElement) => el.parentElement!;
+    const read = () => new Map([...box.querySelectorAll<HTMLElement>("[data-tile]")].map((el) => [el.dataset.tile!, { el, x: place(el).offsetLeft, y: place(el).offsetTop - box.scrollTop }]));
     const now = read();
     const inSight = (y: number) => y > -60 && y < box.clientHeight - 30;
     if (on && last.current !== order && places.current.size > 0) {
@@ -536,6 +548,7 @@ function Tile({
 }) {
   const roundSel = selected && !banning;
   return (
+    <div data-place className="w-[67px]">
     <button
       type="button"
       data-tile={id}
@@ -590,13 +603,14 @@ function Tile({
         <span
           aria-hidden
           className={`absolute right-[-5px] top-[-5px] flex h-[16px] w-[16px] items-center justify-center rounded-full border text-[9px] font-bold leading-none ${
-            mark === "ban" ? "border-[#e84057] bg-[#3c0d16] text-[#ff8a9a]" : "border-gold-2 bg-[#1e2328] text-gold-1"
+            mark === "ban" ? "border-loss bg-[#3c0d16] text-[#ff8a9a]" : "border-gold-2 bg-grey-4 text-gold-1"
           }`}
         >
           {mark === "ban" ? "!" : "★"}
         </span>
       )}
-      <span className={`mt-[3px] w-[140%] truncate text-center text-[12px] leading-[14px] tracking-[0.025em] ${selected ? "text-gold-1" : "text-[#a09b8c]"}`}>{name}</span>
+      <span className={`mt-[3px] w-[140%] truncate text-center text-[12px] leading-[14px] tracking-[0.025em] ${selected ? "text-gold-1" : "text-grey-1"}`}>{name}</span>
     </button>
+    </div>
   );
 }

@@ -127,6 +127,8 @@ export interface MasteryUpdate {
   championLevel: number;
   championLevelUp: boolean;
   championPointsGained: number;
+  /** The game passed a season milestone, which gives a Mark of Mastery. */
+  championSeasonMilestoneUp?: boolean;
   championPointsSinceLastLevelBeforeGame: number;
   championPointsUntilNextLevelBeforeGame: number;
   championPointsUntilNextLevelAfterGame: number;

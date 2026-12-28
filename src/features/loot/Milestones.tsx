@@ -60,7 +60,7 @@ function Step({ step, many, value, busy, onClaim }: { step: TrackState["steps"][
       tip={
         <div className="w-[220px]">
           <GameImage src={main ? rewardArt(main) : null} alt="" className="h-[150px] w-full bg-hex-black object-contain" />
-          <div className={`mt-[8px] text-center font-display text-[13px] font-bold ${ready ? "text-[#fabe0a]" : step.state === "claimed" ? "text-[rgb(var(--cool-lit))]" : "text-[#a09b8c]"}`}>{banner}</div>
+          <div className={`mt-[8px] text-center font-display text-[13px] font-bold ${ready ? "text-[#fabe0a]" : step.state === "claimed" ? "text-[rgb(var(--cool-lit))]" : "text-grey-1"}`}>{banner}</div>
           {step.rewards.map((r, n) => (
             <div key={n} className="mt-[4px] text-center text-[12px] text-gold-1">
               {rewardName(r)}
@@ -80,7 +80,7 @@ function Step({ step, many, value, busy, onClaim }: { step: TrackState["steps"][
           <GameImage src={main ? rewardArt(main) : null} alt="" className="h-full w-full object-contain" />
           {step.state !== "ahead" && <span className={`absolute -right-[4px] -top-[4px] h-[8px] w-[8px] rotate-45 border border-hex-black ${ready ? "bg-[#fabe0a]" : "bg-[rgb(var(--cool-lit))]"}`} />}
         </span>
-        <span className={`text-[12px] tabular-nums ${step.state === "ahead" ? "text-[#a09b8c]" : "text-gold-soft"}`}>{step.threshold}</span>
+        <span className={`text-[12px] tabular-nums ${step.state === "ahead" ? "text-grey-1" : "text-gold-soft"}`}>{step.threshold}</span>
       </button>
     </HoverTip>
   );
@@ -117,7 +117,7 @@ export function MilestoneTracker({ trackId, preview, count, onClaim }: { trackId
         <img src={`${STATIC}/icon-shocked-poro-clear.png`} alt="" className="h-[84px] w-[84px] shrink-0" />
         <div>
           <div className="font-display text-[12px] font-bold uppercase tracking-[0.075em] text-[#be1e37]">{clientText("loot_milestones_disabled_message_header") || t("Opening disabled")}</div>
-          <p className="mt-[8px] text-[13px] leading-[18px] text-[#a09b8c]">{clientText("loot_milestones_disabled_message_body") || t("The milestones can't be read right now. Try again later.")}</p>
+          <p className="mt-[8px] text-[13px] leading-[18px] text-grey-1">{clientText("loot_milestones_disabled_message_body") || t("The milestones can't be read right now. Try again later.")}</p>
         </div>
       </div>
     );
@@ -137,7 +137,7 @@ export function MilestoneTracker({ trackId, preview, count, onClaim }: { trackId
         {right && (
           <HoverTip
             tip={
-              <div className="w-[230px] text-[12px] leading-[17px] text-[#a09b8c]">
+              <div className="w-[230px] text-[12px] leading-[17px] text-grey-1">
                 {state.repeats && (
                   <>
                     <div className="mb-[4px] font-display text-[14px] font-bold text-gold-2">{t("{n} loops completed", { n: state.loops })}</div>

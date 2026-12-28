@@ -1,4 +1,4 @@
-// The developer tools (the Debug window, opened from Settings › Client and data):
+// The developer tools (the Debug window, opened from Settings › App and data):
 // always there in the dev app, and in a release once its code word is given in Settings. Samples only:
 // nothing in them reaches the client.
 import { create } from "zustand";

@@ -19,8 +19,31 @@ if (CLIENT_INTRO) document.documentElement.dataset.intro = "";
 else if (typeof window !== "undefined" && !CLIENT_HOST) document.documentElement.dataset.intro = "window";
 
 /** Tells the plugin around the frame how far Hexcore's coming or leaving is. */
-export function toPlugin(state: "up" | "in" | "left") {
+export function toPlugin(state: "up" | "begun" | "in" | "left") {
   if (CLIENT_HOST && window.parent !== window) window.parent.postMessage({ type: "hexcore-view", state }, "*");
+}
+
+/** What the plugin tells of the client's own page: it is there, or the client left it (for `screen`, where that is known). */
+export interface PassNews {
+  state: "open" | "left";
+  screen?: string;
+}
+
+/** Everything as shares of the window: left, top, right, bottom. */
+export interface PassAsk {
+  eventId: string;
+  /** Another event's pass will do, if the client has one open already. */
+  any: boolean;
+  hole: number[];
+  /** Places in it that Hexcore keeps: its chat, menus, dialogs. */
+  keep: number[][];
+  /** The words on the way back, should Hexcore have to step aside for good. */
+  back: string;
+}
+
+/** Asks the plugin for a pass, seen through an opening in Hexcore's view; null closes it. */
+export function passToPlugin(ask: PassAsk | null) {
+  if (CLIENT_HOST && window.parent !== window) window.parent.postMessage({ type: "hexcore-pass", ask }, "*");
 }
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: unknown) => void };
@@ -61,7 +84,8 @@ function install() {
   const connect = () => {
     ws = new WebSocket(BRIDGE_URL);
     ws.onopen = () => {
-      ws!.send(JSON.stringify({ type: "ui-hello", from: me }));
+      // In an ordinary browser tab (testing) it is served the same, but isn't the view in the client.
+      ws!.send(JSON.stringify({ type: "ui-hello", from: me, framed: window.parent !== window }));
       for (const m of queue) ws!.send(m);
       queue = [];
     };

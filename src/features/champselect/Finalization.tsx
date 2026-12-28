@@ -268,7 +268,7 @@ export function Finalization({ championId, championName, selectedSkinId, calls, 
                           onClick={() => show(i, "skinTile")}
                           onMouseEnter={() => !center && playSound("gridHover")}
                           transition={{ duration: 0.22, ease: EASE }}
-                          className={`absolute border transition-[border-color,filter] duration-150 ${center ? "z-[1] cursor-default" : "hover:brightness-125"} ${(center && s.unlocked) || i === chosenAt ? "border-gold-2" : "border-[#3c3c41] hover:border-gold-2"}`}
+                          className={`absolute border transition-[border-color,filter] duration-150 ${center ? "z-[1] cursor-default" : "hover:brightness-125"} ${(center && s.unlocked) || i === chosenAt ? "border-gold-2" : "border-grey-3 hover:border-gold-2"}`}
                         >
                           <span className="absolute inset-0 overflow-hidden">
                             <GameImage

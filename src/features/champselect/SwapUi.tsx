@@ -61,7 +61,7 @@ export function SwapButton({ options, name, busy, closed, onRequest }: { /** Nob
         title={label}
         aria-label={label}
         className={`flex h-[28px] w-[28px] items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
-          unavailable ? "cursor-default border-[#3c3c41] bg-[#1e2328]/70 text-[#5b5a56]" : "border-gold-4 bg-[#1e2328] text-gold-soft hover:border-gold-2 hover:text-gold-1"
+          unavailable ? "cursor-default border-grey-3 bg-grey-4/70 text-grey-2" : "border-gold-4 bg-grey-4 text-gold-soft hover:border-gold-2 hover:text-gold-1"
         }`}
       >
         {sending ? <Spinner size={11} /> : <ArrowLeftRight size={13} />}
@@ -80,7 +80,7 @@ export function SwapButton({ options, name, busy, closed, onRequest }: { /** Nob
                 key={o.type}
                 type="button"
                 onClick={() => void send(o.type, o.id)}
-                className="block w-full px-[12px] py-[6px] text-left text-[12px] text-[#a09b8c] transition-colors hover:bg-[#1e2328] hover:text-gold-1"
+                className="block w-full px-[12px] py-[6px] text-left text-[12px] text-grey-1 transition-colors hover:bg-grey-4 hover:text-gold-1"
               >
                 {t(MENU_LABEL[o.type], { name })}
               </button>
@@ -150,7 +150,7 @@ export function SwapPrompt({
     body = (
       <>
         <div className="font-display text-[14px] font-bold uppercase tracking-[0.05em] text-gold-1">{t(TITLE[o.type])}</div>
-        <div className="mt-[4px] text-[12px] leading-[16px] text-[#a09b8c]">
+        <div className="mt-[4px] text-[12px] leading-[16px] text-grey-1">
           {received ? (
             <>
               <span className="font-bold text-gold-1">{name}</span> · {gain}

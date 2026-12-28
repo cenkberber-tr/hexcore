@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { EyeOff, RefreshCw, Search, Users } from "lucide-react";
+import { playerMenu } from "@/components/PlayerMenu";
 import { Spinner, Toggle } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage } from "@/lib/format";
@@ -189,6 +190,7 @@ export function TeamReveal({
                 <button
                   type="button"
                   onClick={() => openInAppLookup(p)}
+                  onContextMenu={playerMenu({ gameName: p.gameName, tagLine: p.tagLine, puuid: p.puuid || undefined })}
                   className="min-w-0 flex-1 truncate text-left text-[13px] text-gold-1 transition-colors hover:text-gold-2 hover:underline"
                   title={`${p.gameName}#${p.tagLine} — ${t("Open in Profile Analysis")}`}
                 >

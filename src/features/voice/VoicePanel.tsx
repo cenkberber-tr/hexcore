@@ -1,16 +1,17 @@
 // The client's party voice: its microphone button and the panel that rises beside the social
 // column. Sizes, pictures and states are the client's (its lol-parties-comm-panel). Team voice is
 // off in the client, so only the party's channel is here.
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus } from "lucide-react";
+import { playerMenu } from "@/components/PlayerMenu";
 import { GameImage } from "@/components/ui";
 import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { profileIconUrl } from "@/lib/assets";
 import type { CurrentSummoner } from "@/lib/types";
 import { haloBlur, pttKeyName, type VoiceMessage, type VoiceParticipant } from "@/lib/voice";
-import { BarButton } from "@/shell/SocialPanel";
+import { BarButton } from "@/shell/BarButton";
 import { useChat } from "@/stores/chat";
 import { useConnection } from "@/stores/connection";
 import { openSettings } from "@/stores/settingsDialog";
@@ -30,7 +31,7 @@ const MESSAGES: Record<NonNullable<VoiceMessage>, string> = {
   alone: tk("Party members show here when they connect to voice chat."),
 };
 const STATES = { connected: tk("Connected"), connecting: tk("Connecting…"), disconnected: tk("Disconnected") };
-const STATE_COLOR = { connected: "text-[#3cb44b]", connecting: "text-gold-soft", disconnected: "text-[#a09b8c]" };
+const STATE_COLOR = { connected: "text-[#3cb44b]", connecting: "text-gold-soft", disconnected: "text-grey-1" };
 
 /** The microphone button of the bottom bars. A green dot says you are in the channel. */
 export function VoiceButton({ tall }: { tall?: boolean } = {}) {
@@ -81,7 +82,7 @@ export function VoicePanel() {
           animate={{ opacity: 1, right }}
           exit={{ opacity: 0, transition: { duration: DURATION.modal * 0.7, ease: EASE } }}
           transition={rise}
-          className="absolute bottom-0 z-30 flex h-[386px] w-[288px] flex-col border border-[#1e2328] bg-hex-black shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
+          className="absolute bottom-0 z-30 flex h-[386px] w-[288px] flex-col border border-grey-4 bg-hex-black shadow-[0_-8px_30px_rgba(0,0,0,0.6)]"
         >
           <Panel />
         </motion.div>
@@ -105,7 +106,7 @@ function Panel() {
           onClick={() => useVoiceStore.getState().close()}
           aria-label={t("Minimize")}
           title={t("Minimize")}
-          className="flex h-[18px] w-[18px] items-center justify-center text-[#a09b8c] transition-colors duration-150 hover:text-gold-1"
+          className="flex h-[18px] w-[18px] items-center justify-center text-grey-1 transition-colors duration-150 hover:text-gold-1"
         >
           <Minus size={15} />
         </button>
@@ -114,7 +115,7 @@ function Panel() {
         {message ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <img src={`${VOICE_ART}/voice-poro.png`} alt="" draggable={false} className="h-[112px] w-[112px]" />
-            <p className="w-[220px] text-[14px] leading-[18px] text-[#a09b8c]">{t(MESSAGES[message])}</p>
+            <p className="w-[220px] text-[14px] leading-[18px] text-grey-1">{t(MESSAGES[message])}</p>
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto px-[11px]">
@@ -126,7 +127,7 @@ function Panel() {
         )}
       </FadeSwitch>
       <div
-        className={`flex h-[32px] shrink-0 items-center justify-between border-b border-[#1e2328] bg-gradient-to-t from-white/10 to-transparent px-[11px] text-[14px] transition-colors duration-200 ${STATE_COLOR[state]}`}
+        className={`flex h-[32px] shrink-0 items-center justify-between border-b border-grey-4 bg-gradient-to-t from-white/10 to-transparent px-[11px] text-[14px] transition-colors duration-200 ${STATE_COLOR[state]}`}
       >
         <FadeSwitch id={state} className="min-w-0 truncate">
           {t(STATES[state])}
@@ -146,7 +147,7 @@ function Member({ p, voice }: { p: VoiceParticipant; voice: Voice }) {
   const { data } = useLcuQuery<CurrentSummoner>(voice.sample ? null : `/lol-summoner/v2/summoners/puuid/${encodeURIComponent(p.puuid)}`, { retry: false });
   const name = data?.gameName || p.displayName || t("A player");
   return (
-    <Row icon={data?.profileIconId} name={name} speaking={p.isSpeaking && !p.isMuted} energy={p.energy}>
+    <Row onMenu={playerMenu({ gameName: data?.gameName, tagLine: data?.tagLine, puuid: p.puuid })} icon={data?.profileIconId} name={name} speaking={p.isSpeaking && !p.isMuted} energy={p.energy}>
       <Level value={p.volume} label={(n) => t("Volume: {n}%", { n })} onSet={(v) => void voice.setVolume(p, v)} />
       <ArtButton name={p.isMuted ? "muted" : "mute"} label={p.isMuted ? t("Unmute {name}", { name }) : t("Mute {name}", { name })} pressed={p.isMuted} onClick={() => void voice.mute(p)} />
     </Row>
@@ -180,9 +181,9 @@ function Me({ voice }: { voice: Voice }) {
 }
 
 /** A player: their portrait with the green glow while they talk, the name, then the controls. */
-function Row({ icon, name, note, speaking, energy, children }: { icon?: number; name: string; note?: string; speaking: boolean; energy: number; children: ReactNode }) {
+function Row({ icon, name, note, speaking, energy, onMenu, children }: { onMenu?: (e: MouseEvent) => void; icon?: number; name: string; note?: string; speaking: boolean; energy: number; children: ReactNode }) {
   return (
-    <div className="flex h-[54px] items-center gap-[9px]">
+    <div className="flex h-[54px] items-center gap-[9px]" onContextMenu={onMenu}>
       <span
         className="h-[32px] w-[32px] shrink-0 rounded-full transition-shadow duration-150"
         style={{ boxShadow: speaking ? `0 0 0 1px #4bb44b, 0 0 ${haloBlur(energy)}px 1px #36d987` : "0 0 0 1px rgb(var(--gold-4)), 0 0 0px 0px #36d987" }}

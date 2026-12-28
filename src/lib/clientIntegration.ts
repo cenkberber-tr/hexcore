@@ -1,5 +1,5 @@
 // Hexcore inside the client (src-tauri/src/pengu.rs): its state, attaching and detaching, shared
-// by Settings › Client and data and the first-start question.
+// by Settings › App and data and the first-start question.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { errorMessage } from "@/lib/format";
@@ -192,7 +192,7 @@ export function followClientPengu(): () => void {
       await new Promise((r) => setTimeout(r, 2000));
     }
     if (roseTookPengu(rose.seenAt, rose.running, Date.now())) return comeBackAfterRose();
-    notify.info(t("Hexcore left the client"), t("Another app took Pengu Loader out of the client. Attach again in Settings › Client and data."));
+    notify.info(t("Hexcore left the client"), t("Another app took Pengu Loader out of the client. Attach again in Settings › App and data."));
   };
   const offs = [
     listen<RoseStatus>("rose://status", (e) => seeRose(e.payload)),

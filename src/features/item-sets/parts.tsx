@@ -24,7 +24,7 @@ export function RoundButton({ icon, title, disabled, onClick, buttonRef }: { ico
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:cursor-default disabled:border-[#3c3c41] disabled:text-[#5c5b57]"
+      className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:cursor-default disabled:border-grey-3 disabled:text-grey-2"
     >
       {icon}
     </button>
@@ -51,7 +51,7 @@ export function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => v
             onDone();
             i.onClick();
           }}
-          className="block h-[32px] w-full truncate px-[16px] text-left text-[13px] text-[#a09b8c] transition-colors duration-100 hover:bg-[#1e2328] hover:text-gold-1 disabled:pointer-events-none disabled:text-[#5c5b57]"
+          className="block h-[32px] w-full truncate px-[16px] text-left text-[13px] text-grey-1 transition-colors duration-100 hover:bg-grey-4 hover:text-gold-1 disabled:pointer-events-none disabled:text-grey-2"
         >
           {i.label}
         </button>
@@ -135,7 +135,7 @@ export function ChampionPicker({ selected, onToggle, onClear, single }: { select
   return (
     <div className="p-[12px]">
       {!single && (
-        <div className="mb-[10px] flex h-[36px] items-center gap-[8px] border-b border-[#3c3c41] pb-[8px] text-[12px] text-[#a09b8c]">
+        <div className="mb-[10px] flex h-[36px] items-center gap-[8px] border-b border-grey-3 pb-[8px] text-[12px] text-grey-1">
           {selected.length ? (
             <>
               <span className="shrink-0">{t("Selected:")}</span>
@@ -184,12 +184,12 @@ export function ChampionPicker({ selected, onToggle, onClear, single }: { select
           {shown.map((c) => (
             <button key={c.id} type="button" data-sound="gridClick" aria-pressed={selected.includes(c.id)} onClick={() => onToggle(c.id)} className="group flex h-[41px] min-w-0 items-center gap-[8px] pl-[3px] text-left">
               {icon(c.id)}
-              <span className={`truncate text-[12px] transition-colors duration-100 group-hover:text-gold-soft ${selected.includes(c.id) ? "text-gold-soft" : "text-[#a09b8c]"}`}>{c.name}</span>
+              <span className={`truncate text-[12px] transition-colors duration-100 group-hover:text-gold-soft ${selected.includes(c.id) ? "text-gold-soft" : "text-grey-1"}`}>{c.name}</span>
             </button>
           ))}
         </div>
       </div>
-      <div className="mt-[10px] flex h-[29px] items-center gap-[9px] text-[12px] text-[#a09b8c]">
+      <div className="mt-[10px] flex h-[29px] items-center gap-[9px] text-[12px] text-grey-1">
         {recent.length > 0 && <span>{t("Recently played:")}</span>}
         {recent.map((id) => (
           <button key={id} type="button" title={champions?.get(id)?.name} data-sound="gridClick" onClick={() => onToggle(id)}>

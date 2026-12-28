@@ -55,7 +55,7 @@ function Body({ onClose }: { onClose: () => void }) {
     <>
       <div className="flex shrink-0 items-center gap-6 px-6 pb-4 pt-5">
         <h3 className="lol-title flex-1 text-[18px]">{t("Set profile background")}</h3>
-        <span className="text-[13px] text-[#a09b8c]" title={t("Your friends will see your most played champion (from the last 20 games) when they view your profile.")}>
+        <span className="text-[13px] text-grey-1" title={t("Your friends will see your most played champion (from the last 20 games) when they view your profile.")}>
           <Toggle checked={auto} onChange={(on) => void setAuto(on)} label={t("Always my most played champion")} />
         </span>
         <XButton label={t("Close")} size={28} onClick={onClose} />

@@ -8,7 +8,7 @@ import { useChampions } from "@/hooks/useGameData";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { lcuAssetUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
-import { duration, errorMessage, formatRank, kda, timeAgo } from "@/lib/format";
+import { duration, errorMessage, formatDecimal, formatRank, kda, timeAgo } from "@/lib/format";
 import { lcu, onEvent } from "@/lib/lcu";
 import { fetchSgpPage, getCachedMatchDetail, getMatchDetail, hasSgpRunes, type MatchSource } from "@/lib/matchAnalytics";
 import {
@@ -186,13 +186,23 @@ const historyCache = new Map<string, MatchHistorySnapshot>();
 /** The history last shown for a player, its first page only: what a kept profile starts with. */
 export function historySnapshot(puuid: string): MatchHistorySnapshot | undefined {
   const c = historyCache.get(puuid);
-  return c && { ...c, games: c.games.slice(0, SGP_PAGE_SIZE) };
+  return c && firstPageOf(c);
+}
+
+/**
+ * A history cut to its first page. Where the longer one had got to goes too: kept, the games in
+ * between counted as loaded and were never fetched again. Paging starts over and skips what is there.
+ */
+export function firstPageOf(c: MatchHistorySnapshot): MatchHistorySnapshot {
+  // Those saved before 0.4.0 were cut and still say they got further.
+  if (c.games.length <= SGP_PAGE_SIZE && c.nextIndex <= SGP_PAGE_SIZE) return c;
+  return { ...c, games: c.games.slice(0, SGP_PAGE_SIZE), hasMore: true, nextIndex: 0, sgpOldest: Number.POSITIVE_INFINITY, extPage: 1, opggCursor: undefined };
 }
 
 /** Puts a kept profile's history back, unless this session has a newer one. */
 export function seedHistory(puuid: string, snap: MatchHistorySnapshot): void {
   const c = historyCache.get(puuid);
-  if (!c || c.at < snap.at) historyCache.set(puuid, snap);
+  if (!c || c.at < snap.at) historyCache.set(puuid, firstPageOf(snap));
 }
 function freshHistory(puuid: string | null): MatchHistorySnapshot | undefined {
   if (!puuid) return undefined;
@@ -1330,8 +1340,8 @@ export function GameDetailView({
                 <span>
                   <span className="text-gold-1">{kills}</span> / <span className="text-loss">{deaths}</span> / {assists}
                 </span>
-                <span>{t("{n} gold", { n: `${(sum((p) => p.stats.goldEarned) / 1000).toFixed(1)}k` })}</span>
-                <span>{t("{n} damage", { n: `${(sum((p) => p.stats.totalDamageDealtToChampions) / 1000).toFixed(1)}k` })}</span>
+                <span>{t("{n} gold", { n: `${formatDecimal(sum((p) => p.stats.goldEarned) / 1000, 1)}k` })}</span>
+                <span>{t("{n} damage", { n: `${formatDecimal(sum((p) => p.stats.totalDamageDealtToChampions) / 1000, 1)}k` })}</span>
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -1410,11 +1420,11 @@ export function GameDetailView({
                           <span className="text-[11px] text-grey-faint">—</span>
                         )}
                       </div>
-                      <div className="text-right text-[11px] tabular-nums text-grey-muted" title={hasStats ? t("{n}/min", { n: (cs(s) / minutes).toFixed(1) }) : undefined}>
+                      <div className="text-right text-[11px] tabular-nums text-grey-muted" title={hasStats ? t("{n}/min", { n: formatDecimal(cs(s) / minutes, 1) }) : undefined}>
                         {hasStats ? (
                           <>
                             {cs(s)}
-                            <div className="text-[10px] text-gold-3">{`${(s.goldEarned / 1000).toFixed(1)}k`}</div>
+                            <div className="text-[10px] text-gold-3">{`${formatDecimal(s.goldEarned / 1000, 1)}k`}</div>
                           </>
                         ) : (
                           "—"
@@ -1691,7 +1701,7 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
               <div className="flex shrink-0 items-center gap-2">
                 <div className="relative h-14 w-14 shrink-0 self-start">
-                  {/* The champion opens its card in Champion Info (the row itself expands the match). */}
+                  {/* The champion opens its card on the champion's card (the row itself expands the match). */}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -1699,7 +1709,7 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
                       openChampion(p.championId);
                     }}
                     onKeyDown={(e) => e.stopPropagation()}
-                    title={t("{name}: open in Champion Info", { name: champion })}
+                    title={t("{name}: open the champion's card", { name: champion })}
                     className="block transition-[filter] hover:brightness-125"
                   >
                     <ChampionIcon id={p.championId} size={56} />
@@ -1720,7 +1730,7 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
               </div>
               <div className="min-w-[66px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums text-grey-1">
                 <div>{cs(s)} CS</div>
-                <div className="text-[11px] text-grey-faint">{t("{n}/min", { n: (cs(s) / Math.max(1, g.gameDuration / 60)).toFixed(1) })}</div>
+                <div className="text-[11px] text-grey-faint">{t("{n}/min", { n: formatDecimal(cs(s) / Math.max(1, g.gameDuration / 60), 1) })}</div>
               </div>
               <div className="min-w-[58px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums">
                 {insights.killParticipation !== null ? (
@@ -1730,15 +1740,15 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
                   </>
                 ) : (
                   <>
-                    <div className="text-grey-muted">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
+                    <div className="text-grey-muted">{t("{n}k dmg", { n: formatDecimal(s.totalDamageDealtToChampions / 1000, 1) })}</div>
                     <div className="text-[11px] text-grey-faint">{t("{n} vision", { n: s.visionScore })}</div>
                   </>
                 )}
               </div>
               {insights.killParticipation !== null && (s.totalDamageDealtToChampions > 0 || s.goldEarned > 0) && (
                 <div className="hidden min-w-[68px] shrink-0 whitespace-nowrap text-[12px] tabular-nums 2xl:block">
-                  <div className="text-grey-1">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
-                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: `${(s.goldEarned / 1000).toFixed(1)}k` })}</div>
+                  <div className="text-grey-1">{t("{n}k dmg", { n: formatDecimal(s.totalDamageDealtToChampions / 1000, 1) })}</div>
+                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: `${formatDecimal(s.goldEarned / 1000, 1)}k` })}</div>
                 </div>
               )}
             </div>
@@ -1823,6 +1833,7 @@ function MatchListView({
   queueFilter: queueFilterProp = "all",
   sinceMs: sinceMsProp,
   focusRequest,
+  onFocusHandled,
   lpTimeline,
 }: {
   games: MatchGame[];
@@ -1841,6 +1852,8 @@ function MatchListView({
   sinceMs?: number;
   /** Expand and scroll to this match once it is loaded (a new `seq` asks again). */
   focusRequest?: MatchFocusRequest | null;
+  /** It was: asked for no more, so coming back to the list doesn't open it again. */
+  onFocusHandled?: () => void;
   /** The player's ranked matches with their LP (U.GG). */
   lpTimeline?: LpTimelineEntry[];
 }) {
@@ -1921,6 +1934,7 @@ function MatchListView({
     const g = focusRequest.game ? findSameMatch(games, focusRequest.game) : games.find((x) => x.gameId === focusRequest.gameId);
     if (!g) return;
     handledFocus.current = focusRequest.seq;
+    onFocusHandled?.();
     const p = g.participants[0];
     if (queue !== "all" && queueKey(g) !== queue) setQueue("all");
     if (champ !== "all" && p?.championId !== champ) setChamp("all");
@@ -1937,7 +1951,7 @@ function MatchListView({
     [games, queueLabel],
   );
   // The chosen champion stays in the box even before one of its games is loaded (a link from
-  // Champion Info filters the list to a champion not among the latest games).
+  // the champion's card filters the list to a champion not among the latest games).
   const champIds = useMemo(() => {
     const ids = [...new Set(games.map((g) => g.participants[0]?.championId ?? 0))].filter(Boolean);
     return champ !== "all" && !ids.includes(champ) ? [champ, ...ids] : ids;

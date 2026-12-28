@@ -72,7 +72,7 @@ export function Rich({ text, className = "font-bold" }: { text: string; classNam
 export function Bar({ share, current, next, className = "" }: { share: number; current: ReactNode; next: ReactNode; className?: string }) {
   const grow = useTransition(DURATION.morph, { ease: EASE, delay: 0.1 });
   return (
-    <div className={`border border-[#3c3c41] ${className}`}>
+    <div className={`border border-grey-3 ${className}`}>
       <div className="relative flex h-[21px] items-center justify-center overflow-hidden border border-hex-black bg-[#1e282d]">
         <motion.span
           aria-hidden

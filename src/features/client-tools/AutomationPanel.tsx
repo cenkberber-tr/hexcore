@@ -1,7 +1,7 @@
-// Automation: what Hexcore does by itself in the queue and in champion select. Hexcore Settings and
+// Automation: what Hexcore does by itself in the queue and in champion select. Settings and
 // champion select's assistant window show the same switches.
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { AlertTriangle, Ban, Bell, CircleCheckBig, Crosshair, DoorOpen, Flag, MessageSquareText, Route, ShoppingBag, Sparkles, Swords, Wand2, X, type LucideIcon } from "lucide-react";
+import { useMemo, useState, type ComponentProps } from "react";
+import { AlertTriangle, Ban, CircleCheckBig, Crosshair, Layers, MessageSquareText, Route, ShoppingBag, Sparkles, Star, Wand2, X, type LucideIcon } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
 import { Collapse } from "@/components/motion";
 import { LANES, type Lane } from "@/lib/laneMeta";
@@ -12,14 +12,14 @@ import { useGameData } from "@/lib/gameData";
 import { useAutomation } from "@/stores/automation";
 import { useQueueTimer } from "@/stores/queueTimer";
 import { Box, Option } from "../panel/ui";
-import { AutomationProfiles } from "./AutomationProfiles";
+import { AramList, AramMost } from "./AramTake";
 import { NumberField } from "./NumberField";
-import { POSITION_LABEL, PositionIcon } from "./PlayScreen";
-import { QueueTimers } from "./QueueTimers";
+import { POSITION_LABEL, PositionIcon } from "@/features/client-tools/play/queueInfo";
+import { AutomationTimer } from "./AutomationTimer";
 import { t, tk } from "@/i18n";
 
 export const AUTOMATION_RISK_TEXT = tk(
-  "Automation acts in the client for you. Riot may treat this as breaking its rules, and your account could be penalized. Use it at your own risk. Everything here is off until you turn it on.",
+  "Riot may treat automation as breaking its rules and penalize your account. Use it at your own risk.",
 );
 
 interface SpellInfo {
@@ -142,7 +142,7 @@ function ChatSettings() {
 const Switchable = ({ wide, icon, ...row }: { wide: boolean; icon: LucideIcon } & ComponentProps<typeof Toggle>) => (wide ? <Option icon={icon} label={row.label} detail={row.detail} checked={row.checked} onChange={row.onChange} /> : <Toggle {...row} />);
 
 /** Every switch with its own options under it, for the page's panels and the drawer's list. */
-function useAutomationParts(wide: boolean) {
+function useAutomationParts(wide: boolean, bans = true) {
   const a = useAutomation();
   const { data: spells } = useGameData<SpellInfo[]>("summoner-spells.json");
   const srSpells = useMemo(
@@ -185,7 +185,7 @@ function useAutomationParts(wide: boolean) {
           wide={wide}
           icon={Ban}
           label={t("Auto-ban")}
-          detail={t("Bans the first champion from your list that isn't banned, picked or wanted by a teammate.")}
+          detail={t("Bans the first champion on your list that nobody has banned, picked or wants.")}
           checked={a.autoBan}
           // Turning it on (again) starts from the defaults: an empty list.
           onChange={(v) => a.set(v ? { autoBan: true, banChampions: [], laneBans: {} } : { autoBan: false })}
@@ -216,13 +216,15 @@ function useAutomationParts(wide: boolean) {
               onChange={(lockIn) => a.set({ lockIn })}
               label={t("Lock in immediately (otherwise only hover)")}
             />
-            <Checkbox
-              alignTop
-              checked={a.dodgeIfPickBanned}
-              onChange={(dodgeIfPickBanned) => a.set({ dodgeIfPickBanned })}
-              label={t("Dodge if my first choice gets banned")}
-              detail={t("Leaves champion select right away, with the usual dodge penalty. In modes without a quit button (e.g. ARAM) the client is closed to leave, and Hexcore's sign-in screen opens.")}
-            />
+            {bans && (
+              <Checkbox
+                alignTop
+                checked={a.dodgeIfPickBanned}
+                onChange={(dodgeIfPickBanned) => a.set({ dodgeIfPickBanned })}
+                label={t("Dodge if my first choice gets banned")}
+                detail={t("Leaves champion select right away, with the usual dodge penalty. In modes without a quit button (e.g. ARAM) the client is closed to leave, and Hexcore's sign-in screen opens.")}
+              />
+            )}
           </div>
         </Collapse>
       </div>
@@ -283,7 +285,7 @@ function useAutomationParts(wide: boolean) {
         wide={wide}
         icon={Sparkles}
         label={t("Auto runes")}
-        detail={t("Puts on the runes that suit your champion, your lane opponent and both teams best, and follows the picks as they show. Your own pages are never changed. While it is on, runes can't be edited in champion select.")}
+        detail={t("Puts on the best runes for your champion and both teams. While it is on, runes can't be edited in champion select.")}
         checked={a.autoRunes}
         onChange={(v) => a.set({ autoRunes: v })}
       />
@@ -293,10 +295,44 @@ function useAutomationParts(wide: boolean) {
         wide={wide}
         icon={ShoppingBag}
         label={t("Auto item set")}
-        detail={t("After you lock in, writes the suggested items (against your lane opponent and the enemy team) as an item set named \"Hexcore\", shown in the in-game shop. Your own item sets stay as they are.")}
+        detail={t("Writes the suggested items as the set \"Hexcore\" in the in-game shop. Your own sets stay as they are.")}
         checked={a.autoItemSet}
         onChange={(v) => a.set({ autoItemSet: v })}
       />
+    ),
+    aram: (
+      <div>
+        <Switchable
+          wide={wide}
+          icon={Layers}
+          label={t("Take my champions in ARAM")}
+          detail={t("Takes a champion on your list as soon as it is dealt to you or lies on the bench. The first on the list goes first.")}
+          checked={a.aramTake}
+          onChange={(aramTake) => a.set({ aramTake })}
+        />
+        <Collapse open={a.aramTake}>
+          <div className={under}>
+            <AramList />
+          </div>
+        </Collapse>
+      </div>
+    ),
+    aramMost: (
+      <div>
+        <Switchable
+          wide={wide}
+          icon={Star}
+          label={t("Take my most played in ARAM")}
+          detail={t("Takes the champion you have the most mastery points on. With your own list on, that goes first.")}
+          checked={a.aramMost}
+          onChange={(aramMost) => a.set({ aramMost })}
+        />
+        <Collapse open={a.aramMost}>
+          <div className={under}>
+            <AramMost />
+          </div>
+        </Collapse>
+      </div>
     ),
     chat: (
       <div>
@@ -304,7 +340,7 @@ function useAutomationParts(wide: boolean) {
           wide={wide}
           icon={MessageSquareText}
           label={t("Auto chat message")}
-          detail={t("Writes your lines in the champion select chat when it starts. Teammates see them; spamming can get you reported and chat-restricted.")}
+          detail={t("Writes your lines in the chat when champion select starts. Spamming can get you reported.")}
           checked={a.autoChat}
           onChange={(v) => a.set({ autoChat: v })}
         />
@@ -319,34 +355,43 @@ function useAutomationParts(wide: boolean) {
 }
 
 /** Which of the panel's switches count as on. */
-const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoChat"] as const;
+const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoChat", "aramTake", "aramMost"] as const;
 
-/** How many of them work now. */
-export const useAutomationsOn = () => useAutomation((a) => SWITCHES.filter((k) => a[k]).length);
+/** How many of them work in champion select now; a match is accepted before it. */
+export const useAutomationsOn = () => useAutomation((a) => SWITCHES.filter((k) => k !== "autoAccept" && a[k]).length);
 
-/** By the moment they act, for champion select's assistant window. */
-export function AutomationPanel() {
-  const parts = useAutomationParts(false);
+/** What the mode of a champion select has: what it hasn't isn't offered there. */
+export interface DraftHas {
+  bans: boolean;
+  picks: boolean;
+  lanes: boolean;
+  runes: boolean;
+  items: boolean;
+  /** Champions lie on a bench (ARAM). */
+  bench: boolean;
+}
+
+/** For champion select's assistant window: only what the mode has and what still can act in a draft. */
+export function AutomationPanel({ has }: { has: DraftHas }) {
+  const parts = useAutomationParts(false, has.bans);
+  // In ARAM the two switches of its own do this; shown while it is on, or it would act unseen.
+  const picking = useAutomation((a) => a.autoPick);
+  const list = "divide-y divide-hex-line px-4 py-1";
   return (
     <div className="grid grid-cols-2 items-start gap-[18px]">
-      <div className="flex min-w-0 flex-col gap-[18px]">
-        <Panel title={t("Bans and picks")} bodyClassName="divide-y divide-hex-line px-4 py-1">
-          {parts.ban}
-          {parts.pick}
-          {parts.lanes}
-        </Panel>
-        <Panel title={t("Queue and chat")} bodyClassName="divide-y divide-hex-line px-4 py-1">
-          {parts.accept}
-          {parts.chat}
-        </Panel>
-      </div>
-      <div className="flex min-w-0 flex-col gap-[18px]">
-        <Panel title={t("Once you have a champion")} bodyClassName="divide-y divide-hex-line px-4 py-1">
-          {parts.runes}
-          {parts.spells}
-          {parts.items}
-        </Panel>
-      </div>
+      <Panel bodyClassName={list}>
+        {has.bench && parts.aram}
+        {has.bench && parts.aramMost}
+        {has.bans && parts.ban}
+        {has.picks && (!has.bench || picking) && parts.pick}
+        {has.lanes && parts.lanes}
+      </Panel>
+      <Panel bodyClassName={list}>
+        {parts.spells}
+        {has.runes && parts.runes}
+        {has.items && parts.items}
+        {parts.chat}
+      </Panel>
     </div>
   );
 }
@@ -371,50 +416,59 @@ export function TurnAllOff() {
   );
 }
 
-/** One moment of a game's start: its place on the line, lit while something works then. */
-function Step({ icon: Icon, title, on, last = false, children }: { icon: LucideIcon; title: string; on: boolean; last?: boolean; children: ReactNode }) {
+const Risk = () => (
+  <p className="flex items-center gap-[8px] text-[12px] leading-[17px] text-grey-muted">
+    <AlertTriangle size={14} className="shrink-0 text-loss" />
+    {t(AUTOMATION_RISK_TEXT)}
+  </p>
+);
+
+/** Settings › Automation: every switch in one list, its options under it, and the timer. */
+export function AutomationPage() {
+  const parts = useAutomationParts(true);
   return (
-    <section className={`relative pl-[54px] ${last ? "" : "pb-[22px]"}`}>
-      {!last && <span aria-hidden className="absolute bottom-0 left-[17px] top-[40px] w-px bg-gradient-to-b from-gold-5 to-gold-5/40" />}
-      <span aria-hidden className={`absolute left-0 top-0 flex h-[35px] w-[35px] items-center justify-center rounded-full border transition-colors duration-200 ${on ? "border-gold-2 bg-gold-6 text-gold-1" : "border-gold-5 bg-hex-black text-grey-1"}`}>
-        <Icon size={16} strokeWidth={1.9} />
-      </span>
-      <h3 className={`mb-[8px] flex h-[35px] items-center font-display text-[15px] font-bold tracking-[0.03em] transition-colors duration-200 ${on ? "text-gold-1" : "text-gold-soft"}`}>{title}</h3>
-      <Box>{children}</Box>
-    </section>
+    <div className="flex flex-col gap-[14px]">
+      <Risk />
+      <Box>
+        {parts.accept}
+        {parts.ban}
+        {parts.pick}
+        {parts.lanes}
+        {parts.aram}
+        {parts.aramMost}
+        {parts.spells}
+        {parts.runes}
+        {parts.items}
+        {parts.chat}
+      </Box>
+      <AutomationTimer />
+    </div>
   );
 }
 
-/** The Automation page: profiles, then what works by itself along a line, in the order it happens. */
-export function AutomationPage() {
-  const a = useAutomation();
+/** Tools › Automation: the same on a whole page, champions on the left and what goes with them on the right. */
+export function AutomationBoard() {
   const parts = useAutomationParts(true);
   return (
-    <div className="flex flex-col gap-[22px]">
-      <p className="flex items-start gap-[10px] border border-loss/40 bg-loss/[0.07] px-[14px] py-[10px] text-[12px] leading-[17px] text-[#e8b4b4]">
-        <AlertTriangle size={15} className="mt-[1px] shrink-0 text-loss" />
-        {t(AUTOMATION_RISK_TEXT)}
-      </p>
-      <AutomationProfiles />
-      <div>
-        <Step icon={Bell} title={t("A match is found")} on={a.autoAccept}>
-          {parts.accept}
-        </Step>
-        <Step icon={DoorOpen} title={t("Champion select opens")} on={a.autoSpells || a.autoChat}>
-          {parts.spells}
-          {parts.chat}
-        </Step>
-        <Step icon={Swords} title={t("Your ban and your pick")} on={a.autoBan || a.autoPick}>
+    <div className="flex flex-col gap-[14px]">
+      <Risk />
+      <div className="grid grid-cols-2 items-start gap-[14px]">
+        <Box>
           {parts.ban}
           {parts.pick}
           {parts.lanes}
-        </Step>
-        <Step icon={Flag} title={t("You have a champion")} on={a.autoRunes || a.autoItemSet} last>
+          {parts.aram}
+          {parts.aramMost}
+        </Box>
+        <Box>
+          {parts.accept}
+          {parts.spells}
           {parts.runes}
           {parts.items}
-        </Step>
+          {parts.chat}
+        </Box>
       </div>
-      <QueueTimers />
+      <AutomationTimer />
     </div>
   );
 }

@@ -8,8 +8,8 @@ import type { MatchDetail } from "./types";
 
 const DB = "hexcore-matches";
 const STORE = "season";
-/** Bump when the saved shape changes, so old entries are ignored. 2: `complete` could be set on a season with a gap in it. */
-const VERSION = 2;
+/** Bump when the saved shape changes, so old entries are ignored. 2: `complete` could be set on a season with a gap in it. 3: matches kept U.GG's roster of names where the client had every number. */
+const VERSION = 3;
 const MAX_OTHERS = 5;
 const INDEX_KEY = "st:matchStore:index";
 /** localStorage key of the kept profiles' index (profileStore writes it). */

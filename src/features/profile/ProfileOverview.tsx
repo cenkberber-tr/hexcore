@@ -27,7 +27,8 @@ import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, UserSearch } from "lucide-react";
 import { notify } from "@/stores/notifications";
-import { RequiresClient, RoundChampionIcon } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
+import { RoundChampionIcon } from "@/components/league";
 import { RiotIdDialog } from "@/components/RiotIdDialog";
 import { ClientImg, GameImage, PageHeader } from "@/components/ui";
 import { DURATION, EASE, useReduceMotion, useTransition } from "@/components/motion";
@@ -156,13 +157,13 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
                   <MasteryIcon m={m} primary={i === 0} />
                 </span>
                 <span className="client-caps max-w-full truncate font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-gold-1">{name(m.championId)}</span>
-                <span className="my-[2px] w-[80%] border-t border-[#a09b8c]" />
-                <span className="mt-[2px] flex items-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">
-                  <span aria-hidden className="-mt-[2px] mr-[3px] h-[12px] w-[12px] shrink-0 bg-[#a09b8c]" style={{ mask: MASTERY_LEVEL_MASK, WebkitMask: MASTERY_LEVEL_MASK }} />
+                <span className="my-[2px] w-[80%] border-t border-grey-1" />
+                <span className="mt-[2px] flex items-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-grey-1">
+                  <span aria-hidden className="-mt-[2px] mr-[3px] h-[12px] w-[12px] shrink-0 bg-grey-1" style={{ mask: MASTERY_LEVEL_MASK, WebkitMask: MASTERY_LEVEL_MASK }} />
                   {t("Mastery Level {n}", { n: m.championLevel })}
                 </span>
                 {m.highestGrade && (
-                  <span className="mt-[1px] whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{t("Highest grade: {g}", { g: m.highestGrade })}</span>
+                  <span className="mt-[1px] whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-grey-1">{t("Highest grade: {g}", { g: m.highestGrade })}</span>
                 )}
               </div>
             );
@@ -190,7 +191,7 @@ function MasteryPopup({ masteries, puuid }: { masteries: Mastery[]; puuid: strin
                   }}
                 />
                 <span className="text-center font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{formatNumber(Number(e.value) || 0)}</span>
-                <span className="min-h-[50px] px-1 text-center font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]">{e.name}</span>
+                <span className="min-h-[50px] px-1 text-center font-body text-[12px] leading-4 tracking-[0.025em] text-grey-1">{e.name}</span>
                 <span className="relative h-[30px]">
                   <span className="block h-[6px] w-[88px] bg-[length:contain] bg-no-repeat" style={{ backgroundImage: `url(${PROFILES}/hextech-framing.png)` }} />
                   <RoundChampionIcon id={e.championId} size={30} className="absolute left-[27px] top-[-5px]" />
@@ -362,7 +363,7 @@ function StatusIcons({ mine }: { mine: boolean }) {
               {/* The client's box: what is boosted, then what is left of it. */}
               {lines.length > 0 && <span className="mt-[9px] font-body text-[12px] font-bold leading-4 tracking-[0.025em] text-gold-1">{t("XP Boost")}</span>}
               {(lines.length ? lines : [t("No active boosts")]).map((l) => (
-                <span key={l} className={`${lines.length ? "mt-[3px]" : "mt-[11px]"} font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c]`}>
+                <span key={l} className={`${lines.length ? "mt-[3px]" : "mt-[11px]"} font-body text-[12px] leading-4 tracking-[0.025em] text-grey-1`}>
                   {l}
                 </span>
               ))}
@@ -418,9 +419,9 @@ function LevelPlate({ level, percent, xp, total }: { level: number; percent: num
             className="transition-[stroke-dashoffset] duration-300"
           />
         </svg>
-        <span className="relative ml-[2px] mr-[5px] flex min-w-[20px] justify-center font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#a09b8c]">{level}</span>
+        <span className="relative ml-[2px] mr-[5px] flex min-w-[20px] justify-center font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-grey-1">{level}</span>
       </div>
-      <span className="pointer-events-none absolute top-[25px] hidden w-full justify-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-[#a09b8c] group-hover/xp:flex">
+      <span className="pointer-events-none absolute top-[25px] hidden w-full justify-center whitespace-nowrap font-body text-[12px] leading-4 tracking-[0.025em] text-grey-1 group-hover/xp:flex">
         {t("{a} / {b} XP", { a: formatNumber(xp), b: formatNumber(total) })}
       </span>
     </div>
@@ -532,7 +533,7 @@ function Banner({ p }: { p: PlayerData }) {
           >
             {me.gameName}
           </button>
-          <button type="button" onClick={copyId} title={t("Copy Riot ID")} aria-label={t("Copy Riot ID")} className="shrink-0 text-[#a09b8c] transition-colors hover:text-gold-1">
+          <button type="button" onClick={copyId} title={t("Copy Riot ID")} aria-label={t("Copy Riot ID")} className="shrink-0 text-grey-1 transition-colors hover:text-gold-1">
             <CopyGlyph />
           </button>
           {mine ? (
@@ -547,11 +548,11 @@ function Banner({ p }: { p: PlayerData }) {
               <Pencil size={11} />
             </button>
           ) : (
-            <span className="shrink-0 font-body text-[12px] text-[#a09b8c]">#{me.tagLine}</span>
+            <span className="shrink-0 font-body text-[12px] text-grey-1">#{me.tagLine}</span>
           )}
         </div>
         {title && (
-          <button type="button" disabled={!mine} onClick={() => setCustomizing("titles")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-[#a09b8c] transition-colors hover:text-gold-1">
+          <button type="button" disabled={!mine} onClick={() => setCustomizing("titles")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-grey-1 transition-colors hover:text-gold-1">
             {title}
           </button>
         )}
@@ -576,7 +577,7 @@ function Banner({ p }: { p: PlayerData }) {
         {[0, 1, 2].map((i) => {
           const tok = tokens[i];
           return (
-            <span key={i} className="flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[#3c3c41] bg-white/[0.02] transition-colors hover:border-gold-4" title={tok?.name}>
+            <span key={i} className="flex h-[46px] w-[46px] items-center justify-center rounded-full border border-grey-3 bg-white/[0.02] transition-colors hover:border-gold-4" title={tok?.name}>
               {tok?.icon && <GameImage src={tok.icon} alt={tok.name} className="h-[34px] w-[34px] object-contain" />}
             </span>
           );
@@ -637,7 +638,7 @@ function Stat({ index, label, detail, help, children, onClick, popup }: { index:
                 e.stopPropagation();
                 help.open();
               }}
-              className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-gold-3 font-display text-[13px] font-bold leading-none text-[#1e2328] transition-colors hover:bg-gold-1"
+              className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-gold-3 font-display text-[13px] font-bold leading-none text-grey-4 transition-colors hover:bg-gold-1"
             >
               ?
             </span>
@@ -742,7 +743,7 @@ function BottomRow({ p }: { p: PlayerData }) {
         index={2}
         label={t("Mastery Score")}
         detail={<span className="relative top-[3px] font-display text-[24px] font-bold leading-none tracking-[0.05em] text-gold-1">{score ?? "—"}</span>}
-        onClick={mine ? () => useNav.getState().go("champions") : undefined}
+        onClick={mine ? () => useNav.getState().go("collection") : undefined}
         popup={masteries?.length ? <MasteryPopup key="mastery" masteries={masteries} puuid={p.summoner.puuid} /> : undefined}
       >
         {top && <span className="relative -top-[28px]"><MasteryIcon m={top} primary /></span>}

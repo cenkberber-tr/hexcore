@@ -66,15 +66,15 @@ export function VoiceSettingsTab() {
             <Select size="sm" value={current} onChange={(v) => void local.save({ currentCaptureDeviceHandle: v })} options={options} aria-label={t("Input device")} className="w-[350px]" />
           </MicTest>
           <Slide value={l.inputVolume} label={(n) => t("Input Volume (Gain): {n}%", { n })} onSave={(n) => void local.save({ inputVolume: n })} width={465} className="mb-[8px] mt-[12px]" />
-          <p className="mb-[12px] text-[10px] font-bold leading-[16px] tracking-[0.05em] text-[#a09b8c]">
+          <p className="mb-[12px] text-[10px] font-bold leading-[16px] tracking-[0.05em] text-grey-1">
             {t("Press the microphone next to the input device to set yours up. Speak normally and change where it stands and its volume until the ring sits in the shaded area and turns gold.")}
           </p>
           {/* The client offers it with team voice only. */}
           {teamVoice && <Check label={t("Enable Noise Suppression")} checked={l.noiseSuppressionEnabled} onChange={(v) => void local.save({ noiseSuppressionEnabled: v })} />}
         </Section>
-        <hr className="mb-[14px] h-px border-0 bg-[#1e2328]" />
+        <hr className="mb-[14px] h-px border-0 bg-grey-4" />
         <Section title={t("Party Voice Input Mode")} first>
-          <p className="mb-[14px] text-[12px] leading-[16px] text-[#a09b8c]">{t("You can change how party voice opens. Team voice always uses push to talk.")}</p>
+          <p className="mb-[14px] text-[12px] leading-[16px] text-grey-1">{t("You can change how party voice opens. Team voice always uses push to talk.")}</p>
           <div className="mb-[18px] flex" role="radiogroup" aria-label={t("Party Voice Input Mode")}>
             {modes.map((m) => {
               const on = a.inputMode === m.id;
@@ -83,7 +83,7 @@ export function VoiceSettingsTab() {
                   <span className={`ml-[3px] flex h-[10px] w-[10px] rotate-45 items-center justify-center border transition-colors duration-150 ${on ? "border-gold-2" : "border-gold-4 group-hover:border-gold-2"}`}>
                     <span className={`h-[4px] w-[4px] bg-gold-1 transition-opacity duration-150 ${on ? "opacity-100" : "opacity-0"}`} />
                   </span>
-                  <span className={`transition-colors duration-150 ${on ? "text-gold-1" : "text-[#a09b8c] group-hover:text-gold-1"}`}>{m.label}</span>
+                  <span className={`transition-colors duration-150 ${on ? "text-gold-1" : "text-grey-1 group-hover:text-gold-1"}`}>{m.label}</span>
                 </button>
               );
             })}
@@ -189,11 +189,11 @@ function MicTest({ children }: { children: ReactNode }) {
       <span aria-hidden className={`relative ml-[12px] h-[32px] w-[40px] shrink-0 transition-opacity duration-150 ${on ? "" : "opacity-35"}`}>
         <span
           className={`absolute left-1/2 top-1/2 h-[32px] w-[32px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[9px] transition-[border-color,box-shadow] duration-150 ${
-            good ? "border-gold-3/30 [box-shadow:0_0_0_1px_rgb(var(--gold-2)),inset_0_0_0_1px_rgb(var(--gold-2))]" : "border-[#a09b8c]/20 [box-shadow:0_0_0_1px_rgba(160,155,140,.55),inset_0_0_0_1px_rgba(160,155,140,.55)]"
+            good ? "border-gold-3/30 [box-shadow:0_0_0_1px_rgb(var(--gold-2)),inset_0_0_0_1px_rgb(var(--gold-2))]" : "border-grey-1/20 [box-shadow:0_0_0_1px_rgba(160,155,140,.55),inset_0_0_0_1px_rgba(160,155,140,.55)]"
           }`}
         />
         <span
-          className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-[width,height,box-shadow] duration-100 ${good ? "border-2 border-gold-3 [box-shadow:0_0_6px_1px_rgb(var(--gold-3)/.7)]" : "border border-dashed border-[#a09b8c]"} ${shown ? "" : "opacity-0"}`}
+          className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-[width,height,box-shadow] duration-100 ${good ? "border-2 border-gold-3 [box-shadow:0_0_6px_1px_rgb(var(--gold-3)/.7)]" : "border border-dashed border-grey-1"} ${shown ? "" : "opacity-0"}`}
           style={{ width: ring, height: ring }}
         />
       </span>
@@ -206,7 +206,7 @@ function KeyTile({ label, icon, saved, onClick }: { label: string; icon: string;
   const key = shownKey(saved);
   return (
     <div className="flex flex-col items-center">
-      <div className="mb-[10px] text-[12px] text-[#a09b8c]">{label}</div>
+      <div className="mb-[10px] text-[12px] text-grey-1">{label}</div>
       <button
         type="button"
         onClick={onClick}
@@ -257,7 +257,7 @@ function KeyDialog({ open, saved, onClose, onSave }: { open: boolean; saved: str
       <button type="button" className="text-[12px] text-gold-soft underline transition-colors duration-150 hover:text-gold-1 disabled:pointer-events-none disabled:opacity-40" disabled={!now} onClick={() => setPicked(UNBOUND)}>
         {t("Unbind")}
       </button>
-      <p className="mt-[10px] text-[12px] italic text-[#5c5b57]">{t("The game may already use this key. Check your in-game keys so they don't clash.")}</p>
+      <p className="mt-[10px] text-[12px] italic text-grey-2">{t("The game may already use this key. Check your in-game keys so they don't clash.")}</p>
     </ConfirmDialog>
   );
 }

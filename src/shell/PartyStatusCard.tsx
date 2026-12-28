@@ -3,7 +3,6 @@
 // map, a pip for each place, the queue's name) and, while searching, the queue
 // timer with the estimate and an X that stops the search. A click opens the lobby.
 
-import { useClientBackgrounds } from "@/components/layout/ClientBackground";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Collapse, useReduceMotion } from "@/components/motion";
@@ -85,11 +84,14 @@ export function PartyStatusCard() {
     }
   }
 
-  const places = lobby ? Math.min(8, Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length)) : 0;
+  const total = lobby ? Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length) : 0;
+  // More places than fit as figures (custom games, Arena): one figure and the count.
+  const crowd = total > 8;
+  const places = crowd ? 1 : total;
   const queueName = lobby ? (queueNames?.get(lobby.gameConfig.queueId)?.description ?? "") : "";
-  // Blue while closed or searching, green while open (the client's two background loops).
+  // Blue while closed or searching, green while open (the client's two background loops). They are part
+  // of the card, as a game invite's smoke is: "The client's own backgrounds" doesn't turn them off.
   const green = open && !searching;
-  const clientArt = useClientBackgrounds();
   const video = green ? `${PARTIES}/party-status-bg-loop.webm` : `${PARTIES}/social-panel-bg-loop.webm`;
 
   return (
@@ -100,9 +102,9 @@ export function PartyStatusCard() {
           tabIndex={0}
           onClick={() => go("lobby")}
           onKeyDown={(e) => e.key === "Enter" && go("lobby")}
-          className={`relative h-[88px] cursor-pointer overflow-hidden border-b border-[#1e2328] transition-colors duration-300 ${green ? "bg-[#143c14]" : "bg-[#0d2641]"}`}
+          className={`relative h-[88px] cursor-pointer overflow-hidden border-b border-grey-4 transition-colors duration-300 ${green ? "bg-[#143c14]" : "bg-[#0d2641]"}`}
         >
-          {!reduceMotion && clientArt && <video key={video} src={video} autoPlay loop muted playsInline className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-90" />}
+          {!reduceMotion && <video key={video} src={video} autoPlay loop muted playsInline className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-90" />}
           <div className="relative flex h-[30px] items-center pl-[12px] pr-[6px]">
             {searching ? (
               <>
@@ -150,8 +152,9 @@ export function PartyStatusCard() {
                       style={{ backgroundImage: `url(${PARTIES}/${i < lobby.members.length ? "player_joined" : "player_empty"}.png)` }}
                     />
                   ))}
+                  {crowd && <span className="ml-[6px] text-[13px] leading-[24px] tabular-nums text-gold-1">{lobby.members.length}/{total}</span>}
                 </div>
-                <div title={queueName} className="truncate text-[12px] leading-[16px] text-[#a09b8c]">{queueName}</div>
+                <div title={queueName} className="truncate text-[12px] leading-[16px] text-grey-1">{queueName}</div>
               </div>
             )}
           </div>

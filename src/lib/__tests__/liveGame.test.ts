@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byLane, fromOpgg, fromSession, mergeLive, mergeRanks, missingFrom, rankFromClient, recentOf, streakOf, tagsOf, teamNumbers, withGames, withLanes, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { arenaOrder, byLane, fromOpgg, fromSession, mergeLive, mergeRanks, missingFrom, rankFromClient, recentOf, streakOf, tagsOf, teamNumbers, withGames, withLanes, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
 import type { GameflowSession, MatchGame, RankedQueue } from "@/lib/types";
 
 const session = {
@@ -94,6 +94,21 @@ describe("OP.GG's game", () => {
     expect(both.players[4]).toMatchObject({ bot: true, championId: 22 });
     expect(both.bans[100]).toEqual([58]);
     expect(both.startedAt).toBe(game.startedAt);
+  });
+  it("finds Arena's players whichever side each source puts them on", () => {
+    const one = (key: string, teamId: 100 | 200, championId: number, more: Partial<LivePlayer> = {}): LivePlayer => ({ key, teamId, championId, gameName: "", tagLine: "", spells: [], ...more });
+    const arena = { ...fromSession(session, "me")!, gameMode: "CHERRY", queueId: 1700, players: [one("100:0", 100, 1, { puuid: "a" }), one("200:0", 200, 2, { puuid: "b", party: 1 }), one("200:1", 200, 3, { puuid: "c", party: 1, me: true })] };
+    const seen = { ...arena, players: [one("100:0", 100, 1, { gameName: "A", tagLine: "1" }), one("100:1", 100, 2, { gameName: "B", tagLine: "1" })] };
+    const both = mergeLive(arena, seen);
+    expect(both.players.map((p) => p.puuid)).toEqual(["a", "b", "c"]);
+    // A party on both of the client's sides is still one.
+    const split = { ...session, gameData: { ...(session as never as { gameData: object }).gameData, queue: { id: 1750, description: "", gameMode: "CHERRY" }, teamOne: [{ puuid: "a", championId: 1, teamParticipantId: 5 }], teamTwo: [{ puuid: "b", championId: 2, teamParticipantId: 5 }, { puuid: "c", championId: 3, teamParticipantId: 6 }] } } as unknown as GameflowSession;
+    const parties = fromSession(split, "a")!.players;
+    expect(parties.map((p) => p.party)).toEqual([1, 1, undefined]);
+    expect(arenaOrder(parties, (p) => !!p.me).map((p) => p.puuid)).toEqual(["a", "b", "c"]);
+    // On the Rift the other side's player is somebody else.
+    expect(mergeLive({ ...arena, gameMode: "CLASSIC", queueId: 420 }, seen).players[1]!.puuid).toBeUndefined();
+    expect(arenaOrder(both.players, (p) => !!p.me).map((p) => p.key)).toEqual(["200:1", "200:0", "100:0"]);
   });
 });
 

@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Check, CircleOff, EyeOff, Shield, Trash2, X } from "lucide-react";
 import { CustomProfileTab } from "./CustomProfileTab";
 import { effectiveCrest } from "@/lib/regalia";
-import { useChallengeTexts } from "@/lib/gameData";
+import { useChallengeTexts, useGameData, useIconNames } from "@/lib/gameData";
 import { useConnection } from "@/stores/connection";
 import { useProfileKeep } from "@/stores/profileKeep";
 import type { Preset } from "@/stores/presets";
 import type { SummonerProfile } from "@/lib/types";
-import { RequiresClient } from "@/components/league";
-import { BackgroundPicker, IconPicker, useOwnedIconIds } from "@/components/pickers";
-import { ClientImg, ConfirmDialog, GameImage, InlineError, Notice, PageHeader, Panel, Spinner, Tabs } from "@/components/ui";
+import { RequiresClient } from "@/components/RequiresClient";
+import { BackgroundPicker, IconPicker, useOwnedIconIds, WarmBackgrounds } from "@/components/pickers";
+import { ClientImg, ConfirmDialog, GameImage, InlineError, Notice, PageHeader, Section, Spinner, Tabs } from "@/components/ui";
 import { ChallengesTab } from "@/features/customization/ChallengesTab";
 import { ChatRankPanel, HoverScoresPanel, IdentityTab } from "@/features/customization/IdentityTab";
 import { useCurrentProfile } from "@/hooks/useCurrentProfile";
@@ -302,8 +302,8 @@ function StatusEditor({
   const activeAvail = AVAILABILITY.find((a) => a.id === draft.availability);
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <Panel
+    <div className="flex flex-col gap-[24px]">
+      <Section
         title={t("Availability")}
         actions={
           activeAvail && (
@@ -313,7 +313,6 @@ function StatusEditor({
             </span>
           )
         }
-        bodyClassName="p-3.5"
       >
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {AVAILABILITY.map((a) => {
@@ -335,9 +334,9 @@ function StatusEditor({
             );
           })}
         </div>
-      </Panel>
+      </Section>
 
-      <Panel
+      <Section
         title={t("Status message")}
         actions={
           <div className="flex items-center gap-3">
@@ -349,7 +348,7 @@ function StatusEditor({
             )}
           </div>
         }
-        bodyClassName="flex flex-col gap-2.5 p-4"
+        bodyClassName="flex flex-col gap-2.5"
       >
         {/* No length limit: the client accepts long messages (479 characters tested). */}
         <textarea
@@ -359,7 +358,7 @@ function StatusEditor({
           onChange={(e) => onStatusChange(e.target.value)}
           onBlur={onStatusBlur}
         />
-      </Panel>
+      </Section>
 
       {/* The client forgets these when it closes, so they start over with it. */}
       <ChatRankPanel key={`rank-${epoch}`} />
@@ -371,11 +370,13 @@ function StatusEditor({
 function HistoryList({ onRestore }: { onRestore: (s: ProfileSnapshot) => void }) {
   const { entries, remove, clear } = useProfileHistory();
   const [confirmClear, setConfirmClear] = useState(false);
+  const icons = useIconNames();
+  const { data: skins } = useGameData<Record<string, { name: string; tilePath?: string }>>("skins.json");
   if (entries.length === 0)
     return <div className="py-10 text-center text-[12px] text-grey-faint">{t("Each time you apply changes, your previous profile is saved here.")}</div>;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex justify-end">
+    <div className="flex flex-col">
+      <div className="flex justify-end pb-[8px]">
         <button className="lol-btn-ghost lol-btn-sm" onClick={() => setConfirmClear(true)}>
           <Trash2 size={12} /> {t("Clear all")}
         </button>
@@ -383,16 +384,23 @@ function HistoryList({ onRestore }: { onRestore: (s: ProfileSnapshot) => void })
       {entries.map((e) => {
         const title = e.label ? e.label.charAt(0).toLocaleUpperCase(localeTag()) + e.label.slice(1) : e.label;
         const avail = AVAILABILITY.find((a) => a.id === e.availability);
+        const skin = skins?.[String(e.backgroundSkinId)];
         return (
-          <div key={e.at} className="lol-panel flex items-center gap-3 px-3 py-2">
-            <ClientImg src={profileIconUrl(e.iconId)} alt="" className="h-9 w-9 shrink-0 rounded-full border border-gold-5" />
+          <div key={e.at} className="flex items-center gap-[14px] border-b border-gold-5/40 px-[4px] py-[9px] transition-colors duration-150 last:border-0 hover:bg-grey-4/40">
+            {/* The background with the icon on it, as they stood. */}
+            <span className="pic-wait h-[46px] w-[76px] shrink-0 bg-hex-black">
+              <GameImage eager src={skin?.tilePath ? lcuAssetUrl(skin.tilePath) : null} alt="" className="absolute inset-0 h-full w-full border border-gold-5 object-cover object-top" />
+              <ClientImg src={profileIconUrl(e.iconId)} alt="" className="absolute bottom-[-3px] right-[-5px] h-[26px] w-[26px] rounded-full border border-gold-4 bg-hex-black" />
+            </span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] text-gold-1">{title}</div>
               <div className="flex items-center gap-1.5 truncate text-[11px] text-grey-faint">
                 <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${avail?.color ?? "bg-grey-2"}`} />
                 <span>{avail ? t(avail.label) : e.availability}</span>
                 <span>·</span>
-                <span className="truncate">{t("Icon {icon} · Skin {skin}", { icon: e.iconId, skin: e.backgroundSkinId })}</span>
+                <span className="truncate" title={`${icons?.get(e.iconId) ?? e.iconId} · ${skin?.name ?? e.backgroundSkinId}`}>
+                  {icons?.get(e.iconId) ?? t("Icon {n}", { n: e.iconId })} · {skin?.name ?? t("Skin {n}", { n: e.backgroundSkinId })}
+                </span>
                 {e.statusMessage && (
                   <>
                     <span>·</span>
@@ -448,6 +456,12 @@ function Studio() {
   const clearExtras = usePreviewExtras((s) => s.clear);
 
   const [tab, setTab] = useSessionState<Tab>("profile.tab", "icons");
+  // The backgrounds are fetched ahead once the open tab has had its moment.
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWarm(true), 1200);
+    return () => window.clearTimeout(id);
+  }, []);
   const [draft, setDraft] = useState<ProfileSnapshot | null>(null);
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
@@ -611,9 +625,9 @@ function Studio() {
     <>
     {/* No page title (the sub-tab says where you are): the layout fits the page without scrolling.
         Fixed height: the editor scrolls inside its panel, the profile card on the left stays. */}
-    <div className="grid h-[calc(100vh-158px)] min-h-[400px] grid-cols-[320px_minmax(0,1fr)] gap-5">
+    <div className="-mb-5 grid h-[calc(100vh-138px)] min-h-[400px] grid-cols-[320px_minmax(0,1fr)] gap-5">
       {/* Left: preview. */}
-      <div className="relative flex min-h-0 flex-col gap-3">
+      <div className="relative flex min-h-0 flex-col gap-3 pb-5">
         {/* Changes being sent to the client (the title row that showed this is gone). */}
         {applying && (
           <span className="absolute right-[10px] top-[10px] z-10">
@@ -636,7 +650,7 @@ function Studio() {
       </div>
 
       {/* Right: editors */}
-      <Panel className="min-h-0 min-w-0" bodyClassName="flex min-h-0 flex-col p-5">
+      <div className="flex min-h-0 min-w-0 flex-col">
         <Tabs<Tab>
           className="gap-x-3.5 [&_.lol-tab]:px-0.5 [&_.lol-tab]:text-[11px]"
           value={tab}
@@ -651,7 +665,7 @@ function Studio() {
             { id: "custom", label: t("Custom Profile") },
           ]}
         />
-        <FadeSwitch id={tab} className="min-h-0 flex-1 overflow-y-auto pr-1 pt-5 [scrollbar-gutter:stable]">
+        <FadeSwitch id={tab} className="min-h-0 flex-1 overflow-y-auto pb-5 pr-1 pt-5 [scrollbar-gutter:stable]">
           {tab === "icons" && <IconPicker value={draft.iconId} onPick={(iconId) => void applyImmediate({ iconId })} banner={iconBanner} />}
           {tab === "backgrounds" && <BackgroundPicker value={draft.backgroundSkinId} onPick={(backgroundSkinId) => void applyImmediate({ backgroundSkinId })} />}
           {tab === "status" && (
@@ -689,7 +703,8 @@ function Studio() {
             />
           )}
         </FadeSwitch>
-      </Panel>
+      </div>
+      {warm && tab !== "backgrounds" && <WarmBackgrounds />}
     </div>
     </>
   );

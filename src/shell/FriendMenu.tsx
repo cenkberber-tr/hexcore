@@ -13,6 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, BellOff, Check, ChevronLeft, Folder, Laugh, Palette, UserSearch } from "lucide-react";
+import { openAutomation } from "@/features/automation/tab";
 import { Checkbox, ConfirmDialog } from "@/components/ui";
 import { DURATION, useTransition } from "@/components/motion";
 import { useGameflow } from "@/hooks/useGameflow";
@@ -27,18 +28,15 @@ import type { Friend, FriendGroup } from "@/lib/types";
 import { openChatWith } from "@/stores/chat";
 import { notify } from "@/stores/notifications";
 import { useFriendAlerts } from "@/stores/friendAlerts";
-import { openPanel } from "@/stores/panel";
 import { setSessionValue } from "@/stores/sessionState";
 import { useTrolls } from "@/stores/trolls";
 import { whereIs } from "@/lib/trolls";
-import { folderName, toggleFriendAlert } from "./friends";
+import { folderName, toggleFriendAlert, canBeInvited, friendPath, moveFriend } from "./friends";
 import { ChatReportDialog, chatReportHint, sendChatReport, useChatReport } from "@/features/report/DirectReport";
 import { FriendColorPicker } from "./FriendColorPicker";
 import { t } from "@/i18n";
 
-const friendPath = (f: Friend) => `/lol-chat/v1/friends/${encodeURIComponent(f.id)}`;
 const riotId = (f: Friend) => `${f.gameName}#${f.gameTag}`;
-const inLeague = (f: Friend) => f.availability !== "offline" && f.availability !== "mobile" && f.productName === "League of Legends";
 
 const MASKS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default";
 
@@ -59,7 +57,7 @@ function Item({ icon, label, danger, disabled, hint, onClick }: { icon: ReactNod
       aria-disabled={disabled}
       title={disabled ? hint : undefined}
       onClick={disabled ? undefined : onClick}
-      className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 cursor-pointer hover:bg-[#1e2328] aria-disabled:cursor-default aria-disabled:bg-transparent aria-disabled:!text-[#a09b8c] aria-disabled:opacity-55 ${
+      className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 cursor-pointer hover:bg-grey-4 aria-disabled:cursor-default aria-disabled:bg-transparent aria-disabled:!text-grey-1 aria-disabled:opacity-55 ${
         danger ? "text-[#ff2345] hover:text-[#ff4461]" : "text-gold-soft hover:text-gold-1"
       }`}
     >
@@ -98,7 +96,7 @@ function MoveItem({ groups, current, onMove }: { groups: FriendGroup[]; current:
         aria-expanded={open}
         data-sound="social"
         onClick={enter}
-        className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 ${open ? "bg-[#1e2328] text-gold-1" : "text-gold-soft"}`}
+        className={`flex h-[29px] w-full items-center gap-[8px] whitespace-nowrap px-[10px] text-left text-[12px] transition-colors duration-100 ${open ? "bg-grey-4 text-gold-1" : "text-gold-soft"}`}
       >
         <span className="flex w-[16px] shrink-0 justify-center">
           <Folder size={15} />
@@ -215,7 +213,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
     }
   }
   const watched = useFriendAlerts((s) => !!f && s.watched.includes(f.puuid));
-  const canInvite = !!f && !!lobby && inLeague(f) && !f.lol?.gameStatus?.match(/inGame|championSelect|inQueue/);
+  const canInvite = !!f && !!lobby && canBeInvited(f);
 
   return (
     <>
@@ -265,7 +263,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                   onClick={run(() => {
                     // One is running: its friend stays chosen beside the Stop button.
                     if (!useTrolls.getState().run) setSessionValue("trolls.friend", f.puuid);
-                    openPanel("trolls");
+                    openAutomation("trolls");
                   })}
                 />
               )}
@@ -284,7 +282,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
                   current={f.groupId}
                   onMove={(g) => {
                     onClose();
-                    void act(() => lcu.put(friendPath(f), { ...f, groupId: g.id }), t("Moved to {folder}", { folder: folderName(g) }), t("Could not move the friend"), riotId(f));
+                    void moveFriend(f, g);
                   }}
                 />
               )}

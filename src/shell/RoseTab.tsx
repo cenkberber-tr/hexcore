@@ -1,6 +1,6 @@
 // Rose's rose in the top bar, where Rose's own plugin puts it in the client: there only while Rose
 // runs, gone when it closes. It opens a small menu of Rose's settings under it, as Rose's does;
-// managing mods leads to Hexcore Settings › Rose. See src/lib/rose.ts.
+// managing mods leads to Settings › Rose. See src/lib/rose.ts.
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -8,7 +8,7 @@ import { Check, X } from "lucide-react";
 import { EASE, Pop } from "@/components/motion";
 import { Toggle } from "@/components/ui";
 import { roseAsk, roseError, roseSend, saveRoseSettings, useRose, useRoseIcon, useRoseStatus, type RoseMessage, type RoseSettings } from "@/lib/rose";
-import { openPanel } from "@/stores/panel";
+import { openSettings } from "@/stores/settingsDialog";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
@@ -86,7 +86,7 @@ function RoseMenu({ onClose }: { onClose: () => void }) {
           className="lol-btn h-[34px] !py-0"
           onClick={() => {
             onClose();
-            openPanel("rose");
+            openSettings("rose");
           }}
         >
           {t("Manage mods")}

@@ -6,6 +6,11 @@ import { Stat, Toggle } from "@/components/ui";
 import { Card } from "@/features/panel/ui";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { appMemoryMb } from "@/lib/appMemory";
+import { useGameflow } from "@/hooks/useGameflow";
+import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { formatPhase } from "@/lib/format";
+import { rawRequest } from "@/lib/lcu";
+import type { ClientBuild, RegionLocale } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
@@ -17,6 +22,11 @@ const LEVEL_CLS: Record<string, string> = { ERROR: "text-[#f28b98]", WARN: "text
 
 export function Diagnostics() {
   const status = useConnection((s) => s.status);
+  const { data: build } = useLcuQuery<ClientBuild>("/system/v1/builds");
+  const { data: locale } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
+  const { phase } = useGameflow();
+  /** How long the client took to answer a small request, ms; an error in its own words. */
+  const [answer, setAnswer] = useState<string | null>(null);
   const [now, setNow] = useState<{ plugins: number; inside: boolean; mb: number | null } | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [problems, setProblems] = useState(false);
@@ -29,6 +39,7 @@ export function Diagnostics() {
     ]);
     setNow({ plugins, inside, mb });
     setLog(lines);
+    setAnswer(await rawRequest("GET", "/riotclient/region-locale").then((r) => (r.status < 300 ? `${r.elapsedMs} ms` : `HTTP ${r.status}`), () => null));
   }, []);
   useEffect(() => void read(), [read]);
   const shown = useMemo(() => {
@@ -60,6 +71,11 @@ export function Diagnostics() {
         <Stat label={t("Shown")} value={CLIENT_HOST || now?.inside ? t("Inside the client") : t("In its own window")} />
         <Stat label={t("Process ID")} value={status.pid ?? "—"} />
         <Stat label={t("Port")} value={status.port ?? "—"} />
+        <Stat label={t("Response time")} value={answer ?? "—"} />
+        <Stat label={t("Client version")} value={build?.version ?? "—"} />
+        <Stat label={t("Branch")} value={build?.branch ?? "—"} />
+        <Stat label={t("Region and language")} value={locale ? `${locale.region} · ${locale.locale}` : "—"} />
+        <Stat label={t("Phase")} value={formatPhase(phase)} />
         <Stat label={t("Memory")} value={now?.mb ? `${now.mb} MB` : "—"} />
       </Card>
       <Card
@@ -74,7 +90,7 @@ export function Diagnostics() {
         }
         bodyClassName=""
       >
-        <div className="h-[176px] select-text overflow-auto px-4 py-3 font-mono text-[11px] leading-[16px] [scrollbar-gutter:stable]">
+        <div className="h-[148px] select-text overflow-auto px-4 py-3 font-mono text-[11px] leading-[16px] [scrollbar-gutter:stable]">
           {shown.length === 0 && <p className="py-6 text-center font-body text-[12px] text-grey-faint">{problems ? t("No problems in the last {n} lines.", { n: LINES }) : t("The log is empty.")}</p>}
           {shown.map(({ i, line, m }) => (
             <div key={i} className="flex gap-3">

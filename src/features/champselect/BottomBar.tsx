@@ -22,8 +22,10 @@ import { useChat } from "@/stores/chat";
 import { withNotices, type ChatNotice, type MessageSender, type Mutes } from "./mutes";
 import { ChatWindow, useUnreadCount } from "@/shell/ChatWindow";
 import { DRAFT_FRIENDS_W } from "@/shell/metrics";
-import { BarButton, SocialPanel } from "@/shell/SocialPanel";
+import { BarButton } from "@/shell/BarButton";
+import { SocialPanel } from "@/shell/SocialPanel";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
+import { SYSTEM_LINES, chatLineKind } from "@/lib/lobbyChat";
 import { localeTag, t } from "@/i18n";
 import { VoiceButton, VoicePanel } from "../voice/VoicePanel";
 import type { ChampSelectCalls } from "./model";
@@ -108,9 +110,9 @@ export function BottomBar({
   return (
     <>
       {!watching && <RoomChat sample={sample} senderName={senderName} hides={mutes.hides} notices={notices} pick={(c) => c.type === "championSelect"} log={CHAT_LOG} className="pointer-events-none absolute bottom-[28px] left-[24px] z-10 w-[320px] [&>label]:pointer-events-auto" />}
-      <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
+      <span aria-hidden className="absolute left-[352px] top-[683px] h-px w-[52px] bg-grey-3" />
       {me && <Loadout me={me} championId={championId} queueId={queueId} gameMode={gameMode} mapId={mapId} laneOpponentId={laneOpponentId} allies={allies} enemies={enemies} calls={calls} sample={sample} ready={ready} planning={planning} />}
-      <span aria-hidden className="absolute left-[886px] top-[683px] h-px w-[52px] bg-[#3c3c41]" />
+      <span aria-hidden className="absolute left-[886px] top-[683px] h-px w-[52px] bg-grey-3" />
       {/* The client's corner: chat, voice and the friends list (so you can talk to friends during
           the draft), with Hexcore's tools first. As high as the rest of the bar. */}
       <div className="absolute right-[22px] top-[664px] flex h-[37px] items-center gap-[2px]">
@@ -307,7 +309,7 @@ function RoundButton({ className, label, disabled, onClick, children }: { classN
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`absolute top-[668px] ${className} flex h-[29px] w-[29px] items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] text-gold-soft transition-colors duration-200 hover:border-gold-2 hover:text-gold-1 disabled:opacity-40`}
+      className={`absolute top-[668px] ${className} flex h-[29px] w-[29px] items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-200 hover:border-gold-2 hover:text-gold-1 disabled:opacity-40`}
     >
       {children}
     </button>
@@ -378,6 +380,7 @@ export function useRoomChat({ sample = false, pick }: { sample?: boolean; pick: 
 export function RoomChat({
   sample = false,
   senderName,
+  senderColour,
   pick,
   className,
   prompt,
@@ -385,10 +388,13 @@ export function RoomChat({
   notes = [],
   hides,
   notices = NO_NOTICES,
+  arrivals,
   log,
 }: {
   sample?: boolean;
   senderName: (m: Message) => string;
+  /** The class of a sender's name; "" leaves the usual gold. */
+  senderColour?: (m: Message) => string;
   pick: (c: Conversation) => boolean;
   className: string;
   /** Drawn in place of the placeholder while the box is empty and not focused (rich prompts). */
@@ -401,6 +407,8 @@ export function RoomChat({
   hides?: (m: Message) => boolean;
   /** Lines the app adds between the messages, by their time. */
   notices?: ChatNotice[];
+  /** Says who joined and left the room too, as the end-of-game chat does in the client. */
+  arrivals?: boolean;
   /**
    * The log's height at rest and while the chat is in use. With it, the log grows upward on a
    * click or Enter and shows the room's history, as the end-of-game chat does in the client.
@@ -413,7 +421,11 @@ export function RoomChat({
   // Only a log put away cuts its messages to one line. Set on the log itself: AnimatePresence
   // can keep drawing its lines as they were.
   const wrap = open || !log;
-  const written = messages.filter((m) => (m.type === "groupchat" || m.type === "chat") && !hides?.(m));
+  const nameOf = (m: Message) => (m.fromId === me?.id ? (me?.gameName ?? "") : senderName(m));
+  const written = messages.filter((m) => {
+    const kind = chatLineKind(m);
+    return (kind === "chat" || (!!arrivals && kind === "room" && !!nameOf(m))) && !hides?.(m);
+  });
   // A log put away shows only the app's own lines, as the client's does ("Click or Enter to view"),
   // unless it keeps a few.
   const shown = !log ? 7 : open ? 60 : (log.lines ?? 0);
@@ -455,12 +467,15 @@ export function RoomChat({
               {m.body}
             </motion.div>
           ) : (
-            <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="shrink-0 text-[#a09b8c]">
-              {(() => {
-                const who = m.fromId === me?.id ? (me?.gameName ?? "") : senderName(m);
-                return who ? <span className={m.fromId === me?.id ? "text-gold-2" : "text-gold-soft"}>{who}: </span> : null;
-              })()}
-              <span className="text-gold-1"><ChatText text={m.body} /></span>
+            <motion.div key={m.id} initial={quiet.has(m.id) ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }} className="shrink-0 text-grey-1">
+              {chatLineKind(m) === "room" ? (
+                <span className="text-grey-2">{t(SYSTEM_LINES[m.body]!, { name: nameOf(m) })}</span>
+              ) : (
+                <>
+                  {nameOf(m) && <span className={senderColour?.(m) || (m.fromId === me?.id ? "text-gold-2" : "text-gold-soft")}>{nameOf(m)}: </span>}
+                  <span className="text-gold-1"><ChatText text={m.body} /></span>
+                </>
+              )}
             </motion.div>
           ))}
           {notes.map((n) => (

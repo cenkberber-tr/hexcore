@@ -2,20 +2,22 @@
 // got it, a carousel of the champion's skins, and at the right its forms, chromas, the other skins
 // of its set and a button that leaves only the picture. Sizes come from the client's stylesheet
 // (rcp-fe-lol-collections: .showcase-view-root-component) at 1280 x 720. Ours: the star, the way to
-// Champion Info, the arrow keys and the wheel.
+// the champion's card, the arrow keys and the wheel.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Download, Star, X } from "lucide-react";
 import { DURATION, Pop, useReduceMotion, useTransition } from "@/components/motion";
 import { PageCover } from "@/components/PageCover";
-import { GameImage } from "@/components/ui";
+import { GameImage, Spinner } from "@/components/ui";
+import { useSaveSplash } from "@/hooks/useSaveSplash";
 import { usePageActive } from "@/components/PageActive";
 import { chromaLabel } from "@/features/champions/ChromaViewer";
 import { useChampions } from "@/hooks/useGameData";
 import { lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
 import { carouselBox, carouselSlots, CAROUSEL_SEEN } from "@/lib/skinCarousel";
 import { stripTags } from "@/lib/ddragon";
-import { openSkin } from "@/lib/links";
+import { useNav } from "@/stores/navigation";
+import { CHAMPION_CARD, openSkin } from "@/lib/links";
 import { playSound } from "@/lib/sounds";
 import { useFavorites } from "@/stores/favorites";
 import { localeTag, t } from "@/i18n";
@@ -68,7 +70,10 @@ export function SkinViewer({
   const active = usePageActive();
   const [panel, setPanel] = useState<Panel>(null);
   const [bare, setBare] = useState(false);
+  // The champion's card opened from here lies over the viewer: keys and the round X are the card's then.
+  const covered = useNav((n) => !!n.view[CHAMPION_CARD]);
   const { skins: starred, toggleSkin } = useFavorites();
+  const { save: savePicture, saving } = useSaveSplash();
 
   const siblings = useMemo(() => {
     const champ = Math.floor(id / 1000);
@@ -99,7 +104,7 @@ export function SkinViewer({
     [siblings, at, onSkin],
   );
   useEffect(() => {
-    if (!active) return;
+    if (!active || covered) return;
     const onKey = (e: KeyboardEvent) => {
       // A window over the viewer (a purchase) answers first.
       if (document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement | null)?.closest?.("input,textarea")) return;
@@ -113,7 +118,7 @@ export function SkinViewer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, bare, panel, go, onClose]);
+  }, [active, covered, bare, panel, go, onClose]);
 
   if (!skin) return null;
   const base = id % 1000 === 0;
@@ -158,7 +163,7 @@ export function SkinViewer({
                   title={starred.includes(id) ? t("Remove from favorites") : t("Add to favorites")}
                   aria-label={starred.includes(id) ? t("Remove from favorites") : t("Add to favorites")}
                   onClick={() => toggleSkin(id)}
-                  className={`ml-[10px] flex h-[28px] w-[28px] items-center justify-center transition-colors ${starred.includes(id) ? "text-gold-3" : "text-[#a09b8c] hover:text-gold-1"}`}
+                  className={`ml-[10px] flex h-[28px] w-[28px] items-center justify-center transition-colors ${starred.includes(id) ? "text-gold-3" : "text-grey-1 hover:text-gold-1"}`}
                 >
                   <Star size={16} fill={starred.includes(id) ? "currentColor" : "none"} />
                 </button>
@@ -167,11 +172,11 @@ export function SkinViewer({
             <div className="ml-[35px] min-h-0 w-[320px] flex-1 border-t border-[rgb(var(--line-1)/0.5)]">
               <AnimatePresence initial={false} mode="wait">
                 <motion.div key={shown?.id ?? id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="flex h-full flex-col gap-[22px] pt-[22px]">
-                  {story && <p className={`w-full whitespace-pre-line pr-[12px] text-[12px] leading-[20px] tracking-[0.025em] text-[#a09b8c] [scrollbar-gutter:stable] ${features.length ? "max-h-[160px]" : "max-h-[390px]"} overflow-y-auto`}>{story}</p>}
+                  {story && <p className={`w-full whitespace-pre-line pr-[12px] text-[12px] leading-[20px] tracking-[0.025em] text-grey-1 [scrollbar-gutter:stable] ${features.length ? "max-h-[160px]" : "max-h-[390px]"} overflow-y-auto`}>{story}</p>}
                   {features.length > 0 && (
                     <div className="min-h-0 overflow-y-auto pr-[12px]">
                       <h4 className="mb-[12px] font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-gold-1">{t("Theme features")}</h4>
-                      <ul className="list-disc pl-[13px] text-[12px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">
+                      <ul className="list-disc pl-[13px] text-[12px] leading-[20px] tracking-[0.025em] text-grey-1">
                         {features.map((f) => (
                           <li key={f}>{f}</li>
                         ))}
@@ -186,7 +191,7 @@ export function SkinViewer({
               <span className="font-display text-[11px] font-bold tracking-[0.0375em] text-gold-1">
                 {state.owned ? !base && state.bought > 0 && t("Acquired {date}", { date: date(state.bought) }) : !base && !state.sold && `* ${t("You can't buy this skin right now")}`}
               </span>
-              <span className="flex items-center gap-[30px] text-[11px] tracking-[0.1em] text-[#a09b8c]">
+              <span className="flex items-center gap-[30px] text-[11px] tracking-[0.1em] text-grey-1">
                 {skin.isLegacy && <Mark icon={LEGACY_ICON}>{t("Legacy Skin")}</Mark>}
                 {!base && !state.owned && !state.available && <Mark icon={`${VIEWER}/icon-limited.png`}>{t("Limited Skin")}</Mark>}
               </span>
@@ -203,9 +208,14 @@ export function SkinViewer({
               {forms.length > 0 && <Tool icon={`${ICONS}/icon-three-masks-default.svg`} label={t("Forms")} on={panel === "forms"} onClick={() => setPanel(panel === "forms" ? null : "forms")} />}
               {chromas.length > 0 && <Tool icon={`${ICONS}/icon-chroma-default.png`} round label={t("Chromas")} on={panel === "chromas"} onClick={() => setPanel(panel === "chromas" ? null : "chromas")} />}
               {line && <Tool icon={`${ICONS}/icon-themes-default.svg`} label={line.name} on={panel === "set"} onClick={() => setPanel(panel === "set" ? null : "set")} />}
-              <Tool label={t("Champion Info")} onClick={() => openSkin(id)}>
+              <Tool label={t("Champion card")} onClick={() => openSkin(id)}>
                 <BookOpen size={17} />
               </Tool>
+              {splash && (
+                <Tool label={t("Save the picture to this computer (4K from Nerfplz if there is one)")} onClick={() => void savePicture(shown?.id ?? id, name, splash)}>
+                  {saving ? <Spinner size={14} /> : <Download size={17} />}
+                </Tool>
+              )}
               <Tool
                 icon={`${ICONS}/magnifier.svg`}
                 label={t("Only the picture")}
@@ -230,7 +240,7 @@ export function SkinViewer({
                     onClick={() => setForm(i)}
                     onMouseEnter={() => setFormOver(i)}
                     onMouseLeave={() => setFormOver(null)}
-                    className={`relative flex h-[38px] w-full min-w-[270px] items-center justify-between gap-[10px] px-[16px] font-display text-[12px] font-bold tracking-[0.075em] transition-colors duration-150 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-[#1e2328] ${on ? "text-gold-3" : has ? "text-gold-1" : "text-[#5b5a56] hover:text-gold-1"}`}
+                    className={`relative flex h-[38px] w-full min-w-[270px] items-center justify-between gap-[10px] px-[16px] font-display text-[12px] font-bold tracking-[0.075em] transition-colors duration-150 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-grey-4 ${on ? "text-gold-3" : has ? "text-gold-1" : "text-grey-2 hover:text-gold-1"}`}
                   >
                     {on && <span aria-hidden className="absolute left-[3px] top-[7px] h-[24px] w-[2px] bg-gold-3" />}
                     {f.name}
@@ -254,7 +264,7 @@ export function SkinViewer({
                     disabled={s.owned || !s.sold}
                     title={s.owned ? `${label} · ${t("Owned")}` : s.sold ? t("Unlock {name}", { name: label }) : label}
                     onClick={() => openPurchase({ category: "RECOLOR", itemId: c.id, name: c.name, art: { src: lcuAssetUrl(c.chromaPath), cover: false, large: true } })}
-                    className="group relative block h-[106px] w-[106px] border border-[#3c3c41] bg-cover transition-colors duration-150 hover:border-gold-3"
+                    className="group relative block h-[106px] w-[106px] border border-grey-3 bg-cover transition-colors duration-150 hover:border-gold-3"
                     style={{ backgroundImage: `url(${VIEWER}/chroma-popup/bg-chroma-card.jpg)` }}
                   >
                     <GameImage src={lcuAssetUrl(c.chromaPath)} alt={label} className={`h-full w-full object-contain transition-[filter,opacity] duration-150 group-hover:brightness-125 ${s.owned || s.sold ? "" : "opacity-40 grayscale"}`} />
@@ -279,7 +289,7 @@ export function SkinViewer({
           onClick={onClose}
           aria-label={t("Close")}
           title={t("Close")}
-          className={`absolute right-[17px] top-[-21px] flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft shadow-[0_0_8px_rgba(0,0,0,0.8)] transition-[color,border-color,opacity] duration-200 hover:border-gold-2 hover:text-gold-1 ${bare ? "pointer-events-none opacity-0" : ""}`}
+          className={`absolute right-[17px] top-[-21px] flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft shadow-[0_0_8px_rgba(0,0,0,0.8)] transition-[color,border-color,opacity] duration-200 hover:border-gold-2 hover:text-gold-1 ${bare || covered ? "pointer-events-none opacity-0" : ""}`}
         >
           <X size={16} strokeWidth={2.5} />
         </button>
@@ -306,7 +316,7 @@ function Tool({ icon, round, label, on, onClick, children }: { icon?: string; ro
       aria-label={label}
       aria-pressed={on}
       onClick={onClick}
-      className={`flex h-[32px] items-center justify-center text-gold-soft transition-[filter,border-color,color] duration-150 hover:text-gold-1 hover:brightness-125 ${round ? "w-[28px]" : `w-[40px] border bg-[#1e2328] ${on ? "border-gold-1" : "border-gold-4 hover:border-gold-2"}`}`}
+      className={`flex h-[32px] items-center justify-center text-gold-soft transition-[filter,border-color,color] duration-150 hover:text-gold-1 hover:brightness-125 ${round ? "w-[28px]" : `w-[40px] border bg-grey-4 ${on ? "border-gold-1" : "border-gold-4 hover:border-gold-2"}`}`}
     >
       {icon ? <img src={icon} alt="" className={`object-contain ${round ? "h-[28px] w-[28px]" : "h-[20px] w-[20px]"}`} /> : children}
     </button>
@@ -344,7 +354,7 @@ function SetSkins({ line, catalog, current, stateOf, nameOf, onSkin }: { line: n
             aria-label={nameOf(s)}
             aria-pressed={s.id === current}
             onClick={() => onSkin(s.id)}
-            className={`group relative block h-[63px] w-[63px] border transition-colors duration-150 ${s.id === current ? "border-gold-1" : "border-[#3c3c41] hover:border-gold-3"}`}
+            className={`group relative block h-[63px] w-[63px] border transition-colors duration-150 ${s.id === current ? "border-gold-1" : "border-grey-3 hover:border-gold-3"}`}
           >
             <GameImage src={lcuAssetUrl(s.tilePath)} alt="" className={`h-full w-full object-cover transition-[filter] duration-150 group-hover:brightness-100 ${has ? "" : "brightness-[0.3]"}`} />
             {!has && <img src={`${VIEWER}/purchase/icon-lock-large.png`} alt="" className="absolute bottom-[-7px] left-[20px] h-[20px] w-[20px]" />}
@@ -403,7 +413,7 @@ function Carousel({ skins, at, onGo, stateOf, nameOf }: { skins: SkinRow[]; at: 
               animate={{ x: x + width / 2 - (big ? 57.5 : 43.5), width: big ? 115 : 87, height: big ? 65 : 49, y: big ? 6 : 14 }}
               transition={move}
               onClick={() => !big && step(long ? d : index - at)}
-              className={`group absolute left-0 top-0 block p-[3px] ${state.owned || state.sold ? "bg-[#3c3c41] hover:bg-gradient-to-t hover:from-gold-3 hover:to-gold-1" : "bg-[#3c3c41]"} ${big ? "!bg-gradient-to-t !from-gold-2 !to-gold-4" : ""}`}
+              className={`group absolute left-0 top-0 block p-[3px] ${state.owned || state.sold ? "bg-grey-3 hover:bg-gradient-to-t hover:from-gold-3 hover:to-gold-1" : "bg-grey-3"} ${big ? "!bg-gradient-to-t !from-gold-2 !to-gold-4" : ""}`}
             >
               <GameImage src={tile} alt="" className={`h-full w-full object-cover object-[50%_40%] outline outline-1 -outline-offset-1 outline-black transition-[filter] duration-200 ${state.owned ? "group-hover:brightness-125" : state.sold ? "grayscale-[0.5] group-hover:brightness-125" : "brightness-[0.4] grayscale-[0.5] group-hover:brightness-100"}`} />
               {!state.owned && <img src={`${VIEWER}/skin-carousel/skin-carousel-locked.png`} alt="" className={`pointer-events-none absolute bottom-[-12px] left-1/2 h-[30px] w-[30px] -translate-x-1/2 ${state.sold ? "" : "brightness-50 grayscale"}`} />}

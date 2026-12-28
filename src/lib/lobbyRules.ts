@@ -213,7 +213,11 @@ export function whyNotStart(lobby: Lobby, nameOf: NameOf): string[] {
   if (canStartQueue(lobby)) return [];
   const list = (who: LobbyMember[]) => who.map((m) => nameOf(m.summonerId) ?? "…").join(", ");
   const mine = (m: LobbyMember) => m.summonerId === me.summonerId;
-  const out = trimRestrictions(lobby.restrictions).map((r) => restrictionText(r, nameOf, me.summonerId));
+  // The client answers a missing position with Swiftplay's code everywhere, whose words ask for champions too.
+  const noPicks = !lobby.gameConfig.showQuickPlaySlotSelection && !SWIFTPLAY.has(lobby.gameConfig.queueId);
+  const out = trimRestrictions(lobby.restrictions).map((r) =>
+    noPicks && r.restrictionCode.toLowerCase() === "qpinvalidnumberofplayerslotsrestriction" ? t("Choose your positions.") : restrictionText(r, nameOf, me.summonerId),
+  );
   const waiting = lobby.members.filter((m) => !m.isBot && !m.ready);
   if (!lobby.canStartActivity && waiting.length) out.push(t("These players are not ready: {names}", { names: list(waiting) }));
   const { first, second } = missingPositions(lobby);

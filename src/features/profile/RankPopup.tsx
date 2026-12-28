@@ -83,11 +83,11 @@ export function RankPopup({ puuid }: { puuid: string | null }) {
           return (
             <div key={id} className="flex h-[232px] w-[180px] flex-col items-center pt-[4px] text-center">
               <Emblem tier={tier} />
-              <span className="client-caps font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#a09b8c]">{t(label)}</span>
+              <span className="client-caps font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-grey-1">{t(label)}</span>
               <span className="client-caps font-display text-[14px] font-bold leading-[24px] tracking-[0.075em] text-gold-1">{e?.isProvisional && isRanked(tier) ? t("[P] {rank}", { rank }) : rank}</span>
               {isRanked(tier) && (
-                <span className="font-body text-[12px] leading-4 tracking-[0.1em] text-[#a09b8c]">
-                  {t("{n} Wins", { n: e!.wins })}<span className="ml-[4px] border-l border-[#a09b8c] pl-[4px]">{e!.leaguePoints} LP</span>
+                <span className="font-body text-[12px] leading-4 tracking-[0.1em] text-grey-1">
+                  {t("{n} Wins", { n: e!.wins })}<span className="ml-[4px] border-l border-grey-1 pl-[4px]">{e!.leaguePoints} LP</span>
                 </span>
               )}
               {notes(e, puuid === null).map((n) => (
@@ -103,7 +103,7 @@ export function RankPopup({ puuid }: { puuid: string | null }) {
       {/* Last season, in its own column as in the client. */}
       <div className="flex w-[227px] flex-col items-center pt-[16px] text-center">
         <Emblem tier={prev} />
-        <span className="client-caps font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-[#a09b8c]">{t("Previous season's rank")}</span>
+        <span className="client-caps font-display text-[12px] font-bold leading-4 tracking-[0.075em] text-grey-1">{t("Previous season's rank")}</span>
         <span className="client-caps font-display text-[14px] font-bold leading-[24px] tracking-[0.075em] text-gold-1">{isRanked(prev) ? tierName(prev) : t("Unranked")}</span>
       </div>
     </HoverPopup>

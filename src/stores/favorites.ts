@@ -5,7 +5,7 @@ interface FavoritesStore {
   champions: string[]; // Data Dragon aliases
   icons: number[]; // profile icon ids
   backgrounds: number[]; // skin ids
-  skins: number[]; // skin ids, starred in Champion Info
+  skins: number[]; // skin ids, starred on the champion's card
   toggleChampion: (alias: string) => void;
   toggleSkin: (id: number) => void;
   toggleIcon: (id: number) => void;

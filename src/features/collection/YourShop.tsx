@@ -12,7 +12,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
 import { XButton } from "@/components/XButton";
 import { ConfirmDialog, GameImage, InlineError, Spinner } from "@/components/ui";
-import { RequiresClient, RoundChampionIcon } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
+import { RoundChampionIcon } from "@/components/league";
 import { DURATION, useReduceMotion } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { ESSENCE_ICON, lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
@@ -85,8 +86,8 @@ function YourShopGate() {
   if (shop.live || shop.sample) return <YourShop />;
   return (
     <div className="flex min-h-[420px] flex-col items-center justify-center gap-[10px] text-center">
-      <span aria-hidden className="block h-[42px] w-[32px] bg-[#5b5a56]" style={{ mask: `url(${YOUR_SHOP_ICON}) center / contain no-repeat`, WebkitMask: `url(${YOUR_SHOP_ICON}) center / contain no-repeat` }} />
-      <p className="text-[13px] text-[#a09b8c]">{t("Your Shop is currently inactive.")}</p>
+      <span aria-hidden className="block h-[42px] w-[32px] bg-grey-2" style={{ mask: `url(${YOUR_SHOP_ICON}) center / contain no-repeat`, WebkitMask: `url(${YOUR_SHOP_ICON}) center / contain no-repeat` }} />
+      <p className="text-[13px] text-grey-1">{t("Your Shop is currently inactive.")}</p>
     </div>
   );
 }
@@ -155,7 +156,7 @@ export function YourShop() {
           <Spinner size={26} />
         </div>
       ) : offers.length === 0 ? (
-        <p className="mt-[120px] max-w-[460px] text-center text-[13px] text-[#a09b8c]">{t("Your Shop has no offers for you right now.")}</p>
+        <p className="mt-[120px] max-w-[460px] text-center text-[13px] text-grey-1">{t("Your Shop has no offers for you right now.")}</p>
       ) : (
         <div className="mt-[81px] flex w-[calc(100%+48px)] justify-center overflow-x-clip">
           {offers.map((o, n) => (
@@ -291,7 +292,7 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
         <AnimatePresence>
           {state === "shown" && !offer.owned && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DURATION.fade }} className="flex flex-col items-center">
-              <span className="text-[14px] leading-[20px] tracking-[0.025em] text-[#5b5a56] line-through">{offer.originalPrice} RP</span>
+              <span className="text-[14px] leading-[20px] tracking-[0.025em] text-grey-2 line-through">{offer.originalPrice} RP</span>
               <span className="flex items-center font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">
                 <img src={ESSENCE_ICON.rp} alt="" className="mr-[5px] h-[16px] w-[16px]" draggable={false} />
                 {offer.discountPrice}
@@ -383,7 +384,7 @@ function OfferDetails({
               {t("Take advantage of this personalized offer before time runs out!")}
             </div>
             <div className="flex flex-col items-center gap-[6px] px-[20px] pb-[22px] pt-[18px]">
-              <span className="text-[13px] text-[#5b5a56] line-through">{formatNumber(shown.originalPrice)} RP</span>
+              <span className="text-[13px] text-grey-2 line-through">{formatNumber(shown.originalPrice)} RP</span>
               <button type="button" className="lol-btn h-[34px] min-w-[180px]" disabled={busy || short || sample || shown.owned} onClick={() => setConfirm(true)}>
                 {busy ? <Spinner size={14} /> : <img src={ESSENCE_ICON.rp} alt="" className="h-[14px] w-[14px]" draggable={false} />}
                 {formatNumber(shown.discountPrice)}
@@ -393,7 +394,7 @@ function OfferDetails({
               ) : short ? (
                 <span className="text-[12px] text-[#be1e37]">{t("* Not enough RP")}</span>
               ) : (
-                <span className="text-[12px] text-[#5b5a56]">{t("New balance: {n} RP", { n: formatNumber(left) })}</span>
+                <span className="text-[12px] text-grey-2">{t("New balance: {n} RP", { n: formatNumber(left) })}</span>
               )}
             </div>
           </div>
@@ -402,7 +403,7 @@ function OfferDetails({
       <ConfirmDialog open={confirm} title={t("Buy {name}?", { name })} confirmLabel={t("Buy")} onCancel={() => setConfirm(false)} onConfirm={() => void buy()}>
         <p>
           {shown && t("{cost} RP (left after: {left}). ", { cost: formatNumber(shown.discountPrice), left: formatNumber(left) })}
-          {t("Store purchases can't be undone; Riot refunds only through its own refund system.")}
+          {t("Some purchases can be refunded later from Purchase History.")}
         </p>
       </ConfirmDialog>
     </>

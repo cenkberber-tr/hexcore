@@ -1,12 +1,12 @@
-// Game invites on top of the social panel, as in the client (rcp-fe-lol-social game-panel and
-// game-invite): over the panel's blue video, a "Game invites" heading (with a decline-all X
+// Game invites on top of the social panel, as in the client (rcp-fe-lol-parties lol-parties-game-invites
+// and lol-parties-game-invite): over the panel's blue video, a "Game invites" heading (with a decline-all X
 // when there are several) and a 72px row for each invite: the map badge, who invites you, the
-// map and the game type. The tick and X slide in on hover, as in the client. An invite slides open in
+// map and the game type, with the tick and X always there. An invite slides open in
 // the client's time (its "slide": 250 ms); ours is the light that then passes over a new one, once.
 
-import { ClientBackground } from "@/components/layout/ClientBackground";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { playerMenu } from "@/components/PlayerMenu";
 import { Spinner } from "@/components/ui";
 import { useReduceMotion } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -21,7 +21,9 @@ import { usePartyLock } from "./partyLock";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
 
-const SOCIAL = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default";
+const PLUGINS = "https://raw.communitydragon.org/latest/plugins";
+const PARTIES = `${PLUGINS}/rcp-fe-lol-parties/global/default`;
+const MODES = `${PLUGINS}/rcp-be-lol-game-data/global/default/content/src/leagueclient/gamemodeassets`;
 
 interface ReceivedInvite {
   invitationId: string;
@@ -34,13 +36,30 @@ interface ReceivedInvite {
   gameConfig?: { queueId?: number; mapId?: number; gameMode?: string; isCustom?: boolean; inviteGameType?: string };
 }
 
-/** The client's map badges: a two-state sprite, the lit one on top. */
-function mapBadge(mapId: number | undefined): string {
-  if (mapId === 11) return `${SOCIAL}/map_sr.png`;
-  if (mapId === 12) return `${SOCIAL}/map_ha.png`;
-  return `${SOCIAL}/map_rgm.png`;
+/** An entry of the client's map list: one for each map and mode. */
+interface MapMode {
+  id: number;
+  gameMode: string;
+  gameMutator?: string;
+  name?: string;
+  /** A rotating mode: it goes by the queue's name, under its own badge. */
+  isRGM?: boolean;
+  locStrings?: { map_name_override?: string };
 }
 
+/** The client's map badges: a two-state sprite, the lit one on top; newer modes have a single 30px picture. */
+function mapBadge(mapId: number | undefined, rotating: boolean): { url: string; single?: boolean } {
+  if (!rotating) {
+    if (mapId === 11) return { url: `${PARTIES}/map_sr.png` };
+    if (mapId === 12) return { url: `${PARTIES}/map_ha.png` };
+    if (mapId === 21) return { url: `${PARTIES}/map_21.png` };
+    if (mapId === 30) return { url: `${MODES}/cherry/img/icon-v2.png`, single: true };
+    if (mapId === 35) return { url: `${MODES}/gamemodecommon/img/icon-v2.png`, single: true };
+  }
+  return { url: `${PARTIES}/map_rgm.png` };
+}
+
+/** Until the client's map list is here. */
 function mapName(mapId: number | undefined): string {
   if (mapId === 11) return t("Summoner's Rift");
   if (mapId === 12) return t("Howling Abyss");
@@ -71,6 +90,7 @@ export function ReceivedInvites() {
   const pending = (data ?? []).filter((i) => i.state === "Pending" && !answered.has(i.invitationId));
   const names = useSummoners(pending.map((i) => i.fromSummonerId ?? 0));
   const queues = useQueueNames();
+  const { data: maps } = useLcuQuery<MapMode[]>(pending.length ? "/lol-maps/v2/maps" : null, { keep: true });
   const lock = usePartyLock();
   const reduceMotion = useReduceMotion();
   const ease = { duration: 0.25, ease: "easeInOut" as const };
@@ -103,13 +123,14 @@ export function ReceivedInvites() {
           transition={ease}
           className="relative shrink-0 overflow-hidden bg-gradient-to-b from-teal-5 to-hex-bg"
         >
-          {/* The panel's own blue loop behind the invites. */}
-          <ClientBackground>
-            <video src={`${SOCIAL}/videos/socialpanel_bgloop.webm`} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
-          </ClientBackground>
+          {/* The client's blue smoke behind the invites, over its still picture. It is part of the card,
+              not a page's background: it plays whatever "The client's own backgrounds" says. */}
+          <div aria-hidden className="absolute inset-x-0 top-1/2 -mt-[101px] h-[202px] bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/static_game_panel_bg.png)` }}>
+            {!reduceMotion && <video src={`${PARTIES}/social-panel-bg-loop.webm`} autoPlay loop muted playsInline className="h-full max-w-none" />}
+          </div>
           <div className="relative flex max-h-[202px] flex-col">
-            <div className="mt-px flex h-[32px] shrink-0 items-center pl-[9px] pr-[5px] text-[#a09b8c]">
-              <div className="mr-[7px] flex min-w-0 flex-1 font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-gold-1">
+            <div className="mt-px flex h-[32px] shrink-0 items-center pl-[9px] pr-[5px] text-grey-1">
+              <div className="mr-[7px] flex min-w-0 flex-1 font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] [&:lang(tr)]:normal-case">
                 <span className="truncate">{t("Game invites")}</span>
                 {pending.length > 1 && <span className="pl-[5px]">({pending.length})</span>}
               </div>
@@ -119,8 +140,8 @@ export function ReceivedInvites() {
                   onClick={() => void declineAll()}
                   title={t("Decline all")}
                   aria-label={t("Decline all")}
-                  className="h-[18px] w-[18px] bg-gold-2 transition-colors hover:bg-gold-1"
-                  style={{ WebkitMask: `url(${SOCIAL}/icon_declineall.png) no-repeat center / 18px` }}
+                  className="h-[18px] w-[18px] bg-gold-2 transition-colors hover:bg-gold-1 active:bg-gold-5"
+                  style={{ WebkitMask: `url(${PARTIES}/clear_mask.png) no-repeat center / 18px` }}
                 />
               )}
             </div>
@@ -132,7 +153,14 @@ export function ReceivedInvites() {
                   const cfg = inv.gameConfig ?? {};
                   const queueId = cfg.queueId ?? -1;
                   const custom = cfg.isCustom || queueId <= 0;
-                  const type = custom ? t("Custom") : (queues?.get(queueId)?.name ?? "");
+                  const queue = queues?.get(queueId);
+                  // The map's plain entry: its other looks have a mutator.
+                  const entries = (maps ?? []).filter((m) => m.id === cfg.mapId && m.gameMode === cfg.gameMode);
+                  const map = entries.find((m) => !m.gameMutator) ?? entries[0];
+                  const rotating = !!map?.isRGM;
+                  const place = (rotating && queue?.shortName) || map?.locStrings?.map_name_override || map?.name || mapName(cfg.mapId);
+                  const type = cfg.gameMode === "PRACTICETOOL" ? t("Practice##invite") : custom ? t("Custom") : rotating ? t("Featured##invite") : queue?.ai ? t("Co-op vs. AI") : (queue?.description ?? "");
+                  const badge = mapBadge(cfg.mapId, rotating);
                   const canAccept = inv.canAcceptInvitation !== false && !lock.accept;
                   // As the client: why it can't be accepted stands where the mode would.
                   const held = trimRestrictions(inv.restrictions)[0];
@@ -150,24 +178,26 @@ export function ReceivedInvites() {
                       {!reduceMotion && <ArrivalLight id={inv.invitationId} />}
                       <span
                         aria-hidden
-                        className="mx-[10px] h-[32px] w-[34px] shrink-0 bg-[length:auto_64px] bg-no-repeat"
-                        style={{ backgroundImage: `url(${mapBadge(cfg.mapId)})`, backgroundPosition: canAccept ? "center top" : "center -32px" }}
+                        className={`mx-[10px] h-[32px] w-[34px] shrink-0 bg-no-repeat ${badge.single && !canAccept ? "opacity-50 grayscale" : ""}`}
+                        style={{
+                          backgroundImage: `url(${badge.url})`,
+                          backgroundSize: badge.single ? "30px 30px" : "auto 64px",
+                          backgroundPosition: badge.single ? "center" : canAccept ? "center top" : "center -32px",
+                        }}
                       />
-                      <div className="min-w-0 flex-1 overflow-hidden leading-[16px]">
+                      <div className="min-w-0 flex-1 overflow-hidden leading-[16px]" onContextMenu={playerMenu({ gameName: who?.gameName, tagLine: who?.tagLine, puuid: who?.puuid })}>
                         <div className="truncate text-[14px] leading-[20px] tracking-[0.025em] text-gold-1">{name}</div>
-                        {why && <div title={[type, why].filter(Boolean).join(" · ")} className="line-clamp-2 text-[12px] leading-[14px] tracking-[0.025em] text-[#a09b8c]">{why}</div>}
-                        {!why && mapName(cfg.mapId) && (
-                          <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{mapName(cfg.mapId)}</div>
-                        )}
-                        {!why && type && <div className="truncate text-[12px] tracking-[0.025em] text-[#a09b8c] transition-colors group-hover:text-[rgb(var(--cool-lit))]">{type}</div>}
+                        {why && <div title={[type, why].filter(Boolean).join(" · ")} className="line-clamp-2 text-[12px] leading-[14px] tracking-[0.025em] text-grey-1">{why}</div>}
+                        {!why && place && <div className="truncate text-[12px] tracking-[0.025em] text-grey-1">{place}</div>}
+                        {!why && type && <div className="truncate text-[12px] tracking-[0.025em] text-grey-1">{type}</div>}
                       </div>
                       {mine ? (
-                        <span className="mr-[8px] flex w-[30px] justify-center">
+                        // As wide as the buttons it stands for: the text beside it doesn't move.
+                        <span className={`mr-[3px] flex shrink-0 justify-center ${canAccept ? "w-[60px]" : "w-[30px]"}`}>
                           <Spinner size={14} />
                         </span>
                       ) : (
-                        // The buttons slide in on hover (or keyboard focus), as in the client.
-                        <div className="flex max-w-0 overflow-hidden transition-[max-width] duration-200 ease-out group-hover:max-w-[67px] group-focus-within:max-w-[67px]">
+                        <div className="flex shrink-0">
                           {canAccept && (
                             <button
                               type="button"
@@ -176,8 +206,8 @@ export function ReceivedInvites() {
                               disabled={!!busy}
                               title={t("Accept")}
                               aria-label={t("Accept")}
-                              className="h-[30px] w-[30px] shrink-0 bg-[length:30px_120px] [background-position:0_0] hover:[background-position:0_-30px] active:[background-position:0_-60px] disabled:[background-position:0_-90px]"
-                              style={{ backgroundImage: `url(${SOCIAL}/check_circle.png)` }}
+                              className="h-[30px] w-[30px] shrink-0 bg-[length:30px_90px] [background-position:0_0] enabled:hover:[background-position:0_-30px] enabled:active:[background-position:0_-60px]"
+                              style={{ backgroundImage: `url(${PARTIES}/bluebutton_checkmark.png)` }}
                             />
                           )}
                           <button
@@ -186,8 +216,8 @@ export function ReceivedInvites() {
                             disabled={!!busy}
                             title={t("Decline")}
                             aria-label={t("Decline")}
-                            className="mr-[3px] h-[30px] w-[30px] shrink-0 bg-[rgb(var(--cool-lit))] transition-colors hover:bg-teal-1 active:bg-teal-4"
-                            style={{ WebkitMask: `url(${SOCIAL}/x_mask.png) no-repeat center / 18px` }}
+                            className="mr-[3px] h-[30px] w-[30px] shrink-0 bg-teal-2 transition-colors hover:bg-teal-1 active:bg-teal-4"
+                            style={{ WebkitMask: `url(${PARTIES}/x_mask.png) no-repeat center / 18px` }}
                           />
                         </div>
                       )}

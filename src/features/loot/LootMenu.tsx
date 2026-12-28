@@ -193,7 +193,7 @@ export function LootMenu({
     </span>
   );
   const amount = (n: number, lootId: string, red: boolean) => (
-    <span className={`flex shrink-0 items-center gap-1.5 font-display text-[14px] font-bold tracking-[0.075em] ${red ? "text-[#e84057]" : "text-grey-1"}`}>
+    <span className={`flex shrink-0 items-center gap-1.5 font-display text-[14px] font-bold tracking-[0.075em] ${red ? "text-loss" : "text-grey-1"}`}>
       {red ? "-" : "+"}
       {n}
       {currencyIcon(lootId) && <GameImage src={`${LOOT_ASSETS}/context_menu/${currencyIcon(lootId)}`} alt="" className="h-4 w-4 object-contain" />}
@@ -223,7 +223,7 @@ export function LootMenu({
         {menuIcon(MENU_ICON[recipe.type])}
         <span className="min-w-0 flex-1 text-[13px] leading-[17px] text-grey-1">
           <span className="font-bold text-gold-1">{n > 1 ? t("{action} ×{n}", { action: label, n }) : label}</span> {recipeText(recipe, "desc")}
-          {why && <span className="block text-[11px] leading-[15px] text-[#e84057]">{why}</span>}
+          {why && <span className="block text-[11px] leading-[15px] text-loss">{why}</span>}
         </span>
         {gain && amount(gain.quantity * n, gain.lootName, false)}
         {!gain && cost && amount(cost.quantity * n, cost.lootId!, true)}
@@ -253,7 +253,7 @@ export function LootMenu({
                 {kindOf(item)}
                 {item.count > 1 && ` · ×${item.count}`}
               </div>
-              {/* Champion and skin shards: their card in Champion Info. */}
+              {/* Champion and skin shards: their card on the champion's card. */}
               {(item.storeItemId ?? 0) > 0 && (item.type.startsWith("CHAMPION") || item.type.startsWith("SKIN")) && (
                 <button
                   type="button"
@@ -264,7 +264,7 @@ export function LootMenu({
                     else openChampion(item.storeItemId!);
                   }}
                 >
-                  <ExternalLink size={11} /> {t("Open in Champion Info")}
+                  <ExternalLink size={11} /> {t("Open the champion's card")}
                 </button>
               )}
             </div>

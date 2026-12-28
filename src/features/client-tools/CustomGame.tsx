@@ -10,7 +10,7 @@
 //  - switching teams or becoming a spectator: POST /lol-lobby/v2/lobby/team/{TEAM1|TEAM2|SPECTATOR}
 //    (patch 16.24; "100" and "200" are refused with 400).
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Bookmark, Bot, Check, Compass, Crown, Lock, Play, SlidersHorizontal, Trash2, TriangleAlert, Unlock, UserMinus, UserPlus, Users } from "lucide-react";
+import { Bookmark, Bot, Check, Compass, Crown, Lock, SlidersHorizontal, Trash2, TriangleAlert, UserMinus, UserPlus, Users } from "lucide-react";
 import { ChampionIcon, queueName } from "@/components/league";
 import { motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
@@ -33,14 +33,16 @@ import { notify } from "@/stores/notifications";
 import { useLobbySetup, type CustomGameSetup } from "@/stores/lobbySetup";
 import { useSavedLobbies, type SavedLobby, type SavedLobbyBot } from "@/stores/savedLobbies";
 import { localeTag, t, tk } from "@/i18n";
-import { GameTypeCard, PARTIES, POSITION_LABEL, PositionIcon } from "./PlayScreen";
+import { PARTIES, POSITION_LABEL, PositionIcon } from "@/features/client-tools/play/queueInfo";
+import { GameTypeCard } from "@/features/client-tools/play/GameTypeCards";
+import { PICK_NAME, asset } from "./play/queueInfo";
 
 // The client's spectator options, in its order.
 const SPECTATORS: Record<string, string> = {
   LobbyAllowed: tk("Lobby only"),
-  FriendsAllowed: tk("Friends only"),
-  AllAllowed: tk("All spectators"),
-  NotAllowed: tk("No spectators"),
+  FriendsAllowed: tk("Friends list only"),
+  AllAllowed: tk("All##spectators"),
+  NotAllowed: tk("None##spectators"),
 };
 
 const DIFFICULTY: Record<string, string> = {
@@ -663,7 +665,7 @@ function TeamColumn({
   return (
     // The client's team column: "TEAM 1" over a row per place, each 52px with a line under it.
     <div className="flex min-w-0 flex-col">
-      <div className="mb-[6px] flex h-[24px] items-center pl-[22px] font-display text-[16px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">
+      <div className="mb-[6px] flex h-[24px] items-center pl-[22px] font-display text-[16px] font-bold uppercase tracking-[0.1em] text-grey-1">
         {team === "100" ? t("Team 1") : t("Team 2")}
       </div>
       {members.map((m) => {
@@ -683,14 +685,14 @@ function TeamColumn({
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25, ease: EASE, layout: { duration: 0.3, ease: EASE } }}
             onContextMenu={(e) => menu.open(e, m)}
-            className="group relative flex h-[52px] shrink-0 items-center gap-[10px] border-b border-[#3c3c41]/80 px-[22px]"
+            className="group relative flex h-[52px] shrink-0 items-center gap-[10px] border-b border-grey-3/80 px-[22px]"
           >
             {m.isBot ? (
               <ChampionIcon id={m.botChampionId ?? 0} size={36} />
             ) : (
               <>
                 <MemberTarget member={m} />
-                <span className="w-[24px] shrink-0 text-right text-[16px] tabular-nums text-[#a09b8c]">{m.summonerLevel}</span>
+                <span className="w-[24px] shrink-0 text-right text-[16px] tabular-nums text-grey-1">{m.summonerLevel}</span>
                 <GameImage src={profileIconUrl(m.summonerIconId)} alt="" className="h-[36px] w-[36px] shrink-0 rounded-full border border-gold-4 bg-hex-black" />
               </>
             )}
@@ -743,7 +745,7 @@ function TeamColumn({
                     </span>
                   </div>
                   {m.isBot && (
-                    <div className="text-[12px] text-[#a09b8c]">
+                    <div className="text-[12px] text-grey-1">
                       {t("Bot · {difficulty}", { difficulty: m.botDifficulty && DIFFICULTY[m.botDifficulty] ? t(DIFFICULTY[m.botDifficulty]!) : (m.botDifficulty ?? "") })}
                     </div>
                   )}
@@ -786,9 +788,9 @@ function TeamColumn({
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.25, ease: EASE, layout: { duration: 0.3, ease: EASE } }}
-          className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-[#3c3c41]/80 px-[22px]"
+          className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-grey-3/80 px-[22px]"
         >
-          <span className="min-w-0 flex-1 text-[16px] text-[#5b5a56]">{t("Empty")}</span>
+          <span className="min-w-0 flex-1 text-[16px] text-grey-2">{t("Empty")}</span>
           {/* The first open place offers Join (the other team) and Add Bot, as in the client. */}
           {i === 0 && !mine && (
             <button type="button" disabled={joining !== null} onClick={onJoin} className="lol-btn-ghost h-[32px] w-[150px] shrink-0 justify-center text-[13px]">
@@ -1174,7 +1176,7 @@ export function CustomLobbyTeams({
         {mapArt && <img src={mapArt} alt="" draggable={false} className="ml-[20px] mt-[10px] h-[40px] w-[40px] object-contain" />}
         <div className="ml-[12px] min-w-0">
           <div className="truncate font-display text-[26px] font-bold leading-[34px] tracking-[0.025em] text-gold-1">{title}</div>
-          {subtitle && <div className="mt-[2px] flex items-center gap-[8px] text-[13px] tracking-[0.05em] text-[#a09b8c]">{subtitle}</div>}
+          {subtitle && <div className="mt-[2px] flex items-center gap-[8px] text-[13px] tracking-[0.05em] text-grey-1">{subtitle}</div>}
         </div>
       </div>
 
@@ -1218,8 +1220,8 @@ export function CustomLobbyTeams({
       {menu.node}
 
       {/* Under the teams: who was invited (middle) and the spectators (right). */}
-      <div className="absolute bottom-[84px] left-[366px] flex w-[318px] flex-col border border-[#1e2328] bg-hex-black/75" style={{ height: 136 }}>
-        <div className="flex h-[32px] shrink-0 items-center justify-center border-b border-[#1e2328] text-[13px] font-bold text-gold-1">{t("Invited ({n})", { n: pending.length })}</div>
+      <div className="absolute bottom-[84px] left-[366px] flex w-[318px] flex-col border border-grey-4 bg-hex-black/75" style={{ height: 136 }}>
+        <div className="flex h-[32px] shrink-0 items-center justify-center border-b border-grey-4 text-[13px] font-bold text-gold-1">{t("Invited ({n})", { n: pending.length })}</div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {pending.map((i) => (
             <div key={i.invitationId ?? i.toSummonerId} className="flex h-[30px] items-center gap-[10px] px-[14px] text-[14px] text-gold-1">
@@ -1231,14 +1233,14 @@ export function CustomLobbyTeams({
       </div>
       <div className="absolute bottom-[84px] right-[36px] w-[318px]" style={{ height: 136 }}>
         <div className="flex h-[32px] items-center justify-between">
-          <span className="font-display text-[14px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]">{t("Spectators ({n}/{max})", { n: spectators.length, max: maxSpectators })}</span>
+          <span className="font-display text-[14px] font-bold uppercase tracking-[0.1em] text-grey-1">{t("Spectators ({n}/{max})", { n: spectators.length, max: maxSpectators })}</span>
           <span title={cantWatch || undefined}>
             <button type="button" disabled={!!cantWatch || joining !== null} onClick={() => void join("spectator")} className="lol-btn-ghost h-[30px] w-[120px] justify-center text-[13px] disabled:pointer-events-none disabled:opacity-45">
               {joining === "spectator" ? <Spinner size={12} /> : t("Spectate")}
             </button>
           </span>
         </div>
-        <div className="mt-[8px] h-[96px] overflow-y-auto text-[14px] text-[#a09b8c]">
+        <div className="mt-[8px] h-[96px] overflow-y-auto text-[14px] text-grey-1">
           {spectators.length === 0 ? t("No spectators") : spectators.map((s) => (
                 <div key={s.summonerId} onContextMenu={(e) => menu.open(e, s)} className="truncate leading-[22px]">
                   {names(s) ?? "…"}
@@ -1450,7 +1452,7 @@ function SaveActiveLobbyDialog({
             {teamSize}v{teamSize}
           </span>
           <span className="border border-hex-line px-2 py-0.5">
-            {SPECTATORS[specPolicy] ? t(SPECTATORS[specPolicy]!) : specPolicy}
+            {t("Spectators: {who}", { who: SPECTATORS[specPolicy] ? t(SPECTATORS[specPolicy]!) : specPolicy })}
           </span>
           <span className="border border-hex-line px-2 py-0.5">
             {t("{n} bots", { n: savedBots.length })}
@@ -1622,17 +1624,26 @@ export function SavedLobbiesPanel() {
   }
 
   return (
-    <div className="grid gap-4 p-6 md:grid-cols-2">
+    <>
+      <h2 className="mb-[14px] h-[32px] border-b border-gold-4/60 font-display text-[18px] font-bold uppercase leading-[24px] tracking-[0.05em] text-gold-1">{t("Saved lobbies")}</h2>
       {lobbies.map((saved) => {
         const mapName = maps.get(saved.mapId)?.name ?? t("Map {id}", { id: saved.mapId });
         const isMatchmade = saved.kind === "matchmade";
         const modeLabel =
-          saved.mutatorName ||
+          // Older saves hold the client's code for the pick type.
+          (saved.mutatorName && PICK_NAME[saved.mutatorName] ? t(PICK_NAME[saved.mutatorName]!) : saved.mutatorName) ||
           (saved.queueId ? queueNames?.get(saved.queueId)?.description : undefined) ||
           saved.gameMode;
         const specLabel = SPECTATORS[saved.spectatorPolicy] ? t(SPECTATORS[saved.spectatorPolicy]!) : saved.spectatorPolicy;
-        const blueBots = saved.bots.filter((b) => b.teamId === "100");
-        const redBots = saved.bots.filter((b) => b.teamId === "200");
+        const facts = isMatchmade
+          ? [mapName, modeLabel, saved.partyType && (saved.partyType === "open" ? t("Open party") : t("Closed party"))]
+          : [`${saved.teamSize}v${saved.teamSize}`, mapName, modeLabel, t("Spectators: {who}", { who: specLabel })];
+        const art = asset(maps.get(saved.mapId)?.assets?.["game-select-icon-active"]);
+        const positions = [saved.localPosition, isMatchmade && saved.localPosition !== "FILL" ? saved.localSecondPosition : undefined].filter((p): p is string => !!p && p !== "UNSELECTED");
+        const teams = [
+          { id: "100", label: t("Blue team"), tone: "text-win" },
+          { id: "200", label: t("Red team"), tone: "text-loss" },
+        ].map((x) => ({ ...x, bots: saved.bots.filter((b) => b.teamId === x.id) })).filter((x) => x.bots.length > 0);
         const invited = saved.invitedMembers ?? [];
         const isCreating = creatingId === saved.id;
 
@@ -1644,162 +1655,64 @@ export function SavedLobbiesPanel() {
         };
 
         return (
-          <div
-            key={saved.id}
-            className="flex flex-col justify-between gap-3 border border-hex-line2 bg-hex-black/45 p-4 transition-colors hover:border-gold-4"
-          >
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate font-display text-[14px] font-bold uppercase tracking-client text-gold-1">
-                      {saved.presetName}
-                    </span>
-                    {saved.password && (
-                      <span title={t("Password protected")} className="text-gold-3">
-                        <Lock size={12} />
-                      </span>
-                    )}
-                  </div>
-                  {saved.lobbyName && saved.lobbyName !== saved.presetName && (
-                    <div className="truncate text-[12px] text-grey-muted">{saved.lobbyName}</div>
-                  )}
+          <div key={saved.id} className="flex min-h-[76px] items-center gap-[16px] border-b border-gold-5/40 px-[8px] py-[12px] transition-colors duration-150 hover:bg-grey-4/40">
+            <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center">{art && <img src={art} alt="" draggable={false} className="h-[40px] w-[40px] object-contain" />}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-[7px]">
+                <span className="truncate font-display text-[16px] font-bold leading-[20px] tracking-[0.05em] text-gold-1">{saved.presetName}</span>
+                {saved.password && (
+                  <span title={t("Password protected")} className="shrink-0 text-gold-3">
+                    <Lock size={13} />
+                  </span>
+                )}
+                {positions.map((p) => (
+                  <span key={p} title={POSITION_LABEL[p] ? t(POSITION_LABEL[p]!) : p} className="shrink-0">
+                    <PositionIcon position={p} size={16} />
+                  </span>
+                ))}
+              </div>
+              {!isMatchmade && saved.lobbyName && saved.lobbyName !== saved.presetName && <div className="truncate text-[12px] leading-[16px] text-gold-soft">{saved.lobbyName}</div>}
+              <div className="truncate text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{[...new Set(facts.filter(Boolean))].join(" · ")}</div>
+              {isMatchmade && invited.length > 0 && (
+                <div className="mt-[3px] flex min-w-0 items-center gap-[6px] text-[12px] leading-[16px] text-grey-1" title={t("Auto-invited friends")}>
+                  <Users size={12} className="shrink-0 text-gold-3" />
+                  <span className="truncate">{invited.map((m) => m.name).join(", ")}</span>
                 </div>
-                <button
-                  type="button"
-                  disabled={creatingId !== null}
-                  onClick={() => {
-                    remove(saved.id);
-                    notify.info(t("Saved lobby deleted"), saved.presetName);
-                  }}
-                  aria-label={t("Delete")}
-                  title={t("Delete")}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center border border-transparent text-grey-2 transition-colors hover:border-loss/50 hover:text-loss disabled:opacity-40"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {isMatchmade ? (
-                  <>
-                    <span className="border border-gold-5/50 bg-gold-6/20 px-2 py-0.5 font-semibold text-gold-1">
-                      {modeLabel}
-                    </span>
-                    <span className="border border-hex-line bg-hex-panel/70 px-2 py-0.5 text-grey-1">
-                      {mapName}
-                    </span>
-                    {saved.partyType && (
-                      <span className="inline-flex items-center gap-1 border border-hex-line bg-hex-panel/70 px-2 py-0.5 text-grey-muted">
-                        {saved.partyType === "open" ? <Unlock size={10} className="text-[#7fe39a]" /> : <Lock size={10} className="text-gold-2" />}
-                        {saved.partyType === "open" ? t("Open party") : t("Closed party")}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span className="border border-gold-5/50 bg-gold-6/20 px-2 py-0.5 font-semibold text-gold-1">
-                      {saved.teamSize}v{saved.teamSize}
-                    </span>
-                    <span className="border border-hex-line bg-hex-panel/70 px-2 py-0.5 text-grey-1">
-                      {mapName} · {modeLabel}
-                    </span>
-                    <span className="border border-hex-line bg-hex-panel/70 px-2 py-0.5 text-grey-muted">
-                      {specLabel}
-                    </span>
-                  </>
-                )}
-                {saved.localPosition && (
-                  <span className="inline-flex items-center gap-1 border border-teal-4/40 bg-teal-5/20 px-2 py-0.5 text-teal-1">
-                    <PositionIcon position={saved.localPosition} size={13} />
-                    {POSITION_LABEL[saved.localPosition] ? t(POSITION_LABEL[saved.localPosition]!) : saved.localPosition}
-                  </span>
-                )}
-                {isMatchmade && saved.localSecondPosition && saved.localSecondPosition !== "UNSELECTED" && saved.localPosition !== "FILL" && (
-                  <span className="inline-flex items-center gap-1 border border-hex-line bg-hex-panel/70 px-2 py-0.5 text-grey-1">
-                    <PositionIcon position={saved.localSecondPosition} size={13} />
-                    {POSITION_LABEL[saved.localSecondPosition] ? t(POSITION_LABEL[saved.localSecondPosition]!) : saved.localSecondPosition}
-                  </span>
-                )}
-              </div>
-
-              {isMatchmade ? (
-                <div className="border-t border-hex-line pt-2.5">
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-grey-faint">
-                    <span className="flex items-center gap-1">
-                      <Users size={11} className="text-gold-3" /> {t("Auto-invited friends")}
-                    </span>
-                    <span>{invited.length}</span>
-                  </div>
-                  {invited.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {invited.map((m) => (
-                        <span key={m.summonerId} className="border border-hex-line bg-hex-panel/70 px-2 py-0.5 text-[11px] text-gold-1">
-                          {m.name}
-                        </span>
+              )}
+              {teams.length > 0 && (
+                <div className="mt-[7px] flex flex-wrap items-center gap-x-[18px] gap-y-[6px]">
+                  {teams.map((x) => (
+                    <div key={x.id} className="flex items-center gap-[5px]">
+                      <span className={`mr-[3px] text-[12px] ${x.tone}`}>{x.label}</span>
+                      {x.bots.map((b, idx) => (
+                        <div key={`${b.championId}-${idx}`} title={botTooltip(b)}>
+                          <ChampionIcon id={b.championId} size={24} />
+                        </div>
                       ))}
                     </div>
-                  ) : (
-                    <span className="text-[11px] text-grey-faint">{t("Solo queue (no auto-invites)")}</span>
-                  )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 border-t border-hex-line pt-2.5">
-                  <div className="border-l-2 border-l-teal-3 pl-2">
-                    <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-teal-1/80">
-                      <span>{t("Blue team")}</span>
-                      <span>{blueBots.length}</span>
-                    </div>
-                    {blueBots.length > 0 ? (
-                      <div className="flex flex-wrap gap-1">
-                        {blueBots.map((b, idx) => (
-                          <div key={`100-${b.championId}-${idx}`} title={botTooltip(b)}>
-                            <ChampionIcon id={b.championId} size={26} />
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-grey-faint">—</span>
-                    )}
-                  </div>
-                  <div className="border-l-2 border-l-loss pl-2">
-                    <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-loss/90">
-                      <span>{t("Red team")}</span>
-                      <span>{redBots.length}</span>
-                    </div>
-                    {redBots.length > 0 ? (
-                      <div className="flex flex-wrap gap-1">
-                        {redBots.map((b, idx) => (
-                          <div key={`200-${b.championId}-${idx}`} title={botTooltip(b)}>
-                            <ChampionIcon id={b.championId} size={26} />
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-grey-faint">—</span>
-                    )}
-                  </div>
+                  ))}
                 </div>
               )}
             </div>
-
+            <button type="button" disabled={creatingId !== null} onClick={() => void createFromSaved(saved)} className="lol-btn-ghost h-[32px] w-[150px] shrink-0 text-[12px]">
+              {isCreating ? <Spinner size={13} /> : t("Create lobby")}
+            </button>
             <button
               type="button"
               disabled={creatingId !== null}
-              onClick={() => void createFromSaved(saved)}
-              className="lol-btn-play h-9 w-full text-[12px]"
+              onClick={() => {
+                remove(saved.id);
+                notify.info(t("Saved lobby deleted"), saved.presetName);
+              }}
+              aria-label={t("Delete")}
+              title={t("Delete")}
+              className="flex h-[32px] w-[32px] shrink-0 items-center justify-center text-grey-2 transition-colors hover:text-loss disabled:opacity-40"
             >
-              {isCreating ? (
-                <Spinner size={13} />
-              ) : (
-                <>
-                  <Play size={12} /> {t("Create lobby")}
-                </>
-              )}
+              <Trash2 size={15} />
             </button>
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

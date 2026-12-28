@@ -165,7 +165,7 @@ function GoldChart({ data, kind, shown, hover, told, onHover }: { data: Overview
           {tips.map((x) => (
             <div key={x.key} className="flex items-center gap-[7px]">
               {kind !== "lead" && <span className="h-[7px] w-[7px] rounded-full" style={{ background: x.color }} />}
-              {x.name && <span className="text-[#a09b8c]">{x.name}</span>}
+              {x.name && <span className="text-grey-1">{x.name}</span>}
               {x.label}
             </div>
           ))}
@@ -219,7 +219,7 @@ function EventChart({ events, end, hover, onHover }: { events: EventFrame[]; end
     <div className="relative" style={{ width: W, height: 95 }}>
       {(["mine", "theirs"] as const).map((side, n) => (
         <div key={side} className="absolute left-[13px] h-[42px] w-[662px]" style={{ top: n ? 50 : 5, background: side === "mine" ? "rgba(71,136,182,.16)" : "rgba(230,33,66,.14)" }}>
-          <span className="pointer-events-none absolute left-[6px] top-[3px] text-[12px] leading-[14px] text-[#a09b8c] opacity-60">{label}</span>
+          <span className="pointer-events-none absolute left-[6px] top-[3px] text-[12px] leading-[14px] text-grey-1 opacity-60">{label}</span>
         </div>
       ))}
       {hover !== null && events[hover] && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-gold-soft opacity-70" style={{ left: M.l + (events[hover]!.timestamp / end) * PLOT_W }} />}

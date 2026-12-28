@@ -1,12 +1,15 @@
 // The head over a category's missions, as in the client: the season pass with its level and next
 // reward, ARAM: Mayhem's fame, a Hall of Legends pass, a new player's summoner level, or only the
-// category's name over its picture. Opening the pass itself is the client's own page, which Hexcore
-// has no way to bring up, so the head only tells.
+// category's name over its picture. Where the pass can be opened (features/pass) a button leads there.
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { GameImage } from "@/components/ui";
 import { LootClip } from "@/features/loot/clips";
+import { openPass } from "@/features/pass/passView";
+import { CLIENT_HOST } from "@/host/clientHost";
+import { usePasses } from "@/lib/passes";
+import { useObjectives } from "@/stores/objectives";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { formatNumber, timeLeft } from "@/lib/format";
@@ -51,12 +54,25 @@ function XpBar({ level, xp, next, unit }: { level: number; xp: number; next: num
   );
 }
 
-function Frame({ picture, dim = true, children }: { picture: string | null; dim?: boolean; children: ReactNode }) {
+function Frame({ picture, dim = true, eventId, children }: { picture: string | null; dim?: boolean; /** Its pass, for the button that opens it. */ eventId?: string; children: ReactNode }) {
+  const openable = usePasses().some((p) => p.activeEventId === eventId) && CLIENT_HOST;
   return (
     <div className="relative h-[124px] w-full overflow-hidden">
       {picture && <GameImage src={picture} alt="" className="absolute inset-0 h-full w-full object-cover" />}
       {dim && <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,#000),linear-gradient(90deg,#000_42%,rgba(0,0,0,.4)_80%)] opacity-60" />}
       <div className="relative flex h-full flex-col justify-center pl-[17px] pr-[30px]">{children}</div>
+      {openable && (
+        <button
+          type="button"
+          onClick={() => {
+            useObjectives.getState().hide();
+            openPass(eventId!);
+          }}
+          className="lol-btn-ghost lol-btn-sm absolute right-[40px] top-[34px]"
+        >
+          {t("View Pass")}
+        </button>
+      )}
     </div>
   );
 }
@@ -101,7 +117,7 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   if (kind === "mayhem") {
     const level = banner?.trackProgress?.currentLevel ?? 0;
     return (
-      <Frame picture={picture} dim={false}>
+      <Frame picture={picture} dim={false} eventId={category.id}>
         <div className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{t("ARAM: Mayhem")}</div>
         <div className="mt-[8px] font-display text-[18px] font-bold uppercase leading-[22px] text-gold-3">{t(FAME[level] ?? FAME[0]!)}</div>
         {left}
@@ -111,7 +127,7 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   if (kind === "legends") {
     const { level = 0, totalLevels = 0 } = banner?.rewardTrackProgress ?? {};
     return (
-      <Frame picture={picture}>
+      <Frame picture={picture} eventId={category.id}>
         <div className={NAME}>{title}</div>
         <div className="mt-[4px] text-[12px] text-gold-3">{level === 0 ? t("Not started") : level >= totalLevels ? t("Pass complete!") : t("Level {level} of {total}", { level, total: totalLevels })}</div>
         {left}
@@ -121,7 +137,7 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   const track = kind === "pass" ? banner?.trackProgress : undefined;
   if (!track)
     return (
-      <Frame picture={picture}>
+      <Frame picture={picture} eventId={category.id}>
         <div className={NAME}>{title}</div>
         {left}
       </Frame>
@@ -129,7 +145,7 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   const next = track.nextReward;
   const real = next && (next.name || next.description || next.level) ? next : null;
   return (
-    <Frame picture={picture}>
+    <Frame picture={picture} eventId={category.id}>
       <div className="flex items-center gap-[18px]">
         {real && <NextReward reward={real} />}
         <div className="min-w-0">

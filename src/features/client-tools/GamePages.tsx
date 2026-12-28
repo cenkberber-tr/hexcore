@@ -1,5 +1,5 @@
 // Create Lobby (what the Play button opens).
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { PageHeader } from "@/components/ui";
 import { LobbyTab } from "./LobbyTab";
 import { t } from "@/i18n";

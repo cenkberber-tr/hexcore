@@ -159,22 +159,25 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
   );
   if (players.filter((p) => p.championId > 0).length < 2) return null;
   const mapId = s?.map?.id;
+  const queueId = num(data.queue?.id);
+  const gameMode = data.queue?.gameMode ?? s?.map?.gameMode ?? "";
   return {
     id: String(data.gameId ?? ""),
-    queueId: num(data.queue?.id),
-    gameMode: data.queue?.gameMode ?? s?.map?.gameMode ?? "",
+    queueId,
+    gameMode,
     ...(data.isCustomGame ? { custom: true } : {}),
     rift: mapId === 11,
     startedAt: null,
-    players: withParties(players),
+    players: withParties(players, !isArena({ gameMode, queueId })),
     bans: { 100: [], 200: [] },
   };
 }
 
 /** A party number only one player has says nothing: it goes. */
-function withParties(players: LivePlayer[]): LivePlayer[] {
+function withParties(players: LivePlayer[], sides: boolean): LivePlayer[] {
   const size = new Map<string, number>();
-  const id = (p: LivePlayer) => `${p.teamId}:${p.party}`;
+  // Arena's two sides are no teams: who queued together can stand on both.
+  const id = (p: LivePlayer) => (sides ? `${p.teamId}:${p.party}` : String(p.party));
   for (const p of players) if (p.party) size.set(id(p), (size.get(id(p)) ?? 0) + 1);
   const numbers = new Map<string, number>();
   return players.map((p) => {
@@ -358,6 +361,15 @@ export function mergeLive(base: LiveGame, extra: LiveGame): LiveGame {
     const hit = take((x) => x.championId === p.championId && x.teamId === p.teamId);
     if (hit) found.set(p.key, hit);
   }
+  // Arena has no two sides: the client and OP.GG split its players each in their own way, and everyone
+  // left over here would count as hiding their name. A champion only one of them plays says who it is.
+  if (isArena(base)) {
+    for (const p of base.players) {
+      if (found.has(p.key) || p.bot || base.players.filter((x) => x.championId === p.championId).length > 1) continue;
+      const hit = left.filter((x) => x.championId === p.championId).length === 1 && take((x) => x.championId === p.championId);
+      if (hit) found.set(p.key, hit);
+    }
+  }
   return {
     ...base,
     startedAt: base.startedAt ?? extra.startedAt,
@@ -371,6 +383,23 @@ export function mergeLive(base: LiveGame, extra: LiveGame): LiveGame {
       return { ...x, ...known, ...(p.rank ? { rank: withGames(p.rank, x.rank) } : {}), ...(p.ranks ? { ranks: mergeRanks(p.ranks, x.ranks) } : {}), gameName: named.gameName, tagLine: named.tagLine } as LivePlayer;
     }),
   };
+}
+
+/** 1750 is Arena 3x6, 1740 the Arena of Bravery. */
+export const ARENA_QUEUES = new Set([1700, 1704, 1710, 1740, 1750]);
+/** Arena, by its mode or any of its queues. */
+export const isArena = (g: Pick<LiveGame, "gameMode" | "queueId">): boolean => g.gameMode === "CHERRY" || ARENA_QUEUES.has(g.queueId);
+
+/** Arena's players in one list: yours first, then those who queued together side by side. */
+export function arenaOrder(players: LivePlayer[], isFocus: (p: LivePlayer) => boolean): LivePlayer[] {
+  const focus = players.find(isFocus);
+  // The two sides mean nothing here: a party can stand on both.
+  const group = (p: LivePlayer) => (p.party ? `party:${p.party}` : p.key);
+  const first = focus && group(focus);
+  const seen: string[] = [];
+  for (const p of players) if (!seen.includes(group(p))) seen.push(group(p));
+  const at = (p: LivePlayer) => (p === focus ? -2 : group(p) === first ? -1 : seen.indexOf(group(p)));
+  return [...players].sort((a, b) => at(a) - at(b));
 }
 
 /** Players by lane, those without one after them in the order they came. */
@@ -391,7 +420,7 @@ export function withLanes(players: LivePlayer[], guess: (ids: number[], taken: L
 
 /** Players a team of five is short of: the client and the public game leave out who hides their information. */
 export const missingFrom = (game: LiveGame, teamId: 100 | 200): number => {
-  if (game.gameMode === "CHERRY" || game.custom) return 0;
+  if (isArena(game) || game.custom) return 0;
   const team = game.players.filter((p) => p.teamId === teamId).length;
   const other = game.players.length - team;
   // Only where the other team, or this one's size, says it is a five: a small custom game isn't.

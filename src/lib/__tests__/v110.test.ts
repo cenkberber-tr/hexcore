@@ -21,7 +21,7 @@ describe("navigation history", () => {
   });
 
   it("closing what was just opened doesn't add a step", () => {
-    useNav.getState().go("champions");
+    useNav.getState().go("collection");
     useNav.getState().setView("champion", "Ahri");
     useNav.getState().setView("champion", null);
     expect(useNav.getState().history).toHaveLength(1);

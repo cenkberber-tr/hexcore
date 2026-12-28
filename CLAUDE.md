@@ -1,6 +1,6 @@
 # CLAUDE.md — Hexcore
 
-**Hexcore**, v0.3.4 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
+**Hexcore**, v0.4.0 (beta): a Windows desktop companion for League of Legends. "Hex" is Hextech, "core" a
 lean core client: the original client is heavy, Hexcore is the light one. Hexcore is its only name:
 no earlier name appears anywhere (code, UI, docs, import formats).
 Tauri v2 (Rust) + React + Vite + Tailwind CSS + TypeScript. It talks to the League client (LCU) and the
@@ -24,22 +24,25 @@ anything, ask where the real client puts it. The maintainer sends client screens
   window buttons), `SubNav` (sub-tabs), `SocialPanel` (friend folders). `sections.ts` says which
   top tab and sub-tab every page sits under; a test checks every page is placed once.
 - Pages written before the shell still render inside it and are restyled one by one.
-- Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › Hexcore › General › Hexcore's window size;
+- Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › App and data;
   `window_set_size` falls back to the largest size that fits the screen). No full screen: Hexcore
   mostly runs inside the client's window.
 - Quitting (the X, the tray's Quit) closes Hexcore only, as Rose does: the client stays open, Hexcore
   plays its way off the client's own screens (`src/shell/ClientTransition.tsx`), and the Pengu
   plugin lays Hexcore over them again when it starts. The plugin reloads them only after a crash.
 - Missions are the client's Objectives window (`features/missions/ObjectivesDialog.tsx`), opened from the bottom bar, not a page.
-- Keys: F5 (reload the UI) is the only shortcut for now. Development-only actions (samples of
+- The event pass is the client's own page, seen and clicked through an opening in Hexcore's view (`features/pass/`, "The client's own page
+  through Hexcore" in the plugin): never copied. What opens over it is found by itself (`floats.ts`); what stands behind the pages gets `data-behind`.
+- Keys: F5 (reload the UI) is the only shortcut for now. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
-  (`src/shell/DebugDialog.tsx`, opened from Settings › Client and data: always in the dev app, with the
-  code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log.
-- Settings are a modal like the client's (`features/settings/SettingsDialog.tsx`, opened with
-  `openSettings()` from the gear and "?" buttons), not a page. They hold the client's settings and how
-  Hexcore itself runs; everything else of its own is in **Hexcore Settings** (called the Hexcore Panel until 0.3.0; `src/features/panel/`, page
-  `panel` under Tools, opened with `openPanel(section, settingId)`); its sections are in `nav.ts`, and their
-  groups and rows are made of `panel/ui.tsx`.
+  (`src/shell/DebugDialog.tsx`, opened from Settings › App and data: always in the dev app, with the
+  code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log, its API Console any request to the client.
+- Settings are one modal (`features/settings/SettingsDialog.tsx`, opened with `openSettings(section?, settingId?)`) and the only
+  place for settings: three tabs (Hexcore, the client's, the game's), their sections in `settingsIndex.ts`, one search over all.
+  Hexcore's sections are in `features/panel/` and `features/settings/`, their groups and rows made of `panel/ui.tsx`. No
+  "frequently used" section: each setting has one place. Except automation (the maintainer's wish): the same switches (`client-tools/AutomationPanel.tsx`)
+  are a list in Settings, a page under Tools with Trolls on it (`features/automation/`), and in champion select only what the mode has.
+- Statistics (Profile Analysis) stand on panels with a background, in an even grid, with charts and bars.
 - Hexcore is wholly free: every feature is open to everyone. No premium, codes, tiers or admin-only parts.
 - Colours: use the Tailwind tones (`gold-*`, `teal-*`, `hex-*`) or `rgb(var(--gold-2))`, never their hex codes:
   themes move the variables (`src/lib/themes.ts`, `src/index.css`). The client's interface pictures are coloured by a
@@ -74,7 +77,7 @@ Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm
 `cargo check` after Rust changes), and report what each run actually returned.
 
 pnpm is pinned to 12.26.0 (`packageManager`); another pnpm version rebuilds `node_modules`.
-The version (0.3.4) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
+The version (0.4.0) lives in three places that must match: `package.json`, `src-tauri/Cargo.toml`,
 `src-tauri/tauri.conf.json`.
 
 Versions are MAJOR.MINOR.PATCH and each release moves exactly one part up by one, the lower
@@ -94,13 +97,13 @@ not from an agent's shell: that one can see a private AppData and registry.
 ## Layout
 
 - `src/shell/`: the client-style frame (see above).
-- `src/features/<page>/`: one folder per page (`accounts`, `champions`, `client-tools` (lobby,
+- `src/features/<page>/`: one folder per page (`accounts`, `automation`, `champions`, `clash`, `client-tools` (lobby,
   champion select), `collection`, `customization`, `discord`, `home`, `item-sets`, `items`,
-  `lookup`, `loot`, `matches`, `missions`, `panel`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`).
+  `lookup`, `loot`, `matches`, `missions`, `panel`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`, `trolls`).
 - `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
-  (SummonerIcon, ChampionIcon, RequiresClient), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),
+  (SummonerIcon, ChampionIcon), `RequiresClient.tsx`, `PlayerMenu.tsx` (right-click on a player: every name gets `playerMenu()`), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),
   `QuickSignIn.tsx`, `layout/` (tooltips, toasts, logo; `Sidebar.tsx` only keeps `NAV_META`).
-- `src/lib/`: logic and data. `lcu.ts` (client calls), `externalProfile.ts` (OP.GG / U.GG),
+- `src/lib/`: logic and data. `lcu.ts` (client calls), `externalProfile.ts` (OP.GG / U.GG; its readers are in `external/`),
   `matchAnalytics.ts` (SGP pages, match detail cache), `seasonMatchLoader.ts` (a player's season from
   all sources), `matchStore.ts` (season matches kept in IndexedDB), `champSelectLogic.ts`, `dodge.ts`,
   `laneMeta.ts`, `profileActions.ts`, `assets.ts` (CommunityDragon URLs).
@@ -110,6 +113,9 @@ not from an agent's shell: that one can see a private AppData and registry.
 - `src-tauri/src/`: Rust commands (`commands.rs`, `accounts.rs`, `lcu/`, `riotclient.rs`…).
 - `docs/`: user guide (`KULLANIM.md`, Turkish) and `SECURITY.md` (what the app talks to). Keep
   `SECURITY.md` in step when a new outside service is added.
+
+Components never import each other in a circle: one save then sends the dev app round for ever (`noImportCircles.test.ts`).
+What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx`, `widgets/shared.tsx`).
 
 ## Working agreements
 
@@ -127,7 +133,7 @@ not from an agent's shell: that one can see a private AppData and registry.
 1. **No native `<select>`**: use `Select` from `src/components/ui.tsx`. Don't write that tag even in
    `.tsx` comments: `noNativeSelect.test.ts` scans source text.
 2. **Never show "SGP" in the UI**: Riot SGP data is shown as "Client" / "İstemci".
-3. **Turkish copy**: use the Turkish client's own terms; keep English gameplay terms (Diver, Burst,
+3. **Turkish copy**: use the Turkish client's own terms, word for word (its texts: CommunityDragon `plugins/rcp-fe-*/global/{default,tr_tr}/trans*.json`; abilities, runes and items: the game data), never a translation of the English name; keep English gameplay terms (Diver, Burst,
    Peel, Tank…) in champion select explanations. The League client is "istemci" in Turkish and
    "client" in English, never "League" or "LoL" ("İstemciyi aç", "The client is closed"); proper
    names (League of Legends, League of Graphs) stay.

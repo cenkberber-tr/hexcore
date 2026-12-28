@@ -126,7 +126,7 @@ export function RuneWindow({
         onClick={() => leave(onClose)}
         title={t("Close")}
         aria-label={t("Close")}
-        className="absolute right-[-19px] top-[-19px] z-30 flex h-[34px] w-[34px] items-center justify-center rounded-full border-2 border-gold-4 bg-[#1e2328] text-gold-soft shadow-[0_0_0_3px_rgb(var(--hex-black))] transition-colors hover:border-gold-2 hover:text-gold-1"
+        className="absolute right-[-19px] top-[-19px] z-30 flex h-[34px] w-[34px] items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft shadow-[0_0_0_3px_rgb(var(--hex-black))] transition-colors hover:border-gold-2 hover:text-gold-1"
       >
         <X size={15} strokeWidth={2.5} />
       </button>
@@ -286,7 +286,7 @@ function Body({
                     type="button"
                     aria-pressed={from === s}
                     onClick={() => setSource(s)}
-                    className={`h-[28px] border-b-2 text-[13px] font-bold transition-colors duration-200 ${from === s ? "border-gold-2 text-gold-1" : "border-transparent text-[#a09b8c] hover:text-gold-1"}`}
+                    className={`h-[28px] border-b-2 text-[13px] font-bold transition-colors duration-200 ${from === s ? "border-gold-2 text-gold-1" : "border-transparent text-grey-1 hover:text-gold-1"}`}
                   >
                     {s === "opgg" ? t("For this draft") : t("The client's picks")}
                   </button>
@@ -375,7 +375,7 @@ function Body({
               onClick={() => setWithSpells(withSpells === "1" ? "0" : "1")}
               className={`relative h-[30px] w-[55px] rounded-full border transition-colors duration-200 ${withSpells === "1" ? "border-teal-2 bg-teal-5" : "border-gold-4 bg-hex-black"}`}
             >
-              <span className={`absolute left-[-1px] top-[-1px] flex h-[30px] w-[30px] items-center justify-center rounded-full border bg-[#1e2328] transition-transform duration-200 ${withSpells === "1" ? "translate-x-[25px] border-teal-2" : "border-gold-2"}`}>
+              <span className={`absolute left-[-1px] top-[-1px] flex h-[30px] w-[30px] items-center justify-center rounded-full border bg-grey-4 transition-transform duration-200 ${withSpells === "1" ? "translate-x-[25px] border-teal-2" : "border-gold-2"}`}>
                 <img src={`${ART}/summoner-spell-icon.png`} alt="" className="h-[16px] w-[16px] object-contain" />
               </span>
             </button>
@@ -385,7 +385,7 @@ function Body({
               title={t("Swap summoner spell positions")}
               aria-label={t("Swap summoner spell positions")}
               onClick={() => setSwapped(swapped === "1" ? "0" : "1")}
-              className="ml-[10px] flex h-[30px] w-[30px] items-center justify-center rounded-full border border-gold-4 bg-[#1e2328] transition-[border-color,opacity] duration-200 enabled:hover:border-gold-1 disabled:opacity-40"
+              className="ml-[10px] flex h-[30px] w-[30px] items-center justify-center rounded-full border border-gold-4 bg-grey-4 transition-[border-color,opacity] duration-200 enabled:hover:border-gold-1 disabled:opacity-40"
             >
               <img src={`${ART}/swap-summoner-spells-icon.png`} alt="" className="h-[16px] w-[16px] object-contain" />
             </button>
@@ -406,7 +406,7 @@ function Body({
                       title={titleOf(o, perks)}
                       aria-label={titleOf(o, perks)}
                       onClick={() => leave(() => (setPicked(null), void choose(o)))}
-                      className={`h-[32px] w-[32px] overflow-hidden rounded-full border transition-[border-color,opacity] duration-200 ${on ? "" : "border-[#3c3c41] opacity-60 hover:opacity-100"}`}
+                      className={`h-[32px] w-[32px] overflow-hidden rounded-full border transition-[border-color,opacity] duration-200 ${on ? "" : "border-grey-3 opacity-60 hover:opacity-100"}`}
                       style={on ? { borderColor: pathColor(o.primaryStyleId) } : undefined}
                     >
                       <GameImage src={lcuAssetUrl(keystone?.iconPath)} alt="" className="h-full w-full" />
@@ -419,7 +419,7 @@ function Body({
         )}
       </div>
       {autoRunes && (
-        <div className={`absolute top-[554px] z-10 flex h-[28px] items-center gap-[10px] border border-gold-4 bg-hex-black/85 px-[12px] text-[12px] text-[#a09b8c] ${tab === "recommended" ? "right-[33px]" : "left-[33px]"}`}>
+        <div className={`absolute top-[554px] z-10 flex h-[28px] items-center gap-[10px] border border-gold-4 bg-hex-black/85 px-[12px] text-[12px] text-grey-1 ${tab === "recommended" ? "right-[33px]" : "left-[33px]"}`}>
           <Sparkles size={13} className="shrink-0 text-gold-2" />
           {t("Runes are set by themselves. Those you choose or edit stay.")}
           {tab === "editor" && (
@@ -467,15 +467,15 @@ function Body({
 
 const maskOf = (url: string) => ({ mask: `url(${url}) center / contain no-repeat`, WebkitMask: `url(${url}) center / contain no-repeat` });
 
-const Divider = () => <span aria-hidden className="mx-[17px] block h-[32px] w-px bg-[#3c3c41]" />;
+const Divider = () => <span aria-hidden className="mx-[17px] block h-[32px] w-px bg-grey-3" />;
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="absolute left-[330px] right-[40px] top-[270px] text-center text-[14px] text-[#a09b8c]">{children}</p>;
+  return <p className="absolute left-[330px] right-[40px] top-[270px] text-center text-[14px] text-grey-1">{children}</p>;
 }
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <label className="flex cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-[#a09b8c] transition-colors hover:text-gold-1">
+    <label className="flex cursor-pointer items-center gap-[8px] text-[12px] tracking-[0.03em] text-grey-1 transition-colors hover:text-gold-1">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
@@ -488,7 +488,7 @@ function Tab({ on, icon, label, onClick, className = "" }: { on: boolean; icon: 
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`flex h-[30px] items-center gap-[10px] font-display text-[14px] font-bold tracking-[0.05em] transition-[color,opacity] duration-200 ${on ? "text-gold-1" : "text-[#a09b8c] opacity-80 hover:text-gold-1 hover:opacity-100"} ${className}`}
+      className={`flex h-[30px] items-center gap-[10px] font-display text-[14px] font-bold tracking-[0.05em] transition-[color,opacity] duration-200 ${on ? "text-gold-1" : "text-grey-1 opacity-80 hover:text-gold-1 hover:opacity-100"} ${className}`}
     >
       <img src={icon} alt="" className={`h-[20px] w-[20px] object-contain transition-opacity duration-200 ${on ? "" : "opacity-60"}`} />
       {label}
@@ -531,7 +531,7 @@ function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left
     const p = perks.get(id);
     const about = stripTags(p?.shortDesc ?? "").trim();
     return (
-      <span key={id} title={p ? `${p.name}${about ? `\n${about}` : ""}` : undefined} className={`block overflow-hidden rounded-full border-2 bg-[#1e2328] ${size} ${className}`} style={{ borderColor: color }}>
+      <span key={id} title={p ? `${p.name}${about ? `\n${about}` : ""}` : undefined} className={`block overflow-hidden rounded-full border-2 bg-grey-4 ${size} ${className}`} style={{ borderColor: color }}>
         <GameImage src={lcuAssetUrl(p?.iconPath)} alt={p?.name ?? ""} className="h-full w-full" />
       </span>
     );
@@ -582,7 +582,7 @@ function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left
           <span key={i}>{small(id, SHARD_COLOR, "", "h-[22px] w-[22px]")}</span>
         ))}
       </span>
-      <span className="absolute inset-x-0 top-[350px] flex h-[34px] flex-col items-center text-[12px] leading-[16px] text-[#a09b8c]">
+      <span className="absolute inset-x-0 top-[350px] flex h-[34px] flex-col items-center text-[12px] leading-[16px] text-grey-1">
         {busy ? (
           <Spinner size={18} />
         ) : scenario && option.winRate === undefined ? (
@@ -590,7 +590,7 @@ function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left
         ) : (
           option.winRate !== undefined && (
             <>
-              <span className="text-[14px] font-bold text-[#0acbe6]">{t("{n}% wins", { n: (option.winRate * 100).toFixed(1) })}</span>
+              <span className="text-[14px] font-bold text-win">{t("{n}% wins", { n: (option.winRate * 100).toFixed(1) })}</span>
               {t("{n} games", { n: formatNumber(option.play ?? 0) })}
             </>
           )
@@ -604,7 +604,7 @@ function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left
         ))}
       </span>
       {scenario && (
-        <span className={`absolute inset-x-[8px] flex flex-col items-center gap-[4px] text-center text-[11px] leading-[14px] text-[#a09b8c] transition-[top] duration-200 ${spells ? "top-[434px]" : "top-[394px]"}`}>
+        <span className={`absolute inset-x-[8px] flex flex-col items-center gap-[4px] text-center text-[11px] leading-[14px] text-grey-1 transition-[top] duration-200 ${spells ? "top-[434px]" : "top-[394px]"}`}>
           {scenario.best && <span className="font-display text-[11px] font-bold uppercase tracking-[0.06em] text-[rgb(var(--cool-lit))]">{t("Hexcore's choice")}</span>}
           {reasons.slice(0, 2).map((r) => (
             <span key={r.code} className="line-clamp-2">

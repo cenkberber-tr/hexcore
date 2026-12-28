@@ -35,8 +35,11 @@ describe("toHomePage", () => {
     expect(page.description).toBe("Win a cup");
     expect(page.cardGroups).toEqual([{ label: "Schedule", cards: [card("Upcoming")] }]);
   });
-  it("leaves out ranked's wide banners", () => {
-    expect(toHomePage({ blades: [masthead("ranked"), groups] }).cardGroups).toEqual([]);
+  it("keeps ranked's rewards and wide banners apart from the cards", () => {
+    const page = toHomePage({ blades: [masthead("ranked"), { ...groups, leagueClientTabContentGroups: [{ tabLabel: "Rewards", ctas: [], hasCampaignTracker: true, campaignTracker: { campaignId: "S3_Ranked" } }, ...groups.leagueClientTabContentGroups] } as never] });
+    expect(page.cardGroups).toEqual([]);
+    expect(page.ranked).toEqual({ series: "S3_Ranked", banners: [card("Upcoming")] });
+    expect(toHomePage({ blades: [masthead("default"), groups] }).ranked).toBeNull();
   });
   it("uses a skin's own picture when the page has one", () => {
     const skin = (itemId: string, media?: object) => ({ mediaGalleryItemID: itemId, header: { title: "*A", links: [{ title: "*A", media, action: { type: "lc_store_paw", payload: { inventoryType: "CHAMPION_SKIN", itemId } } }] } });

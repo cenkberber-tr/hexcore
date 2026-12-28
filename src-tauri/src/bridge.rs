@@ -107,6 +107,12 @@ fn origin_allowed(origin: Option<&str>, dev: bool) -> bool {
     ["https://127.0.0.1:", "https://riot:"].iter().any(|host| o.strip_prefix(host).is_some_and(|port| port.parse::<u16>().is_ok()))
 }
 
+/// Whether a "ui-hello" comes from the plugin's frame. The same page open in a browser tab of its own
+/// (testing) is answered too, but the app's own window must not go blank for it.
+fn in_client_frame(hello: &Value) -> bool {
+    hello.get("framed").and_then(Value::as_bool) != Some(false)
+}
+
 async fn serve(app: AppHandle, stream: TcpStream) {
     let check = |req: &Request, res: Response| -> Result<Response, ErrorResponse> {
         let origin = req.headers().get("origin").and_then(|v| v.to_str().ok());
@@ -174,15 +180,17 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                             }
                             // Hexcore's UI is up inside the client: the app's own window (the
                             // sign-in screen) steps back to the tray.
-                            Some("ui-hello") if !is_ui => {
-                                is_ui = true;
+                            Some("ui-hello") if me.is_none() => {
                                 me = v.get("from").and_then(Value::as_str).map(str::to_string);
-                                UI_FRAMES.fetch_add(1, Ordering::SeqCst);
-                                if let Some(w) = app.get_webview_window("main") {
-                                    let _ = w.hide();
-                                    crate::window::save_memory(&w, true);
+                                if in_client_frame(&v) {
+                                    is_ui = true;
+                                    UI_FRAMES.fetch_add(1, Ordering::SeqCst);
+                                    if let Some(w) = app.get_webview_window("main") {
+                                        let _ = w.hide();
+                                        crate::window::save_memory(&w, true);
+                                    }
+                                    let _ = app.emit_to("main", "bridge://in-client", true);
                                 }
-                                let _ = app.emit_to("main", "bridge://in-client", true);
                             }
                             _ => {}
                         }
@@ -544,7 +552,7 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_range, client_picture, origin_allowed, Outgoing};
+    use super::{byte_range, client_picture, in_client_frame, origin_allowed, Outgoing};
     use serde_json::json;
 
     #[test]
@@ -570,6 +578,13 @@ mod tests {
         // The dev server's page only in development.
         assert!(origin_allowed(Some("http://localhost:1420"), true));
         assert!(!origin_allowed(Some("http://localhost:1420"), false));
+    }
+
+    #[test]
+    fn a_page_in_a_browser_tab_is_not_the_view_in_the_client() {
+        assert!(in_client_frame(&json!({ "type": "ui-hello", "framed": true })));
+        assert!(in_client_frame(&json!({ "type": "ui-hello" })));
+        assert!(!in_client_frame(&json!({ "type": "ui-hello", "framed": false })));
     }
 
     #[test]

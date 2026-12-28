@@ -68,7 +68,7 @@ export function useEntityIds() {
 }
 
 /**
- * A change card's title (a champion or an item) to the page that shows it: Champion Info or the
+ * A change card's title (a champion or an item) to the page that shows it: the champion's card or the
  * item's entry in Item Info.
  */
 export function useEntityOpeners(): (title: string) => (() => void) | undefined {

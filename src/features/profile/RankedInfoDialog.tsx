@@ -68,7 +68,7 @@ function Card({ tier, mine }: { tier: RankTier; mine?: Queue | null }) {
   const caps = "font-display font-bold uppercase text-gold-1";
   return (
     <div className="group/card relative mx-[10px] h-[303px] w-[216px] shrink-0">
-      <div className="absolute inset-0 overflow-hidden border border-[#3c3c41] transition-colors duration-200 group-hover/card:border-gold-soft">
+      <div className="absolute inset-0 overflow-hidden border border-grey-3 transition-colors duration-200 group-hover/card:border-gold-soft">
         <div className="absolute inset-0 transition-[filter] duration-300 [mask-image:linear-gradient(#000,rgba(0,0,0,.5))] group-hover/card:blur-[3px]" style={{ backgroundImage: `linear-gradient(1turn,${GLOW[tier]})` }}>
           <span className="absolute left-1/2 top-[-30px] h-[250px] w-[250px] -translate-x-1/2 opacity-50">
             <Emblem tier={tier} size={190} />
@@ -82,7 +82,7 @@ function Card({ tier, mine }: { tier: RankTier; mine?: Queue | null }) {
             ))}
             {isApex(tier) && current && <span className="font-display text-[18px] font-bold uppercase tracking-[0.05em] text-gold-3">{mine!.leaguePoints} LP</span>}
           </div>
-          <div className="mt-[22px] px-[13px] text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">
+          <div className="mt-[22px] px-[13px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
             <div className={`${caps} mb-[2px] text-[12px] tracking-[0.05em]`}>{t("Season rewards")}</div>
             {rewards.slice(0, 3).map((r, i) => (
               <Line key={i} {...r} />
@@ -105,7 +105,7 @@ function Card({ tier, mine }: { tier: RankTier; mine?: Queue | null }) {
       {current && (
         <div className="pointer-events-none absolute bottom-[-1px] left-[-1px] isolate h-[328px] w-[218px] text-center">
           <ArtBack src={`${ART}/current_rank_overlay.png`} className="bg-[length:100%_100%]" />
-          <span className="font-display text-[12px] font-bold uppercase leading-[25px] tracking-[0.08em] text-[#1e2328]">{t("Current rank")}</span>
+          <span className="font-display text-[12px] font-bold uppercase leading-[25px] tracking-[0.08em] text-grey-4">{t("Current rank")}</span>
         </div>
       )}
     </div>
@@ -164,7 +164,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const from = RANK_TIERS[Math.max(0, Math.min(at, RANK_TIERS.length - 2))]!;
   const to = RANK_TIERS[RANK_TIERS.indexOf(from) + 1]!;
   const provisional = !mine || stats?.queueMap?.[mine.queueType]?.isProvisional;
-  const caption = "font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.08em] text-[#a09b8c]";
+  const caption = "font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.08em] text-grey-1";
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-hex-black">
@@ -182,7 +182,7 @@ function Body({ onClose }: { onClose: () => void }) {
 
       <div className="absolute left-[35px] top-[80px] flex h-[164px] w-[418px] flex-col justify-center">
         <h3 className="pb-[6px] font-display text-[18px] font-bold uppercase leading-[24px] tracking-[0.02em] text-gold-1">{t("What is Ranked?")}</h3>
-        <p className="w-[398px] text-[13px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">
+        <p className="w-[398px] text-[13px] leading-[20px] tracking-[0.025em] text-grey-1">
           {t("Winning ranked games earns you LP, which takes you up through the divisions of a tier. Pass a tier's top division and you are promoted to the next tier, with better rewards!")}
         </p>
         {stats && provisional && (

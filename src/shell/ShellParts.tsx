@@ -11,13 +11,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { isTauri, reconnect } from "@/lib/lcu";
 import { QuickSignInList } from "@/components/QuickSignIn";
 import { t } from "@/i18n";
-import { backendMessage } from "@/components/league";
+import { backendMessage } from "@/components/RequiresClient";
 import { timeAgo } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
 import { useStoreCart } from "@/stores/storeCart";
 import { PurchaseBar } from "./PurchaseProgress";
 import { useNotifications } from "@/stores/notifications";
 import { openSettings, useSettingsDialog } from "@/stores/settingsDialog";
+import { useUpdateReady } from "@/stores/update";
 
 /**
  * The player card while the client is closed or connecting: an empty icon ring
@@ -44,7 +45,7 @@ export function ConnectionIndicator() {
   const detail = backendMessage(status.message);
   return (
     <div ref={ref} className="relative flex min-w-0 flex-1 items-center gap-[12px]">
-      <span className="relative flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full border-[3px] border-[#3c3c41] bg-hex-black/60">
+      <span className="relative flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full border-[3px] border-grey-3 bg-hex-black/60">
         {connecting ? (
           <span className="h-[30px] w-[30px] animate-spin rounded-full border-2 border-gold-5 border-t-gold-2" />
         ) : (
@@ -124,7 +125,7 @@ export function NotificationCenter() {
   return (
     <div ref={ref} className="relative">
       <button
-        className={`relative ${CONTROL} !text-[#5b5a56] hover:!text-gold-1`}
+        className={`relative ${CONTROL} !text-grey-2 hover:!text-gold-1`}
         onClick={() => {
           setOpen((o) => !o);
           markAllRead();
@@ -180,7 +181,7 @@ export function NotificationCenter() {
 }
 
 /** One button of the top-right control row, like the client's. */
-const CONTROL = "flex h-[22px] w-[33px] items-center justify-center text-[#a09b8c] transition-colors duration-150 hover:text-gold-1";
+const CONTROL = "flex h-[22px] w-[33px] items-center justify-center text-grey-1 transition-colors duration-150 hover:text-gold-1";
 
 const CONTROL_ICONS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/images";
 
@@ -193,6 +194,7 @@ function ControlIcon({ name, size = 16 }: { name: "help" | "hide" | "settings" |
 /** The client's top-right row: accounts (the client's help), minimize, settings and close. */
 export function WindowControls() {
   const settingsOpen = useSettingsDialog((s) => s.open);
+  const update = useUpdateReady();
   // A quick sign-in opens the list unseen; only a list you can see counts as open.
   const accountsOpen = useAccountsDialog((s) => s.open && !s.auto);
   const signingIn = useAccountLogin((s) => !!s.busyId);
@@ -213,8 +215,9 @@ export function WindowControls() {
       <button className={CONTROL} onClick={() => void w?.minimize()} aria-label={t("Minimize")} title={t("Minimize")}>
         <ControlIcon name="hide" />
       </button>
-      <button className={`${CONTROL} ${settingsOpen ? "text-gold-1" : ""}`} onClick={() => openSettings()} aria-label={t("Settings")} title={t("Settings")}>
+      <button className={`relative ${CONTROL} ${settingsOpen ? "text-gold-1" : ""}`} onClick={() => openSettings()} aria-label={t("Settings")} title={update ? `${t("Settings")}\n${t("A new version of Hexcore is ready.")}` : t("Settings")}>
         <ControlIcon name="settings" size={17} />
+        {update && <span aria-hidden className="absolute right-[4px] top-0 h-[7px] w-[7px] rotate-45 bg-teal-2" />}
       </button>
       {/* Inside the client this is the client's close button: Hexcore asks, then both close. */}
       <button data-sound="social" className={`${CONTROL} hover:!text-[#ff8a8a]`} onClick={() => (CLIENT_HOST ? askQuit() : void w?.close())} aria-label={t("Close")} title={t("Close")}>

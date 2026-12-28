@@ -8,11 +8,11 @@ const flexOf = (i: number): LiveRank | null => (i % 2 ? null : { ...rank("GOLD",
 const wins = (pattern: string) => [...pattern].map((c) => c === "W");
 
 /** A season of made-up games, so the panel's choices have something to count. */
-function games(i: number, championId: number, form: string): LiveHistory {
+function games(i: number, championId: number, form: string, queues = [420, 420, 450, 400, 2400]): LiveHistory {
   const rows = Array.from({ length: 90 + i * 25 }, (_, n) => ({
     id: n + 1,
     at: Date.now() - n * (0.6 + i * 0.12) * 86_400_000,
-    queueId: [420, 420, 450, 400, 2400][(n * 7 + i) % 5]!,
+    queueId: queues[(n * 7 + i) % 5]!,
     championId: (n * 5 + i) % (i === 2 ? 60 : 4) === 0 ? championId : 1 + (n % 60),
     seconds: 1800,
     win: form[n % form.length] === "W",
@@ -44,6 +44,27 @@ function player(i: number, championId: number, gameName: string, more: Partial<L
   };
 }
 const record = (games: number, won: number, kills = games * 6, deaths = games * 5, assists = games * 7) => ({ games, wins: won, kills, deaths, assists });
+
+/** Arena 3x6: eighteen players in one list, the client's two sides cut through it as it likes. */
+export function sampleArena(): LiveGame {
+  const names = ["Lumina", "Kuzey", "Vesper", "Soren", "Bora", "", "Mirei", "Rivenge", "Nox", "Atlas", "Deniz", "Poyraz", "Lodos", "Çınar", "Yakamoz", "Uzun Bir Oyuncu Adı", "Rüzgar", "Pelin"];
+  const champions = [103, 64, 412, 266, 222, 234, 99, 145, 111, 122, 157, 238, 86, 54, 555, 201, 777, 233];
+  const tiers = ["GOLD", "PLATINUM", "EMERALD", "DIAMOND"];
+  const party = [1, 1, 1, 0, 0, 0, 2, 2, 0, 0, 3, 3, 3];
+  return {
+    id: "sample-arena",
+    queueId: 1750,
+    gameMode: "CHERRY",
+    rift: false,
+    startedAt: null,
+    bans: { 100: [157, 238, 555], 200: [64, 53] },
+    players: names.map((_, n) => {
+      const i = (n * 7) % 18;
+      const base = player(i % 10, champions[i]!, names[i]!, names[i] ? { rank: i % 5 === 4 ? null : rank(tiers[i % 4]!, ["I", "II", "III", "IV"][i % 4]!, (i * 13) % 100, 40 + i * 6, 44 + i * 5), champion: record(4 + i * 3, 2 + i * 2), season: record(60 + i * 9, 30 + i * 5), mastery: { level: 4 + i, points: 9_000 + i * 21_000 }, form: ["WLWWLWLLWW", "LLLWLWWLWL", "WWWWLWLWWL"][i % 3]! } : {});
+      return { ...base, ...(base.history ? { history: games(i % 10, champions[i]!, ["WLWWLWLLWW", "LLLWLWWLWL", "WWWWLWLWWL"][i % 3]!, [1750, 1700, 420, 1750, 2400]) } : {}), key: `${n < 9 ? 100 : 200}:${n}`, teamId: n < 9 ? 100 : 200, lane: null, ...(party[i] ? { party: party[i]! } : {}), ...(i === 0 ? { me: true } : {}) };
+    }),
+  };
+}
 
 export const sampleLiveGame = (): LiveGame => ({
   id: "sample",

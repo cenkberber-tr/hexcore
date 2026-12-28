@@ -114,7 +114,7 @@ export function GameSoundPage() {
         ))}
         <GameDropRow game={game} row={THEME_MUSIC} />
         <GameCheckRow game={game} row={DISABLE_SOUND} className="mb-[4px]" />
-        <p className="text-[12px] text-[#5c5b57]">{t("Disabling all sound may improve performance")}</p>
+        <p className="text-[12px] text-grey-2">{t("Disabling all sound may improve performance")}</p>
       </Section>
     </>
   );
@@ -179,7 +179,7 @@ export function HotkeysPage() {
   return (
     <Line id="hotkeys" className="p-[10px] text-center">
       <div className="mb-[12px] font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-gold-1">{t("Hotkeys")}</div>
-      <p className="mb-[36px] text-[12px] leading-[16px] text-[#a09b8c]">
+      <p className="mb-[36px] text-[12px] leading-[16px] text-grey-1">
         {t("Hotkeys are set in the game's own options menu now. Open the Practice Tool or play a game on Summoner's Rift to get to them.")}
       </p>
       <button type="button" className="lol-btn-ghost min-w-[155px]" disabled={!free || busy} onClick={() => void practice()}>
@@ -210,9 +210,9 @@ export function ReplaysPage() {
     const path = values[key] ?? normal;
     return (
       <Line id={id} className="mb-[13px]">
-        <div className="mb-[5px] text-[12px] text-[#a09b8c]">{label}</div>
+        <div className="mb-[5px] text-[12px] text-grey-1">{label}</div>
         <div className="flex items-center gap-[8px]">
-          <div title={path} className="h-[24px] w-[380px] select-text truncate border border-[#a09b8c]/40 px-[6px] text-[12px] leading-[22px] text-[#a09b8c]">
+          <div title={path} className="h-[24px] w-[380px] select-text truncate border border-grey-1/40 px-[6px] text-[12px] leading-[22px] text-grey-1">
             {path}
           </div>
           <button type="button" aria-label={t("Change folder")} title={t("Change folder")} onClick={() => void choose(key, path)} className="group relative h-[24px] w-[24px]">
@@ -225,10 +225,10 @@ export function ReplaysPage() {
   };
   return (
     <Section title={t("Folder Locations")} first>
-      <p className="mb-[30px] text-[12px] italic text-[#a09b8c]">{t("Where would you like to save your Replays and Highlights?")}</p>
+      <p className="mb-[30px] text-[12px] italic text-grey-1">{t("Where would you like to save your Replays and Highlights?")}</p>
       {folder("replaysFolder", t("Replays Location"), REPLAYS, replays)}
       {folder("highlightsFolder", t("Highlights Location"), HIGHLIGHTS, highlights)}
-      <div className="mt-[10px] max-w-[400px] text-[12px] leading-[16px] text-[#a09b8c]">
+      <div className="mt-[10px] max-w-[400px] text-[12px] leading-[16px] text-grey-1">
         <div className="mb-[5px]">{t("Pro Tip:")}</div>
         <p className="italic">{t("Changing the Highlights Location doesn't move the highlights you already have. Copy the ones you want to see in your Highlights tab to the new folder.")}</p>
       </div>

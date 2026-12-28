@@ -27,7 +27,7 @@ import { lcu } from "@/lib/lcu";
 import { errorMessage } from "@/lib/format";
 import { normalizeLane, type Lane } from "@/lib/laneMeta";
 import { loadPlayerSeasonDetails, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
-import type { ChampSelectSession, CurrentSummoner, RegionLocale } from "@/lib/types";
+import type { ChampSelectAction, ChampSelectSession, CurrentSummoner, RegionLocale } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { useSessionState } from "@/stores/sessionState";
 import { t } from "@/i18n";
@@ -39,12 +39,15 @@ export interface PickAdviceInput {
   mapId?: number;
   /** A made-up draft: the client has nothing to answer about it. */
   sample?: boolean;
+  /** What the made-up draft does with a pick, and the champions it offers: nothing of it goes to the client. */
+  sampleCalls?: { hover(action: ChampSelectAction, championId: number): Promise<unknown>; lock(action: ChampSelectAction, championId: number): Promise<unknown> };
+  sampleOffer?: number[];
 }
 
 /** Modes where lanes, the patch tier lists and lane counters mean something. */
 const RIFT_MODES = new Set<RecommendModeFilter>(["all", "solo", "flex", "ranked", "sr"]);
 
-export function usePickAdvice({ session, queueId, gameMode, mapId, sample }: PickAdviceInput) {
+export function usePickAdvice({ session, queueId, gameMode, mapId, sample, sampleCalls, sampleOffer }: PickAdviceInput) {
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   const { data: region } = useLcuQuery<RegionLocale>("/riotclient/region-locale");
   const { data: auth } = useLcuQuery<{ currentPlatformId?: string }>("/lol-rso-auth/v1/authorization");
@@ -56,7 +59,7 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, sample }: Pic
     enabled: subsetMode,
     refetchOn: ["/lol-lobby-team-builder/champ-select/v1/subset-champion-list", "/lol-champ-select/v1/session"],
   });
-  const offered = useMemo(() => (subsetLcu ?? []).filter((id) => id > 0), [subsetLcu]);
+  const offered = useMemo(() => (sample ? (sampleOffer ?? []) : (subsetLcu ?? [])).filter((id) => id > 0), [sample, sampleOffer, subsetLcu]);
   const { data: mastery } = useLcuQuery<MasteryEntry[]>("/lol-champion-mastery/v1/local-player/champion-mastery");
   const { champions: ddChamps } = useDDragonChampions();
 
@@ -129,9 +132,9 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, sample }: Pic
   const ddById = useMemo(() => new Map((ddChamps ?? []).map((c) => [Number(c.key), c])), [ddChamps]);
 
   const pickableIds = useMemo(() => {
-    if (session) return offered.length > 0 ? offered : (pickableLcu ?? []);
+    if (session && (!sample || offered.length > 0)) return offered.length > 0 ? offered : (pickableLcu ?? []);
     return [...ddById.keys()];
-  }, [session, pickableLcu, offered, ddById]);
+  }, [session, sample, pickableLcu, offered, ddById]);
 
   const takenSet = useMemo(() => {
     if (session) return new Set([...takenChampions(allActions(session)), ...allyChampions(session)]);
@@ -280,7 +283,8 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, sample }: Pic
     if (!myPickAction || !canHover || hoveringId !== null || lockingId !== null) return;
     setHoveringId(championId);
     try {
-      await lcu.patch(`/lol-champ-select/v1/session/actions/${myPickAction.id}`, { championId });
+      if (sample) await sampleCalls?.hover(myPickAction, championId);
+      else await lcu.patch(`/lol-champ-select/v1/session/actions/${myPickAction.id}`, { championId });
     } catch (e) {
       notify.error(t("Could not hover champion"), errorMessage(e));
     } finally {
@@ -292,6 +296,10 @@ export function usePickAdvice({ session, queueId, gameMode, mapId, sample }: Pic
     if (!myPickAction || !canLock || hoveringId !== null || lockingId !== null) return;
     setLockingId(championId);
     try {
+      if (sample) {
+        await sampleCalls?.lock(myPickAction, championId);
+        return;
+      }
       if (myPickAction.championId !== championId) {
         await lcu.patch(`/lol-champ-select/v1/session/actions/${myPickAction.id}`, { championId });
       }

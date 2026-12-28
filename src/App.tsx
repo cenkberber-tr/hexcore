@@ -1,3 +1,4 @@
+import { PlayerMenuHost } from "@/components/PlayerMenu";
 import { LobbyNotices } from "@/shell/LobbyNotices";
 import { PlayerHoverLayer } from "@/shell/PlayerHover";
 import { startClientBridge } from "@/lib/clientBridge";
@@ -6,7 +7,7 @@ import { followClientPengu } from "@/lib/clientIntegration";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { installInterfaceSounds } from "@/lib/interfaceSounds";
 import { loadSounds } from "@/lib/sounds";
-import { lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { PageCoverSlot } from "@/components/PageCover";
 import { TOP_H } from "@/shell/metrics";
 import { PageBackdropSlot } from "@/components/PageBackdrop";
@@ -18,6 +19,7 @@ import { TrollCard } from "@/shell/TrollCard";
 import { SubNav } from "@/shell/SubNav";
 import { SocialPanel } from "@/shell/SocialPanel";
 import { ChatWindow } from "@/shell/ChatWindow";
+import { PassVeil } from "@/features/pass/PassVeil";
 import { PageBackground } from "@/components/layout/PageBackground";
 import { Toasts } from "@/components/layout/Toasts";
 import { Tooltips } from "@/components/layout/Tooltips";
@@ -28,6 +30,8 @@ import { useFirstAttach } from "@/hooks/useFirstAttach";
 import { QuitDialog } from "@/shell/QuitDialog";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useTurnNotice } from "@/hooks/useTurnNotice";
+import { useClashReminderEngine, useClashReminders, useClashTeam } from "@/hooks/useClashReminder";
+import { useSocialNotices } from "@/hooks/useSocialNotices";
 import { useQueueTimerEngine, useQueueTimerResults } from "@/hooks/useQueueTimer";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay, loadChampSelectScreen, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
@@ -120,9 +124,8 @@ const ProfileChallengesPage = page(() => import("@/features/profile/ProfileChall
 const ProfileRankedPage = page(() => import("@/features/profile/ProfileRanked"));
 const HighlightsPage = page(() => import("@/features/profile/HighlightsPage"));
 const ProfileMatchesPage = page(() => import("@/features/profile/ProfileMatches"));
-const ClientToolsPage = page(() => import("@/features/client-tools/ClientToolsPage"));
 const LobbyPage = page(() => import("@/features/client-tools/GamePages").then((m) => ({ default: m.LobbyPage })));
-const ChampionsPage = page(() => import("@/features/champions/ChampionsPage"));
+const ChampionCard = page(() => import("@/features/champions/ChampionCard"));
 const PlayerLookupPage = page(() => import("@/features/lookup/PlayerLookupPage"));
 const LootPage = page(() => import("@/features/loot/LootPage"));
 const SanctumPage = page(() => import("@/features/loot/sanctum/SanctumPage"));
@@ -131,8 +134,9 @@ const CollectionPage = page(() => import("@/features/collection/CollectionPage")
 const RunesPage = page(() => import("@/features/runes/RunesPage"));
 const StorePage = page(() => import("@/features/collection/StorePage"));
 const YourShopPage = page(() => import("@/features/collection/YourShop"));
-const PanelPage = page(() => import("@/features/panel/PanelPage"));
-const ItemSetsPage = page(() => import("@/features/item-sets/ItemSetsPage"));
+const ClashPage = page(() => import("@/features/clash/ClashPage"));
+const PassPage = page(() => import("@/features/pass/PassPage"));
+const AutomationToolsPage = page(() => import("@/features/automation/AutomationToolsPage"));
 const ItemsPage = page(() => import("@/features/items/ItemsPage"));
 const ScenarioPage = page(() => import("@/features/scenario/ScenarioPage"));
 const PatchNotesPage = page(() => import("@/features/patchnotes/PatchNotesPage"));
@@ -157,15 +161,11 @@ function Page({ id }: { id: PageId }) {
       return <HighlightsPage />;
     case "profile-studio":
       return <ProfileStudioPage />;
-    case "advanced":
-      return <ClientToolsPage />;
     case "lobby":
       return <LobbyPage />;
     case "champselect":
       // ChampSelectOverlay draws it, over the whole window.
       return null;
-    case "champions":
-      return <ChampionsPage />;
     case "player-lookup":
       return <PlayerLookupPage />;
     case "collection":
@@ -182,11 +182,13 @@ function Page({ id }: { id: PageId }) {
       return <StorePage />;
     case "yourshop":
       return <YourShopPage />;
-    case "panel":
-      return <PanelPage />;
+    case "clash":
+      return <ClashPage />;
+    case "pass":
+      return <PassPage />;
+    case "automation":
+      return <AutomationToolsPage />;
     case "items":
-      return <ItemSetsPage />;
-    case "item-info":
       return <ItemsPage />;
     case "scenario":
       return <ScenarioPage />;
@@ -214,6 +216,7 @@ function Engine() {
   usePersonalEngine();
   useDiscordPresence();
   useFriendAlertWatcher();
+  useSocialNotices();
   useTrayShortcuts();
   useFirstAttach();
   useEffect(() => startAutoUpdateChecks(), []);
@@ -222,6 +225,17 @@ function Engine() {
   // Another app's Pengu (Rose) took over: Hexcore follows it back into the client.
   useEffect(() => (isTauri() && !CLIENT_HOST ? followClientPengu() : undefined), []);
   useEffect(() => (isTauri() && !CLIENT_HOST ? startRoseWithHexcore() : undefined), []);
+  return useClashTeam() ? <ClashReminder /> : null;
+}
+
+function ClashReminder() {
+  useClashReminderEngine();
+  return null;
+}
+
+/** In the client the app's window is unseen: the view there looks for new versions itself, to say so. */
+function ClientUpdates() {
+  useEffect(() => startAutoUpdateChecks(), []);
   return null;
 }
 
@@ -258,6 +272,7 @@ function useParked(): boolean {
 export default function App() {
   useLcuBridge();
   useQueueTimerResults();
+  useClashReminders();
   const parked = useParked();
   usePreload(!parked);
   // Inside the client only (nothing plays in Hexcore's own window).
@@ -358,7 +373,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
-      {!CLIENT_HOST && <Engine />}
+      {CLIENT_HOST ? <ClientUpdates /> : <Engine />}
       <AccountNotices />
       <QuitDialog />
       {!parked && (
@@ -374,7 +389,10 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden" style={{ paddingTop: TOP_H }}>
             {/* The smoke (or the player's own picture) runs behind the sub-tab bar too: the bar itself is see-through. */}
-            <PageBackground covered={covered || champSelectShown} />
+            <PassVeil />
+            <div data-behind className="behind-pages pointer-events-none absolute inset-0">
+              <PageBackground covered={covered || champSelectShown} />
+            </div>
             <PageBackdropSlot />
             {home && <HomeBackdrop />}
             <SubNav />
@@ -393,11 +411,15 @@ export default function App() {
             <SocialPanel />
           </div>
         </div>
+        <Suspense fallback={null}>
+          <ChampionCard />
+        </Suspense>
         <InGameOverlay />
         <PostGameOverlay />
         <HonorOverlay />
         <ChampSelectOverlay />
         <CelebrationOverlay />
+        <PlayerMenuHost />
         <ReadyCheckOverlay />
         <LobbyNotices />
         <RankedNotices />

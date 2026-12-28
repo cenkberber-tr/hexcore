@@ -1,4 +1,4 @@
-// When Hexcore's settings were last saved to a file on this computer (Hexcore Settings › Backup).
+// When Hexcore's settings were last saved to a file on this computer (Settings › Accounts and backup).
 import { create } from "zustand";
 import { persist } from "@/stores/persist";
 

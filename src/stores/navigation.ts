@@ -16,19 +16,18 @@ export const PAGE_IDS = [
   "champselect",
   "runes",
   "items",
-  "item-info",
   "scenario",
   "patch-notes",
   "player-lookup",
-  "champions",
   "loot",
   "sanctum",
   "mythic-shop",
   "collection",
   "store",
   "yourshop",
-  "panel",
-  "advanced",
+  "clash",
+  "pass",
+  "automation",
 ] as const;
 
 export type PageId = (typeof PAGE_IDS)[number];

@@ -3,10 +3,12 @@
 // profile. Long lists are shown a page at a time.
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Crown, Swords } from "lucide-react";
+import { playerMenu } from "@/components/PlayerMenu";
 import { ChampionIcon, SummonerIcon } from "@/components/league";
-import { InlineError, Notice, Panel, Select, Spinner } from "@/components/ui";
+import { InlineError, Notice, Section, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
-import { errorMessage, formatNumber, formatRank } from "@/lib/format";
+import { errorMessage, formatDecimal, formatNumber, formatRank } from "@/lib/format";
+import { formatPercent } from "@/lib/statNames";
 import { loadGameData } from "@/lib/gameData";
 import {
   fetchApexLadder,
@@ -137,7 +139,7 @@ function Ladder({ onPick }: { onPick: (pick: { riotId: string; puuid?: string })
 
   if (!connected) return <Notice>{t("The ladders come from the client: open the client to see Master, Grandmaster and Challenger on your server.")}</Notice>;
   return (
-    <Panel
+    <Section
       title={t("Top players on your server")}
       actions={
         <div className="flex items-center gap-2">
@@ -166,9 +168,8 @@ function Ladder({ onPick }: { onPick: (pick: { riotId: string; puuid?: string })
           />
         </div>
       }
-      bodyClassName="p-0"
     >
-      <div className="border-b border-hex-line px-4 py-2 text-[11px] text-grey-faint">
+      <div className="border-b border-hex-line pb-2.5 text-[12px] text-grey-faint">
         {t("Ranked by LP, as the client orders its ladder. Only your server: the ladders come from the client.")}
       </div>
       {error && (
@@ -194,13 +195,14 @@ function Ladder({ onPick }: { onPick: (pick: { riotId: string; puuid?: string })
                   type="button"
                   disabled={!riotId}
                   onClick={() => riotId && onPick({ riotId, puuid: r.puuid })}
-                  className="grid w-full grid-cols-[44px_minmax(0,1fr)_90px_110px_60px] items-center gap-3 px-4 py-2 text-left text-[12.5px] tabular-nums transition-colors hover:bg-hex-raised disabled:cursor-default"
+                  onContextMenu={riotId ? playerMenu({ gameName: riotId.split("#")[0], tagLine: riotId.split("#")[1], puuid: r.puuid, open: () => onPick({ riotId, puuid: r.puuid }) }) : undefined}
+                  className="grid w-full grid-cols-[44px_minmax(0,1fr)_90px_110px_60px] items-center gap-3 px-4 py-2 text-left text-[12.5px] tabular-nums transition-colors hover:bg-gold-1/[0.04] disabled:cursor-default"
                 >
                   <span className="font-display font-bold text-gold-3">{r.position}</span>
                   <span className="truncate text-gold-1">{riotId ?? <span className="inline-block h-3 w-28 animate-pulse bg-hex-raised align-middle" />}</span>
                   <span className="text-gold-2">{formatNumber(r.leaguePoints)} LP</span>
                   <span className="text-grey-1">{t("{w}W {l}L", { w: r.wins, l: r.losses })}</span>
-                  <span className={wr >= 50 ? "text-win" : "text-loss"}>%{wr}</span>
+                  <span className={wr >= 50 ? "text-win" : "text-loss"}>{formatPercent(wr)}</span>
                 </button>
               );
             })}
@@ -208,7 +210,7 @@ function Ladder({ onPick }: { onPick: (pick: { riotId: string; puuid?: string })
           <Pager page={page} pages={Math.ceil(rows.length / PAGE)} onPage={setPage} />
         </>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -280,7 +282,7 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
   const shownRows = sorted?.slice(page * PAGE, page * PAGE + PAGE) ?? [];
 
   return (
-    <Panel
+    <Section
       title={t("Best players of a champion")}
       actions={
         <div className="flex items-center gap-2">
@@ -314,9 +316,8 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
           />
         </div>
       }
-      bodyClassName="p-0"
     >
-      <div className="border-b border-hex-line px-4 py-2 text-[11px] text-grey-faint">
+      <div className="border-b border-hex-line pb-2.5 text-[12px] text-grey-faint">
         {t("From OP.GG: high-ranked players with the most games on this champion this season.")} {t(SORT_RULE[sortBy])}
         {sortBy === "score" && (
           <>
@@ -329,7 +330,7 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
                 {SCORE_RULES.map((r) => (
                   <li key={r}>{t(r)}</li>
                 ))}
-                {average && <li>{t("Champion average: {wr}% win rate, {kda} KDA.", { wr: Math.round(average.winRate * 100), kda: average.kda.toFixed(2) })}</li>}
+                {average && <li>{t("Champion average: {wr}% win rate, {kda} KDA.", { wr: Math.round(average.winRate * 100), kda: formatDecimal(average.kda, 2) })}</li>}
               </ul>
             )}
           </>
@@ -355,13 +356,13 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
           <div className="divide-y divide-hex-line/60">
             {shownRows.map((r, i) => {
               const wr = winRate(r.wins, r.games - r.wins);
-              const kda = r.games > 0 ? ((r.kills + r.assists) / Math.max(1, r.deaths)).toFixed(2) : "—";
+              const kda = r.games > 0 ? formatDecimal((r.kills + r.assists) / Math.max(1, r.deaths), 2) : "—";
               return (
                 <button
                   key={`${r.region}:${r.riotId}`}
                   type="button"
                   onClick={() => onPick({ riotId: r.riotId, puuid: r.puuid, platformId: world ? r.region : platform })}
-                  className="grid w-full grid-cols-[36px_minmax(0,1fr)_130px_110px_70px_48px] items-center gap-3 px-4 py-2 text-left text-[12.5px] tabular-nums transition-colors hover:bg-hex-raised"
+                  className="grid w-full grid-cols-[36px_minmax(0,1fr)_130px_110px_70px_48px] items-center gap-3 px-4 py-2 text-left text-[12.5px] tabular-nums transition-colors hover:bg-gold-1/[0.04]"
                 >
                   <span className="font-display font-bold text-gold-3">{page * PAGE + i + 1}</span>
                   <span className="flex min-w-0 items-center gap-2.5">
@@ -380,7 +381,7 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
                     {t("{n} games", { n: r.games })}
                   </span>
                   <span>
-                    <span className={wr >= 50 ? "text-win" : "text-loss"}>%{wr}</span>
+                    <span className={wr >= 50 ? "text-win" : "text-loss"}>{formatPercent(wr)}</span>
                     <span className="ml-1.5 text-[11px] text-grey-faint">{kda}</span>
                   </span>
                   <span className="text-right font-semibold text-gold-1" title={t("Score (League of Graphs)")}>
@@ -393,6 +394,6 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
           <Pager page={page} pages={Math.ceil(sorted.length / PAGE)} onPage={setPage} />
         </>
       )}
-    </Panel>
+    </Section>
   );
 }

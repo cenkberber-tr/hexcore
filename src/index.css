@@ -210,7 +210,12 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+  /* Only text boxes show the focus: Tab doesn't walk over buttons (host/tabKey.ts), and one that
+     gets it by itself (a dialog opening after typing) would stand there with a border. */
   :focus-visible {
+    outline: none;
+  }
+  :where(input, textarea):focus-visible {
     outline: 1px solid rgb(var(--gold-2));
     outline-offset: 2px;
   }
@@ -875,6 +880,31 @@ html.reduce-motion .challenge-card-light {
   animation: none;
 }
 
+/* The client's own page is seen through the page's place (features/pass): Hexcore's dark stays only
+   under the top bar and the social column (TOP_H and SOCIAL_W in shell/metrics.ts). */
+html[data-pass] body {
+  background: transparent;
+}
+html[data-pass] .app-backdrop {
+  background:
+    linear-gradient(rgb(var(--hex-black)), rgb(var(--hex-black))) 0 0 / 100% 82px no-repeat,
+    linear-gradient(rgb(var(--hex-black)), rgb(var(--hex-black))) 100% 0 / 224px 100% no-repeat;
+}
+/* In: "start" (whole dark), then "on". Out: "off", then none. PassVeil.tsx sets them. */
+.pass-veil {
+  opacity: 0;
+}
+html[data-pass] :is(.pass-veil, .behind-pages) {
+  opacity: 1;
+  transition: opacity 0.28s ease;
+}
+html[data-pass="start"] :is(.pass-veil, .behind-pages) {
+  transition: none;
+}
+html[data-pass="on"] :is(.pass-veil, .behind-pages) {
+  opacity: 0;
+}
+
 /* Waiting for the client (sign-in panel): the core breathes and a light runs along the line, as on
    the plugin's cover in the client. */
 .working-core {
@@ -938,4 +968,35 @@ html.reduce-motion .working-line::after {
   0% { transform: translateX(-100%); opacity: 0; }
   30%, 70% { opacity: 1; }
   100% { transform: translateX(100%); opacity: 0; }
+}
+
+/* A picture's place while the picture is on its way (GameImage inside): a soft glow, gone with the first
+   sight of it. The glow is only there meanwhile, so a full gallery animates nothing. */
+@keyframes pic-wait {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.9; }
+}
+.pic-wait { position: relative; }
+.pic-wait:has(> img.opacity-0)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgb(var(--gold-5) / 0.28), rgb(var(--gold-5) / 0.08) 60%, rgb(var(--gold-5) / 0.22));
+  animation: pic-wait 1.6s ease-in-out infinite;
+}
+
+/* The smoke behind a new rank (celebrations): drifts left and is faded where it starts over. */
+@keyframes rank-smoke {
+  0% {
+    transform: translateX(508px);
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-508px);
+    opacity: 0;
+  }
 }

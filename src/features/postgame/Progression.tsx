@@ -134,7 +134,7 @@ function Pass({ ring, reward, small }: { ring: NonNullable<ReturnType<typeof pas
         {ring.levelUp ? (
           <>
             <span className={`${GLOW} whitespace-nowrap text-center tracking-[0.05em] ${small ? "text-[16px] leading-[20px]" : "mt-[3px] text-[24px] leading-[26px]"}`}>{t("Level Up")}</span>
-            <span className="mt-[2px] flex items-center gap-[3px] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-[#a09b8c]">
+            <span className="mt-[2px] flex items-center gap-[3px] font-display text-[12px] font-bold tabular-nums tracking-[0.05em] text-grey-1">
               + <img src={PASS_XP_ICON} alt="" className="h-[16px] w-[16px]" /> {ring.gained}
             </span>
           </>
@@ -187,7 +187,7 @@ function Xp({ xp, ring, icon }: { xp: XpBlock; ring: Ring; icon?: number }) {
         </span>
       </HoverTip>
       {ring.levelUp && <span className={`${GLOW} mt-[12px] whitespace-nowrap text-[16px] leading-[20px] tracking-[0.05em]`}>{t("Level Up")}</span>}
-      <span className={`whitespace-nowrap font-display font-bold tabular-nums tracking-[0.05em] ${ring.levelUp ? "mt-[2px] text-[12px] text-[#a09b8c]" : `${GLOW} mt-[12px] text-[18px]`}`}>
+      <span className={`whitespace-nowrap font-display font-bold tabular-nums tracking-[0.05em] ${ring.levelUp ? "mt-[2px] text-[12px] text-grey-1" : `${GLOW} mt-[12px] text-[18px]`}`}>
         {t("+{n} XP", { n: xp.experienceEarned ?? 0 })}
       </span>
     </div>
@@ -228,10 +228,15 @@ function Mastery({ m, small }: { m: MasteryUpdate; small: boolean }) {
         ))}
       </span>
       {m.championLevelUp && <span className={`${GLOW} mt-[6px] whitespace-nowrap text-[16px] leading-[20px] tracking-[0.05em]`}>{t("Level Up")}</span>}
-      <span className={`whitespace-nowrap tabular-nums tracking-[0.05em] ${m.championLevelUp ? "font-display text-[12px] font-bold leading-[18px] text-[#a09b8c]" : `${GLOW} mt-[11px] text-[18px] leading-[22px]`}`}>
+      <span className={`whitespace-nowrap tabular-nums tracking-[0.05em] ${m.championLevelUp ? "font-display text-[12px] font-bold leading-[18px] text-grey-1" : `${GLOW} mt-[11px] text-[18px] leading-[22px]`}`}>
         {t("+{n} MP", { n: m.championPointsGained })}
       </span>
-      <span className="w-[86px] text-center font-display text-[12px] font-bold leading-[16px] tracking-[0.05em] text-[#a09b8c]">{t("Mastery Level {n}", { n: m.championLevel })}</span>
+      <span className="w-[86px] text-center font-display text-[12px] font-bold leading-[16px] tracking-[0.05em] text-grey-1">{t("Mastery Level {n}", { n: m.championLevel })}</span>
+      {m.championSeasonMilestoneUp && (
+        <span className="mt-[4px] flex items-center gap-[6px] whitespace-nowrap text-[12px] leading-[16px] text-grey-1">
+          <img src={challengeArtUrl("champion-mastery/mastery-mark.png")} alt="" className="h-[20px] w-[20px]" /> {t("Mark Earned")}
+        </span>
+      )}
     </div>
   );
 }
@@ -265,7 +270,7 @@ function Card({ c, index }: { c: GameChallenge | undefined; index: number }) {
   const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: rise };
   if (!c) {
     return (
-      <motion.div {...enter} className="flex h-[216px] w-[185px] justify-center border border-[#3c3c41] bg-hex-black/45">
+      <motion.div {...enter} className="flex h-[216px] w-[185px] justify-center border border-grey-3 bg-hex-black/45">
         <img src={art("challenge-card-empty.png")} alt="" className="mt-[40px] h-[71px] w-[71px]" />
       </motion.div>
     );
@@ -289,7 +294,7 @@ function Card({ c, index }: { c: GameChallenge | undefined; index: number }) {
           </span>
           <span className={`${GLOW} mb-[4px] text-[18px] leading-[24px] tracking-[0.05em]`}>{challengeGain(c)}</span>
           <span className="line-clamp-2 w-[165px] text-center text-[14px] font-medium leading-[17px] tracking-[0.025em] text-[#ccc4b3] transition-colors duration-150 group-hover:text-gold-1">{c.name}</span>
-          {showsTotal(c) && <span className="text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]">{c.currentValue}</span>}
+          {showsTotal(c) && <span className="text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{c.currentValue}</span>}
           {up && !c.isApex && <span className="mt-[2px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] text-[#b2d9db]">{t("Upgraded")}</span>}
         </span>
       </HoverTip>
@@ -307,11 +312,11 @@ function Pill({ icon, size, count, onClick, tip, label }: { icon: string; size: 
       onClick={onClick}
       aria-label={`${label}: ${count}`}
       className={`flex h-[25px] items-center gap-[5px] rounded-full border px-[13px] text-[12px] font-bold tabular-nums tracking-[0.025em] transition-opacity duration-150 ${
-        off ? "cursor-default border-[#5b5a56] bg-[#1e2328] text-[#5b5a56] opacity-80" : "border-transparent text-gold-1 opacity-90 hover:opacity-100"
+        off ? "cursor-default border-grey-2 bg-grey-4 text-grey-2 opacity-80" : "border-transparent text-gold-1 opacity-90 hover:opacity-100"
       }`}
       style={off ? undefined : { background: "linear-gradient(#1e2328,#1e2328) padding-box, linear-gradient(180deg,rgb(var(--gold-1)),rgb(var(--gold-3))) border-box" }}
     >
-      <span aria-hidden className={`block ${off ? "bg-[#5b5a56]" : "bg-[#a09b8c]"}`} style={{ width: size, height: size, mask, WebkitMask: mask }} />
+      <span aria-hidden className={`block ${off ? "bg-grey-2" : "bg-grey-1"}`} style={{ width: size, height: size, mask, WebkitMask: mask }} />
       {count}
     </button>
   );
@@ -331,12 +336,12 @@ function Counts({ title, rows }: { title: string; rows: [string, number][] }) {
             <span className="tabular-nums text-gold-1">{n}</span>
           </div>
         ))}
-      <div className="mt-[8px] border-t border-[#3c3c41] pt-[6px] italic text-[#5b5a56]">{t("Click for details")}</div>
+      <div className="mt-[8px] border-t border-grey-3 pt-[6px] italic text-grey-2">{t("Click for details")}</div>
     </div>
   );
 }
 
-const GroupTitle = ({ children }: { children: ReactNode }) => <h4 className="flex h-[41px] items-center font-display text-[14px] font-bold tracking-[0.05em] text-[#a09b8c]">{children}</h4>;
+const GroupTitle = ({ children }: { children: ReactNode }) => <h4 className="flex h-[41px] items-center font-display text-[14px] font-bold tracking-[0.05em] text-grey-1">{children}</h4>;
 
 function Group({ title, list }: { title: string; list: GameChallenge[] }) {
   if (!list.length) return null;
@@ -349,7 +354,7 @@ function Group({ title, list }: { title: string; list: GameChallenge[] }) {
           return (
             <HoverTip key={c.id} side="right" className="flex h-[92px] w-[72px] flex-col items-center transition-[filter] duration-150 hover:brightness-125" tip={<ChallengeTip challenge={c} />}>
               <GameImage src={icon ? lcuAssetUrl(icon) : null} alt={c.name} className="h-[64px] w-[64px] object-contain" />
-              <span className="mt-[4px] text-[12px] tabular-nums leading-[16px] tracking-[0.025em] text-[#a09b8c]">{challengeGain(c, formatNumber)}</span>
+              <span className="mt-[4px] text-[12px] tabular-nums leading-[16px] tracking-[0.025em] text-grey-1">{challengeGain(c, formatNumber)}</span>
             </HoverTip>
           );
         })}
@@ -363,7 +368,7 @@ function ListModal({ open, title, onClose, children }: { open: boolean; title: s
   return (
     <Modal open={open} onClose={onClose} label={title} className="h-[404px] w-[554px]">
       <div className="flex h-full flex-col bg-hex-black px-[16px] pt-[16px]">
-        <div className="flex h-[40px] shrink-0 items-start justify-between border-b border-[#1e2328]">
+        <div className="flex h-[40px] shrink-0 items-start justify-between border-b border-grey-4">
           <h3 className="uppercase font-display text-[18px] font-bold leading-[24px] tracking-[0.05em] text-[#ccc4b3]">{title}</h3>
           <button type="button" onClick={onClose} aria-label={t("Close")} className="group relative h-[20px] w-[20px]">
             <span className="absolute inset-0 bg-contain" style={{ backgroundImage: `url(${challengeArtUrl("x.png")})` }} />
@@ -402,7 +407,7 @@ function EternalGroup({ title, list, value }: { title: string; list: EternalNote
         {list.map((e, i) => (
           <span key={e.statstoneId ?? i} className="flex w-[126px] flex-col items-center text-center">
             <GameImage src={lcuAssetUrl(e.imageUrl)} alt="" className="h-[64px] w-[64px] object-contain" />
-            <span className="mt-[4px] line-clamp-2 px-[4px] text-[12px] leading-[16px] text-[#a09b8c]">{e.statstoneName ?? e.name}</span>
+            <span className="mt-[4px] line-clamp-2 px-[4px] text-[12px] leading-[16px] text-grey-1">{e.statstoneName ?? e.name}</span>
             {value && <span className="text-[12px] font-bold text-gold-1">{value(e)}</span>}
           </span>
         ))}
@@ -496,10 +501,10 @@ export function Progression({ game, lp, mastery, xp, sample }: { game: PostGame;
       </div>
 
       <div className="absolute inset-x-[52px] top-[309px] flex justify-between">
-        {!known ? null : game.result.startsWith("remake") && !cards.length ? (
-          <div className="flex h-[216px] w-full flex-col items-center justify-center border border-[#3c3c41] bg-hex-black/45 text-center">
-            <span className="uppercase font-display text-[18px] font-bold tracking-[0.05em] text-gold-1">{t("Remake")}</span>
-            <span className="mt-[6px] text-[12px] text-[#a09b8c]">{t("The game was remade, so Challenges and Eternals made no progress.")}</span>
+        {!known ? null : !cards.length ? (
+          <div className="flex h-[216px] w-full flex-col items-center justify-center border border-grey-3 bg-hex-black/45 text-center">
+            <span className="uppercase font-display text-[18px] font-bold tracking-[0.05em] text-gold-1">{game.result.startsWith("remake") ? t("Remake") : t("No challenge moved")}</span>
+            <span className="mt-[6px] text-[12px] text-grey-1">{game.result.startsWith("remake") ? t("The game was remade, so Challenges and Eternals made no progress.") : t("This game brought none of your challenges further.")}</span>
           </div>
         ) : (
           Array.from({ length: 5 }, (_, i) => <Card key={cards[i]?.id ?? `empty-${i}`} c={cards[i]} index={i} />)

@@ -100,10 +100,14 @@ export function PurchaseDialog({
   const notes = (
     <>
       {it.category === "BUNDLE" && (
-        // What is in it, owned parts dimmed; its place is kept while the client answers.
-        <div className={`h-[74px] w-full overflow-y-auto text-[12px] leading-[18px] text-gold-1 ${wide ? "text-center" : ""}`}>
+        // What is in it, owned parts dimmed, two side by side where they are many; its place is kept
+        // while the client answers.
+        <div
+          className={`w-full content-start overflow-y-auto overflow-x-hidden text-[12px] leading-[18px] text-gold-1 ${wide ? "text-center" : ""} ${(it.parts ?? 0) > 4 ? "grid grid-cols-2 gap-x-[12px]" : ""}`}
+          style={{ height: it.parts ? Math.min(8, it.parts > 4 ? Math.ceil(it.parts / 2) : it.parts) * 18 + 2 : 74 }}
+        >
           {parts.map((p) => (
-            <div key={`${p.inventoryType}:${p.itemId}`} className={p.owned ? "text-grey-2" : ""}>
+            <div key={`${p.inventoryType}:${p.itemId}`} title={p.name} className={`truncate ${p.owned ? "text-grey-2" : ""}`}>
               {p.name}
               {(p.bundledItemPrice?.quantity ?? 1) > 1 && ` ×${p.bundledItemPrice!.quantity}`}
               {p.owned && ` (${t("Owned")})`}
@@ -113,13 +117,10 @@ export function PurchaseDialog({
       )}
       {owned && <p className="text-[12px] text-teal-soft">{t("You already own this.")}</p>}
       {missing.map((d) => (
-        <p key={`${d.inventoryType}:${d.itemId}`} className="text-[12px] text-[#e84057]">
+        <p key={`${d.inventoryType}:${d.itemId}`} className="text-[12px] text-loss">
           * {t("Requires {name}", { name: d.name ?? `${d.inventoryType} ${d.itemId}` })}
         </p>
       ))}
-      {!owned && !missing.length && currencies.length > 0 && !currencies.some(canAfford) && (
-        <p className="text-[12px] text-[#e84057]">* {t("Not enough {currency}", { currency: currencies.map(shortCurrency).join(" / ") })}</p>
-      )}
     </>
   );
 
@@ -137,7 +138,7 @@ export function PurchaseDialog({
               onMouseEnter={() => setHover(c)}
               onMouseLeave={() => setHover(null)}
               onClick={() => void buy(c)}
-              className="flex h-[38px] min-w-[128px] items-center justify-center gap-[8px] border-2 border-gold-4 bg-[#1e2328] px-[16px] font-display text-[15px] font-bold text-gold-1 transition-colors duration-150 enabled:hover:border-gold-2 enabled:hover:bg-[#28323a] disabled:border-[#3c3c41] disabled:text-grey-2"
+              className="flex h-[38px] min-w-[128px] items-center justify-center gap-[8px] border-2 border-gold-4 bg-grey-4 px-[16px] font-display text-[15px] font-bold text-gold-1 transition-colors duration-150 enabled:hover:border-gold-2 enabled:hover:bg-[#28323a] disabled:border-grey-3 disabled:text-grey-2"
             >
               {busy === c ? <Spinner size={14} /> : <img src={CURRENCY_ICON[c]} alt="" className={`h-[15px] w-[15px] ${ok ? "" : "opacity-50 grayscale"}`} draggable={false} />}
               {formatNumber(priceOf(c))}
@@ -147,13 +148,13 @@ export function PurchaseDialog({
       </div>
       <div className="h-[16px] text-[11px] font-bold uppercase tracking-[0.06em]">
         {error ? (
-          <span className="normal-case tracking-normal text-[#e84057]">{error}</span>
+          <span className="normal-case tracking-normal text-loss">{error}</span>
         ) : focus && !blocked && canAfford(focus) ? (
           <span className="text-grey-1">
             {t("New balance:")} <span className="text-gold-1">{formatNumber(wallet[focus] - priceOf(focus))} {shortCurrency(focus)}</span>
           </span>
         ) : focus && !blocked ? (
-          <span className="text-[12px] font-normal normal-case tracking-normal text-[#e84057]">{t("Not enough {currency}", { currency: shortCurrency(focus) })}</span>
+          <span className="text-[12px] font-normal normal-case tracking-normal text-loss">{t("Not enough {currency}", { currency: hover || currencies.some(canAfford) ? shortCurrency(focus) : currencies.map(shortCurrency).join(" / ") })}</span>
         ) : null}
       </div>
       {/* Hexcore's own: collect items and buy them together from the cart. */}
@@ -206,7 +207,7 @@ export function PurchaseDialog({
         </div>
       ) : (
         <div className="flex gap-[24px] p-[28px] pr-[44px]">
-          <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center overflow-hidden border border-[#3c3c41] bg-hex-black">
+          <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center overflow-hidden border border-grey-3 bg-hex-black">
             <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgb(var(--teal-2)/0.14),transparent_65%)]" />
             <GameImage src={art.src} alt={name} className="relative h-full w-full object-contain p-[12px]" />
           </div>

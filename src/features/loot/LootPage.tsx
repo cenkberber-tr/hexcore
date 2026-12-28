@@ -8,7 +8,7 @@ import { ClientBackground } from "@/components/layout/ClientBackground";
 import { isMultiClick, noShiftTextSelect, rangeBetween } from "@/hooks/useRangeSelect";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { RequiresClient } from "@/components/league";
+import { RequiresClient } from "@/components/RequiresClient";
 import { DURATION, EASE, FadeSwitch, useReduceMotion, useTransition } from "@/components/motion";
 import { ConfirmDialog, EmptyState, PageHeader, Select, Spinner } from "@/components/ui";
 import { MythicShop } from "@/features/collection/MythicShop";
@@ -37,6 +37,7 @@ import { CATEGORIES, categoryOf, isHiddenLoot, nameOf, setLocalNames, type Categ
 import { OpenScreen } from "./OpenScreen";
 import { RerollCrafter } from "./RerollCrafter";
 import { RevealScreen } from "./RevealScreen";
+import { StageRest } from "./StageRest";
 import { TrayCount } from "./Tray";
 import { useClientTexts } from "./useClientTexts";
 
@@ -570,7 +571,7 @@ function Loot() {
               aria-label={t("Multi-Disenchant")}
               title={t("Multi-Disenchant")}
               onClick={openMass}
-              className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-[#5b5a56] hover:text-[#a09b8c]"}`}
+              className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-grey-2 hover:text-grey-1"}`}
             >
               <svg width="20" height="20" viewBox="0 0 19 20" fill="currentColor" aria-hidden>
                 <path fillRule="evenodd" clipRule="evenodd" d={BOLT} />
@@ -608,10 +609,14 @@ function Loot() {
             </div>
 
             {/* Grouped grid. */}
-            <div className="-mr-[14px] mt-[14px] min-h-0 flex-1 overflow-y-auto pr-[10px]" onScroll={() => selectedId && setSelectedId(null)}>
+            <div className="-mr-[14px] mt-[14px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-[10px]" onScroll={() => selectedId && setSelectedId(null)}>
               <FadeSwitch id={category}>
                 {items.length === 0 ? (
+                  query.trim() ? (
+                  <EmptyState icon={<Search size={26} />} title={t("No loot matches your search.")} />
+                  ) : (
                   <EmptyState icon={<Gem size={26} />} title={t("No loot here")} detail={t("Earn chests, shards and keys by playing; they show up here.")} />
+                  )
                 ) : (
                   groups.map(({ c, list }) => {
                     const shards = list.filter(canDisenchant);
@@ -717,6 +722,11 @@ function Loot() {
       {/* The stage. Old and new cross-fade in the same place. */}
       <div className="relative min-w-0 flex-1">
         <AnimatePresence initial={false}>
+          {!stage && (
+            <motion.div key="rest" className="absolute inset-0 flex items-center justify-center pb-[40px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={stageFade}>
+              <StageRest chests={shown.filter((i) => i.type === "CHEST" && i.count > 0)} proposal={proposal} onOpen={(i, rect) => void openItem(i, rect)} onMass={openMass} />
+            </motion.div>
+          )}
           {stage && (
             <motion.div key={stageKey} className="absolute inset-0 flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={stageFade}>
               {stage.kind === "open" && crafterItem && (
@@ -889,7 +899,7 @@ function Tile({
           {taken > 0 && (
             <>
               {" "}
-              (<span className="text-[#e84057]">-{taken}</span>)
+              (<span className="text-loss">-{taken}</span>)
             </>
           )}
         </span>
@@ -911,7 +921,7 @@ function MythicShopView() {
   const { data, refetch } = useLcuQuery<LootItem[]>("/lol-loot/v1/player-loot", { refetchOn: ["/lol-loot/v1/player-loot"] });
   const mythic = data?.find((i) => i.lootId === "CURRENCY_mythic");
   return (
-    <div className="h-[calc(100vh-158px)] min-h-[520px]">
+    <div className="-mb-5 h-[calc(100vh-138px)] min-h-[520px]">
       <MythicShop balance={mythic?.count ?? 0} mythicIcon={ESSENCE_ICON.mythic} onBought={() => void refetch()} />
     </div>
   );

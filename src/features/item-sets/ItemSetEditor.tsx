@@ -1,16 +1,15 @@
-// One item set, laid out like the client's editor: filters on the left, the shop's items with the
-// picked one's recipe in the middle, the set's blocks on the right, and above them its name, maps,
-// champions and buttons. Items are dragged into blocks (or right-clicked into the lit one), between
-// blocks, and back to the list to take them out. Nothing is sent until Save.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+// The open item set, beside the Items page's catalogue: its name, maps, champions and buttons, and
+// its blocks. Items are dragged in from the catalogue (or right-clicked there into the lit block),
+// between blocks, and back to the catalogue to take them out. Nothing is sent until Save.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Copy, Eraser, Pencil, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, Calculator, Copy, Eraser, Pencil, Trash2, Upload, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { GameText } from "@/components/GameText";
 import { RoundChampionIcon } from "@/components/league";
-import { Collapse, DURATION, useTransition } from "@/components/motion";
+import { DURATION, useTransition } from "@/components/motion";
 import { ToolbarPopover } from "@/components/Popover";
-import { Checkbox, GameImage, Select } from "@/components/ui";
+import { GameImage, Select } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
@@ -19,10 +18,8 @@ import {
   addBlock,
   addItem,
   changeCount,
-  gridItems,
   isListed,
   isTrinket,
-  ITEM_FILTERS,
   MAX_TITLE,
   moveBlock,
   moveItem,
@@ -36,39 +33,16 @@ import {
   toggleMap,
   type ClientItem,
   type ItemSet,
-  type ItemSort,
 } from "@/lib/itemSets";
 import { playSound } from "@/lib/sounds";
-import { useSessionState } from "@/stores/sessionState";
-import { localeTag, t, tk } from "@/i18n";
+import { setDesk, TO_OPEN_SET } from "@/features/items/itemDesk";
+import { getSessionValue, setSessionValue } from "@/stores/sessionState";
+import { notify } from "@/stores/notifications";
+import { t, tk } from "@/i18n";
 import { ChampionPicker, COLLECTIONS, MapMarks, MenuButton, RoundButton } from "./parts";
 
-const FILTER_LABEL: Record<string, string> = {
-  Damage: tk("Attack Damage"),
-  CriticalStrike: tk("Critical Strike"),
-  AttackSpeed: tk("Attack Speed"),
-  OnHit: tk("On-Hit Effects"),
-  ArmorPenetration: tk("Armor Penetration"),
-  SpellDamage: tk("Ability Power"),
-  Mana: tk("Mana & Regeneration"),
-  MagicPenetration: tk("Magic Penetration"),
-  Health: tk("Health & Regeneration"),
-  Armor: tk("Armor"),
-  SpellBlock: tk("Magic Resist"),
-  AbilityHaste: tk("Ability Haste"),
-  Movement: tk("Movement"),
-  LifeSteal: tk("Life Steal & Vamp"),
-};
-const SORTS: { value: ItemSort; label: string }[] = [
-  { value: "gold_asc", label: tk("Gold ▲") },
-  { value: "gold_desc", label: tk("Gold ▼") },
-  { value: "name_asc", label: tk("Name ▲") },
-  { value: "name_desc", label: tk("Name ▼") },
-];
 const SLOTS = [0, 1, 2, 3, 4, 5];
 
-/** Where an item card's hints come from: the list, a recipe, or a block. */
-type Source = "list" | "recipe" | "block";
 interface Dragged {
   id: number;
   from?: { block: number; index: number };
@@ -89,7 +63,6 @@ export interface EditorProps {
   sharing: boolean;
   renaming: boolean;
   slots: boolean;
-  items: ClientItem[];
   byId: Map<number, ClientItem>;
   onChange: (f: (set: ItemSet) => ItemSet) => void;
   /** Checks the name with the client, and says no itself. */
@@ -103,15 +76,15 @@ export interface EditorProps {
   onDeleteBlock: (block: number) => void;
   onCopy: () => void;
   onFile: () => void;
+  /** Shows an item in the page's quick look. */
+  onLook: (id: number) => void;
+  /** Opens a block's items in the build calculator. */
+  onBuild: (ids: string[]) => void;
 }
 
 export function ItemSetEditor(p: EditorProps) {
-  const { set, items, byId, onChange, maxBlocks } = p;
+  const { set, byId, onChange, maxBlocks, onLook } = p;
   const champions = useChampions();
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<string[]>([]);
-  const [sort, setSort] = useSessionState<string>("itemSets.itemSort", "gold_asc");
-  const [recipe, setRecipe] = useState<ClientItem | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [picking, setPicking] = useState(false);
   const champButton = useRef<HTMLButtonElement>(null);
@@ -128,8 +101,6 @@ export function ItemSetEditor(p: EditorProps) {
     if (sections.current) sections.current.scrollTop = 0;
   }, [uid]);
 
-  const shown = useMemo(() => gridItems(items, { query, filters, sort: sort as ItemSort, locale: localeTag() }), [items, query, filters, sort]);
-
   const scrollToEnd = () => requestAnimationFrame(() => sections.current?.scrollTo({ top: sections.current.scrollHeight, behavior: "smooth" }));
   const newBlock = (s: ItemSet, id: number) => addBlock(s, t("New Block"), [{ id: String(id), count: 1 }]);
 
@@ -140,7 +111,6 @@ export function ItemSetEditor(p: EditorProps) {
   };
   const addRef = useRef(addToLit);
   addRef.current = addToLit;
-  const onAdd = useCallback((i: ClientItem) => addRef.current(i), []);
 
   /* Dragging -------------------------------------------------------- */
   const [dragged, setDragged] = useState<Dragged | null>(null);
@@ -217,12 +187,38 @@ export function ItemSetEditor(p: EditorProps) {
     if (dragged && ghost.current) ghost.current.style.transform = `translate(${at.current.x - 23}px, ${at.current.y - 23}px)`;
   }, [dragged]);
 
+  // The catalogue beside it works through this while a set is open.
+  const itemsRef = useRef(byId);
+  itemsRef.current = byId;
+  useEffect(() => {
+    const add = (id: number) => {
+      const i = itemsRef.current.get(id);
+      if (i && isListed(i)) addRef.current(i);
+      else notify.info(t("This item can't go into an item set"));
+    };
+    const desk = {
+      add,
+      grab: (e: ReactPointerEvent, id: number) => {
+        const i = itemsRef.current.get(id);
+        wasDrag.current = false;
+        if (i && isListed(i)) onGrab(e, { id });
+      },
+      dragged: () => wasDrag.current,
+    };
+    setDesk.current = desk;
+    const waiting = getSessionValue<string | null>(TO_OPEN_SET);
+    if (waiting) {
+      setSessionValue(TO_OPEN_SET, null);
+      add(Number(waiting));
+    }
+    return () => {
+      if (setDesk.current === desk) setDesk.current = null;
+    };
+  }, [onGrab]);
+
   /* The card over a hovered item ------------------------------------ */
-  const [card, setCard] = useState<{ item: ClientItem; box: DOMRect; source: Source } | null>(null);
-  const onHover = useCallback((item: ClientItem | null, el?: Element, source: Source = "list") => setCard(item && el ? { item, box: el.getBoundingClientRect(), source } : null), []);
-  const onPick = useCallback((i: ClientItem) => {
-    if (!wasDrag.current) setRecipe(i);
-  }, []);
+  const [card, setCard] = useState<{ item: ClientItem; box: DOMRect } | null>(null);
+  const onHover = useCallback((item: ClientItem | null, el?: Element) => setCard(item && el ? { item, box: el.getBoundingClientRect() } : null), []);
 
   /* Item slots ------------------------------------------------------ */
   const { data: input } = useLcuQuery<{ GameEvents?: Record<string, string> }>("/lol-game-settings/v1/input-settings", { retry: false });
@@ -235,14 +231,14 @@ export function ItemSetEditor(p: EditorProps) {
   const firstChampion = set.associatedChampions[0];
 
   return (
-    <div className="flex h-[calc(100vh-168px)] min-h-[470px] w-full max-w-[1010px] flex-col">
+    <div className="flex h-full flex-col">
       {/* Name, maps, champions, buttons */}
       <div className="flex h-[36px] shrink-0 items-center gap-[8px]">
         <RoundButton icon={<ArrowLeft size={14} />} title={t("Back to all item sets")} onClick={p.onBack} />
         {p.renaming && <RoundButton icon={<Pencil size={12} />} title={t("Rename the item set")} onClick={() => setRenaming(true)} />}
         {renaming ? (
           <NameInput
-            className="h-[32px] w-[280px]"
+            className="h-[32px] min-w-0 flex-1"
             value={set.title}
             onDone={(name) => {
               setRenaming(false);
@@ -250,9 +246,14 @@ export function ItemSetEditor(p: EditorProps) {
             }}
           />
         ) : (
-          <Select size="sm" className="w-[280px]" aria-label={t("Item set")} value={uid} onChange={p.onSelect} options={names} />
+          <Select size="sm" className="min-w-0 flex-1" aria-label={t("Item set")} value={uid} onChange={p.onSelect} options={names} />
         )}
-        <div className="ml-auto flex items-center">
+        <button type="button" className="lol-btn h-[32px] min-w-[110px]" disabled={!p.dirty || p.saving} onClick={p.onSave}>
+          {t("Save")}
+        </button>
+      </div>
+      <div className="mt-[10px] flex h-[36px] shrink-0 items-center">
+        <div className="flex min-w-0 flex-1 items-center">
           <MapMarks size={30} gap={6} isOn={(m) => onMap(set, m)} onToggle={(m) => onChange((s) => toggleMap(s, m))} />
           <button
             ref={champButton}
@@ -268,9 +269,9 @@ export function ItemSetEditor(p: EditorProps) {
                 <GameImage src={`${COLLECTIONS}/icon-helmet.png`} alt="" className="h-full w-full object-contain" />
               </span>
             )}
-            {set.associatedChampions.length > 1 && <span className="text-[12px] text-[#a09b8c]">+{set.associatedChampions.length - 1}</span>}
+            {set.associatedChampions.length > 1 && <span className="text-[12px] text-grey-1">+{set.associatedChampions.length - 1}</span>}
           </button>
-          <div className="ml-[10px] flex items-center gap-[10px]">
+          <div className="ml-auto flex items-center gap-[10px]">
             {p.sharing && (
               <MenuButton
                 icon={<Upload size={13} />}
@@ -285,47 +286,11 @@ export function ItemSetEditor(p: EditorProps) {
             <RoundButton icon={<Copy size={12} />} title={t("Duplicate this set")} disabled={p.full || p.saving} onClick={p.onDuplicate} />
             <RoundButton icon={<Eraser size={13} />} title={t("Clear this set")} disabled={!set.blocks.length} onClick={p.onClear} />
             <RoundButton icon={<Trash2 size={13} />} title={t("Delete this set")} disabled={p.saving} onClick={p.onDelete} />
-            <button type="button" className="lol-btn ml-[6px] h-[32px] min-w-[110px]" disabled={!p.dirty || p.saving} onClick={p.onSave}>
-              {t("Save")}
-            </button>
           </div>
         </div>
       </div>
 
-      <div className="mt-[14px] flex min-h-0 flex-1">
-        {/* Filters */}
-        <div className="w-[180px] shrink-0">
-          <button
-            type="button"
-            title={t("Clear all filters")}
-            disabled={!filters.length}
-            onClick={() => setFilters([])}
-            className="mb-[10px] h-[20px] font-display text-[12px] font-bold uppercase tracking-[0.075em] text-gold-2 transition-colors duration-150 hover:text-gold-1 disabled:text-[#5c5b57]"
-          >
-            ✕ {t("Clear")}
-          </button>
-          <div className="flex flex-col gap-[11px] pr-[8px]">
-            {ITEM_FILTERS.map((f) => (
-              <Checkbox key={f.id} checked={filters.includes(f.id)} onChange={(v) => setFilters((c) => (v ? [...c, f.id] : c.filter((x) => x !== f.id)))} label={t(FILTER_LABEL[f.id]!)} />
-            ))}
-          </div>
-        </div>
-
-        {/* The shop's items, and the picked one's recipe */}
-        <div data-item-grid className="flex w-[345px] shrink-0 flex-col">
-          <div className="flex w-[307px] shrink-0 gap-[8px]">
-            <div className="relative flex-1">
-              <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
-              <input className="lol-input h-[32px] pl-[26px] text-[12px]" maxLength={25} placeholder={t("Search items")} value={query} onChange={(e) => setQuery(e.target.value)} />
-            </div>
-            <Select size="sm" className="w-[92px]" aria-label={t("Sort")} value={sort} onChange={setSort} options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))} />
-          </div>
-          <div className={`relative mt-[10px] min-h-0 w-[322px] flex-1 transition-shadow duration-150 ${over?.kind === "list" && dragged?.from ? "shadow-[0_0_0_1px_rgb(var(--gold-4))]" : ""}`}>
-            <ItemGrid items={shown} onGrab={onGrab} onPick={onPick} onAdd={onAdd} onHover={onHover} />
-          </div>
-          <Recipe item={recipe} byId={byId} onClose={() => setRecipe(null)} onGrab={onGrab} onPick={onPick} onAdd={onAdd} onHover={onHover} />
-        </div>
-
+      <div className="mt-[12px] flex min-h-0 flex-1">
         {/* The set's blocks */}
         <div className="flex min-w-0 flex-1 flex-col">
           {set.blocks.length > 0 && (
@@ -351,6 +316,7 @@ export function ItemSetEditor(p: EditorProps) {
                         onChange((s) => moveBlock(s, bi, by));
                       }}
                       onRemove={() => p.onDeleteBlock(bi)}
+                      onBuild={b.items.length ? () => p.onBuild(b.items.flatMap((i) => Array.from({ length: i.count }, () => i.id)).slice(0, 6)) : undefined}
                     />
                     <div className="flex min-h-[85px] flex-wrap pl-[26px]">
                       {b.items.map((i, n) => {
@@ -366,13 +332,12 @@ export function ItemSetEditor(p: EditorProps) {
                             )}
                             <ItemButton
                               item={item}
-                              source="block"
                               onGrab={(e) => onGrab(e, { id: item.id, from: { block: bi, index: n } })}
                               onHover={onHover}
                               onClick={() => {
                                 if (wasDrag.current) return;
                                 if (stacks) onChange((s) => changeCount(s, bi, n, 1, item.maxStacks));
-                                else setRecipe(item);
+                                else onLook(item.id);
                               }}
                               onRight={() => {
                                 setCard(null);
@@ -389,7 +354,7 @@ export function ItemSetEditor(p: EditorProps) {
                                 className={`absolute left-1/2 top-[-7px] grid -translate-x-1/2 grid-cols-3 bg-hex-black px-[2px] transition-opacity duration-150 group-hover:opacity-100 ${slot === null ? "opacity-0 focus-visible:opacity-100" : "opacity-70"}`}
                               >
                                 {SLOTS.map((x) => (
-                                  <span key={x} className={`h-[7px] w-[7px] border border-hex-black ${x === slot ? "bg-gold-1" : "bg-[#5b5a56]"}`} />
+                                  <span key={x} className={`h-[7px] w-[7px] border border-hex-black ${x === slot ? "bg-gold-1" : "bg-grey-2"}`} />
                                 ))}
                               </button>
                             )}
@@ -411,7 +376,7 @@ export function ItemSetEditor(p: EditorProps) {
               onChange((s) => addBlock(s, t("New Block")));
               scrollToEnd();
             }}
-            className={`mr-[10px] flex h-[80px] shrink-0 items-center gap-[18px] border-2 px-[25px] text-left text-[14px] leading-[20px] text-gold-3 transition-colors duration-150 disabled:opacity-40 ${over?.kind === "new" ? "border-gold-4 bg-gold-4/10" : "border-[#1e282d] hover:border-[#3c3c41]"}`}
+            className={`mb-5 mr-[10px] flex h-[80px] shrink-0 items-center gap-[18px] border-2 px-[25px] text-left text-[14px] leading-[20px] text-gold-3 transition-colors duration-150 disabled:opacity-40 ${over?.kind === "new" ? "border-gold-4 bg-gold-4/10" : "border-[#1e282d] hover:border-grey-3"}`}
           >
             <img src={`${COLLECTIONS}/images/icon_drop.png`} alt="" draggable={false} className="h-[41px] w-[48px] object-contain" />
             {set.blocks.length >= maxBlocks ? t("This set has as many blocks as it can.") : t("Drag an item here, or click, to make a new block")}
@@ -491,16 +456,10 @@ function targetAt(x: number, y: number): Over {
 /* Pieces                                                            */
 /* ---------------------------------------------------------------- */
 
-type Hover = (item: ClientItem | null, el?: Element, source?: Source) => void;
-interface ItemActions {
-  onGrab: (e: ReactPointerEvent, d: Dragged) => void;
-  onPick: (i: ClientItem) => void;
-  onAdd: (i: ClientItem) => void;
-  onHover: Hover;
-}
+type Hover = (item: ClientItem | null, el?: Element) => void;
 
 /** An item's picture with its price under it. */
-function ItemButton({ item, source, size = 46, count, onGrab, onHover, onClick, onRight, bare }: { item: ClientItem; source: Source; size?: number; count?: number; onGrab: (e: ReactPointerEvent) => void; onHover: Hover; onClick: () => void; onRight: () => void; bare?: boolean }) {
+function ItemButton({ item, count, onGrab, onHover, onClick, onRight }: { item: ClientItem; count?: number; onGrab: (e: ReactPointerEvent) => void; onHover: Hover; onClick: () => void; onRight: () => void }) {
   const removed = !isListed(item);
   return (
     <button
@@ -508,7 +467,7 @@ function ItemButton({ item, source, size = 46, count, onGrab, onHover, onClick, 
       aria-label={item.name}
       data-sound="gridClick"
       onPointerDown={onGrab}
-      onMouseEnter={(e) => onHover(item, e.currentTarget, source)}
+      onMouseEnter={(e) => onHover(item, e.currentTarget)}
       onMouseLeave={() => onHover(null)}
       onClick={onClick}
       onContextMenu={(e) => {
@@ -517,80 +476,12 @@ function ItemButton({ item, source, size = 46, count, onGrab, onHover, onClick, 
       }}
       className="flex cursor-pointer flex-col items-center"
     >
-      <span className={`relative block border p-px transition-[border-color,filter] duration-100 hover:border-gold-2 hover:brightness-110 ${item.active && !isTrinket(item) ? "border-gold-4" : "border-[#3c3732]"}`} style={{ width: size, height: size }}>
+      <span className={`relative block border p-px transition-[border-color,filter] duration-100 hover:border-gold-2 hover:brightness-110 ${item.active && !isTrinket(item) ? "border-gold-4" : "border-[#3c3732]"}`} style={{ width: 46, height: 46 }}>
         <GameImage src={lcuAssetUrl(item.iconPath)} alt="" className={`h-full w-full ${removed ? "grayscale" : ""}`} />
         {count !== undefined && <span className="absolute bottom-0 right-0 h-[15px] min-w-[15px] bg-hex-black px-[3px] text-center text-[12px] leading-[15px] text-gold-1">{count}</span>}
       </span>
-      {!bare && <span className="mt-[4px] text-[13px] leading-[20px] text-[#a09b8c]">{price(item)}</span>}
+      <span className="mt-[4px] text-[13px] leading-[20px] text-grey-1">{price(item)}</span>
     </button>
-  );
-}
-
-/** Kept apart from the editor, so a drag or a change in the blocks doesn't draw every item again. */
-const ItemGrid = memo(function ItemGrid({ items, onGrab, onPick, onAdd, onHover }: { items: ClientItem[] } & ItemActions) {
-  if (!items.length) return <div className="pt-[60px] text-center text-[13px] text-[#a09b8c]">{t("No item matches your search.")}</div>;
-  return (
-    <div className="h-full overflow-y-auto overflow-x-hidden" style={{ scrollbarGutter: "stable" }} onScroll={() => onHover(null)}>
-      <div className="grid grid-cols-4">
-        {items.map((i) => (
-          <div key={i.id} className="h-[78px] w-[48px]">
-            <ItemButton item={i} source="list" onGrab={(e) => onGrab(e, { id: i.id })} onHover={onHover} onClick={() => onPick(i)} onRight={() => onAdd(i)} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-});
-
-/** What an item builds into, and what it is made of, as a tree. */
-function Recipe({ item, byId, onClose, ...actions }: { item: ClientItem | null; byId: Map<number, ClientItem>; onClose: () => void } & ItemActions) {
-  // The last one stays drawn while the panel closes.
-  const last = useRef(item);
-  if (item) last.current = item;
-  const it = last.current;
-  const into = (it?.to ?? []).map((id) => byId.get(id)).filter((i): i is ClientItem => !!i && isListed(i));
-  const icon = (i: ClientItem, size = 35) => (
-    <ItemButton item={i} source="recipe" size={size} bare onGrab={(e) => actions.onGrab(e, { id: i.id })} onHover={actions.onHover} onClick={() => actions.onPick(i)} onRight={() => actions.onAdd(i)} />
-  );
-  const tree = (i: ClientItem, depth: number): ReactNode => {
-    const parts = depth < 4 ? i.from.map((id) => byId.get(id)).filter((x): x is ClientItem => !!x) : [];
-    return (
-      <div className="flex flex-col items-center">
-        {icon(i)}
-        {parts.length > 0 && (
-          <>
-            <span className="h-[8px] w-px bg-gold-4" />
-            <div className="flex">
-              {parts.map((c, n) => (
-                <div key={n} className="relative flex flex-col items-center px-[4px]">
-                  {parts.length > 1 && <span className={`absolute top-0 h-px bg-gold-4 ${n === 0 ? "left-1/2 right-0" : n === parts.length - 1 ? "left-0 right-1/2" : "inset-x-0"}`} />}
-                  <span className="h-[8px] w-px bg-gold-4" />
-                  {tree(c, depth + 1)}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    );
-  };
-  return (
-    <Collapse open={!!item} className="w-[310px] shrink-0">
-      {it && (
-        <div className="relative border-t border-[#1e282d] pb-[4px] pt-[10px]">
-          <button type="button" data-sound="close" title={t("Close the recipe")} aria-label={t("Close the recipe")} onClick={onClose} className="absolute right-0 top-[8px] z-10 text-gold-1 opacity-80 transition-opacity hover:opacity-100">
-            <X size={16} />
-          </button>
-          {into.length > 0 && (
-            <div className="mb-[12px]">
-              <div className="mb-[6px] text-[12px] text-[#a09b8c]">{t("Builds into:")}</div>
-              <div className="flex max-h-[82px] flex-wrap gap-[6px] overflow-y-auto">{into.map((i) => <span key={i.id}>{icon(i)}</span>)}</div>
-            </div>
-          )}
-          <div className="flex justify-center">{tree(it, 0)}</div>
-        </div>
-      )}
-    </Collapse>
   );
 }
 
@@ -630,6 +521,7 @@ function BlockTitle({
   onRename,
   onMove,
   onRemove,
+  onBuild,
 }: {
   name: string;
   lit: boolean;
@@ -641,6 +533,7 @@ function BlockTitle({
   onRename: (name: string) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
+  onBuild?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const arrow = "h-0 w-0 border-x-[6px] border-x-transparent opacity-80 transition-opacity hover:opacity-100 disabled:opacity-100";
@@ -662,7 +555,7 @@ function BlockTitle({
           <Pencil size={11} />
         </button>
       )}
-      <span className="min-w-0 flex-1 truncate font-display text-[12px] font-bold uppercase tracking-[0.0375em] text-gold-1" onDoubleClick={() => canRename && setEditing(true)}>
+      <span className="min-w-0 flex-1 truncate font-display text-[12px] font-bold tracking-[0.0375em] text-gold-1" onDoubleClick={() => canRename && setEditing(true)}>
         {name}
       </span>
       {gold > 0 && (
@@ -670,9 +563,14 @@ function BlockTitle({
           {t("{n} gold", { n: formatNumber(gold) })}
         </span>
       )}
+      {onBuild && (
+        <button type="button" title={t("See this block's stats in the build")} aria-label={t("See this block's stats in the build")} onClick={onBuild} className="shrink-0 text-gold-soft transition-colors hover:text-gold-1">
+          <Calculator size={13} />
+        </button>
+      )}
       <div className="flex shrink-0 items-center gap-[8px]">
-        <button type="button" title={t("Move the block up")} aria-label={t("Move the block up")} disabled={first} onClick={() => onMove(-1)} className={`${arrow} border-b-[10px] ${first ? "border-b-[#5c5b57]" : "border-b-gold-1"}`} />
-        <button type="button" title={t("Move the block down")} aria-label={t("Move the block down")} disabled={last} onClick={() => onMove(1)} className={`${arrow} border-t-[10px] ${last ? "border-t-[#5c5b57]" : "border-t-gold-1"}`} />
+        <button type="button" title={t("Move the block up")} aria-label={t("Move the block up")} disabled={first} onClick={() => onMove(-1)} className={`${arrow} border-b-[10px] ${first ? "border-b-grey-2" : "border-b-gold-1"}`} />
+        <button type="button" title={t("Move the block down")} aria-label={t("Move the block down")} disabled={last} onClick={() => onMove(1)} className={`${arrow} border-t-[10px] ${last ? "border-t-grey-2" : "border-t-gold-1"}`} />
         <button type="button" title={t("Remove the block")} aria-label={t("Remove the block")} onClick={onRemove} className="text-gold-1 opacity-80 transition-opacity hover:opacity-100">
           <X size={16} />
         </button>
@@ -681,15 +579,11 @@ function BlockTitle({
   );
 }
 
-const HINTS: Record<Source, string[]> = {
-  list: [tk("Drag and drop to add it to a block"), tk("Right-click to add it to the highlighted block"), tk("Left-click to see its recipe")],
-  recipe: [tk("Drag and drop to add it to a block"), tk("Right-click to add it to the highlighted block"), tk("Left-click to see its recipe")],
-  block: [tk("Left-click to see its recipe"), tk("Drag it back to the list or right-click to remove it")],
-};
+const BLOCK_HINTS = [tk("Left-click to see its recipe"), tk("Drag it back to the list or right-click to remove it")];
 const STACK_HINTS = [tk("Left or right-click to change the amount"), tk("Drag it back to the list to remove it")];
 
 /** The card beside a hovered item: to its left as in the client, to its right where there is no room. */
-function ItemCard({ item, box, source, only }: { item: ClientItem; box: DOMRect; source: Source; only: { champion?: string; ally?: string } }) {
+function ItemCard({ item, box, only }: { item: ClientItem; box: DOMRect; only: { champion?: string; ally?: string } }) {
   const el = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const fade = useTransition(DURATION.fade);
@@ -698,7 +592,7 @@ function ItemCard({ item, box, source, only }: { item: ClientItem; box: DOMRect;
     const left = box.left - w - 10;
     setPos({ left: left >= 8 ? left : box.right + 10, top: Math.max(8, Math.min(box.top + box.height / 2 - h / 2, window.innerHeight - h - 8)) });
   }, [box]);
-  const hints = source === "block" && item.maxStacks > 1 ? STACK_HINTS : HINTS[source];
+  const hints = item.maxStacks > 1 ? STACK_HINTS : BLOCK_HINTS;
   return createPortal(
     <motion.div
       ref={el}
@@ -709,7 +603,7 @@ function ItemCard({ item, box, source, only }: { item: ClientItem; box: DOMRect;
       style={pos ?? { left: -9999, top: 0 }}
     >
       <div className="flex gap-[10px]">
-        <span className="h-[42px] w-[42px] shrink-0 border border-[#3c3c41] p-px">
+        <span className="h-[42px] w-[42px] shrink-0 border border-grey-3 p-px">
           <GameImage src={lcuAssetUrl(item.iconPath)} alt="" className={`h-full w-full ${isListed(item) ? "" : "grayscale"}`} />
         </span>
         <div className="min-w-0">

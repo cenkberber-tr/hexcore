@@ -125,7 +125,7 @@ function Notice({ notice, live, onDone }: { notice: AccountNotice; live: boolean
       <div className="px-8 pb-6 pt-6 text-center">
         <h3 className="lol-title text-[18px]">{notice.title}</h3>
         <div className="lol-divider mx-auto my-4 w-40" />
-        <div className="space-y-3 text-[14px] leading-[20px] text-[#a09b8c]">
+        <div className="space-y-3 text-[14px] leading-[20px] text-grey-1">
           {notice.body.map((p) => (
             <p key={p}>{p.replace("{name}", name)}</p>
           ))}

@@ -2,7 +2,7 @@
 // all of them, over the last 30 days or the season. They come from Riot's match history service
 // (the client's own list doesn't answer in time for ten players at once), page by page, two
 // players at a time. They are kept (lib/liveHistoryStore): next time only the new ones are asked for.
-import { REMAKE_S, type LivePlayer, type LiveRecent, type LiveRecord, RECENT_GAMES } from "./liveGame";
+import { ARENA_QUEUES, REMAKE_S, type LivePlayer, type LiveRecent, type LiveRecord, RECENT_GAMES } from "./liveGame";
 import { seasonStartMs } from "@/lib/season";
 import { readHistory, writeHistory, type SavedHistory } from "./liveHistoryStore";
 import { fetchSgpRows } from "./matchAnalytics";
@@ -38,7 +38,10 @@ export const scopeStart = (period: LiveScope["period"], now: number) => (period 
 
 /** Normal games on Summoner's Rift count as one mode: draft, blind, Quickplay and Swiftplay. */
 const NORMALS = new Set([400, 430, 480, 490]);
-export const sameMode = (a: number, b: number) => a === b || (NORMALS.has(a) && NORMALS.has(b));
+/** ARAM: Mayhem is played in more than one queue, and so was every kind of Arena. */
+const MAYHEMS = new Set([2400, 2410, 3270]);
+const ONE_MODE = [NORMALS, MAYHEMS, ARENA_QUEUES];
+export const sameMode = (a: number, b: number) => a === b || ONE_MODE.some((m) => m.has(a) && m.has(b));
 
 /** Custom and practice games (no queue) and remakes don't count. */
 const counts = (r: HistoryRow) => r.queueId > 0 && r.seconds >= REMAKE_S;

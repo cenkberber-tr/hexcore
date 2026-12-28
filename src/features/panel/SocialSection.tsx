@@ -1,6 +1,6 @@
-// Hexcore Settings › Social: Discord and how it looks there, game invites, notifications, and privacy.
+// Settings › Social: Discord and how it looks there, game invites, notifications, and privacy.
 import { useState } from "react";
-import { BellRing, EyeOff, Palette, Plug, Trash2 } from "lucide-react";
+import { BellRing, EyeOff, MessageSquare, Palette, Plug, Trash2, Trophy } from "lucide-react";
 import { FadeSwitch } from "@/components/motion";
 import { ConfirmDialog } from "@/components/ui";
 import { DiscordParts } from "@/features/discord/DiscordParts";
@@ -80,6 +80,12 @@ export function SocialSection() {
           </Item>
           <Item id="notifyPhase" flush>
             <Option icon={BellRing} label={t("On lobby, queue, champion select and game start")} checked={s.notifyOnPhase} onChange={(v) => s.set("notifyOnPhase", v)} />
+          </Item>
+          <Item id="notifySocial" flush>
+            <Option icon={MessageSquare} label={t("When a friend writes or invites you")} detail={t("A Windows notification while neither Hexcore nor the client is in front. Not during a game, and not for muted chats.")} checked={s.notifyOnSocial} onChange={(v) => s.set("notifyOnSocial", v)} />
+          </Item>
+          <Item id="notifyClash" flush>
+            <Option icon={Trophy} label={t("Before your Clash team can lock in")} detail={t("15 minutes before, and as it opens.")} checked={s.notifyOnClash} onChange={(v) => s.set("notifyOnClash", v)} />
           </Item>
         </Box>
       </Group>

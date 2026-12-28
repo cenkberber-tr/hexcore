@@ -17,7 +17,7 @@ export const matches = (query: string, ...texts: (string | null | undefined)[]) 
   return !q || texts.some((s) => s && norm(s).includes(q));
 };
 
-export const Controls = ({ children }: { children: ReactNode }) => <div className="mr-[20px] flex h-[41px] items-center justify-between border-b border-[#1e2328] pb-[10px]">{children}</div>;
+export const Controls = ({ children }: { children: ReactNode }) => <div className="mr-[20px] flex h-[41px] items-center justify-between border-b border-grey-4 pb-[10px]">{children}</div>;
 
 export const SELECT = "w-[158px] shrink-0";
 export const SELECT_BUTTON = "!h-[30px]";
@@ -33,14 +33,14 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (v: st
         onChange={(e) => onChange(e.target.value)}
         placeholder={t("Search")}
         aria-label={t("Search")}
-        className="h-full w-full border border-transparent bg-black/70 pl-[27px] pr-[24px] font-body text-[12px] tracking-[0.025em] text-gold-1 outline-none transition-[background-color] placeholder:text-[#a09b8c] [border-image:linear-gradient(to_top,rgb(var(--gold-4)),rgb(var(--gold-5)))_1] focus:bg-hex-black focus:[border-image:linear-gradient(to_top,rgb(var(--gold-3)),rgb(var(--gold-4)))_1]"
+        className="h-full w-full border border-transparent bg-black/70 pl-[27px] pr-[24px] font-body text-[12px] tracking-[0.025em] text-gold-1 outline-none transition-[background-color] placeholder:text-grey-1 [border-image:linear-gradient(to_top,rgb(var(--gold-4)),rgb(var(--gold-5)))_1] focus:bg-hex-black focus:[border-image:linear-gradient(to_top,rgb(var(--gold-3)),rgb(var(--gold-4)))_1]"
       />
       <button
         type="button"
         onClick={() => onChange("")}
         disabled={!value}
         aria-label={t("Clear search")}
-        className="absolute right-0 top-0 flex h-[30px] w-[24px] items-center justify-center text-[#a09b8c] transition-[opacity,color] duration-150 hover:text-gold-1 disabled:pointer-events-none disabled:opacity-0"
+        className="absolute right-0 top-0 flex h-[30px] w-[24px] items-center justify-center text-grey-1 transition-[opacity,color] duration-150 hover:text-gold-1 disabled:pointer-events-none disabled:opacity-0"
       >
         <X size={12} strokeWidth={2} />
       </button>
@@ -56,7 +56,7 @@ export const List = ({ at = 15, children }: { at?: number; children: ReactNode }
 );
 
 export const HeadingRow = ({ children, height = 41 }: { children: ReactNode; height?: number }) => (
-  <h4 className="client-caps flex items-center font-display text-[14px] font-bold leading-[24px] tracking-[0.075em] text-[#a09b8c]" style={{ height }}>
+  <h4 className="client-caps flex items-center font-display text-[14px] font-bold leading-[24px] tracking-[0.075em] text-grey-1" style={{ height }}>
     {children}
   </h4>
 );
@@ -64,7 +64,7 @@ export const HeadingRow = ({ children, height = 41 }: { children: ReactNode; hei
 export function EmptySearch({ onClear }: { onClear?: () => void }) {
   return (
     <div className="flex h-full flex-col items-center pt-[70px]">
-      <p className="font-body text-[14px] leading-[20px] tracking-[0.025em] text-[#a09b8c]">{onClear ? t("Sorry, nothing matches your search.") : t("Nothing to show here yet.")}</p>
+      <p className="font-body text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">{onClear ? t("Sorry, nothing matches your search.") : t("Nothing to show here yet.")}</p>
       {onClear && (
         <button type="button" className="lol-btn-ghost lol-btn-sm mt-[28px]" onClick={onClear}>
           {t("Clear search")}
