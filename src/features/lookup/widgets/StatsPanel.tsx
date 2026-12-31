@@ -1,14 +1,14 @@
-// Win rate, KDA and averages; roles or picked augments; the last games as a chart.
+// Win rate, KDA, averages and lanes; the augments picked most.
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { animate, motion } from "framer-motion";
-import { Collapse, EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
+import { Collapse, EASE, useReduceMotion } from "@/components/motion";
 import { GameImage, Panel } from "@/components/ui";
-import { useChampions } from "@/hooks/useGameData";
 import { useGameData } from "@/lib/gameData";
 import { augmentLabel, type ClientAugment } from "@/lib/augments";
 import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
 import { duration, formatDecimal, formatNumber, formatRank } from "@/lib/format";
 import { type AverageTierInfo } from "@/lib/externalProfile";
+import { PositionIcon } from "@/features/client-tools/play/queueInfo";
 import { type PlayerProfileSummary, type RoleStat } from "@/lib/playerProfileAnalytics";
 import type { MatchGame } from "@/lib/types";
 import { formatPercent } from "@/lib/statNames";
@@ -188,6 +188,10 @@ export function BasicStatsPanel({ summary, averageEnemyTier, busy }: { summary: 
         </div>
       </Collapse>
 
+      <Collapse open={summary.roles.length > 0}>
+        <Lanes roles={summary.roles} />
+      </Collapse>
+
       <Collapse open={!!averageEnemyTier}>
         {averageEnemyTier && (
         <div className="flex items-center gap-3">
@@ -211,116 +215,40 @@ export function BasicStatsPanel({ summary, averageEnemyTier, busy }: { summary: 
   );
 }
 
-/** The positions played, or, where a mode has none, the augments picked most. */
-export function RolesPanel({ summary, laneless, modeGames, busy }: { summary: PlayerProfileSummary; /** ARAM, Mayhem and Arena. */ laneless: boolean; modeGames: MatchGame[]; busy: boolean }) {
-  const reduceMotion = useReduceMotion();
-  const augments = laneless && modeGames.some((g) => (g.participants[0]?.stats.augments?.length ?? 0) > 0);
-  const barTransition = reduceMotion ? "" : "transition-[width] duration-500 ease-out";
-  const kind = summary.roles.length > 0 ? "roles" : augments ? "augments" : "none";
+/** The lanes played, as one bar and what each is worth: share of the games, and wins there. */
+function Lanes({ roles }: { roles: RoleStat[] }) {
   return (
-    <Panel title={kind === "augments" ? t("Most picked augments") : t("Most played roles")} bodyClassName="flex flex-col p-4">
-      <FadeSwitch id={kind} className="flex flex-1 flex-col justify-center">
-        {kind === "roles" ? (
-          <div className="flex items-center gap-3.5">
-            <RoleDonut roles={summary.roles} mainRole={summary.mainRole} />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              {summary.roles.map((r) => (
-                <motion.div
-                  key={r.role}
-                  layout={reduceMotion ? false : "position"}
-                  transition={{ layout: { duration: 0.35, ease: EASE } }}
-                  className="grid grid-cols-[52px_minmax(0,1fr)_26px_38px] items-center gap-2 text-[11.5px] tabular-nums"
-                >
-                  <span className="truncate font-medium text-gold-1">{t(r.labelKey)}</span>
-                  <span className="h-1.5 bg-hex-black">
-                    <span className={`block h-full ${barTransition}`} style={{ width: `${Math.max(3, r.pct)}%`, backgroundColor: r.color }} />
-                  </span>
-                  <span className="text-right text-grey-1" title={t("Games")}>{r.games}</span>
-                  <span className={`text-right font-semibold ${r.winRate >= 50 ? "text-win" : "text-loss"}`} title={t("WR")}>
-                    {formatPercent(r.winRate)}
-                  </span>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        ) : kind === "augments" ? (
-          <MostPickedAugments games={modeGames} limit={5} />
-        ) : (
-          <Nothing busy={busy}>{laneless ? t("This mode has no lanes, so no role is assigned in its games.") : t("Not enough games with lane data to work out roles.")}</Nothing>
-        )}
-      </FadeSwitch>
-    </Panel>
-  );
-}
-
-/** How many of the last games the chart shows. */
-const FORM_GAMES = 20;
-/** A KDA past this fills the chart: one 20/0/10 game would flatten all the others. */
-const FORM_TOP = 8;
-const FORM_LEAST = 4;
-
-/** The last games as bars, oldest first: as high as the KDA, in the colour of the result. One opens its match. */
-export function FormPanel({ games, busy, onOpenMatch }: { games: MatchGame[]; busy: boolean; onOpenMatch: (g: MatchGame) => void }) {
-  const champs = useChampions();
-  const reduceMotion = useReduceMotion();
-  const last = useMemo(() => games.filter((g) => g.gameDuration >= 300 && g.participants[0]).sort((a, b) => b.gameCreation - a.gameCreation).slice(0, FORM_GAMES), [games]);
-  const kdaOf = (g: MatchGame) => {
-    const s = g.participants[0]!.stats;
-    return (s.kills + s.assists) / Math.max(1, s.deaths);
-  };
-  const won = (g: MatchGame) => !!g.participants[0]!.stats.win;
-  const wins = last.filter(won).length;
-  let streak = 0;
-  while (streak < last.length && won(last[streak]!) === won(last[0]!)) streak++;
-  const top = Math.min(FORM_TOP, Math.max(FORM_LEAST, ...last.map(kdaOf)));
-  const mean = last.length ? last.reduce((n, g) => n + Math.min(top, kdaOf(g)), 0) / last.length : 0;
-  return (
-    <Panel
-      title={t("Last {n} games", { n: FORM_GAMES })}
-      actions={
-        last.length > 0 && (
-          <span className={`text-[12px] tabular-nums ${streak >= 3 ? (won(last[0]!) ? "text-win" : "text-loss") : "text-grey-1"}`}>
-            {streak >= 3 ? (won(last[0]!) ? t("Win streak ({n})", { n: streak }) : t("Loss streak ({n})", { n: streak })) : t("{w}W {l}L", { w: wins, l: last.length - wins })}
+    <div className="border-t border-hex-line/70 pt-3">
+      <div className="flex h-[5px] gap-[2px]">
+        {roles.map((r) => (
+          <span key={r.role} className="h-full transition-[flex-grow] duration-500 ease-out" style={{ flexGrow: Math.max(r.pct, 2), flexBasis: 0, backgroundColor: r.color }} />
+        ))}
+      </div>
+      <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(roles.length, 3)}, minmax(0, 1fr))` }}>
+        {roles.map((r) => (
+          <span key={r.role} title={`${t(r.labelKey)} · ${t("{n} games", { n: r.games })}`} className="flex min-w-0 items-center gap-[6px]">
+            <PositionIcon position={r.role} size={16} light />
+            <span className="min-w-0 text-[11px] leading-[13px] tabular-nums">
+              <span className="block font-semibold text-gold-1">{formatPercent(r.pct)}</span>
+              <span className={`block text-[10px] ${r.winRate >= 50 ? "text-win" : "text-loss"}`}>{t("{wr} wins", { wr: formatPercent(r.winRate) })}</span>
+            </span>
           </span>
-        )
-      }
-      bodyClassName="flex flex-col p-4"
-    >
-      {last.length === 0 ? (
-        <Nothing busy={busy}>{t("No matches in this mode and period.")}</Nothing>
-      ) : (
-        <>
-          <div className="relative min-h-[120px] flex-1 border-b border-hex-line2">
-            <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-gold-4/70" style={{ bottom: `${(mean / top) * 100}%` }} />
-            <div className="absolute inset-0 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${FORM_GAMES}, minmax(0, 1fr))` }}>
-              {/* The newest at the right end, whatever their number. */}
-              {Array.from({ length: FORM_GAMES }, (_, i) => {
-                const g = last[FORM_GAMES - 1 - i];
-                if (!g) return <span key={i} />;
-                const s = g.participants[0]!.stats;
-                const about = `${champs?.get(g.participants[0]!.championId)?.name ?? ""} · ${won(g) ? t("Victory") : t("Defeat")}\n${s.kills}/${s.deaths}/${s.assists} · ${formatDecimal(kdaOf(g), 1)} KDA`;
-                return (
-                  <button key={g.gameId} type="button" title={about} aria-label={about} onClick={() => onOpenMatch(g)} className="group relative h-full">
-                    <motion.span
-                      className={`absolute inset-x-0 bottom-0 transition-[filter] duration-150 group-hover:brightness-125 ${won(g) ? "bg-win" : "bg-loss"}`}
-                      initial={reduceMotion ? false : { height: 0 }}
-                      animate={{ height: `${Math.max(4, (Math.min(top, kdaOf(g)) / top) * 100)}%` }}
-                      transition={{ duration: 0.4, delay: reduceMotion ? 0 : i * 0.012, ease: EASE }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <p className="mt-2 flex justify-between text-[11px] text-grey-faint">
-            <span>{t("Bar height: KDA")}</span>
-            <span>{t("newest at the right")}</span>
-          </p>
-        </>
-      )}
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Where a mode has no lanes: the augments picked most. Nothing where it has none of them either. */
+export function AugmentsPanel({ games }: { games: MatchGame[] }) {
+  if (!games.some((g) => (g.participants[0]?.stats.augments?.length ?? 0) > 0)) return null;
+  return (
+    <Panel title={t("Most picked augments")} bodyClassName="p-4">
+      <MostPickedAugments games={games} limit={5} />
     </Panel>
   );
 }
+
 const AUGMENT_RARITY_COLOR: Record<string, string> = { kPrismatic: "#c98fff", kGold: "#c8aa6e", kSilver: "#a0a8b0" };
 /** Arena / ARAM: Mayhem: the augments picked most often in these games, with how they went. */
 function MostPickedAugments({ games, limit = 5 }: { games: MatchGame[]; limit?: number }) {
@@ -388,47 +316,6 @@ function MostPickedAugments({ games, limit = 5 }: { games: MatchGame[]; limit?: 
           </motion.div>
         );
       })}
-    </div>
-  );
-}
-function RoleDonut({ roles, mainRole }: { roles: RoleStat[]; mainRole: RoleStat | null }) {
-  const size = 84;
-  const stroke = 10;
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  const total = Math.max(1, roles.reduce((acc, r) => acc + r.games, 0));
-  let offset = 0;
-
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={stroke} />
-        {roles.map((r) => {
-          const frac = r.games / total;
-          const len = frac * circ;
-          const dashOffset = -offset;
-          offset += len;
-          return (
-            <circle
-              key={r.role}
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke={r.color}
-              strokeWidth={stroke}
-              strokeDasharray={`${Math.max(0, len - 1.5)} ${circ}`}
-              strokeDashoffset={dashOffset}
-            />
-          );
-        })}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[9px] uppercase tracking-client text-grey-faint">{t("Main")}</span>
-        <span className="max-w-[54px] truncate font-display text-[10.5px] font-bold text-gold-1">
-          {mainRole ? t(mainRole.labelKey) : "—"}
-        </span>
-      </div>
     </div>
   );
 }

@@ -238,6 +238,7 @@ export function RankHistoryChart({
   passive = false,
   fill = false,
   inDialog = false,
+  mini = false,
 }: {
   previousSeasons?: PreviousSeasonBadge[];
   currentRank?: RankedQueue;
@@ -255,6 +256,8 @@ export function RankHistoryChart({
   fill?: boolean;
   /** Drawn inside the large dialog: no button to open it larger. */
   inDialog?: boolean;
+  /** Beside the matches: no heading and no choice of season; both are in the large one. */
+  mini?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const [fillSize, setFillSize] = useState<{ w: number; h: number } | null>(null);
@@ -737,7 +740,7 @@ export function RankHistoryChart({
     <div className={`flex flex-col gap-2 ${fill ? "min-h-0 flex-1" : ""} ${reduceMotion ? "" : "transition-opacity duration-200"} ${passive ? "opacity-45 grayscale-[55%]" : ""}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <div className="truncate text-[10px] uppercase tracking-client text-grey-faint">{t("Rank history")}</div>
+          <div className="truncate text-[10px] uppercase tracking-client text-grey-faint">{mini ? t("This season") : t("Rank history")}</div>
           {passive && <span className="lol-chip shrink-0 text-[9px]">{t("Ranked queues only")}</span>}
           {!passive && chartPoints.length >= 3 && !isSingleCheckpoint && (
             <span
@@ -775,14 +778,16 @@ export function RankHistoryChart({
               <Maximize2 size={11} />
             </button>
           )}
-          <Select
-            size="xs"
-            className="w-[136px] shrink-0"
-            value={effectiveSelected}
-            onChange={handleSelectChange}
-            aria-label={t("Rank history")}
-            options={selectOptions}
-          />
+          {!mini && (
+            <Select
+              size="xs"
+              className="w-[136px] shrink-0"
+              value={effectiveSelected}
+              onChange={handleSelectChange}
+              aria-label={t("Rank history")}
+              options={selectOptions}
+            />
+          )}
         </div>
       </div>
 

@@ -473,7 +473,7 @@ export function RoomChat({
               ) : (
                 <>
                   {nameOf(m) && <span className={senderColour?.(m) || (m.fromId === me?.id ? "text-gold-2" : "text-gold-soft")}>{nameOf(m)}: </span>}
-                  <span className="text-gold-1"><ChatText text={m.body} /></span>
+                  <span className="text-gold-1"><ChatText text={m.body} large="room" /></span>
                 </>
               )}
             </motion.div>

@@ -9,7 +9,7 @@ import { playSound } from "@/lib/sounds";
 import { t } from "@/i18n";
 import type { SpellInfo } from "./SpellTip";
 
-export function SpellPicker({ slot, spells, current, onPick }: { slot: 1 | 2 | null; spells: SpellInfo[]; /** The spell in the slot being filled. */ current: number; onPick: (id: number) => void }) {
+export function SpellPicker({ slot, spells, current, onPick, className = "bottom-[67px] left-[-94px]", pointer }: { slot: 1 | 2 | null; spells: SpellInfo[]; /** The spell in the slot being filled. */ current: number; onPick: (id: number) => void; /** Another place than over champion select's slots; `pointer` is then how far down its arrow on the left side is. */ className?: string; pointer?: number }) {
   const [hovered, setHovered] = useState<number | null>(null);
   // Closing keeps the arrow and the text where they were.
   const [last, setLast] = useState<1 | 2>(slot ?? 1);
@@ -19,7 +19,7 @@ export function SpellPicker({ slot, spells, current, onPick }: { slot: 1 | 2 | n
   }, [slot]);
   const shown = spells.find((s) => s.id === hovered) ?? spells.find((s) => s.id === current);
   return (
-    <Pop show={slot !== null} className="absolute bottom-[67px] left-[-94px] z-[150]">
+    <Pop show={slot !== null} className={`absolute z-[150] ${className}`}>
       <div className="relative w-[273px] border-2 border-gold-4 bg-hex-black px-[17px] pb-[20px] shadow-[0_0_24px_rgba(0,0,0,.6)]">
         <div className="flex h-[232px] flex-col items-center pt-[36px] text-center">
           <div className="font-display text-[20px] font-bold leading-[26px] text-gold-1">{shown?.name}</div>
@@ -48,7 +48,7 @@ export function SpellPicker({ slot, spells, current, onPick }: { slot: 1 | 2 | n
           ))}
         </div>
         {/* 94 to the slots, and to the middle of each: 18 and 65. */}
-        <span aria-hidden className="absolute bottom-[-8px] h-[13px] w-[13px] rotate-45 border-b-2 border-r-2 border-gold-4 bg-hex-black transition-[left] duration-200" style={{ left: 94 + (last === 1 ? 18 : 65) - 8 }} />
+        {pointer !== undefined ? <span aria-hidden className="absolute left-[-8px] h-[13px] w-[13px] rotate-45 border-b-2 border-l-2 border-gold-4 bg-hex-black" style={{ top: pointer }} /> : <span aria-hidden className="absolute bottom-[-8px] h-[13px] w-[13px] rotate-45 border-b-2 border-r-2 border-gold-4 bg-hex-black transition-[left] duration-200" style={{ left: 94 + (last === 1 ? 18 : 65) - 8 }} />}
       </div>
     </Pop>
   );

@@ -38,13 +38,14 @@ export function InGameOverlay() {
 
   const { data: seq } = useLcuQuery<PreEndOfGameSequenceEvent>(
     preEog ? "/lol-pre-end-of-game/v1/currentSequenceEvent" : null,
-    { refetchOn: ["/lol-pre-end-of-game/v1/currentSequenceEvent"], retry: false },
+    { refetchOn: ["/lol-pre-end-of-game/v1/currentSequenceEvent"], retry: false, anew: true },
   );
 
   const liveMode = inGameModeOf(phase, { honorShowing, sequenceName: seq?.name });
   const { data: session } = useLcuQuery<GameflowSession>(liveMode ? "/lol-gameflow/v1/session" : null, {
     refetchOn: ["/lol-gameflow/v1/session"],
     retry: false,
+    anew: true,
   });
 
   // Who plays, for the live game panel: asked once, as soon as the client says who is in the game.

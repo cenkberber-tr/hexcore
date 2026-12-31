@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { restrictionRows, rewardsAt, spanParts } from "@/lib/behaviorStanding";
+import { penaltyPills, restrictionRows, rewardsAt, spanParts, spanUnit } from "@/lib/behaviorStanding";
 
 const MIN = 60_000;
 const keys = (rows: { kind: { key: string } }[]) => rows.map((r) => r.kind.key);
@@ -35,6 +35,27 @@ describe("behavior standing", () => {
       ["queue_delay", "game", 3, 0, 0],
       ["chat_restriction", "event", 0, 60 * MIN, 0],
     ]);
+  });
+
+  it("has one pill for each kind of penalty, in the client's order", () => {
+    const pills = penaltyPills(
+      [
+        { restrictionType: "HONOR_GAMEFLOW_CHAT_LOCKED" },
+        { restrictionType: "TEXT_CHAT_RESTRICTION", expirationData: { expirationMillis: 90 * MIN } },
+        { restrictionType: "HONOR_VOICE_CHAT_MUTED" },
+        { restrictionType: "RANKED_RESTRICTION", expirationData: { redemptions: [{ redemptionCountRemaining: 5 }] } },
+        { restrictionType: "QUEUE_DELAY", expirationData: { redemptions: [{ redemptionCountRemaining: 0 }] } },
+        { restrictionType: "QUEUE_LOCKOUT", expirationData: { expirationMillis: 10 * MIN } },
+        { restrictionType: "SOMETHING_NEW" },
+      ],
+      30 * MIN,
+    );
+    expect(pills.map((p) => [p.icon, p.left, p.games, p.needs])).toEqual([
+      ["ranked-suspension", 0, 5, 0],
+      ["chat-restriction", 60 * MIN, 0, 0],
+      ["voice-restriction", 0, 0, 3],
+    ]);
+    expect([spanUnit(1), spanUnit(61 * MIN), spanUnit(1441 * MIN)]).toEqual([{ unit: "m", n: 1 }, { unit: "h", n: 2 }, { unit: "d", n: 2 }]);
   });
 
   it("counts a span as the client does", () => {

@@ -23,10 +23,10 @@ import type { PickAdvice } from "../client-tools/usePickAdvice";
 
 type Tab = "advice" | "matchup" | "items" | "automation" | "reveal";
 const TABS: { id: Tab; label: string; about: string; icon: LucideIcon }[] = [
-  { id: "advice", label: tk("Suggestions"), about: tk("Who to pick for your team, the enemy team and your lane."), icon: Sparkles },
+  { id: "advice", label: tk("Suggestions"), about: tk("Hexcore's champion picks for both teams and your lane."), icon: Sparkles },
   { id: "matchup", label: tk("Matchup"), about: tk("How to play against each enemy, your lane opponent first."), icon: Swords },
-  { id: "items", label: tk("Items"), about: tk("What to buy with your champion in this game."), icon: ShoppingBag },
-  { id: "automation", label: tk("Automation"), about: tk("What Hexcore does for you in the draft."), icon: Zap },
+  { id: "items", label: tk("Items"), about: tk("Hexcore's item picks for your champion in this game."), icon: ShoppingBag },
+  { id: "automation", label: tk("Automation"), about: tk("What Hexcore does for you here."), icon: Zap },
   { id: "reveal", label: tk("Hidden teammates"), about: tk("Who you are playing with, and their matches."), icon: Users },
 ];
 

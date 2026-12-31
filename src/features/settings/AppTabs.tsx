@@ -15,6 +15,7 @@ import { cacheSize, clearCache } from "@/lib/ddragon";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { forgetHistories } from "@/lib/liveHistory";
+import { artSize, clearArt } from "@/host/artKeeper";
 import { clearHistories } from "@/lib/liveHistoryStore";
 import { clearSeasons, savedSeasonCount } from "@/lib/matchStore";
 import { clearAnswers, hasAnswers } from "@/lib/answerStore";
@@ -259,6 +260,8 @@ interface DataDirs {
 
 function SavedDataPanel() {
   const [cacheKb, setCacheKb] = useState(() => Math.round(cacheSize() / 1024));
+  const [artBytes, setArtBytes] = useState(0);
+  useEffect(() => void artSize().then(setArtBytes), []);
   const [savedSeasons, setSavedSeasons] = useState(() => savedSeasonCount());
   const [profiles, setProfiles] = useState(() => savedProfileCount());
   const keep = useSettings((s) => s.savedProfiles);
@@ -301,16 +304,17 @@ function SavedDataPanel() {
         </Item>
         <Item id="storedData">
         {/* Everything here is downloaded again when it is needed. */}
-        <Row title={t("Stored game data")} detail={t("{kb} KB of champion data and the season matches of {n} players. Downloaded again when needed.", { kb: formatNumber(cacheKb), n: savedSeasons })}>
+        <Row title={t("Stored game data")} detail={t("{mb} MB of pictures and champion data, and the season matches of {n} players. Downloaded again when needed.", { mb: formatNumber(Math.round(artBytes / 1048576 + cacheKb / 1024)), n: savedSeasons })}>
           <button
             className="lol-btn-ghost lol-btn-sm"
-            disabled={cacheKb === 0 && savedSeasons === 0 && profiles === 0 && !hasAnswers()}
+            disabled={cacheKb === 0 && artBytes === 0 && savedSeasons === 0 && profiles === 0 && !hasAnswers()}
             onClick={() => {
               clearCache();
               setCacheKb(Math.round(cacheSize() / 1024));
               forgetHistories();
-              void Promise.all([clearSeasons(), clearHistories(), clearProfiles(), clearAnswers()]).then(() => {
+              void Promise.all([clearSeasons(), clearHistories(), clearProfiles(), clearAnswers(), clearArt()]).then(() => {
                 clearSeasonDetailsCache();
+                setArtBytes(0);
                 setSavedSeasons(savedSeasonCount());
                 setProfiles(savedProfileCount());
                 notify.success(t("Stored game data cleared"));

@@ -28,7 +28,7 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 - **Araçlar:** Profil Analizi, Senaryo Oluşturucu ve Otomasyon (Şakamatik de bunun içinde).
 - Sağdaki simge sekmeleri: **Clash**, **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Zanaatkârlık, Sunak, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel Mağaza**.
 - **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Karşılaşmalar, Dereceli, Önemli Anlar ve Özelleştir.
-- **Davranış Durumu** paneli, kartındaki takdir simgesinden veya profilindeki Takdir bölümünden açılır: takdir seviyen, etkin cezaların ve ödüllerin. Üstteki beş işaretin üzerine gelince her seviyenin ne getirdiğini görürsün.
+- **Davranış Durumu** paneli, kartındaki takdir simgesinden veya profilindeki Takdir bölümünden açılır: takdir seviyen, etkin cezaların ve ödüllerin. Üstteki beş işaretin üzerine gelince her seviyenin ne getirdiğini görürsün. Etkin bir cezan varsa arkadaş listesinin üstünde kırmızı bir kutu, kaç oyun ya da ne kadar süre kaldığını yazar; tıklayınca bu panel açılır.
 - Sağ sütunda arkadaşlar ve sohbet; altta görevler (istemcinin Hedefler penceresi), sesli sohbet, Discord ve sürüm.
 - Sağ üstteki hesap düğmesi **Hesaplar** penceresini, çark **Ayarlar**'ı açar.
 
@@ -38,15 +38,15 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 
 - **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, açılış sesleri ve açılışta oynayacak kendi videon.
 - **Otomasyon:** otomatik seçenekler, koridora göre listeler ve zamanlayıcı. Aynı ayarlar **Araçlar › Otomasyon**'da ve şampiyon seçimindeki **Otomasyon** düğmesinde de var.
-- **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma, gizli takım arkadaşları, oyun sürerken canlı oyun paneli.
+- **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma (ARAM: Şamata'da tıkladığın değiştirme isteğini gönderme de), gizli takım arkadaşları, oyun sürerken canlı oyun paneli.
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
-- **Hesaplar ve Yedek:** her hesabın kendi teması; Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler ve sohbetler dosyaya girmez.
+- **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler ve sohbetler dosyaya girmez.
 - **Rose:** özel modlar ve Rose'un kendi ayarları.
 - **Uygulama ve Veri:** dil, Windows ile başlatma, tepsiye küçültme, hareketi azaltma, pencere boyutu, Hexcore'u istemciye bağlama veya ayırma, önbellek modu, saklanan veriler ve klasörler.
 - **Güncellemeler:** Hexcore'un güncel olup olmadığı, son ve sıradaki denetim. Hexcore açılışta ve saatte bir kendisi denetler; yeni sürüm çıkınca çarkta küçük bir işaret belirir.
 
 ### Şakamatik (Araçlar › Otomasyon)
-Arkadaşlarına küçük şakalar yaparsın (aynı mesaj, papağan, davet yağmuru…). **Önce dene** hiçbir şey göndermeden şakanın nasıl görüneceğini gösterir. Bir şakada en fazla 20 mesaj veya 10 davet gider. **Şaka ayarları** kutusundan bu sayıları azaltabilir, bekleme sürelerini değiştirebilirsin (en az: mesajlar arası 0,25, davetler arası 0,5 saniye). Arkadaşın "dur" veya "yeter" yazarsa veya çevrimdışı olursa şaka biter. Arkadaşına sağ tıklayıp **Trolle** diyerek de bu sayfayı açabilirsin. Riot bunları spam sayabilir; sorumluluk sende.
+Arkadaşlarına küçük şakalar yaparsın (aynı mesaj, papağan, davet yağmuru…). **Önce dene** hiçbir şey göndermeden şakanın nasıl görüneceğini gösterir. Bir şakada en fazla 50 mesaj veya 30 davet gider (başlangıçta 20 ve 10). **Şaka ayarları** kutusundan bu sayıları ve bekleme sürelerini değiştirebilirsin (en az: mesajlar arası 0,25, davetler arası 0,5 saniye). Şaka; sen durdurunca, sınırı dolunca veya arkadaşın çevrimdışı olunca biter. Arkadaşının yazdıkları şakayı durdurmaz. Arkadaşına sağ tıklayıp **Trolle** diyerek de bu sayfayı açabilirsin. Riot bunları spam sayabilir; sorumluluk sende.
 
 ### Eşyalar (Koleksiyon › Eşyalar)
 Solda bütün eşyalar durur; oyun moduna, türe ve özelliklere göre süzebilirsin. Sağda dört görünüm var: **Eşya setlerim**, **Eşya** (özellikler, tarif, yama geçmişi), **Dizilim** (altı eşyanın toplam özellikleri ve altın verimliliği) ve **Yama değişiklikleri**. Bir set açıkken eşyayı bloğa sürükle ya da sağ tıkla.
@@ -58,6 +58,7 @@ Oyun içi mağazada görünen özel eşya setlerin, istemcideki ekranla aynı d�
 
 ### Yama Özeti (LoL)
 En çok oynadığın ve favorilediğin şampiyonlarla kullandığın eşyalara bir yamada ne olduğunu gösterir.
+- Oynadığın her modun kendi sekmesi vardır; o moda özel değişiklikler de orada yazar. Her değişikliğin yanında hangi modda, hangi şampiyonla ve en son ne zaman kullandığın görünür. Bir iki kez kullandığın eşyalar ayrı durur.
 - Güçlendi / zayıfladı işareti resmî yama notlarındaki sayılardan çıkarılır; notun kendisi kartta yazar.
 - Sağ üstten eski yamaları seçebilir, **Tüm notlar** ile Yama Notları'na geçebilirsin.
 
@@ -118,6 +119,7 @@ Lobi oluştur, oyuncuları ve konumları gör, çevrimiçi arkadaşlarını tek 
 - **Davet:** arama kutusuna `Ad#ETİKET` yazarak arkadaşın olmayanları da davet edebilirsin.
 - **Mod seçimi:** kilitli modun üzerine gelince nedeni, adının yanındaki simgelerde ne kazandırdığı görünür.
 - **Özele Katıl:** açık özel oyunları listeler; arar, süzer, şifre sorar. Göz düğmesi izleyici olarak katar, **Turnuva kodu** kodla katılır.
+- **Tam Gaz:** seçim penceresi istemcideki gibidir. Satırdaki konuma, büyülere veya rünlere tıklayıp değiştir, ortadaki okla iki seçimin yerini değiştir. Altta önerilen rünler, rün düzenleyici, rün sayfası ve totem kostümü var. Düzenleyicide **Kaydet** o rün sayfasını da değiştirir; kendi sayfana dokunmadan denemek için **+** ile yeni sayfa aç.
 - **Özel oyun:** istemcinin sunduğu her özel modu (Sihirdar Vadisi kapalı/sıralı seçim, hepsi rasgele, turnuva çekilişi, ARAM ve diğerleri, Antrenman Modu) lobi adı, şifre, takım boyutu ve izleyici ayarıyla kur. Lobide mavi ve kırmızı takımı görür, bot ekleyip çıkarabilir ve **Oyunu başlat** ile başlatabilirsin. **Katıl** ile takım değiştirir, **İzle** ile izleyici olursun (oyunda başka bir oyuncu varsa). Aynı bot iki kez seçilince veya rolüne uymayınca uyarır.
 - Şampiyon seçimindeyken **Ayrıl** düğmesi şampiyon seçimini bozar. Riot'un olağan cezası uygulanır (sıra kilidi, derecelide LP kaybı); uygulama bunu söyleyip onay ister. İstemcinin çıkışa izin vermediği modlarda (örneğin ARAM: Şamata) istemci, oturum kapatılarak düzgünce kapatılır (bu şampiyon seçimini bitirir) ve kapalı kalır; Hexcore'un giriş ekranı gelir.
 
@@ -126,7 +128,7 @@ Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür. **Şampiyon seç
 
 **Otomasyon** (Ayarlar › Otomasyon ve şampiyon seçimindeki Hexcore araçları; hepsi varsayılan kapalı): maçı kabul etme, yasaklama, seçme ve kilitleme, büyüler, rünler, eşya seti ve sohbet mesajı. ARAM ve ARAM: Şamata'da listendeki şampiyonları ya da en çok oynadığın (ustalık puanına göre) 15 veya 20 şampiyonu, kartlarında veya yedek havuzunda çıktığında hemen alabilir; ikisi de açıksa önce listene bakar, elle değiştirirsen o maçta bir daha karışmaz. Riot bu tür otomasyonu yasaklamaz ama hoş da karşılamaz; açmadan önce uyarıyı oku.
 
-**Sıraya daha sonra gir** (Otomasyon'un altında, sen başlatana kadar kapalı):
+**Sıraya daha sonra gir** (otomatik kabulün altında, sen başlatana kadar kapalı):
 - Süreyi ve modu seç: dolunca o modda lobi kurulur, konumların ayarlanır ve sıraya girilir. İstersen yalnızca lobiyi kurar.
 - **Bulunduğum lobi**'yi seçersen açık olan lobinin sırasını başlatır.
 - Geri sayım her sayfada arkadaş listesinin üstünde görünür; çarpıyla iptal edilir.
@@ -168,7 +170,7 @@ Başka birinin maçını görmek için onu Profil Analizi'nde aç ve **Canlı oy
 Bir etkinlik kartı açıkken üst çubukta, Clash'in solunda istemcideki gibi bilet simgesi (**Etkinlikler**) görünür. Tıklayınca istemcinin kendi kart sayfası Hexcore'un içinde açılır; ödül almak ve kartı satın almak istemcideki gibidir. **Hedefler**'deki **Kartı Görüntüle** düğmesi de oraya götürür. İstemci bütün pencereyi kaplayan bir şey gösterirse (video, satın alma penceresi) Hexcore o kapanana kadar kenara çekilir. Kart yalnızca Hexcore istemcinin içindeyken açılır; sayfa tanınmazsa istemcinin kendi ekranı ve **Hexcore'a dön** düğmesi görünür.
 
 ### Profil Analizi
-**Özet**'te kısa bir yorum, temel istatistikler, derece grafiği, konumlar, son 20 maçın grafiği, oyun tarzı ve maçlar aynı sayfadadır; **Gelişim** kazanma oranı, KDA, minyon ve görüşün hafta hafta grafiğidir. **Şampiyonlar** oynanan bütün şampiyonları listeler. **Eşleşmeler** aynı konumdaki rakip şampiyonlara karşı sonuçları, altın ve minyon farkıyla gösterir; bir rakibe tıklayınca maçları açılır. **Takım Arkadaşları** kiminle ne kadar kazandığını ve en iyi şampiyon ikililerini, **Saatler** haftanın hangi saatlerinde oynadığını ve kazandığını, **Eşya ve Rünler** her şampiyonda tamamlanan eşyaları ve rünleri kazanma oranlarıyla gösterir. Özel oyunlar, Antrenman Modu ve botlar istatistiklere girmez.
+**Özet**'te kısa bir yorum, temel istatistikler ve konumlar, kayda değer veriler, oyun tarzı (etiketin üzerine gelince neye dayandığı yazar), maçlar ve birlikte oynadıkları aynı sayfadadır; **Gelişim** derece grafiği ile kazanma oranı, KDA, minyon ve görüşün hafta hafta grafiğidir. **Şampiyonlar** oynanan bütün şampiyonları listeler. **Eşleşmeler** aynı konumdaki rakip şampiyonlara karşı sonuçları, altın ve minyon farkıyla gösterir; bir rakibe tıklayınca maçları açılır. **Takım Arkadaşları** kiminle ne kadar kazandığını ve en iyi şampiyon ikililerini, **Saatler** haftanın hangi saatlerinde oynadığını ve kazandığını, **Eşya ve Rünler** her şampiyonda tamamlanan eşyaları ve rünleri kazanma oranlarıyla gösterir. Özel oyunlar, Antrenman Modu ve botlar istatistiklere girmez.
 
 **Karşılaştır** sekmesi iki oyuncunun sezonunu yan yana koyar ve ikisinin de oynadığı maçları gösterir. Profil kartındaki **Bu hafta** son yedi günü önceki haftayla karşılaştırır.
 
@@ -185,6 +187,11 @@ Bir şampiyona tıklayınca kartı açık sayfanın üstünde açılır, Esc ile
 - **Kostümler:** tüm kostümler ve renkleri. Hikâyenin tamamı soldaki bağlantıyla açılır.
 
 Karttaki ve kostüm görüntüleyicisindeki indirme düğmesi görseli bilgisayarına kaydeder: 4K hâli varsa Nerfplz'den, yoksa Riot'un kendi boyutunda.
+
+### Ayar profilleri ve oyun tekrarları (Ayarlar › Oyun içi)
+
+- **Ayar Profilleri:** tuşlarını, ses ve oyun içi ayarlarını bir adla kaydet, istediğin hesapta tek tıkla uygula. Profile şampiyon ya da mod eklersen, şampiyonunu sabitlediğinde kendiliğinden uygulanır ve maçtan sonra kendi ayarların geri gelir. Oyunun ayar dosyalarını salt okunur yaptıysan profil oyuna yansımayabilir.
+- **Oyun Tekrarı:** maçtan sonra tekrarın otomatik indirilsin mi, buradan seç (her maç, yalnızca dereceli ya da S notu aldığında). Tekrarlar yalnızca sonraki yamaya kadar izlenebilir.
 
 ### İstemciyi yeniden başlatma ve kapatma (Ayarlar › Uygulama ve Veri)
 İstemci arayüzünü yeniden başlatmak çoğu görsel hatayı düzeltir, oturumun açık kalır. İki düğme de onay ister; şampiyon seçiminde ve oyun sırasında kapalıdır.

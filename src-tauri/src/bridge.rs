@@ -417,7 +417,7 @@ fn own_page(origin: &str) -> bool {
 }
 
 /// Sends a video or picture, whole or the part asked for (seeking needs parts).
-async fn serve_file(stream: &mut TcpStream, path: PathBuf, kind: &str, range: Option<&str>, origin: Option<&str>) -> std::io::Result<()> {
+async fn serve_file(stream: &mut TcpStream, path: PathBuf, kind: &str, range: Option<&str>, origin: Option<&str>, cache: &str) -> std::io::Result<()> {
     use std::io::{Read, Seek, SeekFrom};
     use tokio::io::AsyncWriteExt;
     let mut file = std::fs::File::open(path)?;
@@ -433,7 +433,7 @@ async fn serve_file(stream: &mut TcpStream, path: PathBuf, kind: &str, range: Op
         },
     };
     let mut left = if len == 0 { 0 } else { end - start + 1 };
-    let mut head = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {left}\r\nAccept-Ranges: bytes\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n");
+    let mut head = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {left}\r\nAccept-Ranges: bytes\r\nX-Content-Type-Options: nosniff\r\nCache-Control: {cache}\r\nConnection: close\r\n");
     if let Some(page) = origin.filter(|o| own_page(o)) {
         head += &format!("Access-Control-Allow-Origin: {page}\r\nVary: Origin\r\n");
     }
@@ -480,13 +480,37 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
         let path = VIDEOS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(t, _)| t == token).map(|(_, p)| p.clone());
         if let Some(path) = path {
             // A player that has seen enough hangs up: not an error.
-            let _ = serve_file(&mut stream, path, "video/webm", header("range"), None).await;
+            let _ = serve_file(&mut stream, path, "video/webm", header("range"), None, "no-store").await;
             let _ = stream.shutdown().await;
             return;
         }
     }
     if let Some((path, kind)) = target.strip_prefix("/own/").filter(|_| method == "GET" && host_ok).and_then(crate::own_media::served) {
-        let _ = serve_file(&mut stream, path, kind, header("range"), header("origin")).await;
+        let _ = serve_file(&mut stream, path, kind, header("range"), header("origin"), "no-store").await;
+        let _ = stream.shutdown().await;
+        return;
+    }
+
+    // CommunityDragon's art out of the data folder. 501: not something to be had here, the page asks itself.
+    if let Some(rest) = target.strip_prefix("/art/").filter(|_| method == "GET" && host_ok) {
+        let (name, query) = rest.split_once('?').unwrap_or((rest, ""));
+        let part = query.strip_prefix("bytes=").map(|p| format!("bytes={p}"));
+        let status = match crate::art::wanted(name) {
+            None => "501 Not Implemented",
+            Some(art) => match crate::art::file(art).await {
+                Ok(path) => {
+                    let kind = crate::art::kind(&path);
+                    let _ = serve_file(&mut stream, path, kind, part.as_deref().or(header("range")), header("origin"), "max-age=86400").await;
+                    let _ = stream.shutdown().await;
+                    return;
+                }
+                Err(crate::art::Miss::Gone) => "404 Not Found",
+                Err(crate::art::Miss::NoAnswer) => "504 Gateway Timeout",
+                Err(crate::art::Miss::NotKept) => "501 Not Implemented",
+            },
+        };
+        let allow = header("origin").filter(|o| own_page(o)).map(|o| format!("Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\n")).unwrap_or_default();
+        let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nCache-Control: no-store\r\n{allow}Connection: close\r\n\r\n").as_bytes()).await;
         let _ = stream.shutdown().await;
         return;
     }

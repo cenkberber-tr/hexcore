@@ -11,7 +11,7 @@ import { errorMessage, formatNumber } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
 import type { LootCatalogItem } from "@/lib/store";
-import { canRefund, currencyOf, refundError, refundPurchase, refundState, storeHistory, typeOf, type StoreHistory, type StorePurchase } from "@/lib/storeHistory";
+import { canRefund, currencyOf, refundError, refundPending, refundPurchase, refundState, storeHistory, typeOf, type StoreHistory, type StorePurchase } from "@/lib/storeHistory";
 import { notify } from "@/stores/notifications";
 import { localeTag, t } from "@/i18n";
 
@@ -93,6 +93,14 @@ export function PurchaseHistory({ open, onClose }: { open: boolean; onClose: () 
     setError(null);
     load().catch((e) => setError(errorMessage(e)));
   }, [open, load]);
+
+  // What was just bought can be given back a few minutes later: looked at again until then.
+  const pending = open && !busy && !!data?.transactions?.some((p) => refundPending(p));
+  useEffect(() => {
+    if (!pending) return;
+    const id = setInterval(() => void load().catch(() => undefined), 30_000);
+    return () => clearInterval(id);
+  }, [pending, load]);
 
   const thingOf = useThings(data?.transactions, open);
   /** Never nameless: what it is, and its number, where nothing knows its name. */

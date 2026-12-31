@@ -44,7 +44,7 @@ export const pathColor = (id: number) => styleOf(id).dark;
 export const orderStyles = (list: PerkStyle[]) => [...list].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
 
 /** A path's glyph drawn in a colour (the client's icons are masks). */
-function PathGlyph({ id, size, color, small, className = "" }: { id: number | "all"; size: number; color?: string; small?: boolean; className?: string }) {
+export function PathGlyph({ id, size, color, small, className = "" }: { id: number | "all"; size: number; color?: string; small?: boolean; className?: string }) {
   const url = id === "all" ? `${ART}/runes.svg` : `${ART}/${styleOf(id).key}/${styleOf(id).key}_icon${small ? "_16" : ""}.svg`;
   const style: CSSProperties = {
     width: size,
@@ -446,6 +446,8 @@ interface InWindow {
   keep?: (draft: Draft) => Promise<void>;
   /** Runes just chosen outside the editor (a new `n` each time): shown at once, before the client has them. */
   chosen?: { n: number } & Pick<Draft, "primaryStyleId" | "subStyleId" | "selectedPerkIds">;
+  /** The runes are for a Swiftplay pick: after a page is saved, they go there too. No active page to choose, and no tab beside the name. */
+  after?: (draft: Draft) => Promise<void>;
   /** Goes around every other save: champion select notes that the runes are the player's own. */
   save?: <T>(write: () => Promise<T>) => Promise<T>;
 }
@@ -573,6 +575,7 @@ export function RuneEditor({
       const name = draft.name.trim() || t("New rune page");
       // The client writes over its temporary page as champion select ends: what is made of one goes on Hexcore's.
       const res = draft.isTemporary && inWindow?.keep ? await inWindow.keep({ ...draft, name }) : pageId === "new" && inWindow?.create ? await inWindow.create({ ...draft, name }) : await (inWindow?.save ?? ((write) => write()))(() => savePage({ ...draft, name }));
+      await inWindow?.after?.({ ...draft, name });
       notify.success(t("Rune page saved"), name);
       // Kept without the spaces around it: the page isn't changed any more.
       setDraft((d) => (d.name === draft.name ? { ...d, name } : d));
@@ -775,7 +778,7 @@ export function RuneEditor({
         </div>
 
         {/* Header (.perks-body-content: 32 from the top, 35 in). */}
-        <div className={`absolute top-[38px] flex h-[30px] items-center ${inWindow ? "left-[150px]" : "left-[35px]"}`}>
+        <div className={`absolute top-[38px] flex h-[30px] items-center ${inWindow && !inWindow.after ? "left-[150px]" : "left-[35px]"}`}>
           <button
             type="button"
             disabled={locked}
@@ -840,7 +843,7 @@ export function RuneEditor({
             <Trash2 size={13} />
           </button>
           {/* Hexcore's own: make this page the active one without changing it. */}
-          {page && !page.current && (
+          {page && !page.current && !inWindow?.after && (
             <button
               type="button"
               disabled={busy}

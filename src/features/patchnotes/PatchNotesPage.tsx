@@ -485,7 +485,7 @@ function render(node: Node, key: string): ReactNode {
   }
 }
 
-function PatchContent({ node }: { node: Element }) {
+export function PatchContent({ node }: { node: Element }) {
   return <div className="min-w-0">{render(node, "r")}</div>;
 }
 

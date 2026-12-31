@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { NO_ANSWER, noAnswerLog, wentUnanswered } from "@/lib/noAnswer";
+import { readPace } from "@/lib/readPace";
+
+const paced = readPace();
 
 /**
  * Thin typed wrapper over the Rust LCU service. The frontend never talks to the
@@ -56,13 +60,25 @@ export async function subscribe(prefixes: string[]): Promise<void> {
   await invoke("lcu_subscribe", { prefixes });
 }
 
-/** Raw request: never throws on HTTP error codes. Used by the API console. */
+/** Raw request: never throws on HTTP error codes, only when no answer came. Used by the API console. */
 export async function rawRequest<T = unknown>(
   method: HttpMethod,
   path: string,
   body?: unknown,
 ): Promise<LcuResponse<T>> {
-  return invoke<LcuResponse<T>>("lcu_request", { method, path, body: body ?? null });
+  let asked = 0;
+  const send = () => {
+    asked = performance.now();
+    return invoke<LcuResponse<T>>("lcu_request", { method, path, body: body ?? null });
+  };
+  try {
+    return await paced(method === "GET", send, wentUnanswered);
+  } catch (e) {
+    if (!wentUnanswered(e)) throw e;
+    // Not logInfo (lib/log): it needs this file.
+    noAnswerLog(method, path, performance.now() - asked, (message) => void invoke("plugin:log|log", { level: 3, message }).catch(() => undefined));
+    throw NO_ANSWER;
+  }
 }
 
 /** Request that throws an LcuError for non-2xx responses. */

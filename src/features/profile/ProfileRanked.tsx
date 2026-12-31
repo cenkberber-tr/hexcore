@@ -7,7 +7,8 @@
 // - your own league ("My leagues" in the same menu) when you are below Master: its division tabs,
 //   yours marked, opened on your row. Riot sends only the players of your own division and only
 //   their wins.
-// Ours besides the client's: finding a player (or yourself) in the ladder. A right click on a row
+// - ours: "Friends", you and your friends by rank, with the LP each won or lost in a week.
+// Ours besides the client's, too: finding a player (or yourself) in the ladder. A right click on a row
 // opens its menu. A row selects the player; a double click (or the banner's button) opens their
 // profile in Overview. Everything comes from the client (its own server).
 
@@ -27,10 +28,12 @@ import { InlineError, PageHeader, Select, Spinner } from "@/components/ui";
 import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
 import { usePageActive } from "@/components/PageActive";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
-import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
-import { errorMessage, tierName } from "@/lib/format";
+import { lcuAssetUrl, rankEmblemUrl, rankMiniCrestUrl } from "@/lib/assets";
+import { errorMessage, formatRank, tierName } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
+import { friendEntries, friendLadderPath, weekChange, type FriendEntry, type FriendLadder } from "@/lib/friendRanks";
 import { cutoffs, fetchApexLadder, leagueRows, resolveLadderNames, type ApexTier, type LadderEntry, type LadderQueue, type OwnLeague } from "@/lib/leaderboards";
+import { useFriendRanks } from "@/stores/friendRanks";
 import { useNav } from "@/stores/navigation";
 import { useSessionState } from "@/stores/sessionState";
 import { fold } from "@/lib/searchText";
@@ -246,14 +249,15 @@ function Ranked() {
   const [queue, setQueue] = useSessionState<LadderQueue | null>("profile.ranked.queue", null);
   const [tier, setTier] = useSessionState<ApexTier>("profile.ranked.tier", "CHALLENGER");
   const q: LadderQueue = queue ?? (stats?.highestRankedEntry?.queueType === "RANKED_FLEX_SR" ? "RANKED_FLEX_SR" : "RANKED_SOLO_5x5");
-  // "own": your league, "top": the server's best. Your league first, as the client opens.
-  const [asked, setAsked] = useSessionState<"own" | "top" | null>("profile.ranked.view", null);
+  // "own": your league, "top": the server's best, "friends": you and yours. Your league first, as the client opens.
+  const [asked, setAsked] = useSessionState<"own" | "top" | "friends" | null>("profile.ranked.view", null);
   const mine = stats?.queueMap?.[q];
   const hasOwn = (x: LadderQueue) => {
     const m = stats?.queueMap?.[x];
     return !!m?.tier && m.tier !== "NONE" && !isApexTier(m.tier) && DIVISIONS.includes(m.division ?? "");
   };
-  const own = hasOwn(q) && asked !== "top";
+  const friends = asked === "friends";
+  const own = !friends && hasOwn(q) && asked !== "top";
   const [tab, setTab] = useState<string | null>(null);
   const division = tab ?? mine?.division ?? "IV";
   const { data: apex, refetch: refetchApex } = useLcuQuery<{ nextApexUpdateMillis?: number; divisions?: ApexDivision[] }>(`/lol-ranked/v1/apex-leagues/${q}/${tier}`, { retry: false });
@@ -277,12 +281,22 @@ function Ranked() {
 
   const leagues = useLcuQuery<OwnLeague[]>(own && me ? `/lol-ranked/v1/league-ladders/${encodeURIComponent(me.puuid)}` : null, { retry: false });
   const league = leagues.data?.find((l) => l.queueType === q);
+  const ladder = useLcuQuery<FriendLadder>(friends ? friendLadderPath(q) : null, { retry: false, anew: true });
+  const friendList = useMemo(() => (friends && ladder.data ? friendEntries(ladder.data) : null), [friends, ladder.data]);
+  const history = useFriendRanks((s) => s.history);
 
   // Which list is asked for; null until your rank says which one comes first.
-  const what = !stats ? null : own ? `own ${q} ${division}` : `top ${q} ${tier}`;
+  const what = !stats ? null : friends ? `friends ${q}` : own ? `own ${q} ${division}` : `top ${q} ${tier}`;
   useEffect(() => {
     let alive = true;
     if (!what) return;
+    if (friends) {
+      setError(ladder.error);
+      setRows(friendList);
+      setShown(Math.max(STEP, friendList?.length ?? 0));
+      setPicked(friendList?.some((r) => r.puuid === me?.puuid) ? me!.puuid : null);
+      return;
+    }
     if (own) {
       setError(leagues.error && !league ? leagues.error : null);
       const list = leagues.data ? leagueRows(league, division) : null;
@@ -302,7 +316,7 @@ function Ranked() {
     return () => {
       alive = false;
     };
-  }, [what, round, own ? leagues.data : null, own ? leagues.error : null]);
+  }, [what, round, friendList, friends ? ladder.error : null, own ? leagues.data : null, own ? leagues.error : null]);
   // Your league opens with your row in the middle.
   useLayoutEffect(() => {
     const i = own && rows ? rows.findIndex((r) => r.puuid === me?.puuid) : -1;
@@ -393,6 +407,9 @@ function Ranked() {
   const closeMenu = useCallback(() => setMenu(null), []);
   const nameOf = (r: LadderEntry) => r.riotId ?? names.get(r.puuid) ?? null;
   const selected = rows?.find((r) => r.puuid === picked) ?? rows?.[0];
+  // The rank of a friend's row; null while the rows are still another list's.
+  const rankOf = (r: LadderEntry | undefined) => (friends && r && "tier" in r ? (r as FriendEntry) : null);
+  const columns = friends ? "grid-cols-[52px_minmax(0,1fr)_190px_72px]" : "grid-cols-[94px_minmax(0,1fr)_110px_90px]";
   const decay = stats?.queueMap?.[q]?.warnings?.daysUntilDecay;
   const end = stats?.seasons?.[q]?.currentSeasonEnd ?? season?.seasonEnd;
   const year = season ? new Date(season.seasonStart).getFullYear() : null;
@@ -404,16 +421,17 @@ function Ranked() {
         <div className="flex justify-between pt-[12px]">
           <div className="min-w-0">
             <Select
-              value={`${own ? "own" : "top"} ${q}`}
+              value={`${friends ? "friends" : own ? "own" : "top"} ${q}`}
               onChange={(v) => {
                 const [view, queue] = v.split(" ");
-                setAsked(view as "own" | "top");
+                setAsked(view as "own" | "top" | "friends");
                 setQueue(queue as LadderQueue);
                 setTab(null);
               }}
               options={[
                 ...QUEUES.filter((o) => hasOwn(o.value)).map((o) => ({ value: `own ${o.value}`, label: t(o.own), group: t("My leagues") })),
                 ...QUEUES.map((o) => ({ value: `top ${o.value}`, label: t(o.label), group: t("Top players") })),
+                ...QUEUES.map((o) => ({ value: `friends ${o.value}`, label: t(o.own), group: t("Friends") })),
               ]}
               variant="ghost"
               size="sm"
@@ -444,7 +462,7 @@ function Ranked() {
                 <Help text={t("Play a ranked game in this queue before then, or you start losing LP.")} />
               </>
             )}
-            {apex?.nextApexUpdateMillis && (
+            {!friends && apex?.nextApexUpdateMillis && (
               <>
                 <span className="font-bold text-gold-1">{t("Next ladder update:")}</span>
                 {apex.nextApexUpdateMillis > now ? (
@@ -468,10 +486,11 @@ function Ranked() {
           </div>
         </div>
 
-        <div className={`mt-[22px] grid border-b border-grey-3 ${own ? "grid-cols-[1.6fr_1fr_1fr_1fr_1fr]" : "grid-cols-3"}`}>
+        <div className={`mt-[22px] grid border-b border-grey-3 ${own ? "grid-cols-[1.6fr_1fr_1fr_1fr_1fr]" : friends ? "grid-cols-1" : "grid-cols-3"}`}>
+          {friends && <span className="flex h-[32px] items-center pl-[5px] text-[13px] text-grey-1">{t("You and your friends by rank")}</span>}
           {/* The client writes the tier before its divisions. */}
           {own && <span className="flex h-[32px] items-center pl-[5px] font-display text-[14px] font-bold uppercase tracking-[0.06em] text-gold-2">{tierName(mine!.tier)}</span>}
-          {(own ? DIVISIONS : TIERS).map((tr) => (
+          {(friends ? [] : own ? DIVISIONS : TIERS).map((tr) => (
             <button
               key={tr}
               type="button"
@@ -488,12 +507,12 @@ function Ranked() {
           ))}
         </div>
 
-        <div className="grid h-[38px] shrink-0 grid-cols-[94px_minmax(0,1fr)_110px_90px] items-center px-[5px] font-display text-[12px] font-bold uppercase tracking-[0.06em] text-gold-1">
+        <div className={`grid h-[38px] shrink-0 ${columns} items-center px-[5px] font-display text-[12px] font-bold uppercase tracking-[0.06em] text-gold-1`}>
           <span>#</span>
           <span className="flex items-center gap-[9px]">
             {t("Players")}
             {/* Ours: finds a player in the whole ladder (with the tag), or among the names on screen. */}
-            <span className="flex h-[24px] w-[136px] shrink-0 items-center border border-grey-3 bg-hex-black/80 pl-[6px] transition-colors focus-within:border-gold-4">
+            {!friends && <span className="flex h-[24px] w-[136px] shrink-0 items-center border border-grey-3 bg-hex-black/80 pl-[6px] transition-colors focus-within:border-gold-4">
               {finding ? <Spinner size={11} /> : <Search size={11} className="shrink-0 text-grey-1" />}
               <input
                 value={typed}
@@ -504,8 +523,8 @@ function Ranked() {
                 spellCheck={false}
                 className="h-full min-w-0 flex-1 bg-transparent px-[6px] font-body text-[12px] font-normal normal-case tracking-normal text-gold-1 outline-none placeholder:text-grey-2"
               />
-            </span>
-            {me && (own || isApexTier(mine?.tier)) && (
+            </span>}
+            {me && !friends && (own || isApexTier(mine?.tier)) && (
               <button type="button" onClick={() => {
                   if (!own) return void find(() => goTo(me.puuid, me.gameName));
                   if (division === mine?.division) return show(me.puuid, me.gameName);
@@ -515,8 +534,8 @@ function Ranked() {
               </button>
             )}
           </span>
-          <span className="text-center">{own ? t("Victories") : t("W/L")}</span>
-          <span className="text-center">{t("Points")}</span>
+          <span className={friends ? "" : "text-center"}>{friends ? t("Rank") : own ? t("Victories") : t("W/L")}</span>
+          <span className="text-center" title={friends ? t("LP won or lost in the last 7 days. Hexcore notes the ranks once a day, so the first change shows a day later.") : undefined}>{friends ? t("7 days") : t("Points")}</span>
         </div>
 
         <div
@@ -539,11 +558,13 @@ function Ranked() {
                   <Spinner />
                 </div>
               ) : rows.length === 0 ? (
-                <p className="py-16 text-center text-[13px] text-grey-2">{own ? t("Riot only shows the players of your own division: {tier} {division}.", { tier: tierName(mine!.tier), division: mine!.division! }) : emptyTier(tier, apex?.divisions?.[0], now)}</p>
+                <p className="py-16 text-center text-[13px] text-grey-2">{friends ? t("Neither you nor your friends have a rank in this queue yet.") : own ? t("Riot only shows the players of your own division: {tier} {division}.", { tier: tierName(mine!.tier), division: mine!.division! }) : emptyTier(tier, apex?.divisions?.[0], now)}</p>
               ) : (
                 visible.map((r, i) => {
                   const name = nameOf(r);
                   const on = r.puuid === selected?.puuid;
+                  const rank = rankOf(r);
+                  const change = rank && weekChange(history, q, rank, now);
                   return (
                     <Fragment key={r.puuid}>
                     {i === lines.down && <Cutoff label={t("Demotion cutoff")} />}
@@ -553,7 +574,7 @@ function Ranked() {
                       onDoubleClick={() => name && void openProfile({ puuid: r.puuid, riotId: name })}
                       onContextMenu={(e) => (name ? openMenu(e, r, name) : e.preventDefault())}
                       title={name ?? undefined}
-                      className={`relative grid h-[32px] w-full grid-cols-[94px_minmax(0,1fr)_110px_90px] items-center px-[5px] text-left text-[12.5px] tabular-nums transition-colors ${on ? "text-gold-1" : "text-grey-1 hover:bg-grey-4/60 hover:text-gold-1"}`}
+                      className={`relative grid h-[32px] w-full ${columns} items-center px-[5px] text-left text-[12.5px] tabular-nums transition-colors ${on ? "text-gold-1" : "text-grey-1 hover:bg-grey-4/60 hover:text-gold-1"}`}
                     >
                       {on && (
                         <motion.span
@@ -572,10 +593,22 @@ function Ranked() {
                         )}
                       </span>
                       <span className="relative truncate font-bold">{name ? name.split("#")[0] : <span className="inline-block h-3 w-28 animate-pulse bg-grey-4 align-middle" />}</span>
-                      <span className="relative text-center">
-                        {own ? r.wins : `${r.wins}/${r.losses}`}
-                      </span>
-                      <span className="relative text-center">{r.leaguePoints}</span>
+                      {rank ? (
+                        <>
+                          <span className="relative flex min-w-0 items-center gap-[6px]">
+                            <img src={rankMiniCrestUrl(rank.tier)} alt="" className="h-[18px] w-[18px] shrink-0 object-contain" />
+                            <span className="truncate">{`${formatRank(rank.tier, rank.division ?? "")} · ${r.leaguePoints} LP`}</span>
+                          </span>
+                          <span className={`relative text-center ${!change?.points ? "text-grey-2" : change.points > 0 ? "text-win" : "text-loss"}`} title={change ? t("Since {date}", { date: new Date(change.since).toLocaleDateString(localeTag(), { day: "numeric", month: "long" }) }) : undefined}>
+                            {!change ? "–" : change.points > 0 ? `+${change.points}` : change.points}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="relative text-center">{own ? r.wins : `${r.wins}/${r.losses}`}</span>
+                          <span className="relative text-center">{r.leaguePoints}</span>
+                        </>
+                      )}
                     </button>
                     {i === lines.up && <Cutoff label={t("Promotion cutoff")} />}
                     </Fragment>
@@ -586,7 +619,7 @@ function Ranked() {
         </div>
       </div>
       <ContextMenu at={menu} onClose={closeMenu} />
-      <Banner tier={own ? mine!.tier : tier} division={own ? division : undefined} row={selected} name={selected ? nameOf(selected) : null} />
+      <Banner tier={friends ? (rankOf(selected)?.tier ?? (mine?.tier || "IRON")) : own ? mine!.tier : tier} division={friends ? rankOf(selected)?.division : own ? division : undefined} row={selected} name={selected ? nameOf(selected) : null} />
     </div>
   );
 }

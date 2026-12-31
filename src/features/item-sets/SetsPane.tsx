@@ -1,5 +1,5 @@
 // The Items page's "My item sets": your custom item sets (the in-game shop's), to make, edit, copy,
-// delete and share. Under them is "Recommend a set", a strip the client had and lost with its
+// delete and share. Under them is "Hexcore's set recommendation", a strip the client had and lost with its
 // recommended sets; here it makes one from this patch's most successful items.
 // An unsaved set is kept for the session, so leaving the page doesn't lose it.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -536,7 +536,7 @@ function Recommend({ disabled, items, onAdd }: { disabled: boolean; items: Retur
         rate: (n) => t("{n}% win rate", { n }),
       });
       if (!blocks.length) throw new Error("empty");
-      await onAdd([{ ...newItemSet(t("Recommended Set for {champion}", { champion: name })), associatedChampions: [champion], associatedMaps: [map], blocks }]);
+      await onAdd([{ ...newItemSet(t("Hexcore's Set for {champion}", { champion: name })), associatedChampions: [champion], associatedMaps: [map], blocks }]);
     } catch {
       notify.error(t("No item data for this champion right now."));
     } finally {
@@ -547,7 +547,7 @@ function Recommend({ disabled, items, onAdd }: { disabled: boolean; items: Retur
   return (
     <div className="mb-5 mt-[12px] shrink-0 border-t border-gold-5 pt-[12px]">
       <h2 className="flex items-center gap-[10px] font-display text-[14px] font-bold uppercase leading-[22px] tracking-[0.025em] text-gold-soft">
-        <Wand2 size={15} /> {t("Recommend a set")}
+        <Wand2 size={15} /> {t("Hexcore's set recommendation")}
       </h2>
       <div className="mt-[8px] flex items-center gap-[14px]">
       <button ref={anchor} type="button" onClick={() => setPicking((o) => !o)} className="flex min-w-0 flex-1 items-center gap-[12px] text-left transition-[filter] duration-150 hover:brightness-125">

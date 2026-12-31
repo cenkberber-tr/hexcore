@@ -1,4 +1,5 @@
 mod accounts;
+mod art;
 mod bridge;
 mod commands;
 mod discord;
@@ -84,6 +85,7 @@ pub fn run() {
             // Experimental: the Hexcore plugin inside the client (Pengu Loader) talks to us here.
             tauri::async_runtime::spawn(bridge::run(app.handle().clone()));
             tauri::async_runtime::spawn(bridge::run_ui(app.handle().clone()));
+            tauri::async_runtime::spawn(art::keep_base(app.handle().clone()));
             tauri::async_runtime::spawn(rose::run(app.handle().clone()));
             tauri::async_runtime::spawn(drawing::watch(app.handle().clone()));
             // The plugin in the client follows this version of Hexcore. If its file changed
@@ -178,6 +180,8 @@ pub fn run() {
             own_media::own_media_add,
             own_media::own_media_still,
             own_media::own_media_remove,
+            art::art_size,
+            art::art_clear,
             display::ui_report,
             discord::discord_set_activity,
             discord::discord_app_name,
@@ -192,6 +196,7 @@ pub fn run() {
             accounts::accounts_set_snapshot,
             accounts::accounts_save_manual,
             accounts::accounts_login,
+            accounts::accounts_cancel_login,
             accounts::accounts_login_typed,
             accounts::accounts_link,
             accounts::accounts_reorder,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backwardsLines, benchDance, countdownLines, HadEnough, inviteRain, inWords, isEnough, isFrom, isOld, LIMITS, mocked, newsLines, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
+import { backwardsLines, benchDance, countdownLines, inviteRain, inWords, isEnough, isFrom, isOld, isPlea, LIMITS, mocked, newsLines, parrot, repeated, sendLines, TrollOver, tuned, TUNING, undecided, whereIs, type DraftHands, type Hands, type Heard } from "@/lib/trolls";
 import type { ChampSelectSession, Lobby } from "@/lib/types";
 
 const target = { id: "a@x", puuid: "a", summonerId: 7, name: "A" };
@@ -36,9 +36,8 @@ function table(more: Partial<Hands> = {}, script: { at: number; body: string }[]
 }
 
 describe("texts", () => {
-  it("knows when a friend has had enough", () => {
-    for (const x of ["dur", "DURRR", "yeter artık!", "ya yeteeer", "stop pls", "Bırak", "kes şunu"]) expect(isEnough(x), x).toBe(true);
-    for (const x of ["durum ne", "ne yapıyorsun", "yeterince iyi", "kestane", ""]) expect(isEnough(x), x).toBe(false);
+  it("takes no word of the friend's as a sign to end (the maintainer's decision, 2026-12-30)", () => {
+    for (const x of ["yeter artık!", "YETER", "enough", "dur", "stop pls", "ne yapıyorsun", ""]) expect([isEnough(x), isPlea(x)], x).toEqual([false, false]);
   });
   it("mocks, splits and counts within the limit", () => {
     expect(mocked("ne istiyon?")).toBe("nE iSt" + "İyOn?");
@@ -54,21 +53,21 @@ describe("texts", () => {
 describe("the player's own limits", () => {
   it("never go past the outermost ones, whatever is saved", () => {
     const wild = tuned({ messages: 9999, invites: 500, messageGap: 0, inviteGap: -1, parrot: Infinity, danceRounds: 80, danceGap: 0, hoverGap: 0 });
-    expect(wild).toEqual({ messages: 20, invites: 10, messageGap: 0.25, inviteGap: 0.5, parrot: 15, danceRounds: 6, danceGap: 0.15, hoverGap: 0.25 });
+    expect(wild).toEqual({ messages: 50, invites: 30, messageGap: 0.25, inviteGap: 0.5, parrot: 15, danceRounds: 15, danceGap: 0.15, hoverGap: 0.25 });
     expect(tuned({ messages: "50" } as never).messages).toBe(TUNING.messages.first);
   });
   it("hold the pranks to them", async () => {
     const a = table();
-    expect(await sendLines(a.hands, Array(200).fill("hey"), { messages: 9999, messageGap: 0 })).toBe(20);
-    expect(a.w.t).toBe(19 * 250);
+    expect(await sendLines(a.hands, Array(200).fill("hey"), { messages: 9999, messageGap: 0 })).toBe(50);
+    expect(a.w.t).toBe(49 * 250);
     const b = table();
     expect(await sendLines(b.hands, Array(20).fill("hey"), { messages: 6, messageGap: 4 })).toBe(6);
     expect(b.w.t).toBe(5 * 4000);
     expect(await inviteRain(table().hands, target, 10, { invites: 3 })).toBe(3);
     expect(await benchDance(draft().hands, undefined, { danceRounds: 1 })).toBe(3);
     const quick = table();
-    expect(await inviteRain(quick.hands, target, 99, { inviteGap: 0 })).toBe(LIMITS.invites);
-    expect(quick.w.t).toBe(9 * 500);
+    expect(await inviteRain(quick.hands, target, 99, { invites: 99, inviteGap: 0 })).toBe(LIMITS.invites);
+    expect(quick.w.t).toBe(29 * 500);
     // However quick the dance, it waits as long as before for a card refused for now: it comes home.
     const slow = draft(60_000, 7);
     await benchDance(slow.hands, undefined, { danceGap: 0 });
@@ -85,27 +84,29 @@ describe("the player's own limits", () => {
 describe("messages", () => {
   it("sends no more than the limit, however many are given", async () => {
     const { w, hands } = table();
-    expect(await sendLines(hands, Array(200).fill("hey"))).toBe(LIMITS.messages);
-    expect(w.sent).toHaveLength(LIMITS.messages);
+    expect(await sendLines(hands, Array(200).fill("hey"))).toBe(TUNING.messages.first);
+    expect(w.sent).toHaveLength(TUNING.messages.first);
   });
-  it("ends when the friend has had enough, and when stopped", async () => {
-    const a = table({}, [{ at: 3000, body: "yeter" }]);
-    await expect(sendLines(a.hands, Array(20).fill("hey"))).rejects.toBeInstanceOf(HadEnough);
-    expect(a.w.sent.length).toBeLessThan(5);
-    const b = table();
-    b.hands.say = async (x) => {
-      b.w.sent.push(x);
-      if (b.w.sent.length === 3) b.w.on = false;
+  it("goes on to its limit whatever the friend writes, and answers nothing", async () => {
+    const { w, hands } = table({}, [{ at: 2000, body: "dur" }, { at: 3000, body: "yeter" }]);
+    expect(await sendLines(hands, Array(20).fill("hey"))).toBe(20);
+    expect(w.sent).toEqual(Array(20).fill("hey"));
+  });
+  it("ends when the player stops it", async () => {
+    const { w, hands } = table();
+    hands.say = async (x) => {
+      w.sent.push(x);
+      if (w.sent.length === 3) w.on = false;
     };
-    expect(await sendLines(b.hands, Array(20).fill("hey"))).toBe(3);
+    expect(await sendLines(hands, Array(20).fill("hey"))).toBe(3);
   });
   it("parrots each message once, then falls silent", async () => {
     const { w, hands } = table({}, [{ at: 2000, body: "naber" }, { at: 9000, body: "lan" }]);
     expect(await parrot(hands)).toBe(2);
     expect(w.sent).toEqual([mocked("naber"), mocked("lan")]);
-    expect(w.t).toBeGreaterThanOrEqual(LIMITS.parrotMs);
+    expect(w.t).toBeGreaterThanOrEqual(TUNING.parrot.first * 60_000);
     const chatty = table({}, Array.from({ length: 90 }, (_, i) => ({ at: i * 100, body: "a" })));
-    expect(await parrot(chatty.hands)).toBe(LIMITS.messages);
+    expect(await parrot(chatty.hands)).toBe(TUNING.messages.first);
   });
 });
 
@@ -147,8 +148,8 @@ describe("invite rain", () => {
   });
   it("opens a new lobby for each invite, never more than the limit", async () => {
     const { w, hands } = table();
-    expect(await inviteRain(hands, target, 99)).toBe(LIMITS.invites);
-    expect(w).toMatchObject({ invites: LIMITS.invites, lobbies: LIMITS.invites, queue: 450 });
+    expect(await inviteRain(hands, target, 99)).toBe(TUNING.invites.first);
+    expect(w).toMatchObject({ invites: TUNING.invites.first, lobbies: TUNING.invites.first, queue: 450 });
   });
   it("ends when the friend comes, and leaves others' lobbies alone", async () => {
     const came = table();
@@ -204,15 +205,15 @@ function draft(left = 60_000, refuse = 0) {
 describe("bench dance", () => {
   it("goes round and ends on your champion", async () => {
     const { w, hands } = draft();
-    expect(await benchDance(hands)).toBe(3 * LIMITS.danceRounds);
-    expect(w.log).toEqual([...Array.from({ length: LIMITS.danceRounds }, () => [10, 11, 12]).flat(), 1]);
+    expect(await benchDance(hands)).toBe(3 * TUNING.danceRounds.first);
+    expect(w.log).toEqual([...Array.from({ length: TUNING.danceRounds.first }, () => [10, 11, 12]).flat(), 1]);
     expect(w.mine).toBe(1);
   });
   it("goes to and fro between a single card and yours", async () => {
     const { w, hands } = draft();
     w.bench = [10];
     await benchDance(hands);
-    expect(w.log).toEqual(Array.from({ length: LIMITS.danceRounds }, () => [10, 1]).flat());
+    expect(w.log).toEqual(Array.from({ length: TUNING.danceRounds.first }, () => [10, 1]).flat());
     expect(w.mine).toBe(1);
   });
   it("comes home when stopped, refused for a while, or short of time", async () => {

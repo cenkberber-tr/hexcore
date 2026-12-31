@@ -32,6 +32,9 @@ import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useTurnNotice } from "@/hooks/useTurnNotice";
 import { useClashReminderEngine, useClashReminders, useClashTeam } from "@/hooks/useClashReminder";
 import { useSocialNotices } from "@/hooks/useSocialNotices";
+import { useAutoReplayEngine, useAutoReplayNews } from "@/hooks/useAutoReplay";
+import { useFriendRanksEngine } from "@/hooks/useFriendRanks";
+import { useGameProfileEngine, useGameProfileNews } from "@/hooks/useGameProfiles";
 import { useQueueTimerEngine, useQueueTimerResults } from "@/hooks/useQueueTimer";
 import { useFollowChampSelect } from "@/hooks/useFollowChampSelect";
 import { ChampSelectOverlay, loadChampSelectScreen, useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
@@ -45,12 +48,12 @@ import { PurchaseHost } from "@/features/collection/PurchaseHost";
 import { PrivateProfileDialog } from "@/features/profile/PrivateProfileDialog";
 import { HonorOverlay } from "@/features/honor/HonorOverlay";
 import { InGameOverlay } from "@/features/ingame/InGameOverlay";
+import { LowPriorityDialog } from "@/features/client-tools/LowPriorityDialog";
 import { PostGameOverlay } from "@/features/postgame/PostGameOverlay";
 import { useAutoBackground } from "@/hooks/useAutoBackground";
 import { useKeepChatIcon } from "@/hooks/useKeepChatIcon";
 import { useAccountSnapshot } from "@/hooks/useAccountSnapshot";
 import { useAccountLink } from "@/hooks/useAccountLink";
-import { usePersonalEngine } from "@/hooks/usePersonalEngine";
 import { applyTheme } from "@/lib/themes";
 import { applyArtFilter } from "@/lib/themeArt";
 import { useShownTheme } from "@/stores/theme";
@@ -213,10 +216,12 @@ function Engine() {
   useAutoBackground();
   useAccountSnapshot();
   useAccountLink();
-  usePersonalEngine();
   useDiscordPresence();
   useFriendAlertWatcher();
   useSocialNotices();
+  useGameProfileEngine();
+  useAutoReplayEngine();
+  useFriendRanksEngine();
   useTrayShortcuts();
   useFirstAttach();
   useEffect(() => startAutoUpdateChecks(), []);
@@ -273,6 +278,8 @@ export default function App() {
   useLcuBridge();
   useQueueTimerResults();
   useClashReminders();
+  useGameProfileNews();
+  useAutoReplayNews();
   const parked = useParked();
   usePreload(!parked);
   // Inside the client only (nothing plays in Hexcore's own window).
@@ -416,6 +423,7 @@ export default function App() {
         </Suspense>
         <InGameOverlay />
         <PostGameOverlay />
+        <LowPriorityDialog />
         <HonorOverlay />
         <ChampSelectOverlay />
         <CelebrationOverlay />

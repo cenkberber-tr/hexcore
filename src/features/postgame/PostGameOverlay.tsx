@@ -53,8 +53,8 @@ export function PostGameOverlay() {
   const { data: phase } = useLcuQuery<GameflowPhase>("/lol-gameflow/v1/gameflow-phase", { refetchOn: ["/lol-gameflow/v1/gameflow-phase"] });
   const over = phase === "EndOfGame";
   const [block, setBlock] = useState<EogBlock | undefined>(undefined);
-  const { data: session } = useLcuQuery<GameflowSession>(over ? "/lol-gameflow/v1/session" : null, { refetchOn: ["/lol-gameflow/v1/session"], retry: false });
-  const { data: lp } = useLcuQuery<LpNotification>(over ? LP_CHANGE : null, { refetchOn: [LP_CHANGE], retry: false });
+  const { data: session } = useLcuQuery<GameflowSession>(over ? "/lol-gameflow/v1/session" : null, { refetchOn: ["/lol-gameflow/v1/session"], retry: false, anew: true });
+  const { data: lp } = useLcuQuery<LpNotification>(over ? LP_CHANGE : null, { refetchOn: [LP_CHANGE], retry: false, anew: true });
   const sample = usePostGame((s) => s.sample);
   const left = usePostGame((s) => s.leftGameId);
 

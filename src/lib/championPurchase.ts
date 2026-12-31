@@ -9,7 +9,7 @@
 //  - With a champion shard: the shard's UPGRADE loot recipe, like Loot Manager.
 // Champions bought with Blue Essence can be given back from Purchase History; ones unlocked with a shard can't.
 import { lcu } from "./lcu";
-import { letClientRest } from "./purchasePace";
+import { clientPace } from "./purchasePace";
 import type { LootItem, LootRecipe } from "./types";
 
 export interface UnlockPlan {
@@ -49,8 +49,10 @@ export async function unlockChampions(
   onResult: (p: UnlockPlan, error: unknown | null) => void,
   shouldStop: () => boolean = () => false,
 ): Promise<boolean> {
+  const rest = clientPace({ on: () => !shouldStop() });
   for (const p of plans) {
     if (shouldStop()) return true;
+    const asked = Date.now();
     try {
       await unlockChampion(p);
       onResult(p, null);
@@ -58,7 +60,7 @@ export async function unlockChampions(
       onResult(p, e);
     }
     // The store, the wallet and the client keep up.
-    if (p !== plans[plans.length - 1] && !(await letClientRest())) return false;
+    if (p !== plans[plans.length - 1] && !(await rest(Date.now() - asked))) return shouldStop();
   }
   return true;
 }

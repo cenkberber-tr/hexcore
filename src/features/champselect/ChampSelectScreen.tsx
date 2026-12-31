@@ -50,6 +50,7 @@ import { OPEN_STATES, useSwaps } from "./swaps";
 import { useTeammateNames } from "./teammateNames";
 import { QuickAutomation } from "./QuickAutomation";
 import { requestSwap, SwapButton, swapOptionsFor, SwapPrompt } from "./SwapUi";
+import { useTradeQueue } from "./tradeQueue";
 import { samePlayer, senderIds, useMutes } from "./mutes";
 import { AllyColumn, EnemyColumn, laneName } from "./TeamColumn";
 import { TeamSummary, type EnemyIntel } from "./EnemyCard";
@@ -175,7 +176,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
     const seen = new Set<number>();
     return [...a.recommendations, ...a.metaRecommendations]
       .filter((r) => !seen.has(r.championId) && seen.add(r.championId))
-      .map((r) => ({ championId: r.championId, note: r.reason ? t(r.reason.text, r.reason.vars) : t("Recommended for this draft") }));
+      .map((r) => ({ championId: r.championId, note: r.reason ? t(r.reason.text, r.reason.vars) : t("Hexcore's pick for this draft") }));
   }, [advice.analysis]);
 
   // Modes that offer a few champions to choose from.
@@ -189,6 +190,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
   const swaps = useSwaps({ sample, phase: view.phase, local: session.localPlayerCellId, cells: session.myTeam.map((p) => p.cellId) });
   const swapOpen = !!swaps.ongoing && OPEN_STATES.has(swaps.ongoing.swap.state);
+  const trades = useTradeQueue(session, swaps);
   // Who could be swapped with so far in this draft: their button greys while it is closed, not goes.
   const offeredSwaps = useRef({ game: session.gameId, cells: new Set<number>() });
   if (offeredSwaps.current.game !== session.gameId) offeredSwaps.current = { game: session.gameId, cells: new Set() };
@@ -285,7 +287,12 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
         clock={clock}
         extra={(p) => {
           const options = swapOptionsFor(swaps, p.cellId, session.localPlayerCellId);
-          const name = nameOf(p) || shownNameOf(p) || (p.championId ? (champs?.get(p.championId)?.name ?? "") : "");
+          const name = nameOf(p) || shownNameOf(p) || (p.championId ? champs?.get(p.championId)?.name : "") || laneName(p.assignedPosition) || t("A teammate");
+          // Closed until the cards are picked, or open and about to be asked for.
+          const queued = trades.queued === p.cellId;
+          if (!watching && p.cellId !== session.localPlayerCellId && (trades.closed || queued)) {
+            return <SwapButton options={[]} later={{ queued, early: trades.early, onToggle: () => trades.toggle(p.cellId) }} name={name} busy={false} onRequest={async () => {}} />;
+          }
           if (options.length) return <SwapButton options={options} name={name} busy={swapOpen} onRequest={(type, id) => requestSwap(swaps, type, id)} />;
           // Listed for a trade the client won't allow now, or while swapping is closed: the button stays, greyed.
           if (watching || p.cellId === session.localPlayerCellId || swapOpen) return null;
@@ -317,7 +324,7 @@ function Screen({ session, calls, sample, queueId, gameMode, mapId }: { session:
 
       {session.benchEnabled && <Bench session={session} clock={clock} calls={calls} champs={champs} dealt={offered} dance={!watching && <BenchDanceButton session={session} />} />}
 
-      <SwapPrompt swaps={swaps} team={session.myTeam} actions={view.actions} champs={champs} nameOf={(p) => nameOf(p) || shownNameOf(p)} />
+      <SwapPrompt swaps={swaps} team={session.myTeam} champs={champs} />
 
       {/* Crossfaded, not one after the other: a lock shows the next view at once. */}
       <AnimatePresence initial={false}>
@@ -479,7 +486,7 @@ function Bench({ session, clock, calls, champs, dealt, dance }: { clock: DraftCl
               type="button"
               disabled={busy !== null || rolling || (locked && !early)}
               onClick={() => void click(b.championId)}
-              title={waits && queued !== b.championId ? (early ? t("Opens once everyone has picked. Click to take it right then.") : `${t("Opens once everyone has picked.")}\n${t("Taking cards early is off in Settings › Champion select.")}`) : locked && !early ? `${t("Cards can't be taken right now.")}\n${t("Taking cards early is off in Settings › Champion select.")}` : queued === b.championId || locked ? t("Taken as soon as the client allows it. Click to cancel.") : t("Click to switch your selection to {champion}.", { champion: b.championId === BRAVERY_ID ? t("Bravery") : (champs?.get(b.championId)?.name ?? "") })}
+              title={waits && queued !== b.championId ? (early ? t("Opens once everyone has picked. Click to queue it.") : `${t("Opens once everyone has picked.")}\n${t("Queue cards and swaps is off in Settings › Champion select.")}`) : locked && !early ? `${t("Cards can't be taken right now.")}\n${t("Queue cards and swaps is off in Settings › Champion select.")}` : queued === b.championId || locked ? t("Queued: tried as soon as the client allows it. Click to cancel.") : t("Click to switch your selection to {champion}.", { champion: b.championId === BRAVERY_ID ? t("Bravery") : (champs?.get(b.championId)?.name ?? "") })}
               aria-pressed={queued === b.championId}
               className={`relative h-[50px] w-[50px] overflow-hidden border transition-[filter,border-color,box-shadow] duration-200 ${grey ? (waits ? "grayscale" : "opacity-50 grayscale") : "hover:brightness-125"} ${
                 queued === b.championId ? "border-teal-2 shadow-[0_0_10px_rgb(var(--teal-2)/0.65)]" : "border-gold-4"

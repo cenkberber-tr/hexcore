@@ -158,7 +158,7 @@ export function useAutomationEngine() {
         if (locked || res.opponentId) {
           const champ = await nameOf(championId);
           notify.success(
-            res.scenario?.kinds.includes("teams") ? t("Runes set for both teams") : res.opponentId && !res.scenario?.likely ? t("Runes set against your lane opponent") : t("Recommended runes applied"),
+            res.scenario?.kinds.includes("teams") ? t("Runes set for both teams") : res.opponentId && !res.scenario?.likely ? t("Runes set against your lane opponent") : res.source === "client" ? t("The client's runes applied") : t("Hexcore's runes applied"),
             res.opponentId && !res.scenario?.likely && !res.scenario?.kinds.includes("teams") ? `${champ} · ${t("against {name}", { name: await nameOf(res.opponentId) })}` : champ,
           );
         }

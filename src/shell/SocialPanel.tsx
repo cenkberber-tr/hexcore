@@ -47,6 +47,7 @@ import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { DRAFT_FRIENDS_W, SOCIAL_W } from "./metrics";
 import { PartyModeButton } from "./PartyMode";
 import { PartyStatusCard } from "./PartyStatusCard";
+import { PenaltyBanner } from "./PenaltyBanner";
 import { QueueTimerCard } from "./QueueTimerCard";
 import { ClashInvites } from "./ClashInvites";
 import { ReceivedInvites } from "./ReceivedInvites";
@@ -707,6 +708,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
     <aside data-sound="social" className={`social-panel flex shrink-0 flex-col ${draft ? "" : "border-l border-[#141c22]"}`} style={{ width: draft ? DRAFT_FRIENDS_W : SOCIAL_W }}>
       {!draft && <PartyStatusCard />}
       {!draft && <QueueTimerCard />}
+      {!draft && <PenaltyBanner />}
       <ReceivedInvites />
       <ClashInvites />
       <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">

@@ -3,19 +3,19 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Crown, Flame, Layers, Mountain, Swords, Users, User, type LucideIcon } from "lucide-react";
 import { AutoHeight, Collapse, EASE, FadeSwitch, useReduceMotion } from "@/components/motion";
-import { ChampionIcon } from "@/components/league";
-import { Panel, Spinner } from "@/components/ui";
-import { duration, formatNumber, isRanked, timeAgo } from "@/lib/format";
+import { HoverTip } from "@/components/HoverTip";
+import { Panel } from "@/components/ui";
+import { duration, isRanked, timeAgo } from "@/lib/format";
 import { type LpHistoryPoint, type LpTimelineEntry, type PreviousSeasonBadge } from "@/lib/externalProfile";
-import { matchesQueueFilter, type PlayerProfileSummary, type QueueFilterId } from "@/lib/playerProfileAnalytics";
+import { matchesQueueFilter, type PlayerProfileSummary, type PlayerTag, type QueueFilterId } from "@/lib/playerProfileAnalytics";
 import type { MatchGame, RankedQueue } from "@/lib/types";
 import { formatPercent } from "@/lib/statNames";
 import { t, tk } from "@/i18n";
 import { accentHex } from "@/lib/themes";
 import { useShownTheme } from "@/stores/theme";
 import { BAR_TONE, BusyMark, QUEUE_FILTER_TABS, TAG_TONE } from "@/features/lookup/widgets/shared";
-import { Nothing, StatTile } from "@/features/lookup/widgets/StatsPanel";
-import { RankHistoryChart, formatChartDate } from "@/features/lookup/widgets/RankHistoryChart";
+import { Nothing } from "@/features/lookup/widgets/StatsPanel";
+import { RankHistoryChart } from "@/features/lookup/widgets/RankHistoryChart";
 
 /** No colour: the theme's own. */
 const MODE_META: Record<QueueFilterId, { color?: string; icon: LucideIcon; blurbKey?: string }> = {
@@ -37,15 +37,7 @@ export interface ModeOverviewData {
   allGames: MatchGame[];
   scopeLabel?: string;
 }
-function ModeOverview({
-  data,
-  onOpenMatch,
-  openingMatchId,
-}: {
-  data: ModeOverviewData;
-  onOpenMatch?: (g: MatchGame) => void;
-  openingMatchId?: number | null;
-}) {
+function ModeOverview({ data }: { data: ModeOverviewData }) {
   const reduceMotion = useReduceMotion();
   const accent = accentHex(useShownTheme());
   const meta = { ...MODE_META[data.mode], color: MODE_META[data.mode].color ?? accent };
@@ -63,22 +55,12 @@ function ModeOverview({
     for (const g of data.allGames) if (g.gameDuration >= 300 && matchesQueueFilter(g, data.mode) && g.gameCreation > last) last = g.gameCreation;
     return last;
   }, [data.allGames, data.mode]);
-  const records = useMemo(() => {
-    let kills: MatchGame | null = null;
-    let damage: MatchGame | null = null;
-    let seconds = 0;
-    for (const g of data.games) {
-      const s = g.participants[0]?.stats;
-      if (!s) continue;
-      seconds += g.gameDuration;
-      if (!kills || s.kills > kills.participants[0]!.stats.kills) kills = g;
-      if (!damage || s.totalDamageDealtToChampions > damage.participants[0]!.stats.totalDamageDealtToChampions) damage = g;
-    }
-    return { kills, damage, seconds, avg: data.games.length ? seconds / data.games.length : 0 };
+  const spent = useMemo(() => {
+    const seconds = data.games.reduce((n, g) => n + g.gameDuration, 0);
+    return { seconds, avg: data.games.length ? seconds / data.games.length : 0 };
   }, [data.games]);
-  const hours = Math.floor(records.seconds / 3600);
-  const minutes = Math.round((records.seconds % 3600) / 60);
-  const dateOf = (g: MatchGame) => (g.gameCreation > 0 ? formatChartDate(g.gameCreation) : "");
+  const hours = Math.floor(spent.seconds / 3600);
+  const minutes = Math.round((spent.seconds % 3600) / 60);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -103,12 +85,12 @@ function ModeOverview({
       {total > 0 && (
         <div>
           <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px]">
-            <span className="text-grey-faint">{data.scopeLabel ? t("Share of games · {scope}", { scope: data.scopeLabel }) : t("Share of games")}</span>
+            <span className="text-grey-faint">{t("Share of games")}</span>
             <span className="tabular-nums text-grey-1">
               <span className="font-semibold" style={{ color: meta.color }}>
                 {formatPercent(Math.round(share))}
               </span>
-              <span className="text-grey-faint"> · {t("{n} of {total} games", { n: mine, total })}</span>
+              <span className="text-grey-faint">{` · ${mine} / ${total}`}</span>
             </span>
           </div>
           <div className="flex h-2 w-full gap-px overflow-hidden bg-hex-black">
@@ -129,40 +111,17 @@ function ModeOverview({
 
       {mine > 0 ? (
         <>
-          <div className="grid grid-cols-3 gap-4">
-            <StatTile label={t("Last played")} accent={meta.color}>
-              <span className="text-[13px] leading-tight">{lastPlayed > 0 ? timeAgo(lastPlayed) : "—"}</span>
-            </StatTile>
-            <StatTile label={t("Avg duration")} accent={meta.color}>
-              <span className="text-[13px] leading-tight">{records.avg > 0 ? duration(Math.round(records.avg)) : "—"}</span>
-            </StatTile>
-            <StatTile label={t("Time played")} accent={meta.color}>
-              <span className="text-[13px] leading-tight">{hours > 0 ? t("{h}h {m}m", { h: hours, m: minutes }) : t("{n} min", { n: minutes })}</span>
-            </StatTile>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            {records.kills && (
-              <ModeRecordRow
-                label={t("Most kills")}
-                game={records.kills}
-                value={t("{n} kills", { n: records.kills.participants[0]!.stats.kills })}
-                date={dateOf(records.kills)}
-                color={meta.color}
-                onOpen={onOpenMatch}
-                opening={openingMatchId === records.kills.gameId}
-              />
-            )}
-            {records.damage && records.damage.participants[0]!.stats.totalDamageDealtToChampions > 0 && (
-              <ModeRecordRow
-                label={t("Most damage")}
-                game={records.damage}
-                value={formatNumber(records.damage.participants[0]!.stats.totalDamageDealtToChampions)}
-                date={dateOf(records.damage)}
-                color={meta.color}
-                onOpen={onOpenMatch}
-                opening={openingMatchId === records.damage.gameId}
-              />
-            )}
+          <div className="flex flex-col divide-y divide-hex-line/60 text-[12px]">
+            {[
+              [t("Last played"), lastPlayed > 0 ? timeAgo(lastPlayed) : "—"],
+              [t("Avg duration"), spent.avg > 0 ? duration(Math.round(spent.avg)) : "—"],
+              [t("Time played"), hours > 0 ? t("{h}h {m}m", { h: hours, m: minutes }) : t("{n} min", { n: minutes })],
+            ].map(([label, value]) => (
+              <span key={label} className="flex justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <span className="text-grey-1">{label}</span>
+                <span className="font-semibold tabular-nums text-gold-1">{value}</span>
+              </span>
+            ))}
           </div>
         </>
       ) : (
@@ -181,58 +140,6 @@ function ModeOverview({
     </div>
   );
 }
-function ModeRecordRow({
-  label,
-  game,
-  value,
-  date,
-  color,
-  onOpen,
-  opening = false,
-}: {
-  label: string;
-  game: MatchGame;
-  value: string;
-  date: string;
-  color: string;
-  onOpen?: (g: MatchGame) => void;
-  /** The history is still paging back to this match. */
-  opening?: boolean;
-}) {
-  const reduceMotion = useReduceMotion();
-  const p = game.participants[0]!;
-  const Root = onOpen ? "button" : "div";
-  return (
-    <Root
-      {...(onOpen ? { type: "button" as const, onClick: () => onOpen(game), title: t("Show this match in the match history") } : {})}
-      className={`flex w-full items-center gap-2.5 border-b border-hex-line/60 py-2 text-left ${
-        onOpen ? "cursor-pointer transition-colors hover:bg-gold-1/[0.04]" : ""
-      } ${opening ? "relative overflow-hidden" : ""}`}
-    >
-      {opening && !reduceMotion && <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-[record-scan_1.1s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-gold-3/15 to-transparent" />}
-      <ChampionIcon id={p.championId} size={28} />
-      <div className="min-w-0 flex-1">
-        <div className="text-[11px] text-grey-faint">{label}</div>
-        <div className="truncate text-[12.5px] font-semibold" style={{ color }}>
-          {value}
-        </div>
-      </div>
-      <div className="shrink-0 text-right text-[10.5px] leading-tight">
-        {opening ? (
-          <div className="flex items-center gap-1.5 text-gold-2">
-            <Spinner size={10} />
-            {t("Loading match…")}
-          </div>
-        ) : (
-          <>
-            <div className={p.stats.win ? "font-semibold text-win" : "font-semibold text-loss"}>{p.stats.win ? t("Victory") : t("Defeat")}</div>
-            <div className="text-grey-faint">{date}</div>
-          </>
-        )}
-      </div>
-    </Root>
-  );
-}
 export function RankPanel({
   games,
   previousSeasons,
@@ -243,8 +150,7 @@ export function RankPanel({
   lpTimeline,
   queueId = 420,
   modeView,
-  onOpenMatch,
-  openingMatchId,
+  mini = false,
   busy = false,
 }: {
   games: MatchGame[];
@@ -257,13 +163,13 @@ export function RankPanel({
   queueId?: number;
   /** A mode without ranks is selected: the rank chart folds away and this mode's overview takes its place. */
   modeView?: ModeOverviewData;
-  onOpenMatch?: (g: MatchGame) => void;
-  openingMatchId?: number | null;
+  /** Beside the matches: only this season's line, which opens large. */
+  mini?: boolean;
   busy?: boolean;
 }) {
   const showChart = !modeView && ((previousSeasons?.some((ps) => isRanked(ps.tier)) ?? false) || isRanked(currentRank?.tier));
   return (
-    <Panel title={modeView ? t("Mode overview") : t("Rank")} actions={<BusyMark show={busy} />} bodyClassName="flex min-h-[250px] flex-col p-4">
+    <Panel title={modeView ? t("Mode overview") : t("Rank")} actions={<BusyMark show={busy} />} bodyClassName={`flex flex-col p-4 ${mini ? "" : "min-h-[320px]"}`}>
       {!showChart && !modeView && <Nothing busy={busy}>{t("Not ranked in this queue yet.")}</Nothing>}
         <Collapse open={showChart} className="flex min-h-0 flex-1 flex-col">
           <FadeSwitch id={String(queueId)} className="flex min-h-0 flex-1 flex-col">
@@ -277,6 +183,7 @@ export function RankPanel({
               games={games}
               queueId={queueId}
               fill
+              mini={mini}
             />
           </FadeSwitch>
         </Collapse>
@@ -284,12 +191,35 @@ export function RankPanel({
         {modeView && (
           <AutoHeight>
             <FadeSwitch id={modeView.mode} className="">
-              <ModeOverview data={modeView} onOpenMatch={onOpenMatch} openingMatchId={openingMatchId} />
+              <ModeOverview data={modeView} />
             </FadeSwitch>
           </AutoHeight>
         )}
       </Collapse>
     </Panel>
+  );
+}
+
+/** What a tag means, the player's own number and from where it is given. */
+function TagTip({ tag }: { tag: PlayerTag }) {
+  const i = tag.info!;
+  return (
+    <div className="w-[230px] p-[12px]">
+      <div className="font-display text-[14px] font-bold leading-[18px] text-gold-1">{t(tag.labelKey, tag.params)}</div>
+      <p className="mt-[4px]">{t(i.about)}</p>
+      {i.unit && (
+        <div className="mt-[8px] space-y-[3px] border-t border-grey-3 pt-[8px]">
+          <div className="flex justify-between gap-3">
+            <span>{t(i.unit)}</span>
+            <span className="font-bold tabular-nums text-gold-1">{i.mine}</span>
+          </div>
+          <div className="flex justify-between gap-3">
+            <span>{t("Given from")}</span>
+            <span className="tabular-nums">{i.from}</span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -299,37 +229,28 @@ export function PlaystylePanel({ summary, busy }: { summary: PlayerProfileSummar
   const barTransition = reduceMotion ? "" : "transition-[width] duration-300 ease-out";
   const hasTags = summary.tags.length > 0;
   return (
-    <Panel title={t("Playstyle")} bodyClassName="flex flex-col justify-between gap-3 p-4">
+    <Panel title={t("Playstyle")} bodyClassName="flex flex-col justify-between gap-4 p-4">
       {!hasTags && summary.patterns.length === 0 && <Nothing busy={busy}>{t("Too few games to say how they play.")}</Nothing>}
       {hasTags && (
         <div className="flex flex-wrap gap-1.5">
           {summary.tags.map((tag) => (
-            <motion.span
-              key={tag.id}
-              layout={!reduceMotion}
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.2, ease: EASE }}
-              className={`border px-2 py-0.5 text-[11px] font-medium ${TAG_TONE[tag.tone]}`}
-            >
-              {t(tag.labelKey, tag.params)}
-            </motion.span>
+            <HoverTip key={tag.id} side="left" tip={tag.info ? <TagTip tag={tag} /> : null} className="inline-flex">
+              <span className={`cursor-help border px-2 py-0.5 text-[11px] font-medium transition-[filter] duration-150 hover:brightness-125 ${TAG_TONE[tag.tone]}`}>{t(tag.labelKey, tag.params)}</span>
+            </HoverTip>
           ))}
         </div>
       )}
       {summary.patterns.length > 0 && (
-        // Compact: one line per pattern (what, a short bar, the value).
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-[10px]">
           {summary.patterns.map((p) => (
-            <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_40px_auto] items-center gap-2.5 text-[12px]">
-              <span className="truncate text-grey-1" title={t(p.labelKey)}>{t(p.labelKey)}</span>
-              <span className="h-1 w-full bg-hex-black">
-                <span
-                  className={`block h-full ${BAR_TONE[p.tone]} ${barTransition}`}
-                  style={{ width: `${Math.min(100, Math.max(4, p.barPct))}%` }}
-                />
+            <div key={p.id} className="text-[12px] leading-[16px]">
+              <div className="flex justify-between gap-2">
+                <span className="truncate text-grey-1">{t(p.labelKey)}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-gold-1">{p.valueText}</span>
+              </div>
+              <span className="mt-[4px] block h-[3px] bg-hex-black">
+                <span className={`block h-full ${BAR_TONE[p.tone]} ${barTransition}`} style={{ width: `${Math.min(100, Math.max(4, p.barPct))}%` }} />
               </span>
-              <span className="min-w-[58px] text-right font-semibold tabular-nums text-gold-1">{p.valueText}</span>
             </div>
           ))}
         </div>

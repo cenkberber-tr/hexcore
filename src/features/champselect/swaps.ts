@@ -130,7 +130,7 @@ function useOngoing(on: boolean): Record<SwapType, OngoingSwap | null> {
 
 function useLiveSwaps(on: boolean): SwapState {
   const opts = (path: string) => ({ refetchOn: [path, "/lol-champ-select/v1/session"], retry: false });
-  const champ = useLcuQuery<SwapSlot[]>(on ? LIST.CHAMPION : null, opts(LIST.CHAMPION));
+  const champ = useLcuQuery<SwapSlot[]>(on ? LIST.CHAMPION : null, { ...opts(LIST.CHAMPION), debounce: 40 });
   const order = useLcuQuery<SwapSlot[]>(on ? LIST.PICK_ORDER : null, opts(LIST.PICK_ORDER));
   const pos = useLcuQuery<SwapSlot[]>(on ? LIST.POSITION : null, opts(LIST.POSITION));
   const ongoing = useOngoing(on);
@@ -155,18 +155,26 @@ function useLiveSwaps(on: boolean): SwapState {
 }
 
 /**
- * The dev app's sample: every teammate offers the swaps that fit the phase; a request waits two
+ * The dev app's sample: every teammate offers the swaps that fit the phase; a request waits four
  * seconds and is accepted, so the whole flow can be looked at without a real champion select.
  */
 function useSampleSwaps(on: boolean, phase: string, local: number, cells: number[]): SwapState {
   const [ongoing, setOngoing] = useState<{ type: SwapType; swap: OngoingSwap } | null>(null);
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // A teammate asks for your role once, so that box can be looked at too.
+  const asks = on && phase === "PLANNING";
+  useEffect(() => {
+    if (!asks) return;
+    const id = window.setTimeout(() => setOngoing((o) => o ?? { type: "POSITION", swap: { id: 1, state: "RECEIVED", initiatedByLocalPlayer: false, otherSummonerIndex: cells.findIndex((c) => c !== local) } }), 3000);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asks]);
   const calls: SwapCalls = {
     async request(type, id) {
       const other = cells.indexOf(id % 100);
       setOngoing({ type, swap: { id, state: "SENT", initiatedByLocalPlayer: true, otherSummonerIndex: other } });
-      timer.current = window.setTimeout(() => setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "ACCEPTED" } } : o)), 2000);
+      timer.current = window.setTimeout(() => setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "ACCEPTED" } } : o)), 4000);
     },
     async accept(type, id) {
       setOngoing((o) => (o && o.swap.id === id ? { type, swap: { ...o.swap, state: "ACCEPTED" } } : o));
@@ -202,11 +210,11 @@ export function useSwaps(opts: { sample: boolean; phase: string; local: number; 
   const live = useLiveSwaps(!opts.sample);
   const sample = useSampleSwaps(opts.sample, opts.phase, opts.local, opts.cells);
   const state = opts.sample ? sample : live;
-  // A finished request stays up briefly (shorter when accepted), then is cleared, as in the client.
+  // A finished request stays up briefly (an accepted one doesn't), then is cleared, as in the client.
   const ongoing = state.ongoing;
   useEffect(() => {
     if (!ongoing || !ENDED_STATES.has(ongoing.swap.state)) return;
-    const id = window.setTimeout(() => void state.calls.clear(ongoing.type, ongoing.swap.id).catch(() => {}), ongoing.swap.state === "ACCEPTED" ? 1200 : 1700);
+    const id = window.setTimeout(() => void state.calls.clear(ongoing.type, ongoing.swap.id).catch(() => {}), ongoing.swap.state === "ACCEPTED" ? 200 : 1700);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ongoing?.type, ongoing?.swap.id, ongoing?.swap.state]);

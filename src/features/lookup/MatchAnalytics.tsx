@@ -23,6 +23,7 @@ export function FrequentTeammates({
   preloadedDetails,
   loadingExternal = false,
   onSelect,
+  onMore,
 }: {
   games: MatchGame[];
   focusPuuid: string;
@@ -33,13 +34,14 @@ export function FrequentTeammates({
   preloadedDetails?: MatchDetail[];
   loadingExternal?: boolean;
   onSelect: (riotId: string, puuid?: string) => void;
+  /** Opens the whole list. */
+  onMore?: () => void;
 }) {
   const connected = useIsConnected();
   const reduceMotion = useReduceMotion();
   const [list, setList] = useState<FrequentTeammate[] | null>(null);
   const computedOnce = useRef(false);
-  // The whole season has room for a longer list than a page of matches.
-  const limit = preloadedDetails !== undefined ? 20 : 8;
+  const limit = 7;
   const [loading, setLoading] = useState(false);
 
   const normalizeFocusDetails = (rawDetails: MatchDetail[]): MatchDetail[] => {
@@ -185,7 +187,16 @@ export function FrequentTeammates({
   const scannedMatchesCount = preloadedDetails !== undefined ? preloadedDetails.length : Math.min(200, games.length);
 
   return (
-    <Panel title={t("Played with")} actions={loadingExternal ? <Spinner size={12} /> : undefined} bodyClassName="p-0">
+    <Panel title={t("Played with")} actions={
+        <span className="flex items-center gap-2.5">
+          {loadingExternal && <Spinner size={12} />}
+          {onMore && !!list && list.length > limit && (
+            <button type="button" className="text-[12px] text-gold-3 transition-colors hover:text-gold-1" onClick={onMore}>
+              {t("See all")}
+            </button>
+          )}
+        </span>
+      } bodyClassName="p-0">
       {showSkeleton && (
         <div className="divide-y divide-hex-line">
           {Array.from({ length: 4 }, (_, i) => (

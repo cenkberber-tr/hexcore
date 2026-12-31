@@ -112,12 +112,13 @@ export function useDiscordPresence() {
   );
   const { data: cs } = useLcuQuery<ChampSelectSession>(active && phase === "ChampSelect" ? "/lol-champ-select/v1/session" : null, {
     retry: false,
+    anew: true,
     refetchOn: ["/lol-champ-select/v1/session"],
   });
   const { data: game } = useLcuQuery<{ gameData?: { playerChampionSelections?: { championId: number; puuid?: string }[] } }>(
     active && inGame ? "/lol-gameflow/v1/session" : null,
     // Who plays what can come a moment after the game starts.
-    { retry: false, refetchOn: ["/lol-gameflow/v1/session"] },
+    { retry: false, anew: true, refetchOn: ["/lol-gameflow/v1/session"] },
   );
 
   // The game's own match data (KDA, CS, clock), polled while a game runs.

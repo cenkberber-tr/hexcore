@@ -34,7 +34,7 @@ export function Cosmetics({ left, mapId, ready, sample }: { left: number; mapId?
   );
 }
 
-function WardButton({ ready, sample }: { ready: boolean; sample: boolean }) {
+export function WardButton({ ready, sample }: { ready: boolean; sample: boolean }) {
   const { data: catalog } = useGameData<{ id: number; name: string; wardImagePath?: string }[]>("ward-skins.json");
   const owned = useOwned("WARD_SKIN");
   const { data: loadouts, refetch } = useLcuQuery<{ id: string; loadout: Record<string, { itemId: number }> }[]>("/lol-loadouts/v4/loadouts/scope/account");

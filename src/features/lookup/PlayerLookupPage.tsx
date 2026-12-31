@@ -377,8 +377,9 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer, onCompare
             lpTimeline={lpTimeline}
           />
         }
-        teammates={
+        teammates={(onMore) => (
           <FrequentTeammates
+            onMore={onMore}
             games={teammateGames}
             preloadedDetails={teammatePreloaded}
             loadingExternal={statsScope === "all" ? allBusy : seasonBusy}
@@ -389,7 +390,7 @@ function PlayerResult({ found, region, refreshSeq = 0, onSelectPlayer, onCompare
             platform={platformId || fallbackRegion}
             onSelect={onSelectPlayer}
           />
-        }
+        )}
         games={analyticsGames}
         currentRank={mergedSolo}
         flexRank={mergedFlex}
@@ -1025,8 +1026,9 @@ function ExternalPlayerResult({
             lpTimeline={lpTimeline}
           />
         }
-        teammates={
+        teammates={(onMore) => (
           <FrequentTeammates
+            onMore={onMore}
             games={teammateGames}
             preloadedDetails={teammatePreloaded}
             loadingExternal={statsScope === "all" ? allBusy : seasonBusy}
@@ -1037,7 +1039,7 @@ function ExternalPlayerResult({
             platform={platform}
             onSelect={onSelectPlayer}
           />
-        }
+        )}
         games={analyticsGames}
         currentRank={profile.soloQueue}
         flexRank={profile.flexQueue}

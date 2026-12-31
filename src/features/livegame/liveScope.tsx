@@ -20,7 +20,10 @@ export const useLiveScope = create<ScopeStore>()(
   }),
 );
 
-/** Everyone's games back to the start of the chosen period, by puuid; they grow as pages come. */
+/**
+ * Everyone's games back to the start of the chosen period, by puuid; they grow as pages come. The rest of
+ * the season follows once everyone's period is in, for the number of games on the cards.
+ */
 export function useHistories(game: LiveGame): ReadonlyMap<string, LiveHistory> {
   const period = useLiveScope((s) => s.period);
   const [all, setAll] = useState<ReadonlyMap<string, LiveHistory>>(new Map());
@@ -33,13 +36,17 @@ export function useHistories(game: LiveGame): ReadonlyMap<string, LiveHistory> {
     const add = (id: string, h: LiveHistory) => alive && setAll((m) => new Map(m).set(id, h));
     let left = list.length;
     useLiveScope.setState({ waiting: left });
-    for (const id of list) {
+    const first = list.map((id) => {
       const known = heldHistory(id);
       if (known) add(id, known);
-      void loadHistory(id, from, (h) => add(id, h), () => alive)
+      return loadHistory(id, from, (h) => add(id, h), () => alive)
         .catch(() => undefined)
         .finally(() => alive && useLiveScope.setState({ waiting: --left }));
-    }
+    });
+    void Promise.all(first).then(() => {
+      const season = scopeStart("season", Date.now());
+      if (alive && season < from) for (const id of list) void loadHistory(id, season, (h) => add(id, h), () => alive).catch(() => undefined);
+    });
     return () => {
       alive = false;
       useLiveScope.setState({ waiting: 0 });
@@ -53,7 +60,7 @@ const PERIODS = [{ id: "month", label: tk("Last 30 days") }, { id: "season", lab
 
 function Choice<T extends string>({ label, options, value, disabled, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; disabled: boolean; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex h-[26px] border border-hex-line bg-hex-black/70">
+    <div role="group" aria-label={label} className="flex h-[30px] border border-hex-line bg-hex-black/70">
       {options.map((o) => (
         <button
           key={o.id}
@@ -61,7 +68,7 @@ function Choice<T extends string>({ label, options, value, disabled, onChange }:
           aria-pressed={o.id === value}
           disabled={disabled}
           onClick={() => onChange(o.id)}
-          className={`h-full whitespace-nowrap px-[10px] text-[12px] transition-colors duration-150 disabled:opacity-50 ${o.id === value ? "bg-grey-4 font-bold text-gold-1" : "text-grey-1 enabled:hover:text-gold-1"}`}
+          className={`h-full whitespace-nowrap px-[12px] text-[12px] transition-colors duration-150 disabled:opacity-50 ${o.id === value ? "bg-grey-4 font-bold text-gold-1" : "text-grey-1 enabled:hover:bg-grey-4/50 enabled:hover:text-gold-1"}`}
         >
           {t(o.label)}
         </button>

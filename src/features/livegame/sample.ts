@@ -8,12 +8,15 @@ const flexOf = (i: number): LiveRank | null => (i % 2 ? null : { ...rank("GOLD",
 const wins = (pattern: string) => [...pattern].map((c) => c === "W");
 
 /** A season of made-up games, so the panel's choices have something to count. */
+const LANES = ["top", "jungle", "middle", "bottom", "utility"] as const;
 function games(i: number, championId: number, form: string, queues = [420, 420, 450, 400, 2400]): LiveHistory {
   const rows = Array.from({ length: 90 + i * 25 }, (_, n) => ({
     id: n + 1,
     at: Date.now() - n * (0.6 + i * 0.12) * 86_400_000,
     queueId: queues[(n * 7 + i) % 5]!,
     championId: (n * 5 + i) % (i === 2 ? 60 : 4) === 0 ? championId : 1 + (n % 60),
+    // The third plays mid now and hardly ever does; the others have their own lane.
+    ...([400, 420, 440].includes(queues[(n * 7 + i) % 5]!) ? { lane: LANES[(i + (i === 2 ? 1 : 0) + (n % 3 === 0 ? (i === 2 ? 1 : 3) : 0)) % 5]! } : {}),
     seconds: 1800,
     win: form[n % form.length] === "W",
     kills: 3 + ((n * 3 + i) % 9),
@@ -32,7 +35,7 @@ function player(i: number, championId: number, gameName: string, more: Partial<L
     championId,
     gameName,
     tagLine: gameName ? "HEX" : "",
-    lane: (["top", "jungle", "middle", "bottom", "utility"] as const)[i % 5]!,
+    lane: LANES[i % 5]!,
     spells: [4, [12, 11, 14, 7, 3][i % 5]!],
     keystone: [8010, 8112, 8112, 8005, 8465][i % 5]!,
     subStyle: 8300,

@@ -1,5 +1,6 @@
 import { localeTag, t, tk } from "@/i18n";
 import { LcuError } from "@/lib/lcu";
+import { NO_ANSWER, wentUnanswered } from "@/lib/noAnswer";
 
 const TIER_NAMES: Record<string, string> = {
   IRON: tk("Iron"),
@@ -121,8 +122,10 @@ function lcuErrorText(e: LcuError): string {
 
 /** Errors the Rust side sends as plain strings (see src-tauri/src/error.rs). */
 function backendErrorText(s: string): string {
-  if (s === "League client is not connected") return t("The client isn't connected.");
-  if (s.startsWith("Request to the League client failed")) return t("The client didn't answer. It may be busy or closing.");
+  if (s === "The client is not connected") return t("The client isn't connected.");
+  if (s === NO_ANSWER) return t("The client didn't answer. It may be busy or closing.");
+  // A website or the Riot Client: the text has the whole address in it.
+  if (wentUnanswered(s)) return t("No answer came. Check your connection and try again.");
   return s;
 }
 

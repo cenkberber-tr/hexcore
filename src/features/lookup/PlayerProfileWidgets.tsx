@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Reac
 import { motion, PresenceContext } from "framer-motion";
 import { DURATION, FadeSwitch, useTransition } from "@/components/motion";
 import { PlayerRecords } from "./PlayerRecords";
-import { Notice, Tabs } from "@/components/ui";
+import { Notice, Spinner, Tabs } from "@/components/ui";
 import { type AverageTierInfo, type LpHistoryPoint, type LpTimelineEntry, type PreviousSeasonBadge, type SeasonSummary } from "@/lib/externalProfile";
 import { isCustomMatch } from "@/lib/countedGames";
 import { computePlayerSummary, matchesQueueFilter, type PlayerProfileSummary, type QueueFilterId } from "@/lib/playerProfileAnalytics";
@@ -17,11 +17,11 @@ import { t } from "@/i18n";
 import { ChampionsPanel } from "@/features/lookup/widgets/ChampionsPanel";
 import { HoursPanel } from "@/features/lookup/widgets/HoursPanel";
 import { LoadoutsPanel } from "@/features/lookup/widgets/LoadoutsPanel";
-import { BusyMark, QUEUE_FILTER_TABS } from "@/features/lookup/widgets/shared";
+import { QUEUE_FILTER_TABS } from "@/features/lookup/widgets/shared";
 import { TeammatesPanel } from "@/features/lookup/widgets/TeammatesPanel";
 import { MatchupsPanel } from "@/features/lookup/widgets/MatchupsPanel";
 import { ProgressPanel } from "@/features/lookup/widgets/ProgressPanel";
-import { BasicStatsPanel, FormPanel, RolesPanel } from "@/features/lookup/widgets/StatsPanel";
+import { AugmentsPanel, BasicStatsPanel } from "@/features/lookup/widgets/StatsPanel";
 import { type ModeOverviewData, PlaystylePanel, RankPanel } from "@/features/lookup/widgets/ModeOverview";
 import { ProfileCommentRow } from "@/features/lookup/page/ProfileCommentRow";
 
@@ -60,6 +60,8 @@ function Pills<T extends string>({ label, value, options, onChange }: { label: s
 export type StatsScope = "season" | "30d" | "all";
 /** Loading starts a moment after it is asked for. */
 const TURN_MS = 250;
+/** Modes whose games have no lanes. */
+const LANELESS: QueueFilterId[] = ["aram", "mayhem", "arena"];
 const THIRTY_DAYS_MS = 30 * 86_400_000;
 type View = "overview" | "progress" | "champions" | "matchups" | "teammates" | "hours" | "loadouts";
 /** The modes that are played in positions. */
@@ -110,7 +112,7 @@ export function PlayerAnalyticsDashboard({
   /** The match history, under the numbers. */
   matches: ReactNode;
   /** Who was played with, beside it. */
-  teammates: ReactNode;
+  teammates: (onMore: () => void) => ReactNode;
   previousSeasons?: PreviousSeasonBadge[];
   flexPreviousSeasons?: PreviousSeasonBadge[];
   currentRank?: RankedQueue;
@@ -240,7 +242,25 @@ export function PlayerAnalyticsDashboard({
 
   // What is there shows at once and follows as more comes in; a small mark in a heading says so.
   const gamesComing = loading || (isSeason && (loadingSeason || loadingSummary)) || (scope === "30d" && loading30d) || (scope === "all" && loadingAll);
+  const coming = gamesComing || refreshing;
   const needsClient = queueFilter === "mayhem" && shownGames.length === 0 && !connected;
+
+  /** The rank's line: this season's beside the matches, all of it under Progress. */
+  const rank = (mini: boolean) => (
+    <RankPanel
+      mini={mini}
+      games={games}
+      previousSeasons={flexChart ? flexPreviousSeasons : previousSeasons}
+      currentRank={flexChart ? flexRank : currentRank}
+      otherQueueRank={flexChart ? currentRank : flexRank}
+      currentSeasonHigh={flexChart ? flexSeasonHigh : currentSeasonHigh}
+      lpHistory={flexChart ? flexLpHistory : lpHistory}
+      lpTimeline={lpTimeline}
+      queueId={flexChart ? 440 : 420}
+      modeView={modeView}
+      busy={loading || loadingEnrichment || loadingTimeline}
+    />
+  );
 
   return (
     // "contents": the bar sits directly in the page's column, so it stays at the top all the way down.
@@ -260,6 +280,10 @@ export function PlayerAnalyticsDashboard({
           value={view}
           onChange={setView}
         />
+        {/* At the end of the tabs' row, where nothing else stands: over it, so nothing moves for it. */}
+        <span role="status" aria-hidden={!coming} className={`pointer-events-none absolute right-4 top-0 flex h-[42px] items-center gap-[8px] text-[11px] text-grey-1 transition-opacity duration-300 ${coming ? "opacity-100 delay-150" : "opacity-0"}`}>
+          <Spinner size={12} /> {refreshing && !gamesComing ? t("Checking for new matches…") : t("Loading matches…")}
+        </span>
         {/* What every part counts: the mode and the period. */}
         <div className="flex h-[48px] items-center gap-[8px]" title={refreshing ? t("Saved games shown; checking for newer ones") : undefined}>
           <Pills
@@ -271,9 +295,7 @@ export function PlayerAnalyticsDashboard({
               return { id: q.id, label: t(q.labelKey), count: q.id === queueFilter ? summary.totalGames : n, disabled: n === 0 && q.id !== "all" && q.id !== queueFilter && !gamesComing };
             })}
           />
-          <span className="flex flex-1 justify-center">
-            <BusyMark show={gamesComing || refreshing} />
-          </span>
+          <span className="flex-1" />
           <Pills
             label={t("Period")}
             value={scope}
@@ -291,7 +313,10 @@ export function PlayerAnalyticsDashboard({
         {view === "champions" ? (
           <ChampionsPanel champions={summary.champions} loading={gamesComing} onPick={openChampionMatches} />
         ) : view === "progress" ? (
-          <ProgressPanel games={shownGames} rift={RIFT.includes(queueFilter)} busy={gamesComing} />
+          <div className="flex flex-col gap-3">
+            {!modeView && rank(false)}
+            <ProgressPanel games={shownGames} rift={RIFT.includes(queueFilter)} busy={gamesComing} />
+          </div>
         ) : view === "matchups" ? (
           <MatchupsPanel
             details={details}
@@ -310,33 +335,18 @@ export function PlayerAnalyticsDashboard({
           <div className="flex flex-col gap-3">
             {needsClient && <Notice>{t("The client is closed. To see ARAM: Mayhem matches, the client must be open and on the same server.")}</Notice>}
             <ProfileCommentRow games={shownGames} loading={gamesComing} />
-            <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3">
+            {/* The right column is as wide as the one beside the matches. */}
+            <div className="grid grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)_260px] gap-3">
               <BasicStatsPanel summary={summary} averageEnemyTier={queueFilter === "all" || queueFilter === "solo" ? averageEnemyTier : undefined} busy={gamesComing} />
-              <RankPanel
-                games={games}
-                previousSeasons={flexChart ? flexPreviousSeasons : previousSeasons}
-                currentRank={flexChart ? flexRank : currentRank}
-                otherQueueRank={flexChart ? currentRank : flexRank}
-                currentSeasonHigh={flexChart ? flexSeasonHigh : currentSeasonHigh}
-                lpHistory={flexChart ? flexLpHistory : lpHistory}
-                lpTimeline={lpTimeline}
-                queueId={flexChart ? 440 : 420}
-                modeView={modeView}
-                onOpenMatch={onOpenMatch}
-                openingMatchId={openingMatchId}
-                busy={loading || loadingEnrichment || loadingTimeline}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <RolesPanel summary={summary} laneless={queueFilter === "aram" || queueFilter === "mayhem" || queueFilter === "arena"} modeGames={shownGames} busy={gamesComing} />
-              <FormPanel games={shownGames} busy={gamesComing} onOpenMatch={onOpenMatch} />
+              <PlayerRecords games={shownGames} scopeLabel={`${modeLabel} · ${scopeLabel}`} busy={gamesComing} onOpenMatch={onOpenMatch} openingMatchId={openingMatchId} />
               <PlaystylePanel summary={summary} busy={gamesComing} />
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_260px] items-start gap-3">
               {matches}
               <div className="flex min-w-0 flex-col gap-3">
-                {shownGames.length >= 3 && <PlayerRecords games={shownGames} scopeLabel={`${modeLabel} · ${scopeLabel}`} onOpenMatch={onOpenMatch} openingMatchId={openingMatchId} />}
-                {teammates}
+                {teammates(() => setView("teammates"))}
+                {rank(true)}
+                {LANELESS.includes(queueFilter) && <AugmentsPanel games={shownGames} />}
               </div>
             </div>
           </div>

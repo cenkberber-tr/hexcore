@@ -30,7 +30,7 @@ import { useLobbySetup } from "@/stores/lobbySetup";
 import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
 import { PenaltyDialog } from "./PenaltyDialog";
 import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, useCustomGame } from "./CustomGame";
-import { QuickPlayPicker } from "./QuickPlaySlots";
+import { QuickPlayPicker } from "./SwiftplayPicker";
 import { JoinCustomList, useJoinCustom } from "./JoinCustom";
 import { autofillNote, canStartQueue, canWatch, isFull, lockReason, longestPenalty, hidesSecond, missingPositions, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
 import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";

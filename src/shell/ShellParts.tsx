@@ -4,7 +4,7 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { askQuit } from "./QuitDialog";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Bell, ChevronDown, LogIn, PlugZap, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, ChevronDown, Info, LogIn, PlugZap, UserRound } from "lucide-react";
 import { closeAccounts, openAccounts, useAccountsDialog } from "@/stores/accountsDialog";
 import { useAccountLogin } from "@/stores/accountLogin";
 import { AnimatePresence, motion } from "framer-motion";
@@ -15,8 +15,8 @@ import { backendMessage } from "@/components/RequiresClient";
 import { timeAgo } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
 import { useStoreCart } from "@/stores/storeCart";
-import { PurchaseBar } from "./PurchaseProgress";
-import { useNotifications } from "@/stores/notifications";
+import { PurchaseBar, StopBuying } from "./PurchaseProgress";
+import { useNotifications, type Notice } from "@/stores/notifications";
 import { openSettings, useSettingsDialog } from "@/stores/settingsDialog";
 import { useUpdateReady } from "@/stores/update";
 
@@ -106,6 +106,34 @@ export function ConnectionIndicator() {
   );
 }
 
+const NOTICE_ICON = { info: Info, success: CheckCircle2, error: AlertTriangle };
+const NOTICE_TONE = { info: "text-teal-2", success: "text-gold-2", error: "text-loss" };
+/** A longer detail than this is cut to two lines, and opens with a click. */
+const LONG = 90;
+
+function NoticeRow({ n }: { n: Notice }) {
+  const [open, setOpen] = useState(false);
+  const Icon = NOTICE_ICON[n.kind];
+  const long = !!n.detail && (n.detail.length > LONG || n.detail.includes("\n"));
+  return (
+    <div className="flex gap-[10px] border-b border-hex-line px-[14px] py-[11px] last:border-0">
+      <Icon size={15} className={`mt-[1px] shrink-0 ${NOTICE_TONE[n.kind]}`} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[13px] leading-[17px] text-gold-1">{n.title}</span>
+          <span className="shrink-0 text-[11px] text-grey-faint">{timeAgo(n.at)}</span>
+        </div>
+        {n.detail && <div className={`mt-[3px] whitespace-pre-line break-words text-[12px] leading-[17px] text-grey-1 ${long && !open ? "line-clamp-2" : ""}`}>{n.detail}</div>}
+        {long && (
+          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-[4px] text-[12px] text-gold-2 transition-colors duration-150 hover:text-gold-1">
+            {open ? t("Show less") : t("Show all")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function NotificationCenter() {
   const { items, markAllRead, clear } = useNotifications();
   const [open, setOpen] = useState(false);
@@ -154,23 +182,16 @@ export function NotificationCenter() {
               )}
             </div>
             {buying && (
-              <div className="border-b border-gold-5 px-4 py-3">
+              <div className="flex flex-col gap-[10px] border-b border-gold-5 bg-gold-6/20 px-4 py-3">
                 <PurchaseBar />
+                <StopBuying className="w-full" />
               </div>
             )}
-            <div className="max-h-80 overflow-y-auto">
+            <div className="max-h-[360px] overflow-y-auto">
               {items.length === 0 ? (
                 <div className="px-4 py-6 text-center text-[12px] text-grey-faint">{t("Nothing new.")}</div>
               ) : (
-                items.map((n) => (
-                  <div key={n.id} className="border-b border-hex-line px-4 py-2.5 last:border-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className={`text-[13px] ${n.kind === "error" ? "text-[#f2c4c4]" : "text-gold-1"}`}>{n.title}</span>
-                      <span className="shrink-0 text-[11px] text-grey-faint">{timeAgo(n.at)}</span>
-                    </div>
-                    {n.detail && <div className="mt-0.5 text-[12px] text-grey-faint">{n.detail}</div>}
-                  </div>
-                ))
+                items.map((n) => <NoticeRow key={n.id} n={n} />)
               )}
             </div>
           </motion.div>

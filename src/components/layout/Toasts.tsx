@@ -51,7 +51,7 @@ export function Toasts() {
               <Icon size={16} className={`mt-0.5 shrink-0 ${COLORS[toast.kind]}`} />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] text-gold-1">{toast.title}</div>
-                {toast.detail && <div className="mt-0.5 break-words text-[12px] text-grey-faint">{toast.detail}</div>}
+                {toast.detail && <div className="mt-0.5 line-clamp-3 break-words text-[12px] text-grey-faint">{toast.detail}</div>}
               </div>
               <button className="text-grey-2 hover:text-gold-1" onClick={() => dismissToast(toast.id)} aria-label={t("Dismiss")}>
                 <X size={14} />

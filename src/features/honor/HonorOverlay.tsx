@@ -31,16 +31,17 @@ export function HonorOverlay() {
   const { data: session } = useLcuQuery<GameflowSession>(preEog ? "/lol-gameflow/v1/session" : null, {
     refetchOn: ["/lol-gameflow/v1/session"],
     retry: false,
+    anew: true,
   });
   const isTft = session?.gameData?.queue?.gameMode === "TFT" || session?.map?.gameMode === "TFT";
 
   const { data: seq } = useLcuQuery<PreEndOfGameSequenceEvent>(
     preEog && !isTft ? "/lol-pre-end-of-game/v1/currentSequenceEvent" : null,
-    { refetchOn: ["/lol-pre-end-of-game/v1/currentSequenceEvent"], retry: false },
+    { refetchOn: ["/lol-pre-end-of-game/v1/currentSequenceEvent"], retry: false, anew: true },
   );
   const { data: rawBallot, refetch: refetchBallot } = useLcuQuery<RawHonorBallot>(
     preEog && !isTft ? "/lol-honor-v2/v1/ballot" : null,
-    { refetchOn: HONOR_SUBS, retry: false },
+    { refetchOn: HONOR_SUBS, retry: false, anew: true },
   );
   const { data: config } = useLcuQuery<HonorConfig>(preEog && !isTft ? "/lol-honor-v2/v1/config" : null, {
     retry: false,

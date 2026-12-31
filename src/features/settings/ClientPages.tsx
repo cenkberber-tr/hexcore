@@ -16,6 +16,7 @@ import type { CurrentSummoner } from "@/lib/types";
 import { BLOCKED, type BlockedPlayer } from "@/shell/BlockedPlayers";
 import { notify } from "@/stores/notifications";
 import { t, useLang } from "@/i18n";
+import { GameRepair } from "./GameRepair";
 import { Check, Drop, Line, Section, SETTINGS_ART, Slide, useReset, WebLink } from "./clientParts";
 
 /* ---------------------------------------------------------------- */
@@ -135,6 +136,7 @@ export function GeneralPage() {
           />
         )}
       </Section>
+      <GameRepair />
       <StreamerMode />
       {verified && (
         <Line id="verification">

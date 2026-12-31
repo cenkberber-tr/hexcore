@@ -457,7 +457,7 @@ export function PickAdvisor({ advice }: { advice: PickAdvice }) {
       <Panel
         title={
           <span className="flex items-center gap-1.5">
-            <Swords size={12} /> {t("Suggested for you vs enemy team")}
+            <Swords size={12} /> {t("Hexcore's picks against the enemy team")}
           </span>
         }
         actions={

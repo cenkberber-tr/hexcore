@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_EMOTES, isBigEmoji, splitEmotes } from "../chatEmotes";
+import { bigEmoji, CHAT_EMOTES, splitEmotes } from "../chatEmotes";
 import { EMOJI_GROUPS, insertAt, searchEmoji } from "../emoji";
 
 const show = (s: string) => splitEmotes(s).map((p) => (typeof p === "string" ? p : `[${p.code}]`));
@@ -18,8 +18,8 @@ describe("emotes in chat", () => {
     for (const e of CHAT_EMOTES) expect(e.code).toMatch(/^[a-z]+$/);
   });
   it("shows up to three emoji on their own larger", () => {
-    for (const s of ["😀", "❤️ 👍", ":poro: 😀", "🤷"]) expect(isBigEmoji(s)).toBe(true);
-    for (const s of ["", "gg 😀", "123", "😀😀😀😀", ":nope:"]) expect(isBigEmoji(s)).toBe(false);
+    for (const s of ["😀", "❤️ 👍", ":poro: 😀", "🤷"]) expect(bigEmoji(s)).toBeGreaterThan(0);
+    for (const s of ["", "gg 😀", "123", "😀😀😀😀", ":nope:"]) expect(bigEmoji(s)).toBe(0);
   });
 });
 

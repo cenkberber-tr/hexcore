@@ -95,6 +95,7 @@ export function RuneWindow({
   spellAllowed,
   onSpells,
   sample,
+  keep,
 }: {
   open: boolean;
   tab: RuneTab;
@@ -110,6 +111,8 @@ export function RuneWindow({
   spellAllowed: (id: number) => boolean;
   onSpells: (spell1Id: number, spell2Id: number) => Promise<unknown>;
   sample: boolean;
+  /** The runes go here instead of on a rune page (a Swiftplay pick has its own), with the spells when they are wanted too. */
+  keep?: (runes: { primaryStyleId: number; subStyleId: number; perkIds: number[] }, spells: [number, number] | null) => Promise<void>;
 }) {
   const guard: LeaveGuard = useRef(null);
   // Leaving the editor with changes asks first.
@@ -118,7 +121,7 @@ export function RuneWindow({
     // Down to the window's bottom edge, as in the client: the timer stays in sight.
     <Modal open={open} onClose={() => leave(onClose)} label={t("Runes")} className="top-[41px] h-[637px] w-[1058px] !max-w-none">
       <Body
-        {...{ tab, onTab, onClose, championId, target, pages, current, refetch, spellById, spellAllowed, onSpells, sample, guard, leave }}
+        {...{ tab, onTab, onClose, championId, target, pages, current, refetch, spellById, spellAllowed, onSpells, sample, keep, guard, leave }}
       />
       {/* On the frame's corner, as in the client. */}
       <button
@@ -147,6 +150,7 @@ function Body({
   spellAllowed,
   onSpells,
   sample,
+  keep,
   guard,
   leave,
 }: Omit<Parameters<typeof RuneWindow>[0], "open"> & { guard: LeaveGuard; leave: (go: () => void) => void }) {
@@ -163,7 +167,8 @@ function Body({
   const [withSpells, setWithSpells] = useChoice<"1" | "0">("spells", "0");
   const [swapped, setSwapped] = useChoice<"1" | "0">("swapped", "0");
   const [editAfter, setEditAfter] = useChoice<"1" | "0">("edit-after", "0");
-  const autoRunes = useAutomation((s) => s.autoRunes);
+  // Automatic runes are champion select's; runes kept elsewhere are none of theirs.
+  const autoRunes = useAutomation((s) => s.autoRunes) && !keep;
   const setAutomation = useAutomation((s) => s.set);
 
   // The pages follow the champion, the lane and the lane opponent.
@@ -222,11 +227,12 @@ function Body({
     setBusy(o.perkIds.join());
     setChosen((c) => ({ n: (c?.n ?? 0) + 1, primaryStyleId: o.primaryStyleId, subStyleId: o.subStyleId, selectedPerkIds: o.perkIds }));
     try {
-      await byHand(() => writeRunes(o, championId));
       const spells = withSpells === "1" ? spellsOf(o) : null;
-      if (spells) await onSpells(...spells).catch((e) => notify.error(t("Could not change summoner spells"), errorMessage(e)));
+      if (keep) await keep(o, spells);
+      else await byHand(() => writeRunes(o, championId));
+      if (spells && !keep) await onSpells(...spells).catch((e) => notify.error(t("Could not change summoner spells"), errorMessage(e)));
       await refetch();
-      notify.success(o.scenario?.kinds.includes("teams") ? t("Runes set for both teams") : o.opponentId && !o.scenario?.likely ? t("Runes set against your lane opponent") : t("Recommended runes applied"));
+      notify.success(o.scenario?.kinds.includes("teams") ? t("Runes set for both teams") : o.opponentId && !o.scenario?.likely ? t("Runes set against your lane opponent") : o.source === "client" ? t("The client's runes applied") : t("Hexcore's runes applied"));
       if (tab === "recommended") {
         if (editAfter === "1") onTab("editor");
         else onClose();
@@ -255,14 +261,24 @@ function Body({
   const create = useCallback(
     async (draft: { primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] }) => {
       if (sample) return;
+      // `after` writes them; without a free slot no page of your own is made.
+      if (keep) return;
       await byHand(() => writeRunes({ primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, perkIds: draft.selectedPerkIds }, championId));
     },
-    [sample, championId, byHand],
+    [sample, championId, byHand, keep],
   );
+  /** Another page chosen for runes that are kept elsewhere: they get its runes. */
+  const copyPage = (id: number | "new") => {
+    setPicked(id);
+    const p = editable.find((x) => x.id === id);
+    if (!p || !keep) return;
+    setChosen((c) => ({ n: (c?.n ?? 0) + 1, primaryStyleId: p.primaryStyleId, subStyleId: p.subStyleId, selectedPerkIds: p.selectedPerkIds }));
+    void keep({ primaryStyleId: p.primaryStyleId, subStyleId: p.subStyleId, perkIds: p.selectedPerkIds }, null).catch((e) => notify.error(t("Could not apply runes"), errorMessage(e)));
+  };
 
   const header = (
     <div className="absolute left-[35px] top-[38px] z-10 flex h-[30px] items-center">
-      <Tab on={tab === "recommended"} icon={`${ART}/runes-recommender-icon.png`} label={t("Recommended")} onClick={() => tab !== "recommended" && leave(() => onTab("recommended"))} />
+      {!(keep && tab === "editor") && <Tab on={tab === "recommended"} icon={`${ART}/runes-recommender-icon.png`} label={t("Recommended")} onClick={() => tab !== "recommended" && leave(() => onTab("recommended"))} />}
       {tab === "recommended" && <Tab on={false} icon={`${ART}/edit-page-icon.svg`} label={t("Editor")} onClick={() => onTab("editor")} className="ml-[24px]" />}
     </div>
   );
@@ -278,9 +294,9 @@ function Body({
               </div>
             )}
             {/* Hexcore's own: whose pages these are. */}
-            {has("opgg") && has("client") && (
+            {has("opgg") && (
               <div className="absolute right-[40px] top-[38px] z-10 flex h-[30px] items-center gap-[20px]">
-                {(["opgg", "client"] as const).map((s) => (
+                {(["opgg", "client"] as const).filter(has).map((s) => (
                   <button
                     key={s}
                     type="button"
@@ -288,7 +304,7 @@ function Body({
                     onClick={() => setSource(s)}
                     className={`h-[28px] border-b-2 text-[13px] font-bold transition-colors duration-200 ${from === s ? "border-gold-2 text-gold-1" : "border-transparent text-grey-1 hover:text-gold-1"}`}
                   >
-                    {s === "opgg" ? t("For this draft") : t("The client's picks")}
+                    {s === "opgg" ? t("Hexcore's picks") : t("The client's picks")}
                   </button>
                 ))}
               </div>
@@ -330,6 +346,7 @@ function Body({
             canAdd={canAdd}
             busy={working || busy !== null}
             onSwitch={(id) => {
+              if (keep) return copyPage(id);
               setPicked(id);
               // As in the client, opening one of your pages here puts it on.
               if (id !== "new" && !sample) void byHand(() => setCurrentPage(id)).then(refetch).catch((e) => notify.error(t("Could not change the active page"), errorMessage(e)));
@@ -341,7 +358,7 @@ function Body({
               setPicked(null);
             }}
             refetch={async () => void (await refetch())}
-            inWindow={{ guard, locked: false, save: byHand, chosen, seed: current, newName: APP_RUNE_PAGE, create: canAdd ? undefined : create, keep: create }}
+            inWindow={{ guard, locked: false, save: keep ? undefined : byHand, chosen, seed: current, newName: keep ? t("New rune page") : APP_RUNE_PAGE, create: canAdd ? undefined : create, keep: keep ? undefined : create, after: keep && ((d) => keep({ primaryStyleId: d.primaryStyleId, subStyleId: d.subStyleId, perkIds: d.selectedPerkIds }, null)) }}
           />
         )}
       </FadeSwitch>
@@ -431,7 +448,7 @@ function Body({
       )}
       {tab === "recommended" && (
         <div className="absolute right-[33px] top-[588px] flex h-[32px] items-center gap-[24px]">
-          <Check checked={autoRunes} onChange={(v) => setAutomation({ autoRunes: v })} label={t("Set the best runes by itself")} />
+          {!keep && <Check checked={autoRunes} onChange={(v) => setAutomation({ autoRunes: v })} label={t("Set Hexcore's runes by itself")} />}
           <Check checked={editAfter === "1"} onChange={(v) => setEditAfter(v ? "1" : "0")} label={t("Open the editor after choosing a page")} />
         </div>
       )}
@@ -451,6 +468,8 @@ function Body({
               notify.success(t("Rune page deleted"), page.name);
               setPicked(null);
               await refetch();
+              // The pick's runes go on standing on a page: without one the client changes them.
+              if (keep && current) await keep({ primaryStyleId: current.primaryStyleId, subStyleId: current.subStyleId, perkIds: current.selectedPerkIds }, null);
             })
             .catch((e) => notify.error(t("Could not delete the rune page"), errorMessage(e)))
             .finally(() => {
@@ -605,7 +624,7 @@ function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left
       </span>
       {scenario && (
         <span className={`absolute inset-x-[8px] flex flex-col items-center gap-[4px] text-center text-[11px] leading-[14px] text-grey-1 transition-[top] duration-200 ${spells ? "top-[434px]" : "top-[394px]"}`}>
-          {scenario.best && <span className="font-display text-[11px] font-bold uppercase tracking-[0.06em] text-[rgb(var(--cool-lit))]">{t("Hexcore's choice")}</span>}
+          {scenario.best && <span className="font-display text-[11px] font-bold uppercase tracking-[0.06em] text-[rgb(var(--cool-lit))]">{t("Hexcore's top pick")}</span>}
           {reasons.slice(0, 2).map((r) => (
             <span key={r.code} className="line-clamp-2">
               {t(REASON[r.code], { n: r.n })}: <span className="text-gold-1">{r.runes}</span>

@@ -62,7 +62,7 @@ export function RankedNotices() {
   const answered = useAnswered((s) => s.ids);
   const { phase } = useGameflow();
   // The end screen shows its own rank change first.
-  const { data: step } = useLcuQuery<PreEndOfGameSequenceEvent>(phase === "PreEndOfGame" ? STEP : null, { refetchOn: [STEP], retry: false });
+  const { data: step } = useLcuQuery<PreEndOfGameSequenceEvent>(phase === "PreEndOfGame" ? STEP : null, { refetchOn: [STEP], retry: false, anew: true });
   // The client waits here until the news was read; its small boxes read themselves.
   const asked = phase === "PreEndOfGame" && step?.name === RANKED_STEP;
   const busy = (noticesWait(phase) || phase === "EndOfGame") && !asked;

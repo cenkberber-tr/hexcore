@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchSgpRows } from "@/lib/matchAnalytics";
 import { readHistory, writeHistory, type SavedHistory } from "@/lib/liveHistoryStore";
-import { forgetHistories, heldHistory, lastGames, loadHistory, numbersOf, sameMode, scopeStart, type HistoryRow, type LiveHistory } from "@/lib/liveHistory";
+import { forgetHistories, gameCounts, heldHistory, lanesPlayed, lastGames, loadHistory, looksFilled, numbersOf, rankedRecord, sameMode, scopeStart, type HistoryRow, type LiveHistory } from "@/lib/liveHistory";
 
 vi.mock("@/lib/matchAnalytics", () => ({ fetchSgpRows: vi.fn() }));
 const disk = new Map<string, SavedHistory>();
@@ -29,6 +29,30 @@ describe("the live game panel's numbers", () => {
     const part = { rows: h.rows, since: now - 40 * DAY };
     expect(numbersOf(part, 1, 420, { mode: "all", period: "month" }, now).whole).toBe(true);
     expect(numbersOf(part, 1, 420, { mode: "all", period: "season" }, now).whole).toBe(false);
+  });
+  it("count all and ranked games of both periods, and say while older ones are missing", () => {
+    const none = { solo: 0, flex: 0 };
+    const mixed = { ...h, rows: [...h.rows, row(8, 6, { queueId: 440 })] };
+    expect(gameCounts(mixed, none, now)).toEqual({ month: { all: 4, solo: 2, flex: 1, more: false }, season: { all: 5, solo: 3, flex: 1, more: false } });
+    const part = gameCounts({ rows: h.rows, since: now - 40 * DAY }, { solo: 120, flex: 0 }, now);
+    // The rank already tells how many there were; Flex has none, so it waits.
+    expect([part.month.more, part.season]).toEqual([false, { all: null, solo: 120, flex: null, more: true }]);
+    expect(gameCounts(undefined, { solo: 120, flex: 0 }, now).season).toEqual({ all: null, solo: 120, flex: null, more: false });
+    // Your own rank comes from the client: its number stands, even below the counted games.
+    expect([gameCounts(h, { solo: 2, flex: 0 }, now, true).season.solo, gameCounts(h, { solo: 2, flex: 0 }, now).season.solo]).toEqual([2, 3]);
+    expect(rankedRecord(h, "solo", now)).toEqual({ games: 3, wins: 2 });
+    expect(rankedRecord({ rows: h.rows, since: now - 40 * DAY }, "solo", now)).toBeNull();
+  });
+  it("tell the lanes someone plays, and one they were probably given", () => {
+    const on = (top: number, mid: number, sup: number): LiveHistory => ({ since: 0, rows: [...Array(top).fill("top"), ...Array(mid).fill("middle"), ...Array(sup).fill("utility")].map((lane, i) => row(i, i, { lane })) });
+    const twenty = on(12, 7, 1);
+    expect(lanesPlayed(twenty, "middle")).toEqual({ games: 20, mains: ["top", "middle"], here: { games: 7, wins: 7 }, fit: "main" });
+    expect(lanesPlayed(on(16, 4, 0), "middle")).toMatchObject({ mains: ["top"], fit: "some" });
+    const rare = lanesPlayed(twenty, "utility");
+    expect(rare.fit).toBe("rare");
+    // Swiftplay's lanes are chosen, and a lane we guessed proves nothing.
+    expect([looksFilled({}, 420, rare), looksFilled({}, 480, rare), looksFilled({ laneGuess: true }, 420, rare)]).toEqual([true, false, false]);
+    expect(lanesPlayed(on(9, 0, 0), "top")).toMatchObject({ mains: [], fit: null });
   });
   it("take normal games as one mode and the last games from every mode", () => {
     expect([sameMode(400, 490), sameMode(420, 440), sameMode(450, 2400)]).toEqual([true, false, false]);
@@ -95,6 +119,18 @@ describe("loading a player's games", () => {
     expect(disk.get("a")!.rows).toHaveLength(20);
     expect(heldHistory("a")!.rows.some((r) => r.id === 110)).toBe(false);
     expect([vi.mocked(readHistory).mock.calls.length > 0, vi.mocked(writeHistory).mock.calls.length > 0]).toEqual([true, true]);
+  });
+  it("asks again for a page that comes without its games or twice, and never counts it as read", async () => {
+    const good = page.getMockImplementation()!;
+    page.mockImplementationOnce(good).mockResolvedValueOnce({ rows: [], raw: 50 }).mockImplementationOnce((id) => good(id, 0, 50));
+    await loadHistory("a", 0, () => undefined, () => true);
+    expect(page.mock.calls.map((c) => c[1])).toEqual([0, 50, 50, 50, 100]);
+    expect(heldHistory("a")!.rows).toHaveLength(120);
+    forgetHistories();
+    disk.clear();
+    page.mockImplementation(async (id, start, count) => (start === 50 ? { rows: [], raw: 50 } : good(id, start, count)));
+    await expect(loadHistory("a", 0, () => undefined, () => true)).rejects.toThrow();
+    expect(disk.has("a")).toBe(false);
   });
   it("ends when the panel is gone, and doesn't hold the others up after an error", async () => {
     await loadHistory("a", 0, () => undefined, () => false);

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { AutoReplay } from "@/lib/autoReplay";
 import { persist } from "@/stores/persist";
 
 export type LanguagePref = "auto" | "en" | "tr";
@@ -61,6 +62,8 @@ export interface Settings {
   roseWithHexcore: boolean;
   /** The players of the running game on the game screen (features/livegame). */
   liveGame: boolean;
+  /** Which games have their replay downloaded by itself as they end. */
+  autoReplay: AutoReplay;
   /** Caching mode: pages you left stay loaded (their data, place and scroll) until memory runs short. */
   cacheMode: boolean;
   /** Caching mode's memory limit for the whole app, in GB. */
@@ -133,6 +136,7 @@ const defaults: Settings = {
   benchQueue: true,
   roseWithHexcore: false,
   liveGame: true,
+  autoReplay: "off",
   cacheMode: true,
   cacheLimitGb: 1,
   savedProfiles: 10,

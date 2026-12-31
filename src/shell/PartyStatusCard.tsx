@@ -4,14 +4,16 @@
 // timer with the estimate and an X that stops the search. A click opens the lobby.
 
 import { useEffect, useLayoutEffect, useState } from "react";
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { Collapse, useReduceMotion } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useGameflow } from "@/hooks/useGameflow";
+import { useLowPriority, useLowPriorityWindow } from "@/hooks/useLowPriority";
 import { queueSeconds, setQueueClock, useQueueSearch, type QueueClock, type QueueSearch } from "@/hooks/useQueueSearch";
 import { errorMessage } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
+import { penaltyClock } from "@/lib/lobbyRules";
 import type { Lobby, SearchState } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 import { useNav } from "@/stores/navigation";
@@ -69,6 +71,7 @@ export function PartyStatusCard() {
   // Also while a match waits to be accepted: declined, the same search goes on, and so does its time.
   const times = useQueueSearch(searching || (connected && (phase === "Matchmaking" || phase === "ReadyCheck")));
   const seconds = useQueueSeconds(times, searching);
+  const wait = useLowPriority();
   const [stopping, setStopping] = useState(false);
   const shown = inLobby && !!lobby;
   const open = (lobby?.partyType ?? "").toLowerCase() === "open";
@@ -134,10 +137,28 @@ export function PartyStatusCard() {
             <span aria-hidden className="h-[32px] w-[34px] shrink-0 bg-[length:auto_64px] bg-no-repeat" style={{ backgroundImage: `url(${mapBadge(lobby.gameConfig.mapId)})` }} />
             {searching ? (
               <div className="min-w-0">
-                <div className="font-display text-[30px] font-bold leading-[32px] tabular-nums text-gold-1">{mmss(seconds)}</div>
+                <div className="flex items-center gap-[5px]">
+                  {wait && (
+                    // The client's mark for the low priority queue; ours: for your own wait it opens its window again.
+                    <button
+                      type="button"
+                      disabled={!wait.mine}
+                      title={t("Low Priority Queue")}
+                      aria-label={t("Low Priority Queue")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        useLowPriorityWindow.setState({ hidden: false });
+                      }}
+                      className="shrink-0 text-gold-2 transition-colors duration-150 enabled:hover:text-gold-1"
+                    >
+                      <TriangleAlert size={18} strokeWidth={2.4} />
+                    </button>
+                  )}
+                  <span className="font-display text-[30px] font-bold leading-[32px] tabular-nums text-gold-1">{mmss(seconds)}</span>
+                </div>
                 {/* Its line is there from the start, so nothing moves when the estimate comes. */}
-                <div className={`h-[14px] truncate text-[12px] leading-[14px] text-teal-2 transition-opacity duration-200 ${times?.estimatedQueueTime ? "opacity-100" : "opacity-0"}`}>
-                  {!!times?.estimatedQueueTime && t("Estimated {time}", { time: mmss(times.estimatedQueueTime) })}
+                <div className={`h-[14px] truncate text-[12px] leading-[14px] transition-opacity duration-200 ${wait ? "text-gold-2" : "text-teal-2"} ${wait || times?.estimatedQueueTime ? "opacity-100" : "opacity-0"}`}>
+                  {wait ? `${t("Time remaining")} ${penaltyClock(wait.left)}` : !!times?.estimatedQueueTime && t("Estimated {time}", { time: mmss(times.estimatedQueueTime) })}
                 </div>
               </div>
             ) : (

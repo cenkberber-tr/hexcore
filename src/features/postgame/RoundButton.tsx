@@ -78,7 +78,7 @@ export function ReplayRound({ game, config, active = true, plain = false }: { ga
   const gone = state === "lost" || state === "incompatible" || state === "unsupported";
   if (state === "watch") {
     return (
-      <RoundButton plain={plain} label={blockedReason ?? t("Watch replay")} size={32} disabled={busy || !!blockedReason} onClick={(e) => void onWatch(e)}>
+      <RoundButton plain={plain} label={blockedReason ?? t("Watch replay (until the next patch)")} size={32} disabled={busy || !!blockedReason} onClick={(e) => void onWatch(e)}>
         <Play size={13} />
       </RoundButton>
     );

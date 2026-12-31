@@ -3,6 +3,8 @@ import { isTauri, lcu, LcuError, subscribe } from "@/lib/lcu";
 import { echoGuard } from "@/lib/echoGuard";
 import { readAnswer, writeAnswer } from "@/lib/answerStore";
 import { errorMessage } from "@/lib/format";
+import { NO_ANSWER } from "@/lib/noAnswer";
+import { heldBack, onQuietOver } from "@/lib/quietTime";
 import { useConnection } from "@/stores/connection";
 import { useWaiting } from "@/components/ready";
 
@@ -72,6 +74,11 @@ interface Options {
    * seconds. The kept one shows until the client's comes.
    */
   disk?: boolean;
+  /**
+   * For what belongs to one game (its ballot, its session): switched off (path null) and on again, it
+   * starts empty. Without this the last game's answer shows until the new one comes.
+   */
+  anew?: boolean;
   /** Only the part of the answer that is used, to hold and keep less. A function of the module, not a new one per render. */
   pick?: (body: never) => unknown;
 }
@@ -81,7 +88,7 @@ interface Options {
  * WebSocket events (debounced), so pages stay live without polling.
  */
 export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuery<T> {
-  const { refetchOn, enabled = true, retry = true, debounce = 250, disk = false, keep = disk } = opts;
+  const { refetchOn, enabled = true, retry = true, debounce = 250, disk = false, keep = disk, anew = false } = opts;
   const pick = opts.pick as Pick | undefined;
   const connected = useConnection((s) => s.status.state === "connected");
   const epoch = useConnection((s) => s.epoch);
@@ -96,6 +103,15 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
     setAnswerOf(p);
   }, []);
   const [loading, setLoading] = useState(false);
+  // Emptied while rendering, not in an effect: the old answer isn't drawn even once.
+  const [lastPath, setLastPath] = useState(path);
+  if (lastPath !== path) {
+    setLastPath(path);
+    if (anew && lastPath === null) {
+      setData(undefined);
+      setError(null);
+    }
+  }
   const reqId = useRef(0);
   // When the last change we care about happened: a shared request that started
   // before it may hold old data, so it is not joined.
@@ -152,7 +168,8 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
         if (id !== reqId.current) return;
         const status = e instanceof LcuError ? (e.status ?? 0) : 0;
         // A busy client (a game starting or ending) answers late or with errors for a while.
-        const transient = retry && (status >= 500 || status === 404 || status === 0);
+        // No answer at all is never "nothing there" either: what was shown stays, and it is asked again.
+        const transient = e === NO_ANSWER || (retry && (status >= 500 || status === 404 || status === 0));
         if (transient && attempt < RETRY_DELAYS.length) {
           setFailing(true);
           await new Promise((r) => setTimeout(r, RETRY_DELAYS[attempt]));
@@ -223,14 +240,24 @@ export function useLcuQuery<T>(path: string | null, opts: Options = {}): LcuQuer
     // The Rust side passes on only the events that were asked for.
     if (isTauri()) void subscribe(prefixes).catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let missed = false;
     const off = addListener((e) => {
       if (!prefixes.some((p) => e.uri.startsWith(p)) || echo.isEcho(e)) return;
       changedAt.current = performance.now();
+      if (heldBack(e.uri)) {
+        missed = true;
+        return;
+      }
       clearTimeout(timer);
       timer = setTimeout(() => void load(false), debounce);
     });
+    const offQuiet = onQuietOver(() => {
+      if (missed) void load(false);
+      missed = false;
+    });
     return () => {
       off();
+      offQuiet();
       clearTimeout(timer);
     };
   }, [active, key, addListener, load, debounce, echo]);

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Trophy } from "lucide-react";
 import { ChampionIcon, useQueueName } from "@/components/league";
-import { Spinner } from "@/components/ui";
+import { Panel, Spinner } from "@/components/ui";
+import { Nothing } from "@/features/lookup/widgets/StatsPanel";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { MORPH_DURATION, MorphDialog, MorphDialogHeader, MorphSource, useMorph, type Morph } from "@/components/MorphDialog";
 import { duration, formatDecimal, formatNumber } from "@/lib/format";
@@ -80,7 +81,7 @@ const RECORDS: RecordDef[] = [
   },
 ];
 
-/** Beside the matches; the window has them all. */
+/** In the overview; the window has them all. */
 const FIRST = ["kills", "assists", "kda", "multi", "damage", "gold", "cs", "longest"];
 
 interface Found {
@@ -130,11 +131,13 @@ export function rankRecord(games: MatchGame[], def: RecordDef, n: number): { gam
 export function PlayerRecords({
   games,
   scopeLabel,
+  busy,
   onOpenMatch,
   openingMatchId,
 }: {
   games: MatchGame[];
   scopeLabel: string;
+  busy: boolean;
   onOpenMatch?: (g: MatchGame) => void;
   /** A match asked for through `onOpenMatch` that the history is still loading. */
   openingMatchId?: number | null;
@@ -170,7 +173,12 @@ export function PlayerRecords({
     setOpenId(id);
     morph.show();
   };
-  if (records.length === 0) return null;
+  if (records.length === 0)
+    return (
+      <Panel title={t("Notable stats")} bodyClassName="flex flex-col p-4">
+        <Nothing busy={busy}>{t("No matches in this mode and period.")}</Nothing>
+      </Panel>
+    );
   return (
     <>
     <RecordsDialog
@@ -192,18 +200,18 @@ export function PlayerRecords({
       }
     />
     {/* The panel grows into the dialog and shrinks back into it. */}
-    <MorphSource morph={morph} frameClassName="lol-panel flex flex-col" contentClassName="flex flex-col">
+    <MorphSource morph={morph} className="flex min-w-0 flex-col" frameClassName="lol-panel flex flex-1 flex-col" contentClassName="flex flex-1 flex-col">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-hex-line px-4">
         <h2 className="lol-eyebrow">{t("Notable stats")}</h2>
         <button type="button" className="text-[12px] text-gold-3 transition-colors hover:text-gold-1" onClick={() => openOn(records[0]!.def.id)}>
           {t("See all")}
         </button>
       </div>
-      <div className="divide-y divide-hex-line/60">
+      <div className="flex flex-1 flex-col divide-y divide-hex-line/60">
         {records.filter(({ def }) => FIRST.includes(def.id)).map(({ def, game, value }) => (
-          <button key={def.id} type="button" onClick={() => openOn(def.id)} title={`${queueName(game.queueId, game.gameMode, game.gameType)} · ${dateFmt.format(new Date(game.gameCreation))}`} className="flex h-[44px] w-full items-center gap-3 px-4 text-left transition-colors hover:bg-hex-raised">
-            <ChampionIcon id={game.participants[0]!.championId} size={28} />
-            <span className="line-clamp-2 min-w-0 flex-1 text-[12px] leading-[15px] text-grey-1">{t(def.label)}</span>
+          <button key={def.id} type="button" onClick={() => openOn(def.id)} title={`${queueName(game.queueId, game.gameMode, game.gameType)} · ${dateFmt.format(new Date(game.gameCreation))}`} className="flex min-h-[36px] w-full flex-1 items-center gap-3 px-4 text-left transition-colors hover:bg-hex-raised">
+            <ChampionIcon id={game.participants[0]!.championId} size={24} />
+            <span className="min-w-0 flex-1 truncate text-[12px] leading-[15px] text-grey-1">{t(def.label)}</span>
             <span className="shrink-0 text-[14px] font-semibold tabular-nums text-gold-1">{def.id === "kda" ? formatDecimal(value, 1) : def.show(value, game)}</span>
           </button>
         ))}

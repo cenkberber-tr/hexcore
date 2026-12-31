@@ -39,6 +39,7 @@ export function CelebrationOverlay() {
   const { data: step } = useLcuQuery<PreEndOfGameSequenceEvent>(phase === "PreEndOfGame" ? "/lol-pre-end-of-game/v1/currentSequenceEvent" : null, {
     refetchOn: ["/lol-pre-end-of-game/v1/currentSequenceEvent"],
     retry: false,
+    anew: true,
   });
   const current = sample ?? queue.find((c) => canShow(c.kind, phase, step?.name));
   const isSample = !!sample;

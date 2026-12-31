@@ -207,7 +207,7 @@ export function FriendMenu({ at, onClose }: { at: MenuAt | null; onClose: () => 
       const who = await lcu.get<{ privacy?: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(friend.puuid)}`).catch(() => null);
       if (who?.privacy === "PRIVATE") return notify.info(t("This player's profile is private, so their games can't be watched."));
       await lcu.post("/lol-spectator/v1/spectate/launch", spectateRequest(friend));
-      notify.info(t("Opening the game to watch"), friend.gameName);
+      notify.info(t("Opening the game to watch"), t("{name}: Riot shows games about 3 minutes late, so it can take that long to open.", { name: friend.gameName }));
     } catch (e) {
       notify.error(t("Couldn't start spectating"), errorMessage(e));
     }

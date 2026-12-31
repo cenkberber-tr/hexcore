@@ -11,6 +11,7 @@ export interface StorePurchase {
   /** "RP", "IP" (Blue Essence), "ME" (Mythic Essence) or "Loot". */
   currencyType?: string;
   datePurchased?: string;
+  datePurchasedIso8601?: string;
   quantity?: number;
   refundable?: boolean;
   refundMessage?: string;
@@ -44,8 +45,16 @@ const OTHER = tk("Store item");
 /** What kind of thing was bought. */
 export const typeOf = (p: StorePurchase) => t(TYPES[p.inventoryType ?? ""] ?? OTHER);
 
+const FRESH_MS = 10 * 60_000;
+/** Just bought: the store says no at first and takes it back a few minutes later (seen 2026-12-29). */
+export function refundPending(p: StorePurchase, now = Date.now()): boolean {
+  const age = now - Date.parse(p.datePurchasedIso8601 ?? "");
+  return !canRefund(p) && !p.tags?.includes("non-refundable") && !/REFUNDED/.test(p.refundMessage ?? "") && Math.abs(age) < FRESH_MS;
+}
+
 /** Why a purchase has no refund button. */
-export function refundState(p: StorePurchase): string {
+export function refundState(p: StorePurchase, now = Date.now()): string {
+  if (refundPending(p, now)) return t("Not refundable yet");
   return p.refundMessage?.includes("ALREADY_REFUNDED") || p.refundMessage?.includes("REFUNDED_TEXT") ? t("Refunded") : t("Not Refundable");
 }
 

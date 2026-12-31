@@ -3,6 +3,7 @@
 // /lol-matchmaking/v1/search, which the client sends again every second.
 import { useEffect, useState } from "react";
 import { isTauri, lcu, subscribe } from "@/lib/lcu";
+import type { LowPriorityData } from "@/lib/lowPriority";
 import { useConnection } from "@/stores/connection";
 
 const SEARCH = "/lol-matchmaking/v1/search";
@@ -11,6 +12,8 @@ export interface QueueSearch {
   timeInQueue?: number;
   /** In seconds; 0 while the client has none yet. */
   estimatedQueueTime?: number;
+  /** The wait after leaving games (lib/lowPriority.ts). */
+  lowPriorityData?: LowPriorityData;
 }
 
 export function useQueueSearch(active: boolean): QueueSearch | undefined {
@@ -19,7 +22,7 @@ export function useQueueSearch(active: boolean): QueueSearch | undefined {
     if (!active) return setSearch(undefined);
     let alive = true;
     let told = false;
-    const take = (s: QueueSearch | null) => setSearch(s ? { timeInQueue: s.timeInQueue, estimatedQueueTime: s.estimatedQueueTime } : undefined);
+    const take = (s: QueueSearch | null) => setSearch(s ? { timeInQueue: s.timeInQueue, estimatedQueueTime: s.estimatedQueueTime, lowPriorityData: s.lowPriorityData } : undefined);
     if (isTauri()) void subscribe([SEARCH]).catch(() => undefined);
     const off = useConnection.getState().addListener((e) => {
       if (e.uri !== SEARCH) return;

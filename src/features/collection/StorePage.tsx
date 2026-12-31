@@ -47,7 +47,10 @@ import { cartTotals, useStoreCart, type CartEntry } from "@/stores/storeCart";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
 import { storeTabOf, type StoreTab } from "./storeTabs";
 import { PurchaseDialog, UnlockedDialog, type TileArt } from "./PurchaseDialog";
-import { notify } from "@/stores/notifications";
+import { useNotifications } from "@/stores/notifications";
+import { useChampSelectShown } from "@/features/champselect/ChampSelectOverlay";
+import { readWallet, untilQuick } from "@/lib/purchasePace";
+import { keepQuiet } from "@/lib/quietTime";
 import { EssenceHelper } from "./EssencePage";
 import { localeTag, t, tk } from "@/i18n";
 import { DURATION, FadeSwitch, useTransition } from "@/components/motion";
@@ -665,15 +668,24 @@ function Store() {
       else if (!by[i.inventoryType]) lists.add(lootQ);
     }
     lists.add(featuredQ);
-    for (const q of lists) await q.refetch();
+    for (const q of lists) {
+      await q.refetch();
+      await untilQuick(readWallet);
+    }
   }
+
+  /** Small, for the card of a running purchase. */
+  const pictureOf = (i: StoreItem): string | undefined => {
+    const a = artOf(i);
+    return a.src ?? undefined;
+  };
 
   async function buy() {
     cart.setConfirm(false);
     const ok: CartEntry[] = [];
-    const failed: string[] = [];
-    let lastError = "";
+    const failed: { label: string; why: string }[] = [];
     let lastTried: CartEntry | null = null as CartEntry | null;
+    const quietOver = keepQuiet();
     cart.setBuying({ done: 0, total: units });
     const end = await buyAll(
       lines,
@@ -681,8 +693,7 @@ function Store() {
         const line = lines.find((x) => x.item.key === l.item.key)!;
         lastTried = line;
         if (err) {
-          failed.push(line.label);
-          lastError = errorMessage(err);
+          failed.push({ label: line.label, why: errorMessage(err) });
         } else {
           ok.push(line);
           useStoreCart.getState().takeOne(l.item.key);
@@ -691,18 +702,43 @@ function Store() {
         if (b) cart.setBuying({ ...b, done: b.done + 1 });
       },
       () => useStoreCart.getState().stopping,
+      {
+        item: (l) => {
+          const [b, line] = [useStoreCart.getState().buying, lines.find((x) => x.item.key === l.item.key)];
+          if (b && line) cart.setBuying({ ...b, now: { label: line.label, image: pictureOf(line.item) } });
+        },
+        behind: (behind) => {
+          const b = useStoreCart.getState().buying;
+          if (b) cart.setBuying({ ...b, behind });
+        },
+      },
     );
     // It may have been bought after all: not left in the cart, where it could be bought twice.
     if (end === "unclear") {
       if (lastTried) useStoreCart.getState().takeOne(lastTried.item.key);
       failed.pop();
     }
+    const { away } = useStoreCart.getState();
     cart.setBuying(null);
-    if (ok.length) notify.success(t("Bought {n} items", { n: ok.length }), ok.map((l) => l.label).join(", "));
-    if (failed.length) notify.error(t("Could not buy {n} items", { n: failed.length }), `${failed.join(", ")}: ${lastError}`);
-    if (end === "unclear") notify.error(t("The client didn't answer"), t("{name} may have been bought. Look in your collection before you buy it again. The rest are still in the cart.", { name: lastTried?.label ?? "" }));
-    else if (end === "behind") notify.info(t("Stopped: the client can't keep up"), t("The rest are still in the cart. Try again in a minute."));
-    await refetchFor(end === "unclear" ? lines.map((l) => l.item) : ok.map((l) => l.item));
+    const note =
+      end === "unclear"
+        ? t("The client didn't answer. {name} may have been bought: look in your collection before you buy it again.", { name: lastTried?.label ?? "" })
+        : end === "behind"
+          ? t("Stopped: the client can't keep up. Try again in a minute.")
+          : undefined;
+    const left = cartTotals([...useStoreCart.getState().lines.values()]).units;
+    // Its card tells how it went; put away or under champion select, a notice does.
+    const quiet = !away && !useChampSelectShown.getState();
+    if (quiet) useStoreCart.getState().showResult({ bought: ok.map((l) => l.label), failed, left, note });
+    const say = useNotifications.getState().push;
+    if (ok.length) say("success", t("Bought {n} items", { n: ok.length }), ok.map((l) => l.label).join(", "), quiet);
+    if (failed.length) say("error", t("Could not buy {n} items", { n: failed.length }), failed.map((f) => `${f.label}: ${f.why}`).join("\n"), quiet);
+    if (note) say(end === "unclear" ? "error" : "info", t("Buying the cart stopped"), left ? `${note} ${t("{n} items are still in the cart.", { n: left })}` : note, quiet);
+    try {
+      await refetchFor(end === "unclear" ? lines.map((l) => l.item) : ok.map((l) => l.item));
+    } finally {
+      quietOver();
+    }
   }
 
   const error = walletQ.error ?? champQ.error ?? skinQ.error;

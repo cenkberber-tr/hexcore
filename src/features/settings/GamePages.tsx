@@ -24,9 +24,11 @@ import {
   type GameKey,
   type GameSlider,
 } from "@/lib/clientSettings";
+import { AUTO_REPLAY, type AutoReplay } from "@/lib/autoReplay";
 import { errorMessage } from "@/lib/format";
 import type { GameQueue } from "@/lib/types";
 import { notify } from "@/stores/notifications";
+import { useSettings } from "@/stores/settings";
 import { t } from "@/i18n";
 import { Check, Drop, Line, Section, SETTINGS_ART, Slide, useReset, withValue } from "./clientParts";
 import { goTo } from "./parts";
@@ -196,7 +198,14 @@ export function ReplaysPage() {
   const { values, save } = usePrefs<Record<string, string>>("local", "lol-replays", 1);
   const { data: replays } = useLcuQuery<string>("/lol-replays/v1/rofls/path/default", { retry: false, keep: true });
   const { data: highlights } = useLcuQuery<string>("/lol-highlights/v1/highlights-folder-path/default", { retry: false, keep: true });
-  useReset(useCallback(() => replays && highlights && save({ [REPLAYS]: replays, [HIGHLIGHTS]: highlights }), [save, replays, highlights]));
+  const auto = useSettings((s) => s.autoReplay);
+  const set = useSettings((s) => s.set);
+  useReset(
+    useCallback(() => {
+      set("autoReplay", "off");
+      if (replays && highlights) return save({ [REPLAYS]: replays, [HIGHLIGHTS]: highlights });
+    }, [set, save, replays, highlights]),
+  );
 
   async function choose(key: string, now: string | undefined) {
     try {
@@ -224,7 +233,12 @@ export function ReplaysPage() {
     );
   };
   return (
-    <Section title={t("Folder Locations")} first>
+    <>
+    <Section title={t("Replays")} first>
+      <Drop id="autoReplay" label={t("Download my replays by themselves")} value={auto} options={AUTO_REPLAY.map((o) => ({ value: o.value, label: t(o.label) }))} onChange={(v) => set("autoReplay", v as AutoReplay)} className="mb-[6px]" />
+      <p className="max-w-[420px] text-[12px] leading-[16px] text-grey-2">{t("The replay is downloaded a little after the game, once Riot has it ready. Replays play only until the next patch.")}</p>
+    </Section>
+    <Section title={t("Folder Locations")}>
       <p className="mb-[30px] text-[12px] italic text-grey-1">{t("Where would you like to save your Replays and Highlights?")}</p>
       {folder("replaysFolder", t("Replays Location"), REPLAYS, replays)}
       {folder("highlightsFolder", t("Highlights Location"), HIGHLIGHTS, highlights)}
@@ -233,6 +247,7 @@ export function ReplaysPage() {
         <p className="italic">{t("Changing the Highlights Location doesn't move the highlights you already have. Copy the ones you want to see in your Highlights tab to the new folder.")}</p>
       </div>
     </Section>
+    </>
   );
 }
 

@@ -8,6 +8,7 @@
 //!   logs\               log files
 //!   webview\            WebView2 profile (localStorage, Data Dragon cache, presets)
 //!   media\              the player's own photos and videos for the backdrops
+//!   art\                 the client's interface art, from CommunityDragon
 //!   cache\              downloaded tool installers
 //! ```
 //!

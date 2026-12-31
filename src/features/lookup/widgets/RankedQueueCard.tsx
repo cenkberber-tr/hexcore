@@ -1,4 +1,5 @@
 // One queue's rank in Profile Analysis.
+import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import { motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { GameImage } from "@/components/ui";
@@ -12,8 +13,8 @@ import { t } from "@/i18n";
 import { TIER_COLOR, nextDivision, rankScore } from "@/features/lookup/widgets/ranks";
 
 /**
- * A ranked queue beside the player's panel: the emblem, LP with the way to the next division, wins against
- * losses, the season peak on hover. Clicking it filters the page by that queue (again: clears it).
+ * A ranked queue beside the player's panel: the emblem in a ring that is the way to the next division, LP,
+ * wins against losses, the season peak on hover. Clicking it filters the page by that queue (again: clears it).
  */
 export function RankedQueueCard({
   title,
@@ -65,43 +66,106 @@ export function RankedQueueCard({
   const said = step && (step.need > 0 ? `${step.target}: ${t("{n} LP", { n: step.need })}` : t("Above the {rank} cutoff", { rank: step.target }));
   const stepTitle = step && (step.cutoff !== undefined ? t("{rank} cutoff on this server: {n} LP (live, replays.lol)", { rank: step.target, n: step.cutoff }) : `${t("Next tier:")} ${said}`);
   const Root = onClick ? "button" : "div";
-  const grow = { duration: 0.7, ease: EASE };
-  const start = reduceMotion ? (false as const) : { width: 0 };
+  const card = useRef<HTMLElement>(null);
+  const frame = useRef(0);
+  // The light follows the pointer and the emblem turns to it (`.rank-card` in index.css). Only the
+  // art moves: the client's browser blurs text in a turned box.
+  const follow = (e: MouseEvent) => {
+    if (reduceMotion) return;
+    const { clientX, clientY } = e;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const el = card.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const [x, y] = [(clientX - r.left) / r.width, (clientY - r.top) / r.height];
+      el.style.setProperty("--x", `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty("--y", `${(y * 100).toFixed(1)}%`);
+      el.style.setProperty("--rx", `${((0.5 - y) * 26).toFixed(2)}deg`);
+      el.style.setProperty("--ry", `${((x - 0.5) * 34).toFixed(2)}deg`);
+    });
+  };
+  const rest = () => {
+    cancelAnimationFrame(frame.current);
+    card.current?.style.setProperty("--rx", "0deg");
+    card.current?.style.setProperty("--ry", "0deg");
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const share = step ? Math.max(2, step.progress) : 100;
   return (
     <Root
+      ref={card as never}
       {...(onClick ? { type: "button" as const, onClick, "aria-pressed": selected, title: selected ? t("Show all queues again") : t("Filter stats by {queue}", { queue: title }) } : {})}
-      className={`group relative flex h-full w-full min-w-0 items-center gap-[14px] overflow-hidden border bg-hex-panel/80 px-[14px] text-left transition-[border-color] duration-200 ${selected ? "" : `border-hex-line ${onClick ? "hover:border-gold-5" : ""}`}`}
-      style={selected ? { borderColor: color } : undefined}
+      onMouseMove={follow}
+      onMouseLeave={rest}
+      data-on={selected || undefined}
+      className={`rank-card group relative flex h-full w-full min-w-0 items-center border bg-hex-black text-left transition-[border-color,box-shadow] duration-200 ${onClick ? "" : "cursor-default"}`}
+      style={{ "--tier": color } as CSSProperties}
     >
-      {/* The tier's colour glows behind the emblem, stronger for the queue the page is filtered by. */}
-      <span aria-hidden className={`pointer-events-none absolute -left-[50px] top-1/2 h-[190px] w-[190px] -translate-y-1/2 transition-opacity duration-300 ${selected ? "opacity-50" : "opacity-20 group-hover:opacity-35"}`} style={{ background: `radial-gradient(closest-side, ${color}, transparent)` }} />
-      <span className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden">
-        {ranked ? (
-          <GameImage src={rankEmblemUrl(queue!.tier)} alt="" className="pointer-events-none h-[265%] w-[265%] max-w-none select-none object-contain" />
-        ) : (
-          <span className="h-9 w-9 rotate-45 border border-dashed border-grey-3" />
-        )}
+      {/* What stands behind: the tier's colour in cut planes, its emblem large and faint, the light. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <span className="rank-card-plane absolute inset-0" />
+        <span className="rank-card-cut absolute inset-0" />
+        {ranked && <GameImage src={rankEmblemUrl(queue!.tier)} alt="" className="rank-card-ghost absolute right-[-150px] top-1/2 h-[330px] w-[587px] max-w-none object-contain" />}
+        <span className="rank-card-light absolute inset-0" />
+        {ranked && !reduceMotion && <span className="rank-card-sheen absolute inset-y-0 left-0 w-[70px]" />}
+        <span className="absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${color}, transparent)` }} />
       </span>
-      <span className="relative min-w-0 flex-1 text-[11px] leading-[15px] tabular-nums">
-        <span className="block truncate text-grey-muted">{title}</span>
-        <span className="block truncate font-display text-[18px] font-bold leading-[23px]" style={{ color: ranked ? color : undefined }}>
+
+      {/* The emblem in the ring of its LP: it stands in front of the card and may reach past its edge. */}
+      <span className="relative ml-[12px] flex h-[92px] w-[92px] shrink-0 items-center justify-center [perspective:420px]" title={stepTitle ?? undefined}>
+        <span className="rank-card-stage relative flex h-full w-full items-center justify-center">
+          {ranked && <span aria-hidden className="rank-card-rays absolute inset-[-6px]" />}
+          <svg aria-hidden viewBox="0 0 92 92" className="absolute inset-0 -rotate-90">
+            <circle cx="46" cy="46" r="42" fill="none" stroke="#000" strokeOpacity="0.55" strokeWidth="5" />
+            <circle cx="46" cy="46" r="42" fill="none" stroke={color} strokeOpacity="0.22" strokeWidth="1" />
+            {ranked && (
+              <motion.circle
+                cx="46"
+                cy="46"
+                r="42"
+                fill="none"
+                stroke={color}
+                strokeWidth="3"
+                pathLength={100}
+                strokeDasharray={100}
+                initial={reduceMotion ? false : { strokeDashoffset: 100 }}
+                animate={{ strokeDashoffset: 100 - share }}
+                transition={{ duration: 0.9, ease: EASE }}
+                style={{ filter: `drop-shadow(0 0 3px ${color})` }}
+              />
+            )}
+          </svg>
+          {ranked ? (
+            // The crest is the middle quarter of its picture.
+            <span className="rank-card-emblem relative flex h-[64px] w-[92px] items-center justify-center">
+              <GameImage src={rankEmblemUrl(queue!.tier)} alt="" className="pointer-events-none h-[190px] w-[338px] max-w-none shrink-0 select-none object-contain" />
+            </span>
+          ) : (
+            <span className="h-[34px] w-[34px] rotate-45 border border-dashed border-grey-3" />
+          )}
+        </span>
+      </span>
+
+      <span className="relative min-w-0 flex-1 pl-[14px] pr-[14px] text-[11px] leading-[15px] tabular-nums">
+        <span className="block truncate text-grey-1">{title}</span>
+        <span className="block truncate font-display text-[20px] font-bold leading-[24px] text-gold-1" style={ranked ? { color, textShadow: `0 0 14px ${color}66` } : undefined}>
           {queue ? formatRank(queue.tier, queue.division) : t("Unranked")}
         </span>
         {ranked ? (
           <>
-            <span className="flex justify-between gap-2" title={stepTitle ?? undefined}>
-              <span className="shrink-0 font-semibold text-gold-1">{t("{n} LP", { n: lp })}</span>
-              {said && <span className="truncate text-grey-faint">{said}</span>}
+            <span className="mt-[2px] flex items-baseline justify-between gap-2" title={stepTitle ?? undefined}>
+              <span className="shrink-0 text-[13px] font-bold text-gold-1">{t("{n} LP", { n: lp })}</span>
+              {said && <span className="truncate text-grey-1">{said}</span>}
             </span>
-            <span className="mt-[3px] block h-[4px] bg-hex-black/80">
-              <motion.span className="block h-full" style={{ backgroundColor: color }} initial={start} animate={{ width: `${step ? Math.max(2, step.progress) : 100}%` }} transition={grow} />
-            </span>
-            <span className="mt-[6px] flex items-center gap-[8px]" title={peakHigher && peak ? `${t("Season peak")}: ${formatRank(peak.tier, peak.division)} ${t("{n} LP", { n: peak.lp })}` : undefined}>
-              <span className="flex h-[4px] min-w-0 flex-1 bg-loss/70">
-                <motion.span className="block h-full bg-win" initial={start} animate={{ width: `${games > 0 ? (wins / games) * 100 : 0}%` }} transition={grow} />
+            <span className="mt-[7px] block" title={peakHigher && peak ? `${t("Season peak")}: ${formatRank(peak.tier, peak.division)} ${t("{n} LP", { n: peak.lp })}` : undefined}>
+              <span className="flex h-[3px] bg-loss/70">
+                <motion.span className="block h-full bg-win" initial={reduceMotion ? false : { width: 0 }} animate={{ width: `${games > 0 ? (wins / games) * 100 : 0}%` }} transition={{ duration: 0.7, ease: EASE }} />
               </span>
-              <span className="shrink-0 text-grey-1">{t("{w}W {l}L", { w: wins, l: losses })}</span>
-              <span className={`shrink-0 font-semibold ${wr >= 50 ? "text-win" : "text-loss"}`}>{formatPercent(wr)}</span>
+              <span className="mt-[4px] flex justify-between">
+                <span className="text-grey-1">{t("{w}W {l}L", { w: wins, l: losses })}</span>
+                <span className={`font-semibold ${wr >= 50 ? "text-win" : "text-loss"}`}>{t("{wr} wins", { wr: formatPercent(wr) })}</span>
+              </span>
             </span>
           </>
         ) : (

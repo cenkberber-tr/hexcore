@@ -2,24 +2,25 @@
 // `Hands`, so the same script runs on the client, in practice (nothing is sent) and in the tests.
 //
 // The limits are part of the pranks, not of the UI: one friend at a time, so many messages or
-// invites and no more, and it ends the moment the friend writes that they have had enough. Another can be
-// started then (the lock for the rest of the day went in 0.3.1). Those of champion select go with any team
-// since 0.3.2 (the maintainer's wish), and always leave the last seconds alone. Everyone can use them, so these limits are the
-// outermost: the player sets their own within them (`TUNING`).
+// invites and no more, and it ends when the player stops it or the friend goes offline (or is a friend
+// no longer). What the friend writes doesn't end it: the maintainer's decision. Another can be started
+// then (the lock for the rest of the day went in 0.3.1). Those of champion select go with any team since
+// 0.3.2 (the maintainer's wish), and always leave the last seconds alone. Everyone can use them, so
+// these limits are the outermost: the player sets their own within them (`TUNING`).
 import { choosePick, myOpenPick } from "./champSelectLogic";
 import type { ChampSelectSession, Friend, Lobby } from "./types";
 import { t, tk } from "@/i18n";
 
 export const LIMITS = {
   /** Messages in one run, whatever the prank. */
-  messages: 20,
-  invites: 10,
+  messages: 50,
+  invites: 30,
   /** Apart from each other, in ms. */
   messageGap: 250,
   inviteGap: 500,
   /** The parrot listens this long. */
-  parrotMs: 15 * 60_000,
-  danceRounds: 6,
+  parrotMs: 30 * 60_000,
+  danceRounds: 15,
   danceGap: 150,
   /** Between tries for a card the client refuses for now: long enough in all for its own wait. */
   retryGap: 450,
@@ -44,12 +45,12 @@ export interface Tuning {
   hoverGap: number;
 }
 export const TUNING: Record<keyof Tuning, { min: number; max: number; step: number; first: number }> = {
-  messages: { min: 5, max: LIMITS.messages, step: 1, first: LIMITS.messages },
-  invites: { min: 2, max: LIMITS.invites, step: 1, first: LIMITS.invites },
+  messages: { min: 5, max: LIMITS.messages, step: 1, first: 20 },
+  invites: { min: 2, max: LIMITS.invites, step: 1, first: 10 },
   messageGap: { min: LIMITS.messageGap / 1000, max: 10, step: 0.05, first: 1.1 },
   inviteGap: { min: LIMITS.inviteGap / 1000, max: 30, step: 0.5, first: 5 },
-  parrot: { min: 1, max: LIMITS.parrotMs / 60_000, step: 1, first: LIMITS.parrotMs / 60_000 },
-  danceRounds: { min: 1, max: LIMITS.danceRounds, step: 1, first: LIMITS.danceRounds },
+  parrot: { min: 1, max: LIMITS.parrotMs / 60_000, step: 1, first: 15 },
+  danceRounds: { min: 1, max: LIMITS.danceRounds, step: 1, first: 6 },
   danceGap: { min: LIMITS.danceGap / 1000, max: 2, step: 0.05, first: 0.45 },
   hoverGap: { min: LIMITS.hoverGap / 1000, max: 3, step: 0.05, first: 0.7 },
 };
@@ -138,13 +139,9 @@ export class TrollOver extends Error {}
 /** The friend asked for it to end. */
 export class HadEnough extends TrollOver {}
 
-const ENOUGH = /^(du+r+(sana|artık)?|durdur|dursana|yete+r+|kes|bırak|sus|sto+p+|enough|quit)$/;
-/** Whether a message asks for it to end: one of its words says so ("yeter artık", "DURRR"). */
-export const isEnough = (text: string) =>
-  text
-    .toLocaleLowerCase("tr")
-    .split(/[^\p{L}]+/u)
-    .some((w) => ENOUGH.test(w));
+/** Message based stop-word checks are disabled. */
+export const isEnough = (_text: string) => false;
+export const isPlea = (_text: string) => false;
 
 /** "nE yApıyOrsuN": every other letter large. */
 export function mocked(text: string): string {
@@ -193,7 +190,6 @@ export const repeated = (text: string, times: number): string[] => Array.from({ 
 
 async function listen(h: Hands, idle = false): Promise<Heard[]> {
   const got = await h.heard(idle);
-  if (got.some((m) => isEnough(m.body))) throw new HadEnough();
   if ((await h.where()) === "offline") throw new TrollOver(t("Your friend went offline."));
   return got;
 }
@@ -255,6 +251,7 @@ export async function inviteRain(h: Hands, target: Target, times: number, set?: 
     }
     if (!h.on()) break;
     await listen(h);
+    if (!h.on()) break;
     const phase = await h.phase();
     if (phase !== "None" && phase !== "Lobby") throw new TrollOver(t("You are in the queue or a game."));
     const lobby = await h.lobby();

@@ -39,10 +39,10 @@ export function ChampSelectSection() {
           )}
         </Box>
       </Group>
-      <Group title={t("During the draft")} note={t("Early cards and hidden teammates aren't something the client offers: use them at your own risk.")}>
+      <Group title={t("During the draft")} note={t("Queued cards and swaps, and hidden teammates, aren't something the client offers: use them at your own risk.")}>
         <Box>
           <Item id="benchQueue" flush>
-            <Option icon={Timer} label={t("Take bench cards early")} detail={t("Click a card the client won't give you yet and Hexcore takes it the moment it can. Click again to cancel.")} checked={s.benchQueue} onChange={(v) => s.set("benchQueue", v)} />
+            <Option icon={Timer} label={t("Queue cards and swaps")} detail={t("Click a card or a swap that isn't open yet and Hexcore tries it for you the moment it opens. Click again to cancel.")} checked={s.benchQueue} onChange={(v) => s.set("benchQueue", v)} />
           </Item>
           <Item id="hiddenTeam" flush>
             <Option icon={Eye} label={t("Show hidden teammates")} detail={t("Names and matches of the people on your team, in the Draft Assistant.")} checked={s.revealTeamNames} onChange={(v) => s.set("revealTeamNames", v)} />

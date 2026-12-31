@@ -3,13 +3,13 @@
 //
 // Picking puts it where the cursor is and the picker stays open for the next one. The text box
 // keeps the keyboard, so Enter sends at once. The picker has one size whatever it shows.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Clock, Search, Smile } from "lucide-react";
 import { DURATION, FadeSwitch, useTransition } from "./motion";
 import { GameImage } from "./ui";
-import { CHAT_EMOTES, emoteOf, type ChatEmote } from "@/lib/chatEmotes";
+import { CHAT_EMOTES, EMOTE_GROUPS, emoteOf, type ChatEmote } from "@/lib/chatEmotes";
 import { EMOJI_GROUPS, emojiOf, insertAt, searchEmoji, type Emoji } from "@/lib/emoji";
 import { wholePixel } from "@/lib/wholePixel";
 import { useEmojiRecent } from "@/stores/emojiRecent";
@@ -111,9 +111,13 @@ function Picker({ onPick }: { onPick: (text: string) => void }) {
   } else {
     body = (
       <>
-        <Heading>{t("Emotes")}</Heading>
-        <p className="px-[2px] pb-[6px] text-[11px] leading-[15px] text-grey-1">{t("Hexcore users see the picture, everyone else sees its code.")}</p>
-        {grid(CHAT_EMOTES.map(emote))}
+        <p className="px-[2px] pt-[8px] text-[11px] leading-[15px] text-grey-1">{t("Hexcore users see the picture, everyone else sees its code.")}</p>
+        {EMOTE_GROUPS.map((g) => (
+          <Fragment key={g.id}>
+            <Heading>{t(g.label)}</Heading>
+            {grid(g.list.map(emote))}
+          </Fragment>
+        ))}
       </>
     );
   }

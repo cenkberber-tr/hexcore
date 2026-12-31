@@ -9,6 +9,8 @@
 // plugins). Match Found, hover and the two buttons sound from here (lib/sounds.ts; the plugin keeps
 // the client from playing Match Found twice); the ring's own sounds come from the client underneath.
 //
+// All of it is fetched ahead (art.ts); what still isn't here has a plain ring and button in its place.
+//
 // Motion: the screen fades in and out, the page behind it dimmed and slightly blurred (the blur
 // fades with it); the ring's videos come from the client.
 
@@ -25,21 +27,7 @@ import { playSound } from "@/lib/sounds";
 import type { GameflowSession } from "@/lib/types";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
-
-const CDRAGON = "https://raw.communitydragon.org/latest/plugins";
-const STATIC = `${CDRAGON}/rcp-fe-lol-static-assets/global/default`;
-const NAV = `${CDRAGON}/rcp-fe-lol-navigation/global/default`;
-const ART = {
-  frame: `${STATIC}/images/ready-check-main-frame.png`,
-  mask: `${NAV}/default-background.png`,
-  accept: `${NAV}/button-accept-default.png`,
-  acceptHover: `${STATIC}/images/button-accept-hover.png`,
-  acceptDisabled: `${STATIC}/images/button-accept-disabled.png`,
-  countdown: `${STATIC}/videos/timer-countdown.webm`,
-  acceptedIntro: `${STATIC}/videos/timer-accepted-intro.webm`,
-  acceptedIdle: `${STATIC}/videos/timer-accepted-idle.webm`,
-  declined: `${STATIC}/videos/timer-declined.webm`,
-};
+import { ART, loadReadyArt, loadReadyCheck, readyFilm, useReadyArt, type Film } from "./art";
 
 interface ReadyCheck {
   state: string; // "InProgress" | "EveryoneReady" | "StrangerNotReady" | "PartyNotReady" | "Invalid"
@@ -53,6 +41,10 @@ interface Session extends GameflowSession {
   gameData?: GameflowSession["gameData"] & { queue?: { id: number; description: string; gameMode: string; type?: string; maximumParticipantListSize?: number } };
 }
 
+/** Where a match can be found from: its map's pictures are fetched here. */
+const SOON = new Set(["Lobby", "Matchmaking", "ReadyCheck"]);
+const AFTER_START_MS = 6000;
+
 const asset = (raw?: string) => lcuAssetUrl(raw && !raw.startsWith("/") ? `/${raw}` : raw);
 
 export function ReadyCheckOverlay() {
@@ -61,8 +53,19 @@ export function ReadyCheckOverlay() {
   const { data: check } = useLcuQuery<ReadyCheck>(live ? "/lol-matchmaking/v1/ready-check" : null, {
     refetchOn: ["/lol-matchmaking/v1/ready-check"],
     retry: false,
+    anew: true,
   });
-  const { data: liveSession } = useLcuQuery<Session>(live ? "/lol-gameflow/v1/session" : null, { refetchOn: ["/lol-gameflow/v1/session"], retry: false });
+  const { data: liveSession } = useLcuQuery<Session>(SOON.has(phase ?? "") ? "/lol-gameflow/v1/session" : null, { refetchOn: ["/lol-gameflow/v1/session"], retry: false, anew: true });
+  const soon = SOON.has(phase ?? "");
+  useEffect(() => {
+    if (soon) return loadReadyCheck();
+    // Not during the opening.
+    const id = window.setTimeout(loadReadyCheck, AFTER_START_MS);
+    return () => window.clearTimeout(id);
+  }, [soon]);
+  const maps = liveSession?.map?.assets;
+  const mapArt = [maps?.["ready-check-background"], maps?.["game-select-icon-hover"], maps?.["game-select-icon-default"]].join(" ");
+  useEffect(() => loadReadyArt(mapArt.split(" ").map((x) => asset(x))), [mapArt]);
   const reduce = useReduceMotion();
   const sample = useSample();
   const shownCheck = sample?.check ?? check;
@@ -94,7 +97,32 @@ export function ReadyCheckOverlay() {
 /** The timer videos at their own size; what overflows the 530px frame is meant to. */
 const RING_VIDEO = "absolute h-[554px] w-[552px] max-w-none";
 
-type Shown = "countdown" | "accepted-intro" | "accepted-idle" | "declined";
+/** One of the ring's films, from its start; the element is the one loaded ahead. */
+function RingFilm({ name, film, onEnded }: { name: Film; film?: (v: HTMLVideoElement | null) => void; onEnded?: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const ended = useRef(onEnded);
+  ended.current = onEnded;
+  const given = useRef(film);
+  given.current = film;
+  useEffect(() => {
+    const v = readyFilm(name);
+    const done = () => ended.current?.();
+    v.className = RING_VIDEO;
+    v.playbackRate = 1;
+    if (v.currentTime > 0) v.currentTime = 0;
+    v.addEventListener("ended", done);
+    box.current!.append(v);
+    given.current?.(v);
+    void v.play().catch(() => undefined);
+    return () => {
+      v.removeEventListener("ended", done);
+      v.pause();
+      v.remove();
+      given.current?.(null);
+    };
+  }, [name]);
+  return <div ref={box} className="flex h-full w-full items-center justify-center" />;
+}
 
 /** The dev app's sample Match Found screen (Debug window); its buttons answer the sample, never the client. */
 export const useReadyCheckSample = create<{ on: boolean; check: ReadyCheck; start(): void; stop(): void; reply(accept: boolean): void; tick(): void }>((set) => ({
@@ -141,14 +169,14 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
   const accepted = response === "Accepted";
   const declined = response === "Declined";
   const responded = accepted || declined;
-  const [ring, setRing] = useState<Shown>(accepted ? "accepted-idle" : declined ? "declined" : "countdown");
+  const [ring, setRing] = useState<Film>(accepted ? "accepted-idle" : declined ? "declined" : "countdown");
   useEffect(() => {
     if (accepted) setRing((r) => (r === "countdown" ? "accepted-intro" : r));
     else if (declined) setRing("declined");
   }, [accepted, declined]);
 
   // The client's timer: the countdown video is sped up so that it ends with the check.
-  const countdown = useRef<HTMLVideoElement>(null);
+  const countdown = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     const v = countdown.current;
     if (!v || !check.timer) return;
@@ -157,8 +185,12 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
   }, [check.timer]);
 
   const assets = session?.map?.assets ?? {};
-  const background = asset(assets["ready-check-background"]) ?? ART.mask;
+  const background = asset(assets["ready-check-background"]);
   const icon = asset(declined ? assets["game-select-icon-default"] : assets["game-select-icon-hover"]);
+  const art = useReadyArt();
+  const [frame, map, mode, plate, plateHover] = [art[ART.frame], (background && art[background]) || art[ART.background], icon && art[icon], art[responded ? ART.acceptDisabled : ART.accept], art[ART.acceptHover]];
+  // The sample's map isn't known before.
+  useEffect(() => loadReadyArt([background, icon]), [background, icon]);
   const queue = session?.gameData?.queue;
   const perTeam = queue?.maximumParticipantListSize;
 
@@ -179,30 +211,25 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
 
   return (
     <div className="relative flex h-[530px] w-[530px] flex-col items-center justify-center text-gold-1">
-      {/* The map, in the client's circle mask. */}
+      {/* The map, in the client's circle. */}
       <div
-        className={`absolute left-[calc(50%-205px)] top-[calc(50%-205px)] h-[410px] w-[410px] bg-cover bg-center transition-[filter] duration-300 ${declined ? "grayscale" : ""}`}
-        style={{
-          backgroundImage: `url(${background})`,
-          WebkitMaskImage: `url(${ART.mask})`,
-          WebkitMaskSize: "contain",
-          WebkitMaskRepeat: "no-repeat",
-          WebkitMaskPosition: "center",
-        }}
+        className={`absolute left-[calc(50%-205px)] top-[calc(50%-205px)] h-[410px] w-[410px] overflow-hidden rounded-full bg-hex-black bg-cover [clip-path:inset(0_0_8px_0)] bg-center transition-[filter] duration-300 ${declined ? "grayscale" : ""}`}
+        style={map ? { backgroundImage: `url("${map}")` } : undefined}
       />
-      <div className="absolute inset-0 bg-no-repeat" style={{ backgroundImage: `url(${ART.frame})` }} />
+      {frame ? (
+        <div className="absolute inset-0 bg-no-repeat" style={{ backgroundImage: `url("${frame}")` }} />
+      ) : (
+        <div className="absolute left-[calc(50%-211px)] top-[calc(50%-211px)] h-[422px] w-[422px] rounded-full border-[3px] border-gold-4" />
+      )}
       {/* The timer ring: one video per state, as the client's state machine plays them, at their
           own 552×554 size centred on the 530px frame (Tailwind's base style would shrink a video
           to its box, which pulled the ring inside the frame). */}
       <div className="pointer-events-none absolute inset-0 top-[2px] flex items-center justify-center">
-        {ring === "countdown" && <video ref={countdown} src={ART.countdown} autoPlay muted playsInline className={RING_VIDEO} />}
-        {ring === "accepted-intro" && <video src={ART.acceptedIntro} autoPlay muted playsInline onEnded={() => setRing("accepted-idle")} className={RING_VIDEO} />}
-        {ring === "accepted-idle" && <video src={ART.acceptedIdle} autoPlay loop muted playsInline className={RING_VIDEO} />}
-        {ring === "declined" && <video src={ART.declined} autoPlay muted playsInline className={RING_VIDEO} />}
+        <RingFilm key={ring} name={ring} film={(v) => void (countdown.current = ring === "countdown" ? v : null)} onEnded={() => setRing((r) => (r === "accepted-intro" ? "accepted-idle" : r))} />
       </div>
 
       <div className="relative flex flex-col items-center">
-        <div className="relative h-[92px] w-[92px]">{icon && <img src={icon} alt="" draggable={false} className="w-full" />}</div>
+        <div className="relative h-[92px] w-[92px]">{mode && <img src={mode} alt="" draggable={false} className="w-full" />}</div>
         <div className="relative h-[80px] w-[300px] text-center">
           {!responded ? (
             <>
@@ -246,8 +273,9 @@ function Ring({ check, session, onReply }: { check: ReadyCheck; session: Session
           onMouseEnter={() => !responded && !busy && playSound("acceptHover")}
           className="group relative flex h-[70px] w-[212px] items-start justify-center pt-[20px] text-center font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-[rgb(var(--cool-text))] enabled:hover:text-teal-1 disabled:cursor-default disabled:text-grey-2"
         >
-          <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${responded ? ART.acceptDisabled : ART.accept})` }} />
-          {!responded && <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url(${ART.acceptHover})` }} />}
+          <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={plate ? { backgroundImage: `url("${plate}")` } : undefined} />
+          {!plate && <span aria-hidden className="absolute inset-x-[6px] bottom-[14px] top-[8px] border-2 border-gold-4 bg-hex-black" />}
+          {!responded && plateHover && <span aria-hidden className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url("${plateHover}")` }} />}
           <span className="relative">{t("Accept!")}</span>
         </button>
         <button

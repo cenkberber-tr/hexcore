@@ -11,33 +11,22 @@ import { useOwnMedia } from "@/lib/ownMedia";
 import { OpeningVideo } from "@/shell/splash/OpeningVideo";
 import { notify } from "@/stores/notifications";
 import { useSettings } from "@/stores/settings";
-import { useAccountTheme, useGeneralTheme, useThemeTry } from "@/stores/theme";
+import { useGeneralTheme, useThemeTry } from "@/stores/theme";
 import { t } from "@/i18n";
 import { Box, Group, Option } from "./ui";
 
-/** A small picture of the theme: its background, its light and its gold. `lines`: the page drawn on it. */
-export function ThemeSwatch({ choice, lines = true }: { choice: string; lines?: boolean }) {
+/** A small picture of the theme: its background, its light and its gold. The page is drawn on it. */
+function ThemeSwatch({ choice }: { choice: string }) {
   const vars = themeVars(choice);
   const tone = (name: keyof typeof TONES.gold | keyof typeof TONES.glow) => `rgb(${vars[name] ?? toRgb({ ...TONES.gold, ...TONES.glow }[name]).join(" ")})`;
   return (
     <span aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(70% 90% at 80% 110%, ${tone("teal-4")}, transparent), ${tone("hex-black")}` }}>
-      {lines && (
-        <>
-          <span className="absolute left-[10%] right-[10%] top-[24%] h-[3px]" style={{ background: tone("gold-2") }} />
-          <span className="absolute left-[10%] top-[42%] h-[3px] w-[44%]" style={{ background: tone("gold-1") }} />
-          <span className="absolute left-[10%] top-[56%] h-[3px] w-[30%]" style={{ background: tone("gold-4") }} />
-          <span className="absolute bottom-[14%] right-[10%] h-[22%] w-[26%] border" style={{ background: tone("hex-raised"), borderColor: tone("gold-3") }} />
-        </>
-      )}
+      <span className="absolute left-[10%] right-[10%] top-[24%] h-[3px]" style={{ background: tone("gold-2") }} />
+      <span className="absolute left-[10%] top-[42%] h-[3px] w-[44%]" style={{ background: tone("gold-1") }} />
+      <span className="absolute left-[10%] top-[56%] h-[3px] w-[30%]" style={{ background: tone("gold-4") }} />
+      <span className="absolute bottom-[14%] right-[10%] h-[22%] w-[26%] border" style={{ background: tone("hex-raised"), borderColor: tone("gold-3") }} />
     </span>
   );
-}
-
-/** Said under the themes while the signed-in account's own one hides what is chosen there. */
-export function AccountThemeNote() {
-  const account = useAccountTheme();
-  if (!account) return null;
-  return <p className="pt-[12px] text-[12px] leading-[17px] text-gold-3">{t("The account you are signed in to has a theme of its own ({name}), which shows instead. Change it under Accounts.", { name: t(themeOf(account).name) })}</p>;
 }
 
 function ThemePanel() {
@@ -75,7 +64,6 @@ function ThemePanel() {
             />
           </div>
         </Collapse>
-        <AccountThemeNote />
       </Group>
     </Item>
   );

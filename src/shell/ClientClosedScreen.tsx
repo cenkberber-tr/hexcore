@@ -22,7 +22,8 @@ import { useDialogEscape } from "@/components/Modal";
 import { isTauri } from "@/lib/lcu";
 import { useLoginBackdrop, useLoginMoves, type Backdrop } from "@/lib/loginBackdrop";
 import { rememberSilent } from "@/lib/loginVideos";
-import { accounts } from "@/lib/accounts";
+import { accounts, loginLetGo } from "@/lib/accounts";
+import { CancelSignIn } from "@/components/CancelSignIn";
 import { explainAccountError } from "@/lib/accountErrors";
 import { notify } from "@/stores/notifications";
 import { invoke } from "@tauri-apps/api/core";
@@ -484,7 +485,10 @@ function CompactPanel() {
   return (
     <div className="flex flex-col gap-[12px] px-[20px] pb-[18px] pt-[12px]">
       {working ? (
-        <Working text={connecting ? t("Connecting to the client") : busy ? t("Signing in to the account…") : t("Signing in and starting the client…")} signIn={busy} />
+        <>
+          <Working text={connecting ? t("Connecting to the client") : busy ? t("Signing in to the account…") : t("Signing in and starting the client…")} signIn={busy} />
+          {busy && <CancelSignIn className="w-full justify-center" />}
+        </>
       ) : (
         <>
           <SignInForm onStarted={() => setStarted(true)} />
@@ -573,7 +577,7 @@ function SignInForm({ onStarted }: { onStarted: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready || useAccountLogin.getState().busyId) return;
     setBusy(true);
     const login = useAccountLogin.getState();
     let id: string | null = null;
@@ -601,7 +605,7 @@ function SignInForm({ onStarted }: { onStarted: () => void }) {
       onStarted();
     } catch (err) {
       if (id) login.set({ pending: null });
-      notify.error(t("Could not sign in"), explainAccountError(err));
+      if (!loginLetGo(err)) notify.error(t("Could not sign in"), explainAccountError(err));
     } finally {
       useAccountLogin.getState().set({ busyId: null });
       setBusy(false);

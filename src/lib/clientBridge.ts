@@ -5,7 +5,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { isTauri } from "@/lib/lcu";
-import { accountErrorCode } from "@/lib/accounts";
+import { accountErrorCode, loginLetGo } from "@/lib/accounts";
 import { explainAccountError } from "@/lib/accountErrors";
 import { useAccountLogin } from "@/stores/accountLogin";
 import { useConnection } from "@/stores/connection";
@@ -214,7 +214,7 @@ function followSignIn(id: string, call: Promise<unknown>) {
   call
     .catch((e: unknown) => {
       if (accountErrorCode(e)) set({ pending: null });
-      notify.error(t("Could not sign in"), explainAccountError(e));
+      if (!loginLetGo(e)) notify.error(t("Could not sign in"), explainAccountError(e));
     })
     .finally(() => set({ busyId: null }));
 }

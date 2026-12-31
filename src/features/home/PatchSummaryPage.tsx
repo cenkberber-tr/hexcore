@@ -6,17 +6,17 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Minus, ScrollText } from "lucide-react
 import { RequiresClient } from "@/components/RequiresClient";
 import { RoundChampionIcon } from "@/components/league";
 import { FadeSwitch } from "@/components/motion";
-import { GameImage, InlineError, PageHeader, Select, Spinner } from "@/components/ui";
-import { ChangeCard } from "@/features/patchnotes/PatchNotesPage";
+import { GameImage, InlineError, PageHeader, Select, Spinner, Tabs } from "@/components/ui";
+import { ChangeCard, PatchContent } from "@/features/patchnotes/PatchNotesPage";
 import { fmtDate, useEntityIds, useEntityOpeners, usePatchDoc, usePatchList } from "@/features/patchnotes/usePatches";
 import { useChampions } from "@/hooks/useGameData";
 import { useMyPlay } from "@/hooks/useMyPlay";
 import { openChampion } from "@/lib/links";
 import { changeBlocks, entityKey, safeImage, type ChangeBlock, type PatchDoc, type PatchEntry } from "@/lib/patchNotes";
-import { verdictOf, type Verdict } from "@/lib/patchSummary";
+import { buildsOften, countPlay, inTab, MODE_SECTION, modeTabs, PLAY_MODES, topChampions, verdictOf, type PlayedGame, type PlayMode, type Verdict } from "@/lib/patchSummary";
 import { useNav } from "@/stores/navigation";
 import { setSessionValue, useSessionState } from "@/stores/sessionState";
-import { t, tk, useLang } from "@/i18n";
+import { localeTag, t, tk, useLang } from "@/i18n";
 
 const VERDICT: Record<Verdict, { label: string; color: string; icon: ReactNode }> = {
   buff: { label: tk("Buffed"), color: "#0acbe6", icon: <ArrowUp size={11} strokeWidth={3} /> },
@@ -24,6 +24,8 @@ const VERDICT: Record<Verdict, { label: string; color: string; icon: ReactNode }
   mixed: { label: tk("Buffed and nerfed"), color: "#c8aa6e", icon: <ArrowUpDown size={11} strokeWidth={3} /> },
   changed: { label: tk("Changed"), color: "#a09b8c", icon: <Minus size={11} strokeWidth={3} /> },
 };
+const MODE: Record<PlayMode, string> = { rift: tk("Summoner's Rift"), aram: tk("ARAM"), mayhem: tk("ARAM: Mayhem"), arena: tk("Arena"), other: tk("Other modes") };
+const day = (at: number) => new Date(at).toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 /** Patches to choose from; older ones are in Patch Notes. */
 const PATCHES = 12;
 
@@ -110,7 +112,13 @@ function Mine({ doc }: { doc: PatchDoc }) {
   const champions = useChampions();
   const { champs, items, error } = useEntityIds();
   const openerFor = useEntityOpeners();
-  const { play, top, ready } = useMyPlay();
+  const { play: allPlay, top: allTop, ready } = useMyPlay();
+  const modes = useMemo(() => modeTabs(allPlay.list), [allPlay]);
+  const [asked, setMode] = useSessionState<PlayMode | "all">("patchSummary.mode", "all");
+  const mode = modes.some((m) => m.id === asked) ? (asked as PlayMode) : "all";
+  const play = useMemo(() => (mode === "all" ? allPlay : countPlay(inTab(allPlay.list, mode, modes))), [allPlay, mode, modes]);
+  // In one mode only what you played there; over all of them mastery and favourites fill up.
+  const top = useMemo(() => (mode === "all" ? allTop : topChampions(play, [], [])), [allTop, play, mode]);
   const cards = useRef(new Map<number, HTMLDivElement>());
 
   const all = useMemo(() => {
@@ -131,6 +139,24 @@ function Mine({ doc }: { doc: PatchDoc }) {
 
   const mine = all.champions.filter((c) => top.includes(c.id)).sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id));
   const built = all.items.filter((i) => play.items.has(i.id)).sort((a, b) => play.items.get(b.id)! - play.items.get(a.id)!);
+  const often = built.filter((i) => buildsOften(play.items.get(i.id)!, play.list.length));
+  const rarely = built.filter((i) => !often.includes(i));
+  /** What says that you use it: the modes, the champion and the last time. */
+  const use = (list: PlayedGame[], item: boolean) => {
+    if (!list.length) return null;
+    const name = (id: number) => champions.get(id)?.name ?? "";
+    const per = PLAY_MODES.map((id) => [id, list.filter((g) => g.mode === id).length] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const where = per.length === 1 ? t(MODE[per[0]![0]]) : per.map(([id, n]) => `${t(MODE[id])} ${n}`).join(", ");
+    const most = item ? [...countPlay(list).champions].sort((a, b) => b[1].games - a[1].games)[0] : undefined;
+    const who = most ? (list.length === 1 || most[1].games === list.length ? name(most[0]) : t("mostly with {champion}", { champion: name(most[0]) })) : "";
+    const when = list.length === 1 ? day(list[0]!.at) : t("last on {date}", { date: day(list[0]!.at) });
+    return [where, who, when].filter(Boolean).join(" · ");
+  };
+  const championUse = (id: number) => use(play.list.filter((g) => g.championId === id), false) ?? t("Here for your mastery or as a favorite; no saved game with it.");
+  const itemUse = (id: number) => use(play.list.filter((g) => g.items.has(id)), true);
+  const ownSection = (id: PlayMode) => doc.sections.find((s) => s.id === MODE_SECTION[id] && s.blocks.length > 0);
+  const own = mode === "all" ? undefined : ownSection(mode);
+  const withOwn = mode === "all" ? modes.filter((m) => ownSection(m.id)) : [];
   const others = all.champions.filter((c) => !top.includes(c.id));
   const touched = new Map(mine.map((c) => [c.id, c.verdict]));
   // Those the patch touched come first, each part in the order you play them.
@@ -140,7 +166,7 @@ function Mine({ doc }: { doc: PatchDoc }) {
     return p ? t("{n} games · {wr}% wins", { n: p.games, wr: Math.round((p.wins / p.games) * 100) }) : null;
   };
 
-  const card = (c: Touched, note: string | null) => (
+  const card = (c: Touched, note: string | null, why: string | null) => (
     <div
       key={`${c.id}-${c.block.id}`}
       className="scroll-mt-[12px]"
@@ -154,7 +180,10 @@ function Mine({ doc }: { doc: PatchDoc }) {
         onOpen={openerFor(c.block.title)}
         aside={
           <div className="flex items-center gap-[12px]">
-            {note && <span className="text-[12px] text-grey-1">{note}</span>}
+            <span className="text-right text-[12px] leading-[16px]">
+              {note && <span className="block text-grey-1">{note}</span>}
+              {why && <span className="block text-grey-faint">{why}</span>}
+            </span>
             <Mark verdict={c.verdict} />
           </div>
         }
@@ -162,8 +191,29 @@ function Mine({ doc }: { doc: PatchDoc }) {
     </div>
   );
 
+  const oldest = allPlay.list[allPlay.list.length - 1];
   return (
     <div className="flex flex-col gap-[24px]">
+      {oldest && (
+        <div>
+          <Tabs value={mode} onChange={setMode} tabs={[{ id: "all" as const, n: allPlay.list.length }, ...modes.map((m) => ({ id: m.id, n: m.games }))].map(({ id, n }) => ({ id, label: `${id === "all" ? t("All modes") : t(MODE[id])} (${n})` }))} />
+          <p className="mt-[10px] text-[12px] leading-[17px] text-grey-1">
+            {t("Based on your {n} games saved since {date}.", { n: play.list.length, date: day(oldest.at) })} {t("Champion and item changes are the general ones; what changed in one mode only is in that mode's tab.")}
+          </p>
+          {withOwn.length > 0 && (
+            <div className="mt-[8px] flex flex-wrap items-center gap-x-[14px] gap-y-[6px] text-[12px]">
+              <span className="text-grey-1">{t("Modes you play with changes of their own:")}</span>
+              {withOwn.map((m) => (
+                <button key={m.id} type="button" onClick={() => setMode(m.id)} className="font-bold text-gold-2 transition-colors duration-150 hover:text-gold-1">
+                  {t(MODE[m.id])}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <FadeSwitch id={mode}>
+      <div className="flex flex-col gap-[24px]">
       <section>
         <Title>{t("Your champions")}</Title>
         {top.length === 0 ? (
@@ -195,13 +245,27 @@ function Mine({ doc }: { doc: PatchDoc }) {
           </div>
         )}
         {top.length > 0 && mine.length === 0 && <Quiet>{t("None of your champions changed in this patch.")}</Quiet>}
-        {mine.length > 0 && <div className="mt-[16px] flex flex-col gap-[12px]">{mine.map((c) => card(c, games(c.id)))}</div>}
+        {mine.length > 0 && <div className="mt-[16px] flex flex-col gap-[12px]">{mine.map((c) => card(c, games(c.id), championUse(c.id)))}</div>}
       </section>
 
       <section>
         <Title>{t("Items you build")}</Title>
-        {built.length ? <div className="flex flex-col gap-[12px]">{built.map((i) => card(i, t("In {n} of your games", { n: play.items.get(i.id)! })))}</div> : <Quiet>{t("No item you build changed in this patch.")}</Quiet>}
+        {often.length ? <div className="flex flex-col gap-[12px]">{often.map((i) => card(i, t("In {n} of your games", { n: play.items.get(i.id)! }), itemUse(i.id)))}</div> : <Quiet>{t("No item you build often changed in this patch.")}</Quiet>}
       </section>
+
+      {rarely.length > 0 && (
+        <section>
+          <Title>{t("Items you rarely build")}</Title>
+          <div className="flex flex-col gap-[12px]">{rarely.map((i) => card(i, t("Only in {n} of your {all} games", { n: play.items.get(i.id)!, all: play.list.length }), itemUse(i.id)))}</div>
+        </section>
+      )}
+
+      {own && (
+        <section>
+          <Title>{t("Only in {mode}", { mode: t(MODE[mode as PlayMode]) })}</Title>
+          {own.blocks.map((b, i) => (b.kind === "change" ? <ChangeCard key={i} block={b} /> : <PatchContent key={i} node={b.node} />))}
+        </section>
+      )}
 
       {others.length > 0 && (
         <section>
@@ -229,6 +293,8 @@ function Mine({ doc }: { doc: PatchDoc }) {
           </div>
         </section>
       )}
+      </div>
+      </FadeSwitch>
     </div>
   );
 }

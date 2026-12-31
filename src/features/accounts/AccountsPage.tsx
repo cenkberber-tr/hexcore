@@ -12,7 +12,8 @@ import { ChampionIcon, SummonerIcon } from "@/components/league";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, InlineError, Panel, Select, Spinner, Tabs, useEscape } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useChampions } from "@/hooks/useGameData";
-import { accountErrorCode, accounts, takeSnapshot, type RankedEntry, type SavedAccount, type SavedLoot } from "@/lib/accounts";
+import { accountErrorCode, loginLetGo, accounts, takeSnapshot, type RankedEntry, type SavedAccount, type SavedLoot } from "@/lib/accounts";
+import { CancelSignIn } from "@/components/CancelSignIn";
 import type { ShopItem, ShopRotation } from "@/lib/shop";
 import { essenceIconOf, lcuAssetUrl, profileIconUrl, rankMiniCrestUrl, skinSplashUrl } from "@/lib/assets";
 import { HIDDEN_LOOT_IDS, savedLootName, useLootText } from "@/lib/lootNames";
@@ -1334,6 +1335,8 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
 
   async function login(a: SavedAccount, then?: "mythic") {
     setConfirm(null);
+    // One at a time, whichever window or button it began from.
+    if (useAccountLogin.getState().busyId) return;
     useAccountLogin.getState().set({ redirect: then === "mythic" ? { accountId: a.id, page: "mythic-shop", view: {} } : null });
     setLogin({ busyId: a.id, pending: { id: a.id, epoch: useConnection.getState().epoch } });
     try {
@@ -1342,7 +1345,7 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
     } catch (e) {
       const c = accountErrorCode(e);
       if (c) setLogin({ pending: null, redirect: null });
-      notify.error(t("Could not sign in to {name}", { name: displayName(a) }), explain(e));
+      if (!loginLetGo(e)) notify.error(t("Could not sign in to {name}", { name: displayName(a) }), explain(e));
     } finally {
       setLogin({ busyId: null });
     }
@@ -1431,6 +1434,7 @@ export default function AccountsPage({ shown = true }: { shown?: boolean } = {})
         {busyId && !refresh.running && (
           <div className="flex items-center gap-3 border border-gold-4 bg-gold-6/30 px-4 py-3 text-[13px] text-gold-1">
             <Spinner size={14} /> {t("Signing in… If Riot asks for a verification code or a captcha, the Riot Client window opens: finish it there.")}
+            <CancelSignIn className="ml-auto shrink-0" />
           </div>
         )}
 

@@ -59,7 +59,7 @@ export function TrollsPanel() {
     <div className="flex flex-col gap-[18px]">
       <div className="flex items-start gap-3 border border-loss/50 bg-loss/10 px-4 py-2.5 text-[12px] leading-[17px] text-[#f2c4c4]">
         <AlertTriangle size={16} className="mt-px shrink-0 text-loss" />
-        <p>{t("Real messages and invites go to your friend. Riot can count them as spam and restrict your chat or account: you use them at your own risk. When your friend writes \"stop\" or \"enough\", the prank ends.")}</p>
+        <p>{t("Real messages and invites go to your friend. Riot can count them as spam and restrict your chat or account: you use them at your own risk.")}</p>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_260px] items-stretch gap-4">
         <Card title={t("Prank a friend")} bodyClassName="flex flex-col gap-3 p-4">
@@ -121,7 +121,7 @@ export function TrollsPanel() {
         </Card>
       </div>
       <div className="grid grid-cols-2 items-stretch gap-4">
-        <Limits title={t("Pranks on a friend")} groups={FRIEND_LIMITS} limits={limits} disabled={!!run} note={t("One friend at a time. This can't be set: a prank ends when your friend writes \"stop\".")} />
+        <Limits title={t("Pranks on a friend")} groups={FRIEND_LIMITS} limits={limits} disabled={!!run} note={t("One friend at a time. A prank goes on until you stop it, its limit is reached or your friend goes offline. What they write doesn't end it.")} />
         <Limits title={t("Pranks in champion select")} groups={DRAFT_LIMITS} limits={limits} disabled={!!run} note={t("They are started in champion select: Draft Assistant, Automation.")} />
       </div>
     </div>

@@ -86,6 +86,8 @@ export const accounts = {
   /** Sign in to a saved account; League starts too unless launchLeague is false. */
   login: (id: string, verificationTimeoutSecs?: number, launchLeague = true) =>
     invoke<void>("accounts_login", { id, verificationTimeoutSecs: verificationTimeoutSecs ?? null, launchLeague }),
+  /** Lets go of the sign-in under way and closes what it had opened. */
+  cancelLogin: () => invoke<void>("accounts_cancel_login"),
   link: (id: string, identity: { puuid: string; gameName: string; tagLine: string; region: string }) => invoke<void>("accounts_link", { id, identity }),
   reorder: (ids: string[]) => invoke<void>("accounts_reorder", { ids }),
   /**
@@ -181,6 +183,9 @@ export async function takeSnapshot(me: CurrentSummoner, loginAt?: number): Promi
 }
 
 /** Backend error code inside an invoke error ("Invalid request: CODE[:detail]"), if any. */
+/** Not a failure: the player cancelled it, or began another sign-in, which goes on in its place. */
+export const loginLetGo = (e: unknown) => accountErrorCode(e)?.code === "LOGIN_REPLACED";
+
 export function accountErrorCode(e: unknown): { code: string; detail: string } | null {
   const msg = String(e instanceof Error ? e.message : e);
   const m = msg.match(/\b([A-Z][A-Z_]{4,})(?::(.*))?$/);

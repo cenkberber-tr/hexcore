@@ -119,6 +119,47 @@ export function spanParts(ms: number, most = 2): { unit: "d" | "h" | "m"; n: num
   return parts.slice(0, most);
 }
 
+/** The box over the friends list (the client's lol-social-restriction-banner): one pill for each kind, in its order. */
+const PILLS: { icon: string; title: string; types: string[] }[] = [
+  { icon: "honor-downgrade", title: tk("Honor Downgrade"), types: ["REPUTATION_LIMIT"] },
+  { icon: "ranked-suspension", title: tk("Ranked Suspension"), types: ["RANKED_RESTRICTION"] },
+  { icon: "queue-lock", title: tk("Queue Lock"), types: ["QUEUE_LOCKOUT"] },
+  { icon: "queue-delay", title: tk("Queue Delay"), types: ["QUEUE_DELAY"] },
+  { icon: "chat-restriction", title: tk("Chat Restriction"), types: ["TEXT_CHAT_RESTRICTION", "DM_RESTRICTION", "HONOR_GAMEFLOW_CHAT_LOCKED"] },
+  { icon: "ping-restriction", title: tk("Ping Restriction"), types: ["ALL_PINGS_RESTRICTION"] },
+  { icon: "voice-restriction", title: tk("Voice Restriction"), types: ["HONOR_VOICE_CHAT_MUTED", "TEAM_VOICE_LOCKOUT", "VOICE_CHAT_MUTED"] },
+];
+/** Lifted by an honor level. */
+const HONOR_LOCKS: Record<string, number> = { HONOR_GAMEFLOW_CHAT_LOCKED: 2, HONOR_VOICE_CHAT_MUTED: 3 };
+
+export interface PenaltyPill {
+  icon: string;
+  title: string;
+  /** One of these says when it ends; none when the client doesn't. */
+  left: number;
+  games: number;
+  needs: number;
+}
+
+export function penaltyPills(restrictions: Restriction[], now: number): PenaltyPill[] {
+  // Of two of one kind, the one with a clock, then the one with games.
+  const rank = (r: Restriction) => (HONOR_LOCKS[r.restrictionType] ? 2 : (r.expirationData?.expirationMillis ?? 0) > 0 ? 0 : r.expirationData?.redemptions?.length ? 1 : 2);
+  return PILLS.flatMap(({ icon, title, types }) => {
+    const r = restrictions.filter((x) => types.includes(x.restrictionType) && active(x, now)).sort((a, b) => rank(a) - rank(b))[0];
+    if (!r) return [];
+    const needs = HONOR_LOCKS[r.restrictionType] ?? 0;
+    const ends = needs ? 0 : (r.expirationData?.expirationMillis ?? 0);
+    return [{ icon, title, left: ends > 0 ? ends - now : 0, games: needs || ends > 0 ? 0 : gamesLeft(r), needs }];
+  });
+}
+
+/** A span in its biggest unit alone, rounded up. */
+export function spanUnit(ms: number): { unit: "d" | "h" | "m"; n: number } {
+  if (ms >= 86_400_000) return { unit: "d", n: Math.ceil(ms / 86_400_000) };
+  if (ms >= 3_600_000) return { unit: "h", n: Math.ceil(ms / 3_600_000) };
+  return { unit: "m", n: Math.max(1, Math.ceil(ms / 60_000)) };
+}
+
 export const SIGNALS: { title: string; signals: { name: string; text: string }[] }[] = [
   {
     title: tk("Play To Win"),

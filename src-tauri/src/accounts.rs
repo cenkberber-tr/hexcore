@@ -12,10 +12,12 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::sync::Notify;
 
 use crate::error::{AppError, AppResult};
 
@@ -171,7 +173,11 @@ pub(crate) fn close_riot() -> AppResult<()> {
     }
     kill_processes(RIOT_PROCESSES);
     // Wait until they're gone, so the session file isn't rewritten on exit.
-    for _ in 0..100 {
+    for i in 1..=100 {
+        // One that was only just starting can come up after the first round.
+        if i % 15 == 0 {
+            kill_processes(RIOT_PROCESSES);
+        }
         if !running(RIOT_PROCESSES) {
             std::thread::sleep(Duration::from_millis(500));
             return Ok(());
@@ -407,6 +413,82 @@ pub fn accounts_save_manual(app: tauri::AppHandle, id: Option<String>, account: 
     Ok(a)
 }
 
+/* ------------------------------------------------------------------ */
+/* One sign-in at a time                                               */
+/* ------------------------------------------------------------------ */
+
+// Two at once (a second press on the way, a press in each of Hexcore's windows) each closed the
+// Riot Client the other had just started, and both stood still (2026-12-29). The newest one counts:
+// the one before it lets go, and the new one begins once it has.
+static ASKED: AtomicU64 = AtomicU64::new(0);
+static NEWER: Notify = Notify::const_new();
+static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+struct Turn {
+    mine: u64,
+    _held: tokio::sync::MutexGuard<'static, ()>,
+}
+
+impl Turn {
+    async fn take() -> Self {
+        let mine = ASKED.fetch_add(1, Ordering::SeqCst) + 1;
+        NEWER.notify_waiters();
+        Self { mine, _held: TURN.lock().await }
+    }
+
+    fn current(&self) -> bool {
+        ASKED.load(Ordering::SeqCst) == self.mine
+    }
+
+    /// `work`, unless another sign-in (or Cancel) comes first.
+    async fn unless_newer<T>(&self, work: impl std::future::Future<Output = AppResult<T>>) -> AppResult<T> {
+        let newer = NEWER.notified();
+        tokio::pin!(newer);
+        // Listens from here on, so one asked for between the check and the wait isn't missed.
+        newer.as_mut().enable();
+        if !self.current() {
+            return Err(err("LOGIN_REPLACED"));
+        }
+        tokio::select! {
+            r = work => r,
+            _ = newer => Err(err("LOGIN_REPLACED")),
+        }
+    }
+}
+
+/// The Riot Client and League closed, on a thread of its own.
+async fn close_all() -> AppResult<()> {
+    tauri::async_runtime::spawn_blocking(close_riot).await.map_err(|e| err(e.to_string()))?
+}
+
+/// Closes what runs and signs in. What fails before Riot was asked (its client didn't start, its window
+/// or form didn't come) is tried once more from the start; a refusal never is, as too many are punished.
+async fn sign_in_fresh(turn: &Turn, username: &str, password: &str, verification_timeout: Option<Duration>, launch: bool) -> AppResult<()> {
+    let services = riot_client_exe()?;
+    // Already signed in to it, only League isn't open: nothing to close or to fill in.
+    if launch && !running(LEAGUE_PROCESSES) && turn.unless_newer(async { Ok(crate::login::launch_if_signed_in(username).await) }).await? {
+        return Ok(());
+    }
+    for last in [false, true] {
+        // The Riot Client's data file is left alone: it carries the device id Riot uses to recognise this PC.
+        close_all().await?;
+        let r = turn.unless_newer(crate::login::sign_in(services.clone(), username.to_string(), password.to_string(), verification_timeout, launch, last)).await;
+        match r {
+            Err(e) if !last && crate::login::worth_another_try(&e) => log::warn!("sign-in: {e}; once more from the start"),
+            r => return r,
+        }
+    }
+    unreachable!("the last try returns")
+}
+
+/// "Cancel" while an account is being signed in to: it lets go, and what it had opened is closed.
+#[tauri::command]
+pub async fn accounts_cancel_login() -> AppResult<()> {
+    let _turn = Turn::take().await;
+    log::info!("sign-in cancelled");
+    close_all().await
+}
+
 /// Sign in to a saved account: restore its "Stay signed in" session when there is
 /// one, otherwise sign out and type its username and password into the Riot Client.
 #[tauri::command]
@@ -416,15 +498,16 @@ pub async fn accounts_login(app: tauri::AppHandle, id: String, verification_time
         return Err(err("invalid account id"));
     }
     let limit = verification_timeout_secs.map(std::time::Duration::from_secs);
+    let turn = Turn::take().await;
     let dir = store_dir(&app)?;
     if dir.join(format!("{id}.session")).exists() && dir.join(format!("{id}.pw")).exists() {
         // Prefer the password when both exist: a saved session can expire silently.
-        return login_with_password(&app, &id, limit, launch).await;
+        return login_with_password(&turn, &app, &id, limit, launch).await;
     }
     if dir.join(format!("{id}.session")).exists() && launch {
-        return accounts_switch(app, id).await;
+        return switch_session(app, id).await;
     }
-    login_with_password(&app, &id, limit, launch).await
+    login_with_password(&turn, &app, &id, limit, launch).await
 }
 
 /// The sign-in screen's form: sign in with a username and password typed there, without saving
@@ -436,25 +519,19 @@ pub async fn accounts_login_typed(username: String, password: String) -> AppResu
     if username.is_empty() || password.is_empty() || password.len() > 256 {
         return Err(err("invalid credentials"));
     }
-    let services = riot_client_exe()?;
-    tauri::async_runtime::spawn_blocking(close_riot).await.map_err(|e| err(e.to_string()))??;
-    crate::login::sign_in(services, username, password, None, true).await?;
+    let turn = Turn::take().await;
+    sign_in_fresh(&turn, &username, &password, None, true).await?;
     log::info!("signed in with typed credentials");
     Ok(())
 }
 
-async fn login_with_password(app: &tauri::AppHandle, id: &str, verification_timeout: Option<std::time::Duration>, launch: bool) -> AppResult<()> {
+async fn login_with_password(turn: &Turn, app: &tauri::AppHandle, id: &str, verification_timeout: Option<std::time::Duration>, launch: bool) -> AppResult<()> {
     let list = read_index(app)?;
     let account = list.iter().find(|a| a.id == id).ok_or_else(|| err("unknown account"))?;
     let sealed = std::fs::read(store_dir(app)?.join(format!("{id}.pw"))).map_err(|_| err("PASSWORD_MISSING"))?;
     let password = String::from_utf8(dpapi::unprotect(&sealed).ok_or_else(|| err("SESSION_UNREADABLE"))?).map_err(|_| err("SESSION_UNREADABLE"))?;
     let username = account.username.clone();
-    let services = riot_client_exe()?;
-    // Close the Riot Client and League; login.rs restarts the client, signs any
-    // other account out through Riot's API and fills the form. The client's data
-    // file is left alone: it carries the device id Riot uses to recognise this PC.
-    tauri::async_runtime::spawn_blocking(close_riot).await.map_err(|e| err(e.to_string()))??;
-    crate::login::sign_in(services, username, password, verification_timeout, launch).await?;
+    sign_in_fresh(turn, &username, &password, verification_timeout, launch).await?;
     log::info!("signed in with saved credentials");
     Ok(())
 }
@@ -549,6 +626,11 @@ pub fn accounts_save_current(app: tauri::AppHandle, identity: AccountIdentity) -
 /// Close the Riot Client and League, restore the chosen session and start League.
 #[tauri::command]
 pub async fn accounts_switch(app: tauri::AppHandle, id: String) -> AppResult<()> {
+    let _turn = Turn::take().await;
+    switch_session(app, id).await
+}
+
+async fn switch_session(app: tauri::AppHandle, id: String) -> AppResult<()> {
     if !valid_id(&id) {
         return Err(err("invalid account id"));
     }
@@ -1019,5 +1101,23 @@ mod tests {
         for raw in [plain("something-else"), plain("-accounts"), plain("hexcore-accounts").replace("\"version\":2", "\"version\":9"), r#"{"format":"hexcore-accounts","version":2,"encrypted":false}"#.into(), "[]".into()] {
             assert!(parse_export(&raw).is_err(), "{raw}");
         }
+    }
+}
+
+#[cfg(test)]
+mod turn_tests {
+    use super::*;
+
+    /// The one before lets go for a newer one, which then has its turn; both never run together.
+    #[tokio::test]
+    async fn the_newest_sign_in_counts() {
+        let first = tokio::spawn(async {
+            let turn = Turn::take().await;
+            turn.unless_newer(async { tokio::time::sleep(Duration::from_secs(30)).await; Ok(()) }).await
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let turn = tokio::time::timeout(Duration::from_secs(2), Turn::take()).await.expect("the first let go");
+        assert!(first.await.unwrap().is_err_and(|e| e.to_string().contains("LOGIN_REPLACED")));
+        assert!(turn.unless_newer(async { Ok(1) }).await.is_ok());
     }
 }

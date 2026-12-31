@@ -233,7 +233,7 @@ export interface SearchState {
   searchState: string; // Invalid | Searching | Found | ...
   /** What holds party members back (penalties, levels). */
   errors?: SearchError[];
-  lowPriorityData?: { penalizedSummonerIds?: number[]; penaltyTime?: number; penaltyTimeRemaining?: number; reason?: string };
+  lowPriorityData?: import("./lowPriority").LowPriorityData;
 }
 
 export interface GameQueue {

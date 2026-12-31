@@ -53,6 +53,17 @@ fn riot_data_dir() -> AppResult<PathBuf> {
 /// lockfile's, or a window's that is still starting). A listening one answers at once.
 const LOCAL_CONNECT: Duration = Duration::from_millis(250);
 
+/// What the Riot Client's session says; None while it is neither.
+fn signed_in_by(code: u16, v: &Value) -> Option<bool> {
+    if code != 200 {
+        return None;
+    }
+    if v.get("puuid").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) {
+        return Some(true);
+    }
+    (v.get("loginState").and_then(Value::as_str) == Some("PendingLoginStrategy")).then_some(false)
+}
+
 struct Api {
     base: String,
     port: u16,
@@ -129,13 +140,7 @@ impl Api {
     /// None when the API doesn't answer yet.
     async fn signed_in(&self) -> Option<bool> {
         let (code, v) = self.get("/player-session-lifecycle/v1/session").await?;
-        if code != 200 {
-            return None;
-        }
-        if v.get("puuid").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) {
-            return Some(true);
-        }
-        (v.get("loginState").and_then(Value::as_str) == Some("PendingLoginStrategy")).then_some(false)
+        signed_in_by(code, &v)
     }
 
     /// Riot's own sign-out (what the Riot Client's Sign Out does); keeps the device id.
@@ -385,10 +390,38 @@ pub async fn sign_out_current() -> bool {
     false
 }
 
+/// What went wrong before Riot was asked for anything: the same steps again can go well.
+pub fn worth_another_try(e: &AppError) -> bool {
+    matches!(e, AppError::InvalidRequest(code) if ["RIOT_CLIENT_TIMEOUT", "RENDERER_FAILED", "STILL_SIGNED_IN"].contains(&code.as_str()))
+}
+
+/// The Riot Client runs and is signed in to this very account: starts League and is done. False: the
+/// whole way is needed (also when League won't start like this).
+pub async fn launch_if_signed_in(username: &str) -> bool {
+    let Some(api) = Api::read() else { return false };
+    if api.signed_in().await != Some(true) || !api.username().await.is_some_and(|n| n.eq_ignore_ascii_case(username)) {
+        return false;
+    }
+    let stages = Stages(Instant::now());
+    stages.mark("already signed in to Riot");
+    prepare_launch(&api, None).await;
+    launch_league(&stages, &api, Duration::from_secs(20)).await == Launch::Started
+}
+
+/// How long the Riot Client may take to come up: less the first time, as there is a second.
+const UP_FIRST: Duration = Duration::from_secs(40);
+const UP_LAST: Duration = Duration::from_secs(60);
+/// Sent, and nothing came of it: after this its window is shown, for what it may be asking.
+const QUIET: Duration = Duration::from_secs(20);
+/// The Riot Client says nothing at all any more: it was closed, or it crashed.
+const GONE: Duration = Duration::from_secs(8);
+const LAUNCH_LIMIT: Duration = Duration::from_secs(90);
+
 /// Sign in, then start League unless `launch` is false (the shop-only refresh
 /// reads what it needs from the Riot Client). The caller has already closed the
-/// Riot Client and League, so the client comes up signed out.
-pub async fn sign_in(services: PathBuf, username: String, password: String, verification_timeout: Option<Duration>, launch: bool) -> AppResult<()> {
+/// Riot Client and League, so the client comes up signed out. `last`: no other try follows, so what
+/// fails leaves the Riot Client's own window open.
+pub async fn sign_in(services: PathBuf, username: String, password: String, verification_timeout: Option<Duration>, launch: bool, last: bool) -> AppResult<()> {
     // 1. Headless Riot Client service, then wait until it reports "signed out".
     //    A remembered session may sign it straight in: if that's this account,
     //    just start League; if it's another one, sign out through Riot's own API
@@ -405,7 +438,7 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
     let mut start = Instant::now();
     let mut signed_out_at: Option<Instant> = None;
     let api = loop {
-        if start.elapsed() > Duration::from_secs(60) {
+        if start.elapsed() > if last { UP_LAST } else { UP_FIRST } {
             return Err(err("RIOT_CLIENT_TIMEOUT"));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -437,7 +470,7 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
                 if api.username().await.is_some_and(|n| n.eq_ignore_ascii_case(&username)) {
                     if launch {
                         prepare_launch(&api, None).await;
-                        match launch_league(&stages, &api).await {
+                        match launch_league(&stages, &api, LAUNCH_LIMIT).await {
                             Launch::Started => {}
                             Launch::NeedsUpdate => {
                                 // Bring up the Riot Client's own window, where its Update button is.
@@ -506,7 +539,7 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
                 let starting = async {
                     prepare_launch(&api, region).await;
                     stages.mark("region and Vanguard checked");
-                    launch_league(&stages, &api).await
+                    launch_league(&stages, &api, LAUNCH_LIMIT).await
                 };
                 tokio::join!(closing, starting).1
             } else {
@@ -524,7 +557,9 @@ pub async fn sign_in(services: PathBuf, username: String, password: String, veri
             Ok(())
         }
         Err((e, mut cdp)) => {
-            renderer.finish(cdp.as_mut(), true).await;
+            // Closed by the player, or another try follows: no window comes up for it.
+            let reopen = (last || !worth_another_try(&e)) && !matches!(&e, AppError::InvalidRequest(c) if c == "RIOT_CLIENT_CLOSED");
+            renderer.finish(cdp.as_mut(), reopen).await;
             Err(e)
         }
     }
@@ -606,6 +641,7 @@ async fn fill_and_wait(
     // Wait for the result. A verification code or captcha shows the window and keeps waiting.
     let start = Instant::now();
     let mut shown: Option<Instant> = None;
+    let mut heard = Instant::now();
     loop {
         if start.elapsed() > Duration::from_secs(300) {
             return Err((err("LOGIN_TIMEOUT"), Some(cdp)));
@@ -616,18 +652,30 @@ async fn fill_and_wait(
                 return Err((err("VERIFICATION_TIMEOUT"), Some(cdp)));
             }
         }
-        if api.signed_in().await == Some(true) {
+        let session = api.get("/player-session-lifecycle/v1/session").await;
+        if session.is_some() {
+            heard = Instant::now();
+        } else if heard.elapsed() > GONE {
+            return Err((err("RIOT_CLIENT_CLOSED"), Some(cdp)));
+        }
+        if session.as_ref().is_some_and(|(code, v)| signed_in_by(*code, v) == Some(true)) {
             if let Some(name) = api.username().await {
                 stages.mark("signed in to Riot");
                 return if name.eq_ignore_ascii_case(username) { Ok(cdp) } else { Err((err("ACCOUNT_MISMATCH"), Some(cdp))) };
             }
         }
-        let status = tryc!(cdp.eval("globalThis.__hexcoreLogin.status()").await);
+        // The form was sent: a window that is gone now isn't tried again, Riot may have the answer already.
+        let Ok(status) = cdp.eval("globalThis.__hexcoreLogin.status()").await else {
+            return Err((err("RIOT_CLIENT_CLOSED"), Some(cdp)));
+        };
         match status.as_str().unwrap_or("") {
             "captcha_rejected" => return Err((err("CAPTCHA_REJECTED"), Some(cdp))),
             "rate_limited" => return Err((err("RATE_LIMITED"), Some(cdp))),
             "rejected" | "changed" => return Err((err("LOGIN_FAILED:rejected"), Some(cdp))),
-            "verification" if shown.is_none() => {
+            s if shown.is_none() && (s == "verification" || start.elapsed() > QUIET) => {
+                if s != "verification" {
+                    log::warn!("sign-in: no answer to the form in {}s; its window is shown", QUIET.as_secs());
+                }
                 let _ = cdp.eval("globalThis.__hexcoreLogin.showVerification()").await;
                 shown = Some(Instant::now());
             }
@@ -677,10 +725,10 @@ async fn prepare_launch(api: &Api, region: Option<Value>) {
 }
 
 /// Ask the Riot Client to start League (after `prepare_launch`); retries while it's busy or patching.
-async fn launch_league(stages: &Stages, api: &Api) -> Launch {
+async fn launch_league(stages: &Stages, api: &Api, limit: Duration) -> Launch {
     let start = Instant::now();
     let mut attempt = 0;
-    while start.elapsed() < Duration::from_secs(90) {
+    while start.elapsed() < limit {
         attempt += 1;
         // The Riot Client can find an update while it is starting League, too.
         let update_found = async {
@@ -713,6 +761,30 @@ async fn launch_league(stages: &Stages, api: &Api) -> Launch {
         }
     }
     if league_update_required() { Launch::NeedsUpdate } else { Launch::Failed }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::{err, signed_in_by, worth_another_try};
+    use serde_json::json;
+
+    #[test]
+    fn reads_the_riot_client_session() {
+        assert_eq!(signed_in_by(200, &json!({ "puuid": "p" })), Some(true));
+        assert_eq!(signed_in_by(200, &json!({ "puuid": "", "loginState": "PendingLoginStrategy" })), Some(false));
+        assert_eq!(signed_in_by(200, &json!({ "loginState": "Starting" })), None);
+        assert_eq!(signed_in_by(404, &json!({ "puuid": "p" })), None);
+    }
+
+    #[test]
+    fn tries_again_only_before_riot_was_asked() {
+        for code in ["RIOT_CLIENT_TIMEOUT", "RENDERER_FAILED", "STILL_SIGNED_IN"] {
+            assert!(worth_another_try(&err(code)));
+        }
+        for code in ["LOGIN_FAILED:rejected", "RATE_LIMITED", "CAPTCHA_REJECTED", "RIOT_CLIENT_CLOSED", "LOGIN_REPLACED"] {
+            assert!(!worth_another_try(&err(code)));
+        }
+    }
 }
 
 #[cfg(test)]

@@ -24,6 +24,7 @@ import { useRankedNoticeSample } from "@/features/notices/RankedNotices";
 import { useStatusSample } from "@/features/status/ServiceStatus";
 import { startArenaPostGameSample, startPostGameSample } from "@/features/postgame/sample";
 import { useReadyCheckSample } from "@/features/readycheck/ReadyCheckOverlay";
+import { useLowPriorityWindow } from "@/hooks/useLowPriority";
 import { useLootSample } from "@/features/loot/api";
 import { startSanctumSample, stopSanctumSample, useSanctumSample } from "@/features/loot/sanctum/data";
 import { useVoiceStore } from "@/features/voice/useVoice";
@@ -114,6 +115,7 @@ function Samples({ run }: { run: (action: () => unknown) => () => void }) {
         {([["signup", t("Clash: sign-up")], ["team", t("Clash: team")], ["phone", t("Clash: no phone")], ["bracket", t("Clash: bracket")]] as const).map(([kind, label]) => <Action key={kind} onClick={run(() => startClashSample(kind))}>{label}</Action>)}
         {clashOn && <Action onClick={run(stopClashSample)}>{t("Clash (turn off)")}</Action>}
         <Action onClick={run(() => useReadyCheckSample.getState().start())}>{t("Match Found")}</Action>
+        <Action onClick={run(() => useLowPriorityWindow.setState({ hidden: false, sampleUntil: Date.now() + 60_000 }))}>{t("Low Priority Queue")}</Action>
         <Action onClick={run(() => startPostGameSample())}>{t("End of game")}</Action>
         <Action onClick={run(() => startArenaPostGameSample())}>{t("End of an Arena game")}</Action>
         <Action onClick={run(() => startHonorSample())}>{t("Honor voting")}</Action>

@@ -78,6 +78,22 @@ describe("OP.GG's game", () => {
     expect(missingFrom({ ...of(4, 4), custom: true }, 100)).toBe(0);
     expect([missingFrom(of(4, 4), 100), missingFrom(of(4, 4), 200)]).toEqual([1, 1]);
   });
+  it("says what those left out play, on their side, and not who they are", () => {
+    const team = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ puuid: `p${from + i}`, championId: from + i }));
+    const pick = (id: number) => ({ puuid: `p${id}`, championId: id, spell1Id: 4, spell2Id: 32 });
+    const of = (teamOne: object[], teamTwo: object[], order: number[]) =>
+      fromSession({ phase: "InProgress", map: { id: 12 }, gameData: { gameId: 1, queue: { id: 2400, gameMode: "KIWI" }, teamOne, teamTwo, playerChampionSelections: order.map(pick) } } as unknown as GameflowSession)!.hidden;
+    const ten = [1, 2, 3, 4, 5, 11, 12, 13, 14, 15];
+    const seen = (championId: number) => ({ championId, spells: [4, 32] });
+    expect(of(team(1, 4), team(11, 5), ten)).toEqual({ 100: [seen(5)], 200: [] });
+    expect(of(team(1, 5), team(11, 3), [...ten].reverse())).toEqual({ 100: [], 200: [seen(15), seen(14)] });
+    // Both short: by the order of the picks, whichever team comes first.
+    expect(of(team(1, 4), team(11, 4), ten)).toEqual({ 100: [seen(5)], 200: [seen(15)] });
+    expect(of(team(1, 4), team(11, 4), [11, 12, 13, 14, 15, 1, 2, 3, 4, 5])).toEqual({ 100: [seen(5)], 200: [seen(15)] });
+    // An order the known players don't agree with says nothing.
+    expect(of(team(1, 4), team(11, 4), [1, 11, 2, 12, 3, 13, 4, 14, 5, 15])).toBeUndefined();
+    expect(of(team(1, 5), team(11, 5), ten)).toBeUndefined();
+  });
   it("is nothing when nobody is in it", () => {
     expect(fromOpgg(null)).toBeNull();
     expect(fromOpgg({ participants: [] })).toBeNull();

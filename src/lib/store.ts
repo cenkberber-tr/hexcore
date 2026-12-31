@@ -11,7 +11,7 @@
 //    with POST /lol-shoppefront/v1/purchases { storeId, catalogEntryId,
 //    quantity, paymentOptions: <payment option key>, purchaseTimeOut }.
 import { lcu, LcuError } from "./lcu";
-import { letClientRest, readWallet } from "./purchasePace";
+import { clientPace, readWallet } from "./purchasePace";
 
 export type StoreCategory = "CHAMPION" | "CHAMPION_SKIN" | "RECOLOR" | "SUMMONER_ICON" | "WARD_SKIN" | "EMOTE" | "STATSTONE" | "MYTHIC" | "LOOT" | "EMPORIUM" | "BUNDLE" | "BOOST" | "CLASH" | "RUNE_PAGE";
 /** IP = Blue Essence, RP = Riot Points, ME = Mythic Essence. */
@@ -716,7 +716,16 @@ export type BuyEnd = "done" | "stopped" | "behind" | "unclear";
  * with a quantity is bought one unit at a time, up to its first refusal. A purchase that got no
  * answer may have gone through: the wallet tells, and it is never sent again.
  */
-export async function buyAll(lines: CartLine[], onResult: (l: CartLine, error: unknown | null) => void, shouldStop: () => boolean = () => false): Promise<BuyEnd> {
+export async function buyAll(
+  lines: CartLine[],
+  onResult: (l: CartLine, error: unknown | null) => void,
+  shouldStop: () => boolean = () => false,
+  tell: { item?: (l: CartLine) => void; behind?: (behind: boolean) => void } = {},
+): Promise<BuyEnd> {
+  const rest = clientPace({ on: () => !shouldStop(), onBehind: tell.behind });
+  /** A purchase without an answer is looked into even after Stop: it may have gone through. */
+  const look = clientPace({ onBehind: tell.behind });
+  let took = 0;
   let wallet = await readWallet().catch(() => null);
   let errors = 0;
   let first = true;
@@ -724,13 +733,15 @@ export async function buyAll(lines: CartLine[], onResult: (l: CartLine, error: u
     const key = WALLET_KEY[l.currency];
     for (let n = 0; n < lineQuantity(l); n++) {
       if (!first) {
-        wallet = await letClientRest();
-        if (!wallet) return "behind";
+        wallet = await rest(took);
+        if (!wallet && !shouldStop()) return "behind";
       }
       if (shouldStop()) return "stopped";
       first = false;
+      tell.item?.(l);
+      const asked = Date.now();
       try {
-        await buyItem(l);
+        await buyItem(l).finally(() => (took = Date.now() - asked));
         errors = 0;
         onResult(l, null);
       } catch (e) {
@@ -738,7 +749,7 @@ export async function buyAll(lines: CartLine[], onResult: (l: CartLine, error: u
         // Our own checks throw plain errors before anything is sent; no status otherwise means no answer.
         const refused = (status >= 400 && status < 500) || e instanceof NotForSaleError;
         const before = wallet?.[key];
-        const after = refused ? null : await letClientRest();
+        const after = refused ? null : await look(Infinity);
         if (after && before !== undefined && before - (after[key] ?? 0) >= l.price && l.price > 0) {
           errors = 0;
           onResult(l, null);

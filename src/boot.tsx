@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import App from "./App";
 import { CLIENT_HOST } from "./host/clientHost";
 import { watchDrawing } from "./host/drawGuard";
+import { keepArt } from "./host/artKeeper";
 import { holdTab } from "./host/tabKey";
 import { isTauri } from "./lib/lcu";
 import { useSettings, type Settings } from "./stores/settings";
@@ -12,6 +13,7 @@ import { t } from "./i18n";
 import "./index.css";
 import { loadClientFonts } from "./clientFonts";
 
+keepArt();
 // Load the client's Beaufort & Spiegel fonts (falls back quietly to bundled fonts offline).
 loadClientFonts();
 watchDrawing();

@@ -10,7 +10,6 @@ import { ConfirmDialog, Tabs } from "@/components/ui";
 import { Modal } from "@/components/Modal";
 import { FadeSwitch, useTransition } from "@/components/motion";
 import { AutomationPage, TurnAllOff } from "@/features/client-tools/AutomationPanel";
-import { AccountsSection } from "@/features/panel/AccountsSection";
 import { BackupSection } from "@/features/panel/BackupSection";
 import { ChampSelectSection } from "@/features/panel/ChampSelectSection";
 import { LookSection } from "@/features/panel/LookSection";
@@ -32,6 +31,7 @@ import { ResetContext } from "./clientParts";
 import { Item, useFound } from "./parts";
 import { BlockListPage, ChatPage, GeneralPage, NotificationsPage, SoundPage } from "./ClientPages";
 import { GameplayPage, GameSoundPage, HotkeysPage, InterfacePage, ReplaysPage } from "./GamePages";
+import { GameProfilesPage } from "./GameProfilesPage";
 import { NAV, PLACES, searchSettings, SETTINGS, type NavGroup, type NavItem, type SettingEntry } from "./settingsIndex";
 import { UpdatesSection } from "./UpdatesSection";
 
@@ -45,12 +45,7 @@ const PAGES: Record<SettingsSection, ReactNode> = {
   ),
   champselect: <ChampSelectSection />,
   social: <SocialSection />,
-  accounts: (
-    <div className="flex flex-col gap-[26px]">
-      <AccountsSection />
-      <BackupSection />
-    </div>
-  ),
+  accounts: <BackupSection />,
   rose: <RoseSection />,
   app: <AppSection />,
   updates: <UpdatesSection />,
@@ -65,6 +60,7 @@ const PAGES: Record<SettingsSection, ReactNode> = {
   interface: <InterfacePage />,
   gameplay: <GameplayPage />,
   replays: <ReplaysPage />,
+  gameProfiles: <GameProfilesPage />,
 };
 
 /** Which sections can be opened now: the client's need it open, most of them signed in. */

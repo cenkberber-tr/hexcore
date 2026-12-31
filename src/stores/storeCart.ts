@@ -7,12 +7,33 @@ import { lineQuantity, MAX_QUANTITY, type CartLine, type Currency, type StoreIte
 /** A cart line with the name shown for it (champion and skin names come from game data). */
 export type CartEntry = CartLine & { label: string };
 
+export interface Buying {
+  done: number;
+  total: number;
+  /** The item under way. */
+  now?: { label: string; image?: string };
+  /** The client answers slowly: the next item waits for it. */
+  behind?: boolean;
+}
+export interface BuyResult {
+  bought: string[];
+  failed: { label: string; why: string }[];
+  /** Units still in the cart. */
+  left: number;
+  /** What there is to say about the end, when it wasn't the usual one. */
+  note?: string;
+}
+
 interface StoreCartState {
   lines: Map<string, CartEntry>;
   /** The "Buy n items?" confirmation is open. */
   confirm: boolean;
   /** Progress while buying. */
-  buying: { done: number; total: number } | null;
+  buying: Buying | null;
+  /** How the last run ended, until its card is closed. */
+  result: BuyResult | null;
+  showResult: (r: BuyResult) => void;
+  closeResult: () => void;
   /** Its progress card was closed: the notifications show it. */
   away: boolean;
   putAway: () => void;
@@ -35,7 +56,7 @@ interface StoreCartState {
   ownedBy: (puuid: string) => void;
   clear: () => void;
   setConfirm: (open: boolean) => void;
-  setBuying: (b: { done: number; total: number } | null) => void;
+  setBuying: (b: Buying | null) => void;
 }
 
 function newLine(i: StoreItem, label: string): CartEntry {
@@ -48,6 +69,9 @@ export const useStoreCart = create<StoreCartState>((set) => ({
   lines: new Map(),
   confirm: false,
   buying: null,
+  result: null,
+  showResult: (result) => set({ result }),
+  closeResult: () => set({ result: null }),
   away: false,
   putAway: () => set({ away: true }),
   stopping: false,
@@ -120,7 +144,7 @@ export const useStoreCart = create<StoreCartState>((set) => ({
   clear: () => set({ lines: new Map() }),
   setConfirm: (confirm) => set({ confirm }),
   // Every run begins with its card shown.
-  setBuying: (buying) => set((s) => (buying ? (s.buying ? { buying } : { buying, away: false }) : { buying, stopping: false, away: false })),
+  setBuying: (buying) => set((s) => (buying ? (s.buying ? { buying } : { buying, away: false, result: null }) : { buying, stopping: false, away: false })),
 }));
 
 /** Totals per currency and the number of units in the cart. */

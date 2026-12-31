@@ -96,11 +96,14 @@ function Window({ lane, has, onAll }: { lane: Lane | null; has: DraftHas; onAll:
   );
 }
 
-function Row({ label, checked, onChange, children }: { label: string; checked: boolean; onChange: (v: boolean) => void; children?: ReactNode }) {
+function Row({ label, by, checked, onChange, children }: { label: string; /** Whose choice it puts on. */ by?: string; checked: boolean; onChange: (v: boolean) => void; children?: ReactNode }) {
   return (
     <div className="border-t border-hex-line px-[12px] py-[8px]">
       <label className="flex cursor-pointer items-center justify-between gap-[10px]">
-        <span className={`text-[13px] leading-[20px] transition-colors duration-150 ${checked ? "text-gold-1" : "text-grey-1"}`}>{label}</span>
+        <span className={`text-[13px] leading-[20px] transition-colors duration-150 ${checked ? "text-gold-1" : "text-grey-1"}`}>
+          {label}
+          {by && <span className="block text-[11px] leading-[14px] text-grey-faint">{by}</span>}
+        </span>
         <Switch checked={checked} onChange={onChange} />
       </label>
       {children && <Collapse open={checked}>{children}</Collapse>}
@@ -145,13 +148,13 @@ function Switches({ lane, has, onAll, onChoose }: { lane: Lane | null; has: Draf
         <Row label={t("Auto-pick")} checked={a.autoPick} onChange={(autoPick) => a.set({ autoPick })}>
           <Slots kind="pick" lane={lane} onChoose={(slot) => onChoose("pick", slot)} />
           <div className="pt-[8px]">
-            <Checkbox checked={a.lockIn} onChange={(lockIn) => a.set({ lockIn })} label={t("Lock in immediately (otherwise only hover)")} />
+            <Checkbox checked={a.lockIn} onChange={(lockIn) => a.set({ lockIn })} label={t("Lock in right away (off: only shows it)")} />
           </div>
         </Row>
       )}
       <Row label={t("Auto summoner spells")} checked={a.autoSpells} onChange={(autoSpells) => a.set({ autoSpells })} />
-      {has.runes && <Row label={t("Auto runes")} checked={a.autoRunes} onChange={(autoRunes) => a.set({ autoRunes })} />}
-      {has.items && <Row label={t("Auto item set")} checked={a.autoItemSet} onChange={(autoItemSet) => a.set({ autoItemSet })} />}
+      {has.runes && <Row label={t("Auto runes")} by={t("Hexcore's pick")} checked={a.autoRunes} onChange={(autoRunes) => a.set({ autoRunes })} />}
+      {has.items && <Row label={t("Auto item set")} by={t("Hexcore's pick")} checked={a.autoItemSet} onChange={(autoItemSet) => a.set({ autoItemSet })} />}
     </>
   );
 }

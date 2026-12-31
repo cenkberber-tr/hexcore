@@ -132,6 +132,8 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "preview";
 /* Images                                                            */
 /* ---------------------------------------------------------------- */
 
+const RETRY_MS = [4000, 15_000, 45_000];
+
 /** Pictures already shown once: they come back without fading in again. */
 export const shownImages = new Set<string>();
 
@@ -165,8 +167,8 @@ function useClientCopy(src: string | null): { url: string | null; failed: () => 
 export function GameImage({ src, alt, className = "", fallback, eager }: { src: string | null; alt: string; className?: string; fallback?: string; /** Asked for at once: the browser's own "lazy" waits until a picture inside a scroll box is on screen. */ eager?: boolean }) {
   const { url, failed } = useClientCopy(src);
   const [state, setState] = useState<"loading" | "ok" | "error">(src && shownImages.has(src) ? "ok" : "loading");
-  // A failed image is tried once more a few seconds later: CommunityDragon
-  // sometimes answers 520/522 for a moment, and without a retry the image
+  // A failed image is tried again, later each time: CommunityDragon sometimes
+  // answers 520/522 or not at all for a while, and without a retry the image
   // stayed blank until the page was reopened.
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -174,13 +176,13 @@ export function GameImage({ src, alt, className = "", fallback, eager }: { src: 
     setAttempt(0);
   }, [src]);
   useEffect(() => {
-    if (state !== "error" || attempt > 0) return;
+    if (state !== "error" || attempt >= (fallback ? 1 : RETRY_MS.length)) return;
     const id = setTimeout(() => {
-      setAttempt(1);
+      setAttempt(attempt + 1);
       setState("loading");
-    }, 4000);
+    }, RETRY_MS[attempt]);
     return () => clearTimeout(id);
-  }, [state, attempt]);
+  }, [state, attempt, fallback]);
   // After the retry also failed, a fallback picture (e.g. a generic loot icon) instead of an empty tile.
   if (fallback && (!src || (state === "error" && attempt > 0))) return <img src={fallback} alt={alt} draggable={false} className={`${className} object-contain p-2 opacity-80`} />;
   if (!src || state === "error") return <div className={`bg-hex-bg2 ${className}`} aria-label={alt} />;
@@ -192,7 +194,7 @@ export function GameImage({ src, alt, className = "", fallback, eager }: { src: 
       ref={(el) => {
         if (el?.complete && el.naturalWidth > 0 && state === "loading") setState("ok");
       }}
-      src={attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : (url ?? src)}
+      src={attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}` : (url ?? src)}
       alt={alt}
       loading={seen || eager ? "eager" : "lazy"}
       decoding={seen ? "sync" : "async"}
@@ -378,6 +380,10 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  // While it fades out it is drawn as it was last: a second press of a double click must not say yes twice
+  // (one bought or signed in twice).
+  const isOpen = useRef(open);
+  isOpen.current = open;
   return (
     <Modal open={open} onClose={onCancel} dismissible={!busy} label={title} className={`${wide ? "w-[580px]" : "w-[440px]"} max-w-[calc(100vw-32px)]`}>
       <div className="px-6 pb-5 pt-6 text-center">
@@ -395,7 +401,7 @@ export function ConfirmDialog({
             {extra.busy ? <Spinner size={14} /> : extra.label}
           </button>
         )}
-        <button className={danger ? "lol-btn-danger" : "lol-btn"} onClick={onConfirm} disabled={busy || confirmDisabled}>
+        <button className={danger ? "lol-btn-danger" : "lol-btn"} onClick={() => isOpen.current && onConfirm()} disabled={busy || confirmDisabled}>
           {busy && !extra?.busy ? <Spinner size={14} /> : confirmLabel}
         </button>
       </div>

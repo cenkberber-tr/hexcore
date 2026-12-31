@@ -17,7 +17,8 @@ export type SettingsSection =
   | "gameSound"
   | "interface"
   | "gameplay"
-  | "replays";
+  | "replays"
+  | "gameProfiles";
 
 interface SettingsDialog {
   open: boolean;

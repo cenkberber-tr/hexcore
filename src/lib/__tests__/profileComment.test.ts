@@ -16,7 +16,7 @@ const mixed = (n: number, champion = 1, stats = {}, more = {}) => Array.from({ l
 
 describe("the short comment on a profile", () => {
   it("says nothing on too few games, remakes left out", () => {
-    expect(profileComment([...mixed(9), game(true, 1, {}, { gameDuration: 200 })])).toEqual({ games: 9, strong: null, weak: null, trend: null });
+    expect(profileComment([...mixed(9), game(true, 1, {}, { gameDuration: 200 })])).toEqual({ games: 9, strong: null, weak: null, trend: null, champion: null, afterLoss: null, time: null });
   });
   it("finds nothing special in an even player", () => {
     const c = profileComment(mixed(20));
@@ -41,5 +41,23 @@ describe("the short comment on a profile", () => {
     const c = profileComment([...Array.from({ length: 12 }, (_, i) => game(i % 6 !== 0, 1, { totalMinionsKilled: 220 }, { gameDuration: 2200 })), ...Array.from({ length: 12 }, (_, i) => game(i % 6 === 0))]);
     expect(c.strong?.id).toBe("long");
     expect(c.weak).toBeNull();
+  });
+  it("names another champion than the strong side's, and only one that wins", () => {
+    const wins = (n: number, of: number, champion: number) => Array.from({ length: of }, (_, i) => game(i < n, champion));
+    const c = profileComment([...mixed(20), ...wins(9, 10, 7), ...wins(7, 10, 9), ...wins(1, 10, 8)]);
+    expect([c.strong?.championId, c.champion?.championId]).toEqual([7, 9]);
+    expect(profileComment(mixed(20, 1).map((g) => ({ ...g, participants: [{ ...g.participants[0]!, stats: { ...g.participants[0]!.stats, win: false } }] }))).champion).toBeNull();
+  });
+  it("sees how the game right after a loss goes, not the next day's", () => {
+    const HOUR = 3_600_000;
+    // Win, loss, loss by turns, half an hour apart: after a loss half are won, after a win none.
+    const list = (step: number) => Array.from({ length: 36 }, (_, i) => ({ ...game(i % 3 === 0), gameCreation: 1e12 + i * step }));
+    expect(profileComment(list(HOUR)).afterLoss).toMatchObject({ id: "bounce", other: 0 });
+    expect(profileComment(list(30 * HOUR)).afterLoss).toBeNull();
+  });
+  it("finds the best part of the day", () => {
+    const at = (hour: number, day: number) => new Date(2026, 5, day, hour).getTime();
+    const list = Array.from({ length: 40 }, (_, i) => ({ ...game(i % 2 === 0 ? i % 10 !== 0 : i % 4 === 1), gameCreation: at(i % 2 === 0 ? 20 : 9, 1 + (i % 28)) }));
+    expect(profileComment(list).time).toMatchObject({ id: "time", n: 20, value: 80 });
   });
 });

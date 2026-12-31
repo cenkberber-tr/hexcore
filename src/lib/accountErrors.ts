@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   PASSWORD_REQUIRED: tk("Enter the account's password."),
   DUPLICATE_USERNAME: tk("An account with this sign-in name is already saved."),
   RIOT_CLIENT_TIMEOUT: tk("The Riot Client didn't start in time. Try again."),
+  RIOT_CLIENT_CLOSED: tk("The Riot Client was closed before the sign-in was done. Try again."),
   RENDERER_FAILED: tk("The Riot Client's sign-in screen couldn't be filled in. It's open now, so you can sign in there."),
   STILL_SIGNED_IN: tk("The Riot Client is still signed in to another account. Try again."),
   LOGIN_FAILED: tk("Riot refused the sign-in. Check the sign-in name and password."),

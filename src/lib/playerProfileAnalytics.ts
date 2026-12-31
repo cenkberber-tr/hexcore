@@ -4,6 +4,7 @@
 // per-match performance badges + kill participation.
 import { getCachedMatchDetail } from "./matchAnalytics";
 import type { MatchDetail, MatchGame } from "./types";
+import { formatDecimal, formatNumber } from "./format";
 import { formatPercent } from "./statNames";
 import { tk } from "@/i18n";
 
@@ -40,6 +41,8 @@ export interface PlayerTag {
   labelKey: string;
   params?: Record<string, string | number>;
   tone: TagTone;
+  /** For its card: what it means, and what was counted (`unit`), the player's number and where the tag begins. */
+  info?: { about: string; unit?: string; mine?: string; from?: string };
 }
 
 export interface PersonalPattern {
@@ -268,41 +271,53 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
         labelKey: firstWin ? tk("Win streak ({n})") : tk("Loss streak ({n})"),
         params: { n: streak },
         tone: firstWin ? "good" : "bad",
+        info: { about: firstWin ? tk("The latest games were all won.") : tk("The latest games were all lost."), unit: tk("Games in a row"), mine: String(streak), from: "3" },
       });
     }
 
     if (riftGames >= 3 && csPerMinSum / riftGames >= 6.8) {
-      tags.push({ id: "good-cs", labelKey: tk("Good CSer"), tone: "good" });
+      tags.push({ id: "good-cs", labelKey: tk("Good CSer"), tone: "good", info: { about: tk("Takes many minions on Summoner's Rift."), unit: tk("Minions a minute"), mine: formatDecimal(csPerMinSum / riftGames, 1), from: formatDecimal(6.8, 1) } });
     }
     if (dmgPerMinSum / totalGames >= 950) {
-      tags.push({ id: "high-dmg", labelKey: tk("High Damage"), tone: "good" });
+      tags.push({ id: "high-dmg", labelKey: tk("High Damage"), tone: "good", info: { about: tk("Deals a lot of damage to champions."), unit: tk("Damage a minute"), mine: formatNumber(Math.round(dmgPerMinSum / totalGames)), from: formatNumber(950) } });
     }
     if (riftGames >= 3 && (turretDmgSum / riftGames >= 3200 || turretTakedownSum / riftGames >= 2.2)) {
-      tags.push({ id: "turret", labelKey: tk("Turret Destroyer"), tone: "good" });
+      tags.push({ id: "turret", labelKey: tk("Turret Destroyer"), tone: "good", info: {
+        about: tk("Hits turrets hard or helps to take many of them on Summoner's Rift."),
+        ...(turretDmgSum / riftGames >= 3200
+          ? { unit: tk("Turret damage a game"), mine: formatNumber(Math.round(turretDmgSum / riftGames)), from: formatNumber(3200) }
+          : { unit: tk("Turrets a game"), mine: formatDecimal(turretTakedownSum / riftGames, 1), from: formatDecimal(2.2, 1) }),
+      } });
     }
     if (riftGames >= 3 && visionPerMinSum / riftGames >= 1.1) {
-      tags.push({ id: "vision", labelKey: tk("Good Vision"), tone: "good" });
+      tags.push({ id: "vision", labelKey: tk("Good Vision"), tone: "good", info: { about: tk("Gives the team a lot of vision on Summoner's Rift."), unit: tk("Vision score a minute"), mine: formatDecimal(visionPerMinSum / riftGames, 1), from: formatDecimal(1.1, 1) } });
     }
     if (kSum / totalGames >= 8.5) {
-      tags.push({ id: "aggressive", labelKey: tk("Aggressive Player"), tone: "good" });
+      tags.push({ id: "aggressive", labelKey: tk("Aggressive Player"), tone: "good", info: { about: tk("Looks for fights and gets many kills."), unit: tk("Kills a game"), mine: formatDecimal(kSum / totalGames, 1), from: formatDecimal(8.5, 1) } });
     }
     if (aSum / totalGames >= 10) {
-      tags.push({ id: "teamplayer", labelKey: tk("Team Player"), tone: "info" });
+      tags.push({ id: "teamplayer", labelKey: tk("Team Player"), tone: "info", info: { about: tk("Often helps teammates get their kills."), unit: tk("Assists a game"), mine: formatDecimal(aSum / totalGames, 1), from: "10" } });
     }
     if (fbCount / totalGames >= 0.22 || (shortGames >= 4 && shortWins / shortGames >= 0.62)) {
-      tags.push({ id: "snowball", labelKey: tk("Snowballs"), tone: "good" });
+      tags.push({ id: "snowball", labelKey: tk("Snowballs"), tone: "good", info: {
+        about: tk("Gets ahead early and turns it into wins."),
+        ...(fbCount / totalGames >= 0.22
+          ? { unit: tk("First bloods"), mine: formatPercent(Math.round((fbCount / totalGames) * 100)), from: formatPercent(22) }
+          : { unit: tk("Wins in games under 25 min"), mine: formatPercent(Math.round((shortWins / shortGames) * 100)), from: formatPercent(62) }),
+      } });
     }
     if (blueGames >= 3 && redGames >= 3) {
       const bWr = blueWins / blueGames;
       const rWr = redWins / redGames;
-      if (bWr - rWr >= 0.15) tags.push({ id: "blue-side", labelKey: tk("Blue side lover"), tone: "info" });
-      else if (rWr - bWr >= 0.15) tags.push({ id: "red-side", labelKey: tk("Red side lover"), tone: "info" });
+      const gap = { unit: tk("Difference in win rate"), mine: formatPercent(Math.round(Math.abs(bWr - rWr) * 100)), from: formatPercent(15) };
+      if (bWr - rWr >= 0.15) tags.push({ id: "blue-side", labelKey: tk("Blue side lover"), tone: "info", info: { about: tk("Wins clearly more on the blue side than on the red."), ...gap } });
+      else if (rWr - bWr >= 0.15) tags.push({ id: "red-side", labelKey: tk("Red side lover"), tone: "info", info: { about: tk("Wins clearly more on the red side than on the blue."), ...gap } });
     }
     if (surrenderGames / totalGames >= 0.35) {
-      tags.push({ id: "surrenders", labelKey: tk("Surrenders often"), tone: "warn" });
+      tags.push({ id: "surrenders", labelKey: tk("Surrenders often"), tone: "warn", info: { about: tk("Many of the games end with a surrender, by either team."), unit: tk("Games that end so"), mine: formatPercent(Math.round((surrenderGames / totalGames) * 100)), from: formatPercent(35) } });
     }
     if (dSum / totalGames >= 8.5) {
-      tags.push({ id: "vulnerable", labelKey: tk("High Deaths"), tone: "bad" });
+      tags.push({ id: "vulnerable", labelKey: tk("High Deaths"), tone: "bad", info: { about: tk("Dies more than most in a game."), unit: tk("Deaths a game"), mine: formatDecimal(dSum / totalGames, 1), from: formatDecimal(8.5, 1) } });
     }
   }
 

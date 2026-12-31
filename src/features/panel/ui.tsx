@@ -51,11 +51,12 @@ const Words = ({ label, detail }: { label: string; detail?: ReactNode }) => (
 );
 
 /** Something to turn on or off; the whole row answers a click. */
-export function Option({ icon, label, detail, checked, onChange }: { icon: LucideIcon; label: string; detail?: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
+export function Option({ icon, label, detail, checked, onChange, children }: { icon: LucideIcon; label: string; detail?: ReactNode; checked: boolean; onChange: (on: boolean) => void; /** A small choice before the switch. */ children?: ReactNode }) {
   return (
     <label className="flex cursor-pointer select-none items-center gap-[14px] px-[16px] py-[12px] transition-colors duration-150 hover:bg-gold-1/[0.03]">
       <Mark icon={icon} on={checked} />
       <Words label={label} detail={detail} />
+      {children}
       <Switch checked={checked} onChange={onChange} />
     </label>
   );

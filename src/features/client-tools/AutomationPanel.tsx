@@ -19,7 +19,7 @@ import { AutomationTimer } from "./AutomationTimer";
 import { t, tk } from "@/i18n";
 
 export const AUTOMATION_RISK_TEXT = tk(
-  "Riot may treat automation as breaking its rules and penalize your account. Use it at your own risk.",
+  "Riot may penalize your account for automation. Use it at your own risk.",
 );
 
 interface SpellInfo {
@@ -112,7 +112,7 @@ function LaneSlots({ kind, wide }: { kind: "pick" | "ban"; wide: boolean }) {
       </Collapse>
       <ChampionSlots wide={wide} value={list} onChange={(ids) => a.set(lane ? { [own]: { ...a[own], [lane]: ids } } : { [general]: ids })} />
       <Collapse open={!!lane && list.length === 0}>
-        <p className="pt-2 text-[12px] text-grey-faint">{t("Empty: the general list is used on this lane.")}</p>
+        <p className="pt-2 text-[12px] text-grey-faint">{t("Empty: the general list is used.")}</p>
       </Collapse>
     </div>
   );
@@ -141,6 +141,9 @@ function ChatSettings() {
 /** A switch: with its icon on the panel's page, plain in the narrow columns of champion select. */
 const Switchable = ({ wide, icon, ...row }: { wide: boolean; icon: LucideIcon } & ComponentProps<typeof Toggle>) => (wide ? <Option icon={icon} label={row.label} detail={row.detail} checked={row.checked} onChange={row.onChange} /> : <Toggle {...row} />);
 
+/** What else there is to know about something, under it once it is on: the row itself keeps to one line. */
+const Note = ({ children }: { children: string }) => <p className="text-[12px] leading-[17px] text-grey-faint">{children}</p>;
+
 /** Every switch with its own options under it, for the page's panels and the drawer's list. */
 function useAutomationParts(wide: boolean, bans = true) {
   const a = useAutomation();
@@ -155,29 +158,19 @@ function useAutomationParts(wide: boolean, bans = true) {
 
   return {
     accept: (
-      <div>
-        <Switchable
-          wide={wide}
-          icon={CircleCheckBig}
-          label={t("Auto-accept matches")}
-          detail={t("Accepts the match-found prompt after a short delay.")}
-          checked={a.autoAccept}
-          onChange={(v) => a.set({ autoAccept: v })}
-        />
-        <Collapse open={a.autoAccept}>
-          <div className={`flex items-center gap-2 text-[12px] text-grey-muted ${under}`}>
-            {t("Delay")}
-            <Select
-              size="sm"
-              className="w-24"
-              aria-label={t("Delay")}
-              value={String(a.acceptDelay)}
-              onChange={(v) => a.set({ acceptDelay: Number(v) })}
-              options={[0, 1, 2, 3, 5, 8].map((s) => ({ value: String(s), label: t("{n} s", { n: s }) }))}
-            />
-          </div>
-        </Collapse>
-      </div>
+      <Option icon={CircleCheckBig} label={t("Auto-accept matches")} detail={t("Accepts the match for you.")} checked={a.autoAccept} onChange={(v) => a.set({ autoAccept: v })}>
+        {/* Its place is kept, so the words don't move with the switch. */}
+        <span className={`w-[78px] shrink-0 transition-[opacity,visibility] duration-200 ${a.autoAccept ? "" : "invisible opacity-0"}`}>
+          <Select
+            size="sm"
+            className="w-full"
+            aria-label={t("Delay")}
+            value={String(a.acceptDelay)}
+            onChange={(v) => a.set({ acceptDelay: Number(v) })}
+            options={[0, 1, 2, 3, 5, 8].map((s) => ({ value: String(s), label: t("{n} s", { n: s }) }))}
+          />
+        </span>
+      </Option>
     ),
     ban: (
       <div>
@@ -185,14 +178,15 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={Ban}
           label={t("Auto-ban")}
-          detail={t("Bans the first champion on your list that nobody has banned, picked or wants.")}
+          detail={t("Bans the champion on your list.")}
           checked={a.autoBan}
           // Turning it on (again) starts from the defaults: an empty list.
           onChange={(v) => a.set(v ? { autoBan: true, banChampions: [], laneBans: {} } : { autoBan: false })}
         />
         <Collapse open={a.autoBan}>
-          <div className={under}>
+          <div className={`flex flex-col gap-2.5 ${under}`}>
             <LaneSlots wide={wide} kind="ban" />
+            <Note>{t("If one can't be banned, or a teammate wants it, the next one is.")}</Note>
           </div>
         </Collapse>
       </div>
@@ -203,7 +197,7 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={Crosshair}
           label={t("Auto-pick")}
-          detail={t("Picks the first champion from your list that you own and is still available.")}
+          detail={t("Picks the champion on your list.")}
           checked={a.autoPick}
           // Turning auto-pick on (again) starts from the defaults: empty list, lock in ticked, no dodge.
           onChange={(v) => a.set(v ? { autoPick: true, pickChampions: [], lanePicks: {}, lockIn: true, dodgeIfPickBanned: false } : { autoPick: false })}
@@ -214,7 +208,7 @@ function useAutomationParts(wide: boolean, bans = true) {
             <Checkbox
               checked={a.lockIn}
               onChange={(lockIn) => a.set({ lockIn })}
-              label={t("Lock in immediately (otherwise only hover)")}
+              label={t("Lock in right away (off: only shows it)")}
             />
             {bans && (
               <Checkbox
@@ -222,7 +216,7 @@ function useAutomationParts(wide: boolean, bans = true) {
                 checked={a.dodgeIfPickBanned}
                 onChange={(dodgeIfPickBanned) => a.set({ dodgeIfPickBanned })}
                 label={t("Dodge if my first choice gets banned")}
-                detail={t("Leaves champion select right away, with the usual dodge penalty. In modes without a quit button (e.g. ARAM) the client is closed to leave, and Hexcore's sign-in screen opens.")}
+                detail={t("You get the usual penalty. In modes without a quit button, like ARAM, the client closes.")}
               />
             )}
           </div>
@@ -235,7 +229,7 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={Route}
           label={t("Lists for each lane")}
-          detail={t("The pick and ban lists get one of their own for each lane. A lane without one uses the general list.")}
+          detail={t("Uses a different list on each lane.")}
           checked={a.laneLists}
           onChange={(laneLists) => a.set({ laneLists })}
         />
@@ -247,7 +241,7 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={Wand2}
           label={t("Auto summoner spells")}
-          detail={t("Sets your summoner spells when champion select starts.")}
+          detail={t("Sets the spells you choose.")}
           checked={a.autoSpells}
           onChange={(v) => a.set({ autoSpells: v })}
         />
@@ -281,24 +275,24 @@ function useAutomationParts(wide: boolean, bans = true) {
       </div>
     ),
     runes: (
-      <Switchable
-        wide={wide}
-        icon={Sparkles}
-        label={t("Auto runes")}
-        detail={t("Puts on the best runes for your champion and both teams. While it is on, runes can't be edited in champion select.")}
-        checked={a.autoRunes}
-        onChange={(v) => a.set({ autoRunes: v })}
-      />
+      <div>
+        <Switchable wide={wide} icon={Sparkles} label={t("Auto runes")} detail={t("Hexcore's pick: puts on the runes that suit your champion.")} checked={a.autoRunes} onChange={(v) => a.set({ autoRunes: v })} />
+        <Collapse open={a.autoRunes}>
+          <div className={under}>
+            <Note>{t("While it is on, you can't change runes yourself in champion select.")}</Note>
+          </div>
+        </Collapse>
+      </div>
     ),
     items: (
-      <Switchable
-        wide={wide}
-        icon={ShoppingBag}
-        label={t("Auto item set")}
-        detail={t("Writes the suggested items as the set \"Hexcore\" in the in-game shop. Your own sets stay as they are.")}
-        checked={a.autoItemSet}
-        onChange={(v) => a.set({ autoItemSet: v })}
-      />
+      <div>
+        <Switchable wide={wide} icon={ShoppingBag} label={t("Auto item set")} detail={t("Hexcore's pick: adds the items that suit you to the in-game shop.")} checked={a.autoItemSet} onChange={(v) => a.set({ autoItemSet: v })} />
+        <Collapse open={a.autoItemSet}>
+          <div className={under}>
+            <Note>{t("Your own sets stay as they are.")}</Note>
+          </div>
+        </Collapse>
+      </div>
     ),
     aram: (
       <div>
@@ -306,13 +300,14 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={Layers}
           label={t("Take my champions in ARAM")}
-          detail={t("Takes a champion on your list as soon as it is dealt to you or lies on the bench. The first on the list goes first.")}
+          detail={t("Takes a champion on your list when it comes up.")}
           checked={a.aramTake}
           onChange={(aramTake) => a.set({ aramTake })}
         />
         <Collapse open={a.aramTake}>
-          <div className={under}>
+          <div className={`flex flex-col gap-2.5 ${under}`}>
             <AramList />
+            <Note>{t("The first on the list goes first.")}</Note>
           </div>
         </Collapse>
       </div>
@@ -323,13 +318,14 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={Star}
           label={t("Take my most played in ARAM")}
-          detail={t("Takes the champion you have the most mastery points on. With your own list on, that goes first.")}
+          detail={t("Takes the one you play the most.")}
           checked={a.aramMost}
           onChange={(aramMost) => a.set({ aramMost })}
         />
         <Collapse open={a.aramMost}>
-          <div className={under}>
+          <div className={`flex flex-col gap-2.5 ${under}`}>
             <AramMost />
+            <Note>{t("If your list is on too, it goes first.")}</Note>
           </div>
         </Collapse>
       </div>
@@ -340,13 +336,14 @@ function useAutomationParts(wide: boolean, bans = true) {
           wide={wide}
           icon={MessageSquareText}
           label={t("Auto chat message")}
-          detail={t("Writes your lines in the chat when champion select starts. Spamming can get you reported.")}
+          detail={t("Sends your message to the chat.")}
           checked={a.autoChat}
           onChange={(v) => a.set({ autoChat: v })}
         />
         <Collapse open={a.autoChat}>
-          <div className={under}>
+          <div className={`flex flex-col gap-2.5 ${under}`}>
             <ChatSettings />
+            <Note>{t("Too many messages can get you reported.")}</Note>
           </div>
         </Collapse>
       </div>
@@ -431,6 +428,7 @@ export function AutomationPage() {
       <Risk />
       <Box>
         {parts.accept}
+        <AutomationTimer />
         {parts.ban}
         {parts.pick}
         {parts.lanes}
@@ -441,34 +439,37 @@ export function AutomationPage() {
         {parts.items}
         {parts.chat}
       </Box>
-      <AutomationTimer />
     </div>
   );
 }
 
-/** Tools › Automation: the same on a whole page, champions on the left and what goes with them on the right. */
+/** Tools › Automation: the same on a whole page, the queue and ARAM on the left, champion select on the right. */
 export function AutomationBoard() {
   const parts = useAutomationParts(true);
   return (
     <div className="flex flex-col gap-[14px]">
       <Risk />
       <div className="grid grid-cols-2 items-start gap-[14px]">
+        <div className="flex min-w-0 flex-col gap-[14px]">
+          <Box>
+            {parts.accept}
+            <AutomationTimer />
+          </Box>
+          <Box>
+            {parts.aram}
+            {parts.aramMost}
+          </Box>
+        </div>
         <Box>
           {parts.ban}
           {parts.pick}
           {parts.lanes}
-          {parts.aram}
-          {parts.aramMost}
-        </Box>
-        <Box>
-          {parts.accept}
           {parts.spells}
           {parts.runes}
           {parts.items}
           {parts.chat}
         </Box>
       </div>
-      <AutomationTimer />
     </div>
   );
 }

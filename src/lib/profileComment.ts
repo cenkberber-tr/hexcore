@@ -26,6 +26,10 @@ export interface ProfileComment {
   strong: Remark | null;
   weak: Remark | null;
   trend: Remark | null;
+  /** The champion that pays off most, how the game after a loss goes, the best part of the day. */
+  champion: Remark | null;
+  afterLoss: Remark | null;
+  time: Remark | null;
 }
 
 /** 1 is worth a sentence; the largest gets it. */
@@ -40,7 +44,7 @@ const surprise = (rate: number, usual: number, n: number) => (rate - usual) / (5
 export function profileComment(games: MatchGame[]): ProfileComment {
   const played = games.filter((g) => g.gameDuration >= 300 && g.participants[0]).sort((a, b) => b.gameCreation - a.gameCreation);
   const s = computePlayerSummary(played);
-  if (s.totalGames < COMMENT_MIN_GAMES) return { games: s.totalGames, strong: null, weak: null, trend: null };
+  if (s.totalGames < COMMENT_MIN_GAMES) return { games: s.totalGames, strong: null, weak: null, trend: null, champion: null, afterLoss: null, time: null };
   const good: Scored[] = [];
   const bad: Scored[] = [];
   /** `score` above 0 is good, below 0 bad. */
@@ -123,7 +127,7 @@ export function profileComment(games: MatchGame[]): ProfileComment {
     return remark;
   };
   const strong = best(good);
-  return { games: s.totalGames, strong, weak: best(bad, strong), trend: trendOf(played) };
+  return { games: s.totalGames, strong, weak: best(bad, strong), trend: trendOf(played), champion: championOf(s.champions, strong?.championId), afterLoss: afterLossOf(played), time: timeOf(played, s.winRate) };
 }
 
 /** The last games beside those before them. */
@@ -141,4 +145,52 @@ function trendOf(played: MatchGame[]): Remark {
   if (now - then >= 10) return { id: "up", text: tk("On the way up: {value} won over the last {n} games, {other} before."), ...base };
   if (then - now >= 10) return { id: "down", text: tk("Going through a slump: {value} won over the last {n} games, {other} before."), ...base };
   return { id: "steady", text: tk("Steady: {value} won over the last {n} games, about the same as before."), ...base };
+}
+
+/** The champion with the surest wins (many games count for more), another than the one already named. */
+function championOf(champions: { championId: number; games: number; winRate: number }[], named?: number): Remark | null {
+  const worth = (c: { games: number; winRate: number }) => c.winRate - 50 / Math.sqrt(c.games);
+  const top = champions.filter((c) => c.games >= 5 && c.winRate >= 50 && c.championId !== named).sort((a, b) => worth(b) - worth(a))[0];
+  return top ? { id: "champion", text: tk("{name}: {value} won over {n} games."), championId: top.championId, n: top.games, value: top.winRate, as: "percent" } : null;
+}
+
+/** A game begun within this time of the last one's end is played in its mood. */
+const SAME_SITTING_MS = 3_600_000;
+const AFTER_MIN = 8;
+/** The games begun soon after a loss, beside those begun soon after a win. */
+function afterLossOf(played: MatchGame[]): Remark | null {
+  const after = { loss: { n: 0, w: 0 }, win: { n: 0, w: 0 } };
+  for (let i = 0; i + 1 < played.length; i++) {
+    const [g, before] = [played[i]!, played[i + 1]!];
+    const gap = g.gameCreation - (before.gameCreation + before.gameDuration * 1000);
+    if (gap < 0 || gap > SAME_SITTING_MS) continue;
+    const x = before.participants[0]!.stats.win ? after.win : after.loss;
+    x.n++;
+    if (g.participants[0]!.stats.win) x.w++;
+  }
+  if (after.loss.n < AFTER_MIN || after.win.n < AFTER_MIN) return null;
+  const [value, other] = [pct(after.loss.w, after.loss.n), pct(after.win.w, after.win.n)];
+  const base = { n: after.loss.n, value, other, as: "percent" as const };
+  if (other - value >= 8) return { id: "tilt", text: tk("A loss lingers: {value} won right after one, {other} after a win."), ...base };
+  if (value - other >= 8) return { id: "bounce", text: tk("Comes back strong: {value} won right after a loss, {other} after a win."), ...base };
+  return { id: "calm", text: tk("Keeps calm: {value} won right after a loss, {other} after a win."), ...base };
+}
+
+const PARTS = [
+  { from: 5, text: tk("Mornings (05:00 to 12:00): {value} won over {n} games.") },
+  { from: 12, text: tk("Afternoons (12:00 to 18:00): {value} won over {n} games.") },
+  { from: 18, text: tk("Evenings (18:00 to 00:00): {value} won over {n} games.") },
+  { from: 0, text: tk("Nights (00:00 to 05:00): {value} won over {n} games.") },
+];
+/** The part of the day that goes best, by this computer's clock. Nothing when it is hardly better than usual. */
+function timeOf(played: MatchGame[], usual: number): Remark | null {
+  const parts = PARTS.map((p) => ({ ...p, n: 0, w: 0 }));
+  for (const g of played) {
+    const h = new Date(g.gameCreation).getHours();
+    const p = parts[h < 5 ? 3 : h < 12 ? 0 : h < 18 ? 1 : 2]!;
+    p.n++;
+    if (g.participants[0]!.stats.win) p.w++;
+  }
+  const top = parts.filter((p) => p.n >= 10 && pct(p.w, p.n) - usual >= 2).sort((a, b) => surprise(pct(b.w, b.n), usual, b.n) - surprise(pct(a.w, a.n), usual, a.n))[0];
+  return top ? { id: "time", text: top.text, n: top.n, value: pct(top.w, top.n), as: "percent" } : null;
 }

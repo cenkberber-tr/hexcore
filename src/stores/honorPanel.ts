@@ -1,4 +1,5 @@
-// Whether the Behavior Standing drawer is open. The dev app's Debug window opens it with a sample.
+// Whether the Behavior Standing drawer is open. The Debug window opens it with a sample, which the
+// penalties' box over the friends list shows too; the same action again takes the sample away.
 import { create } from "zustand";
 import type { HonorView, Restriction } from "@/lib/behaviorStanding";
 
@@ -17,6 +18,7 @@ export const useHonorPanel = create<HonorPanelState>((set) => ({
 export const openHonorPanel = () => useHonorPanel.setState({ open: true, sample: null });
 
 export function openHonorPanelSample() {
+  if (useHonorPanel.getState().sample) return useHonorPanel.setState({ open: false, sample: null });
   const hour = 3_600_000;
   useHonorPanel.setState({
     open: true,

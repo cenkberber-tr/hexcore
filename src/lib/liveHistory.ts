@@ -2,7 +2,8 @@
 // all of them, over the last 30 days or the season. They come from Riot's match history service
 // (the client's own list doesn't answer in time for ten players at once), page by page, two
 // players at a time. They are kept (lib/liveHistoryStore): next time only the new ones are asked for.
-import { ARENA_QUEUES, REMAKE_S, type LivePlayer, type LiveRecent, type LiveRecord, RECENT_GAMES } from "./liveGame";
+import type { Lane } from "./laneMeta";
+import { ARENA_QUEUES, REMAKE_S, type LivePlayer, type LiveRank, type LiveRecent, type LiveRecord, RECENT_GAMES } from "./liveGame";
 import { seasonStartMs } from "@/lib/season";
 import { readHistory, writeHistory, type SavedHistory } from "./liveHistoryStore";
 import { fetchSgpRows } from "./matchAnalytics";
@@ -14,6 +15,8 @@ export interface HistoryRow {
   at: number;
   queueId: number;
   championId: number;
+  /** Where they played, on Summoner's Rift. */
+  lane?: Lane;
   seconds: number;
   win: boolean;
   kills: number;
@@ -73,6 +76,73 @@ export function numbersOf(h: LiveHistory, championId: number, queueId: number, s
   }
   return out;
 }
+
+const RANKED: Record<LiveRank["queue"], number> = { solo: 420, flex: 440 };
+type Ranked<T> = Record<LiveRank["queue"], T>;
+
+/** Won and lost in a ranked queue this season; null until all of the season's games are in. */
+export function rankedRecord(h: LiveHistory | undefined, queue: LiveRank["queue"], now: number): { games: number; wins: number } | null {
+  const from = scopeStart("season", now);
+  if (!h || h.since > from) return null;
+  const rows = h.rows.filter((r) => r.at >= from && r.queueId === RANKED[queue] && counts(r));
+  return { games: rows.length, wins: rows.filter((r) => r.win).length };
+}
+
+/** Numbers of games; null: not known (yet). */
+export interface GameCount extends Ranked<number | null> {
+  all: number | null;
+  /** Older games of the period are still coming. */
+  more: boolean;
+}
+
+/** How many games someone played, whatever the panel is set to. `official`: the games each rank of the season is made of; `exact`: from the client itself, so nothing else counts. */
+export function gameCounts(h: LiveHistory | undefined, official: Ranked<number>, now: number, exact = false): Record<LiveScope["period"], GameCount> {
+  const count = (period: LiveScope["period"]): GameCount => {
+    const from = scopeStart(period, now);
+    const more = !!h && h.since > from;
+    if (!h || more) return { all: null, solo: null, flex: null, more };
+    const rows = h.rows.filter((r) => r.at >= from && counts(r));
+    const of = (queueId: number) => rows.filter((r) => r.queueId === queueId).length;
+    return { all: rows.length, solo: of(RANKED.solo), flex: of(RANKED.flex), more };
+  };
+  const season = count("season");
+  // The rank's own count is there before the last page is in, and right where a page is missing.
+  const best = (queue: LiveRank["queue"]) => (exact && official[queue]) || Math.max(season[queue] ?? 0, official[queue]) || season[queue];
+  const [solo, flex] = [best("solo"), best("flex")];
+  return { month: count("month"), season: { ...season, solo, flex, all: season.all === null ? null : Math.max(season.all, (solo ?? 0) + (flex ?? 0)) } };
+}
+
+/** The last games with a lane that say where someone plays. */
+const LANE_GAMES = 50;
+/** Fewer say nothing. */
+const LANE_ENOUGH = 10;
+
+export interface LanesPlayed {
+  /** How many games it is told from. */
+  games: number;
+  /** Where they play most, and a second lane played nearly as often. Empty: too few games. */
+  mains: Lane[];
+  /** On the lane they have now. */
+  here: { games: number; wins: number };
+  /** Their own lane, one they play now and then, or one they hardly ever play; null: not known. */
+  fit: "main" | "some" | "rare" | null;
+}
+
+export function lanesPlayed(h: LiveHistory, lane: Lane | null | undefined): LanesPlayed {
+  const rows = h.rows.filter((r) => r.lane && counts(r)).slice(0, LANE_GAMES);
+  const by = new Map<Lane, number>();
+  for (const r of rows) by.set(r.lane!, (by.get(r.lane!) ?? 0) + 1);
+  const known = rows.length >= LANE_ENOUGH;
+  const mains = known ? [...by].sort((a, b) => b[1] - a[1]).slice(0, 2).filter(([, n], i) => i === 0 || n / rows.length >= 0.25).map(([l]) => l) : [];
+  const on = rows.filter((r) => r.lane === lane);
+  const fit = !known || !lane ? null : mains.includes(lane) ? "main" : on.length / rows.length < 0.1 ? "rare" : "some";
+  return { games: rows.length, mains, here: { games: on.length, wins: on.filter((r) => r.win).length }, fit };
+}
+
+/** Queues that can give a lane nobody asked for: Draft Pick and both ranked ones. */
+const FILLS = new Set([400, 420, 440]);
+/** A lane they hardly ever play, in a queue that fills: the game itself doesn't tell, so it stays a guess. */
+export const looksFilled = (p: Pick<LivePlayer, "laneGuess">, queueId: number, lanes: LanesPlayed | undefined): boolean => FILLS.has(queueId) && !p.laneGuess && lanes?.fit === "rare";
 
 /** The last games, in any mode. */
 export function lastGames(h: LiveHistory, championId: number): LiveRecent {
@@ -139,10 +209,29 @@ const joined = (a: HistoryRow[], b: HistoryRow[]) => {
   return newest([...a, ...b.filter((r) => !ids.has(r.id))]);
 };
 
+const TRIES = 3;
+/**
+ * A page of games. Now and then the service gives one without the games in it, or one it gave before: counted
+ * as read, its games would be missing for good. Such a page is asked for again, and is an error in the end.
+ */
+async function goodPage(puuid: string, start: number, count: number, known: HistoryRow[]): Promise<{ rows: HistoryRow[]; raw: number }> {
+  const ids = new Set(known.map((r) => r.id));
+  for (let i = 1; ; i++) {
+    const page = await fetchSgpRows(puuid, start, count);
+    const fresh = page.rows.some((r) => !ids.has(r.id));
+    // The end of a history can be all known: a few games are read twice.
+    if (page.rows.length === page.raw && (fresh || page.raw <= OVERLAP)) return page;
+    if (i < TRIES) continue;
+    // Single games the service has nothing on are left out.
+    if (fresh) return page;
+    throw new Error("match history: a page without its games");
+  }
+}
+
 /** The next page into `h`. Once it reaches a game kept from before, everything kept is in too. */
 async function nextPage(puuid: string, h: Held): Promise<void> {
   const count = h.saved ? FIRST : PAGE;
-  const page = await fetchSgpRows(puuid, h.next, count);
+  const page = await goodPage(puuid, h.next, count, h.rows);
   const start = h.next;
   h.next += page.raw;
   h.rows = joined(h.rows, page.rows);

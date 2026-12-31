@@ -2,7 +2,7 @@
 // own card isn't chosen yet, or 3 s after every swap). The pause after a swap is only its screen's: the
 // server takes the next swap at once (1.2 s apart in the log of 2026-12-26), so there is none here. A click asks for the card at
 // once; if the client refuses, the card waits its turn and is asked for again until it can be had
-// (Settings › Champion select › Take bench cards early). A second click, or the card leaving the
+// (Settings › Champion select › Queue cards and swaps). A second click, or the card leaving the
 // bench, ends the wait. What the client answers goes to the log, so it can be told when it allows
 // a swap.
 //

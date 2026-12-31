@@ -12,7 +12,7 @@ import { ClientBackground } from "@/components/layout/ClientBackground";
 import { AppLogo } from "@/components/layout/AppLogo";
 import { useQueueName } from "@/components/league";
 import { FadeSwitch, useReduceMotion } from "@/components/motion";
-import { GameImage, Spinner } from "@/components/ui";
+import { GameImage, Select, Spinner } from "@/components/ui";
 import { LiveGameBoard } from "@/features/livegame/LiveGameBoard";
 import { LiveScopeBar } from "@/features/livegame/liveScope";
 import { sampleArena, sampleLiveGame } from "@/features/livegame/sample";
@@ -241,6 +241,14 @@ export default function InGameScreen({
   const waiting = mode === "waiting-stats" || mode === "waiting-pre-eog";
   const reconnect = mode === "reconnect" || mode === "failed-to-launch";
 
+  // At the top left in every state; with the players shown it is part of their header.
+  const back = (
+    <button type="button" onClick={() => (sample ? useInGame.getState().setSample(null) : useInGame.getState().setDismissed(true))} className="lol-btn-ghost lol-btn-sm !h-[30px] shrink-0">
+      <ArrowLeftToLine size={13} />
+      {t("Back to Hexcore")}
+    </button>
+  );
+
   const emblem = (
     <div className="relative mb-5 flex h-[84px] w-[84px] items-center justify-center rounded-full border border-gold-4/80 bg-hex-black/75 shadow-[0_0_28px_rgb(var(--teal-2)/0.12)]">
       {!reduceMotion && mode === "in-progress" && (
@@ -259,8 +267,8 @@ export default function InGameScreen({
 
   return (
     <div className="relative h-full w-full select-none overflow-hidden bg-hex-black">
-      {/* Drag strip at top */}
-      <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-20 h-[40px]" />
+      {/* Drag strip at top. With the players shown only over their header, which drags by itself: over its buttons it took their clicks. */}
+      <div data-tauri-drag-region className={`absolute inset-x-0 top-0 z-20 ${players ? "h-[12px]" : "h-[40px]"}`} />
 
       {/* Map background + vignette */}
       {bgUrl && !waiting && (
@@ -279,16 +287,18 @@ export default function InGameScreen({
       />
 
       {/* Centered status / controls */}
-      <FadeSwitch id={players ? "players" : mode} className={`relative z-10 flex h-full w-full flex-col ${players ? "px-[16px] pt-[14px]" : "items-center justify-center px-8 text-center"}`}>
+      <FadeSwitch id={players ? "players" : mode} className={`relative z-10 flex h-full w-full flex-col ${players ? "px-[16px] pt-[12px]" : "items-center justify-center px-8 text-center"}`}>
         {players ? (
           <>
-            <header className="flex h-[42px] shrink-0 items-start gap-[12px]">
+            <header data-tauri-drag-region className="flex h-[38px] shrink-0 items-start gap-[12px]">
+              {back}
               {mapIconUrl ? <GameImage src={mapIconUrl} alt="" className="h-[30px] w-[30px] object-contain" /> : <AppLogo size={30} />}
-              <div className="min-w-0">
+              <div className="pointer-events-none min-w-0">
                 <h2 className="truncate font-display text-[16px] font-bold leading-[18px] tracking-[0.03em] text-gold-1">{queueLabel || mapLabel}</h2>
                 <p className="text-[12px] leading-[15px] text-grey-1">{mode === "loading" ? t("Game is loading") : mapLabel}</p>
               </div>
-              <div className="ml-auto flex h-[30px] items-center gap-[14px] text-[13px] tabular-nums text-gold-soft">
+              <div className="ml-auto flex h-[30px] shrink-0 items-center whitespace-nowrap gap-[14px] text-[13px] tabular-nums text-gold-soft">
+                {sample && onSampleMode && <Select value={mode} onChange={(m) => onSampleMode(m as InGameMode)} options={SAMPLE_MODES.map((m) => ({ value: m.mode, label: t(m.label) }))} className="w-[110px]" />}
                 <LiveScopeBar game={players} />
                 {live && (
                   <>
@@ -308,8 +318,8 @@ export default function InGameScreen({
               </div>
             </header>
             {/* Arena's players take four rows: only there it scrolls, and shows that it does. */}
-            <div className={`h-[600px] shrink-0 overflow-y-auto overflow-x-hidden ${isArena(players) ? "mr-[-12px] pr-[4px] [scrollbar-gutter:stable]" : "[scrollbar-width:none]"}`}>
-              <LiveGameBoard game={players} onOpen={(p) => void openPlayer(p)} />
+            <div className={`h-[656px] shrink-0 overflow-y-auto overflow-x-hidden ${isArena(players) ? "mr-[-12px] pr-[4px] [scrollbar-gutter:stable]" : "[scrollbar-width:none]"}`}>
+              <LiveGameBoard tall game={players} onOpen={(p) => void openPlayer(p)} />
             </div>
           </>
         ) : waiting ? (
@@ -412,21 +422,12 @@ export default function InGameScreen({
         )}
       </FadeSwitch>
 
-      {/* Bottom-left: Back to Hexcore + dev state switcher */}
-      <div className="absolute bottom-[20px] left-[24px] z-20 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() =>
-            sample ? useInGame.getState().setSample(null) : useInGame.getState().setDismissed(true)
-          }
-          className="lol-btn-ghost lol-btn-sm"
-        >
-          <ArrowLeftToLine size={13} />
-          {t("Back to Hexcore")}
-        </button>
+      {!players && <div className="absolute left-[16px] top-[12px] z-20">{back}</div>}
 
-        {sample && onSampleMode && (
-          <div className="ml-2 flex items-center gap-1 border border-grey-3 bg-hex-black/85 p-1">
+      {/* The sample's states; beside the players they are a list in the header. */}
+      <div className="absolute bottom-[20px] left-[24px] z-20 flex items-center gap-2">
+        {sample && onSampleMode && !players && (
+          <div className="flex items-center gap-1 border border-grey-3 bg-hex-black/85 p-1">
             {SAMPLE_MODES.map((m) => (
               <button
                 key={m.mode}

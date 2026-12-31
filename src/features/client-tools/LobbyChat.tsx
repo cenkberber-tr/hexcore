@@ -66,7 +66,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
       return (
         <span className={mine ? "text-grey-1" : undefined}>
           {named(m, (name) => name && <span className={mine ? "text-[#16cae5]" : "text-grey-1"}>{name}: </span>)}
-          <ChatText text={m.body} />
+          <ChatText text={m.body} large="room" />
         </span>
       );
     }

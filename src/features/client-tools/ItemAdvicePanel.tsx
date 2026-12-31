@@ -1,4 +1,4 @@
-// "Suggested items" in champion select, once your champion is locked in: this patch's starter,
+// "Hexcore's item picks" in champion select, once your champion is locked in: this patch's starter,
 // core items and boots for it (against your lane opponent when it is known), and situational
 // items for the enemy team. One click writes them to the client as an item set, so they show in
 // the in-game shop.
@@ -131,7 +131,7 @@ export function ItemAdvicePanel({
     <Panel
       title={
         <span className="flex items-center gap-1.5">
-          <ShoppingBag size={12} /> {t("Suggested items")}
+          <ShoppingBag size={12} /> {t("Hexcore's item picks")}
         </span>
       }
       actions={

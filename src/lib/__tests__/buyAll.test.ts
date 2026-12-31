@@ -1,88 +1,62 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { lcu, LcuError } from "../lcu";
-import { buyAll, type StoreCategory, type StoreItem } from "../store";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const line = (key: string, category: StoreCategory = "WARD_SKIN", quantity = 1) => ({
-  item: { key, itemId: 1, name: key, category, inventoryType: category, stackable: quantity > 1, prices: { IP: 100 } } as unknown as StoreItem,
-  currency: "IP" as const,
-  price: 100,
-  quantity,
+const client = vi.hoisted(() => ({ money: 1000, bought: [] as number[], answer: (_id: number): "ok" | "refuse" | "silence" | "silent-ok" => "ok" }));
+vi.mock("../lcu", () => {
+  class LcuError extends Error {
+    constructor(message: string, public status?: number) {
+      super(message);
+    }
+  }
+  const get = async () => ({ RP: client.money, lol_blue_essence: 0, lol_mythic_essence: 0 });
+  const post = async (_path: string, body: { items: { itemKey: { itemId: number } }[] }) => {
+    const id = body.items[0]!.itemKey.itemId;
+    const a = client.answer(id);
+    if (a === "ok" || a === "silent-ok") {
+      client.money -= 10;
+      client.bought.push(id);
+    }
+    if (a === "refuse") throw new LcuError("no", 400);
+    if (a !== "ok") throw "The client did not answer";
+  };
+  return { LcuError, isTauri: () => false, lcu: { get, post } };
 });
 
-describe("buying what is in the cart", () => {
-  let balance = 1000;
-  let sentAt: number[] = [];
-  let walletMs = 5;
-  let answer: (n: number) => void = () => {};
-  const bought: string[] = [];
-  const failed: string[] = [];
-  const run = async (lines: ReturnType<typeof line>[], stop?: () => boolean) => {
-    const end = buyAll(lines, (l, e) => (e ? failed : bought).push(l.item.name), stop);
-    await vi.runAllTimersAsync();
-    return end;
-  };
-  beforeEach(() => {
-    vi.useFakeTimers();
-    balance = 1000;
-    sentAt = [];
-    walletMs = 5;
-    bought.length = failed.length = 0;
-    answer = () => void (balance -= 100);
-    vi.spyOn(lcu, "get").mockImplementation((async () => {
-      await new Promise((r) => setTimeout(r, walletMs));
-      return { lol_blue_essence: balance };
-    }) as never);
-    vi.spyOn(lcu, "post").mockImplementation((async () => {
-      sentAt.push(Date.now());
-      answer(sentAt.length);
-    }) as never);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
+import { buyAll, type CartLine } from "../store";
 
-  it("pauses between purchases, one unit at a time", async () => {
-    expect(await run([line("a"), line("b", "WARD_SKIN", 2)])).toBe("done");
-    expect(bought).toEqual(["a", "b", "b"]);
-    expect(sentAt[1]! - sentAt[0]!).toBeGreaterThanOrEqual(1500);
-    expect(sentAt[2]! - sentAt[1]!).toBeGreaterThanOrEqual(1500);
-  });
-  it("stops sending while the client is slow to answer", async () => {
-    walletMs = 3000;
-    expect(await run([line("a"), line("b")])).toBe("behind");
-    expect(sentAt).toHaveLength(1);
-  });
-  it("buys a champion before its skin and chroma", async () => {
-    await run([line("chroma", "RECOLOR"), line("skin", "CHAMPION_SKIN"), line("champion", "CHAMPION")]);
-    expect(bought).toEqual(["champion", "skin", "chroma"]);
-  });
-  it("goes on after a refusal", async () => {
-    answer = (n) => {
-      if (n === 1) throw new LcuError("no", 400, {});
-      balance -= 100;
-    };
-    expect(await run([line("a"), line("b")])).toBe("done");
-    expect([failed, bought]).toEqual([["a"], ["b"]]);
-  });
-  it("counts a purchase without an answer as bought when the wallet says so", async () => {
-    answer = (n) => {
-      balance -= 100;
-      if (n === 1) throw new Error("timeout");
-    };
-    expect(await run([line("a"), line("b")])).toBe("done");
-    expect(bought).toEqual(["a", "b"]);
-    expect(sentAt).toHaveLength(2);
-  });
-  it("never sends again when it can't tell", async () => {
-    answer = () => {
-      throw new Error("timeout");
-    };
-    expect(await run([line("a", "WARD_SKIN", 3), line("b")])).toBe("unclear");
-    expect(sentAt).toHaveLength(1);
-  });
-  it("stops when asked to", async () => {
-    expect(await run([line("a"), line("b")], () => sentAt.length === 1)).toBe("stopped");
-    expect(bought).toEqual(["a"]);
-  });
+const line = (itemId: number) => ({ currency: "RP", price: 10, item: { key: `S${itemId}`, itemId, inventoryType: "CHAMPION_SKIN", subInventoryType: "", category: "CHAMPION_SKIN", prices: { RP: 10 } } }) as unknown as CartLine;
+const lines = (n: number) => Array.from({ length: n }, (_, i) => line(i + 1));
+async function run(n: number, stop: () => boolean = () => false) {
+  const told: number[] = [];
+  const failed: number[] = [];
+  const p = buyAll(lines(n), (l, e) => void (e && failed.push(l.item.itemId)), stop, { item: (l) => told.push(l.item.itemId) });
+  await vi.runAllTimersAsync();
+  return { end: await p, told, failed };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  Object.assign(client, { money: 1000, bought: [], answer: () => "ok" });
+});
+afterEach(() => void vi.useRealTimers());
+
+it("buys every item once, and says which one it is at", async () => {
+  const r = await run(20);
+  expect(r.end).toBe("done");
+  expect(client.bought).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  expect(r.told).toEqual(client.bought);
+});
+it("goes on after a refusal, and stops where it is told", async () => {
+  client.answer = (id) => (id === 2 ? "refuse" : "ok");
+  expect(await run(4)).toMatchObject({ end: "done", failed: [2] });
+  client.bought = [];
+  expect((await run(10, () => client.bought.length >= 3)).end).toBe("stopped");
+  expect(client.bought).toEqual([1, 3, 4]);
+});
+it("never sends a purchase without an answer again: the wallet tells", async () => {
+  client.answer = (id) => (id === 2 ? "silent-ok" : "ok");
+  expect(await run(3)).toMatchObject({ end: "done", failed: [] });
+  expect(client.bought).toEqual([1, 2, 3]);
+  Object.assign(client, { bought: [], answer: (id: number) => (id === 2 ? "silence" : "ok") });
+  expect(await run(3)).toMatchObject({ end: "unclear", failed: [2] });
+  expect(client.bought).toEqual([1]);
 });

@@ -21,7 +21,6 @@ import { DURATION, EASE, FadeSwitch, useTransition } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { sendChat, settleSent, usePendingChat, useSentLines } from "@/stores/pendingChat";
 import { profileIconUrl } from "@/lib/assets";
-import { isBigEmoji } from "@/lib/chatEmotes";
 import { errorMessage } from "@/lib/format";
 import { isTauri, lcu, subscribe } from "@/lib/lcu";
 import type { Friend, Lobby } from "@/lib/types";
@@ -63,7 +62,7 @@ const LINK = /(https?:\/\/[^\s<>"]+)/g;
 
 /** A message with its web addresses as links, as in the client; they open in the browser. */
 function MessageText({ text }: { text: string }) {
-  return text.split(LINK).map((part, i) => (i % 2 ? <ChatLink key={i} url={part} /> : <ChatText key={i} text={part} />));
+  return text.split(LINK).map((part, i) => (i % 2 ? <ChatLink key={i} url={part} /> : <ChatText key={i} text={part} large="chat" />));
 }
 
 /** A link someone sent: asks first, unless the warning is off (Settings › Chat & Friends). */
@@ -286,7 +285,7 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
               ) : (
                 <span
                   title={new Date(m.timestamp).toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" })}
-                  className={`relative max-w-[80%] select-text whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] ${isBigEmoji(m.body) ? "text-[26px] leading-[36px]" : "text-[14px] leading-[18px]"} ${
+                  className={`relative max-w-[80%] select-text whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] text-[14px] leading-[18px] ${
                     mine ? "bg-gold-4 text-gold-1" : "bg-grey-4 text-gold-1"
                   } ${first ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""}`}
                 >

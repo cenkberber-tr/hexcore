@@ -67,7 +67,32 @@ export interface Played {
   games: number;
   wins: number;
 }
+/** The kinds of game a patch is told apart by; Riot's notes have a section of its own for some. */
+export type PlayMode = "rift" | "aram" | "mayhem" | "arena" | "other";
+export const PLAY_MODES: PlayMode[] = ["rift", "aram", "mayhem", "arena", "other"];
+/** Which of them a game is; null where nothing here counts (practice, tutorials, LoL Classic with its own items, TFT). */
+export function playMode(gameMode: string, queueId: number): PlayMode | null {
+  const m = gameMode.toUpperCase();
+  if (/PRACTICE|TUTORIAL|JADE|TFT/.test(m)) return null;
+  if (m === "KIWI" || queueId === 2400 || queueId === 3270) return "mayhem";
+  if (m === "ARAM") return "aram";
+  if (m === "CHERRY") return "arena";
+  return m === "CLASSIC" || m === "SWIFTPLAY" ? "rift" : "other";
+}
+/** The notes' section about one mode only, by its anchor ("patch-aram:-mayhem"). */
+export const MODE_SECTION: Partial<Record<PlayMode, string>> = { aram: "patch-aram", mayhem: "patch-aram:-mayhem", arena: "patch-arena" };
+
+/** One game of yours, as far as this page needs it. */
+export interface PlayedGame {
+  mode: PlayMode;
+  championId: number;
+  at: number;
+  win: boolean;
+  items: Set<number>;
+}
 export interface MyPlay {
+  /** Newest first. */
+  list: PlayedGame[];
   champions: Map<number, Played>;
   /** In how many of those games you ended with the item. */
   items: Map<number, number>;
@@ -76,23 +101,50 @@ export interface MyPlay {
 const REMAKE_SECONDS = 300;
 const itemsOf = (s: MatchParticipantStats) => new Set([s.item0, s.item1, s.item2, s.item3, s.item4, s.item5, s.item6].filter((id): id is number => !!id));
 
+/** Champions and items counted over some games. */
+export function countPlay(list: PlayedGame[]): MyPlay {
+  const out: MyPlay = { list, champions: new Map(), items: new Map() };
+  for (const g of list) {
+    const c = out.champions.get(g.championId) ?? { games: 0, wins: 0 };
+    out.champions.set(g.championId, { games: c.games + 1, wins: c.wins + (g.win ? 1 : 0) });
+    for (const id of g.items) out.items.set(id, (out.items.get(id) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** A mode played less than this has no tab of its own: it is among the others. */
+const TAB_GAMES = 5;
+/** The modes with a tab, most played first, the others at the end. */
+export function modeTabs(list: PlayedGame[]): { id: PlayMode; games: number }[] {
+  const own = PLAY_MODES.filter((m) => m !== "other")
+    .map((id) => ({ id, games: list.filter((g) => g.mode === id).length }))
+    .filter((m) => m.games >= TAB_GAMES)
+    .sort((a, b) => b.games - a.games);
+  const rest = list.length - own.reduce((n, m) => n + m.games, 0);
+  return rest ? [...own, { id: "other", games: rest }] : own;
+}
+/** The games of one tab. */
+export const inTab = (list: PlayedGame[], tab: PlayMode, tabs: { id: PlayMode }[]) => list.filter((g) => (tab === "other" ? g.mode === "other" || !tabs.some((x) => x.id === g.mode) : g.mode === tab));
+
+/** An item you really build: in three games, or in one of ten when you played few. */
+export const buildsOften = (games: number, of: number) => games >= 3 || games * 10 >= of;
+
 /** Your champions and items over the season's saved matches and the client's recent ones. */
 export function myPlay(puuid: string, details: MatchDetail[], recent: MatchGame[]): MyPlay {
-  const out: MyPlay = { champions: new Map(), items: new Map() };
+  const list: PlayedGame[] = [];
   const seen = new Set<number>();
-  const add = (gameId: number, seconds: number, me: { championId: number; stats: MatchParticipantStats } | undefined) => {
+  const add = ({ gameId, gameDuration: seconds, gameMode, gameType, queueId, gameCreation }: Pick<MatchDetail, "gameId" | "gameDuration" | "gameMode" | "gameType" | "queueId" | "gameCreation">, me: { championId: number; stats: MatchParticipantStats } | undefined) => {
     if (!me || seen.has(gameId) || seconds < REMAKE_SECONDS) return;
     seen.add(gameId);
-    const c = out.champions.get(me.championId) ?? { games: 0, wins: 0 };
-    out.champions.set(me.championId, { games: c.games + 1, wins: c.wins + (me.stats.win ? 1 : 0) });
-    for (const id of itemsOf(me.stats)) out.items.set(id, (out.items.get(id) ?? 0) + 1);
+    const mode = gameType === "CUSTOM_GAME" ? null : playMode(gameMode ?? "", queueId);
+    if (mode) list.push({ mode, championId: me.championId, at: gameCreation, win: me.stats.win, items: itemsOf(me.stats) });
   };
   for (const d of details) {
     const pid = d.participantIdentities.find((x) => x.player.puuid === puuid)?.participantId;
-    add(d.gameId, d.gameDuration, pid === undefined ? undefined : d.participants.find((x) => x.participantId === pid));
+    add(d, pid === undefined ? undefined : d.participants.find((x) => x.participantId === pid));
   }
-  for (const g of recent) add(g.gameId, g.gameDuration, g.participants[0]);
-  return out;
+  for (const g of recent) add(g, g.participants[0]);
+  return countPlay(list.sort((a, b) => b.at - a.at));
 }
 
 /** The champions that are "yours": most played first, then by mastery, favourites always in. */

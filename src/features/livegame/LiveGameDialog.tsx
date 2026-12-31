@@ -80,8 +80,8 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
         <Radio size={12} className={game ? "animate-pulse" : ""} /> {game ? t("In game now") : t("Live game")}
       </button>
       <Modal open={open} onClose={close} label={t("Live game")} className="w-[1120px]">
-        <div className="px-[20px] pb-[18px] pt-[14px]">
-          <header className="flex h-[40px] items-start justify-between gap-[16px]">
+        <div className="px-[20px] pb-[10px] pt-[12px]">
+          <header className="flex h-[34px] items-start justify-between gap-[16px]">
             <div className="flex min-w-0 items-baseline gap-[12px]">
               <h2 className="truncate font-display text-[20px] font-bold leading-[28px] text-gold-1">{gameName}</h2>
               {game && (
@@ -102,7 +102,7 @@ export function LiveGameButton({ player }: { player: LiveTarget }) {
             </div>
           </header>
           {/* One height for every answer, so the window stays where it is. */}
-          <FadeSwitch id={answer.state} className={`h-[596px] overflow-y-auto overflow-x-hidden ${game && isArena(game) ? "mr-[-12px] pr-[4px] [scrollbar-gutter:stable]" : "[scrollbar-width:none]"}`}>
+          <FadeSwitch id={answer.state} className={`h-[614px] overflow-y-auto overflow-x-hidden ${game && isArena(game) ? "mr-[-12px] pr-[4px] [scrollbar-gutter:stable]" : "[scrollbar-width:none]"}`}>
             {game ? (
               <LiveGameBoard game={game} focus={riotId} onOpen={openPlayer} />
             ) : (

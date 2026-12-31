@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { registerExternalMatchMeta } from "./externalProfile";
 import { isBot, isCustomMatch } from "./countedGames";
 import { errorMessage } from "./format";
+import { normalizeLane } from "./laneMeta";
 import { lcu } from "./lcu";
 import { regionOf } from "./riotIdSuggest";
 import { recordSeenPlayers } from "./seenPlayers";
@@ -441,7 +442,8 @@ export async function fetchSgpRows(puuid: string, startIndex: number, count: num
     const me = g.json?.participants?.find((p) => p.puuid === puuid);
     if (!g.json?.gameId || !me) return [];
     const { gameId, gameCreation = 0, gameDuration = 0, queueId = 0 } = g.json;
-    return [{ id: gameId, at: gameCreation, queueId, championId: me.championId ?? 0, seconds: gameDuration, win: !!me.win, kills: me.kills ?? 0, deaths: me.deaths ?? 0, assists: me.assists ?? 0 }];
+    const lane = normalizeLane(me.teamPosition);
+    return [{ ...(lane ? { lane } : {}), id: gameId, at: gameCreation, queueId, championId: me.championId ?? 0, seconds: gameDuration, win: !!me.win, kills: me.kills ?? 0, deaths: me.deaths ?? 0, assists: me.assists ?? 0 }];
   });
   return { rows, raw: games.length };
 }

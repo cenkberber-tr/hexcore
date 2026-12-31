@@ -51,6 +51,8 @@ export interface LivePlayer {
   bot?: boolean;
   me?: boolean;
   lane?: Lane | null;
+  /** Nobody told the lane: it is the one their champion is mostly played on. */
+  laneGuess?: boolean;
   spells: number[];
   keystone?: number;
   subStyle?: number;
@@ -84,8 +86,12 @@ export interface LiveGame {
   rift: boolean;
   startedAt: number | null;
   players: LivePlayer[];
+  /** What those left out of the players (they hide their information) play, by team: as seen in the game, never who they are. */
+  hidden?: Record<100 | 200, LivePick[]>;
   bans: { 100: number[]; 200: number[] };
 }
+
+export type LivePick = Pick<LivePlayer, "championId" | "spells">;
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -130,6 +136,29 @@ function runesOf(raw: string | undefined): { keystone?: number; subStyle?: numbe
   }
 }
 
+/**
+ * The champions of players the client leaves out of both teams: it still lists what was picked. The side
+ * is the team that is short of players; with both short, the picks' own order (one team, then the other)
+ * where the players that are known agree with it.
+ */
+function hiddenPicks(picks: SessionPick[], one: SessionPlayer[], two: SessionPlayer[]): Record<100 | 200, LivePick[]> {
+  const out: Record<100 | 200, LivePick[]> = { 100: [], 200: [] };
+  const teamOf = (pick: SessionPick) => {
+    const mine = (p: SessionPlayer) => (p.puuid ? p.puuid === pick.puuid : p.championId === pick.championId);
+    return one.some(mine) ? 100 : two.some(mine) ? 200 : null;
+  };
+  const sides = picks.map(teamOf);
+  const inOrder = picks.length === 10 && sides.every((s, i) => s === null || s === (sides.slice(0, 5).find((x) => x !== null) === 200 ? (i < 5 ? 200 : 100) : i < 5 ? 100 : 200));
+  const first = sides.slice(0, 5).find((x) => x !== null) ?? (sides.slice(5).includes(100) ? 200 : 100);
+  const other = first === 100 ? 200 : 100;
+  picks.forEach((pick, i) => {
+    if (sides[i] !== null || !pick.championId) return;
+    const side = one.length >= 5 ? 200 : two.length >= 5 ? 100 : inOrder ? (i < 5 ? first : other) : null;
+    if (side) out[side].push({ championId: pick.championId, spells: [num(pick.spell1Id), num(pick.spell2Id)].filter((id) => id > 0) });
+  });
+  return out;
+}
+
 /** The client's running game; null while it doesn't say who plays. */
 export function fromSession(session: GameflowSession | undefined, myPuuid?: string): LiveGame | null {
   const s = session as LiveSession | undefined;
@@ -158,6 +187,7 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
     }),
   );
   if (players.filter((p) => p.championId > 0).length < 2) return null;
+  const hidden = hiddenPicks(data.playerChampionSelections ?? [], data.teamOne ?? [], data.teamTwo ?? []);
   const mapId = s?.map?.id;
   const queueId = num(data.queue?.id);
   const gameMode = data.queue?.gameMode ?? s?.map?.gameMode ?? "";
@@ -169,6 +199,7 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
     rift: mapId === 11,
     startedAt: null,
     players: withParties(players, !isArena({ gameMode, queueId })),
+    ...(hidden[100].length || hidden[200].length ? { hidden } : {}),
     bans: { 100: [], 200: [] },
   };
 }
@@ -415,7 +446,7 @@ export function withLanes(players: LivePlayer[], guess: (ids: number[], taken: L
   const jungler = smiters.length === 1 ? smiters[0] : undefined;
   const rest = players.filter((p) => p !== jungler);
   const lanes = guess(rest.map((p) => p.championId), jungler ? ["jungle"] : []);
-  return players.map((p) => ({ ...p, lane: p === jungler ? "jungle" : (lanes.get(p.championId) ?? null) }));
+  return players.map((p) => ({ ...p, ...(p === jungler ? { lane: "jungle" as const } : { lane: lanes.get(p.championId) ?? null, laneGuess: true }) }));
 }
 
 /** Players a team of five is short of: the client and the public game leave out who hides their information. */

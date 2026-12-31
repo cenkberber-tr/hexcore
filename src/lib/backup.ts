@@ -14,8 +14,8 @@ export interface BackupPart {
 export const BACKUP_PARTS: BackupPart[] = [
   { id: "settings", label: tk("Settings and look"), detail: tk("The look, champion select, social and app settings."), keys: ["hexcore.settings"] },
   { id: "automation", label: tk("Automation"), detail: tk("Switches, champion lists and chat lines."), keys: ["hexcore.automation"] },
-  { id: "accounts", label: tk("Settings for each account"), detail: tk("Themes of accounts. Not the accounts themselves: export those under Accounts."), keys: ["hexcore.account-settings"] },
   { id: "profile", label: tk("Profile presets"), detail: tk("Saved profiles, emote wheels and what is kept on your profile."), keys: ["hexcore.presets", "hexcore.profile-keep", "hexcore.emote-wheels"] },
+  { id: "gameProfiles", label: tk("Setting profiles"), detail: tk("Saved sets of the game's settings and keys."), keys: ["hexcore.game-profiles"] },
   { id: "lists", label: tk("Lists and favorites"), detail: tk("Favorite champions, skins and players, saved lobbies, item builds, friend colours and alerts."), keys: ["hexcore.favorites", "hexcore.lookup-favorites", "hexcore.saved-lobbies", "hexcore.item-builds", "hexcore.friend-colors", "hexcore.friend-alerts", "hexcore.emoji-recent"] },
 ];
 

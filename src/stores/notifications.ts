@@ -14,7 +14,8 @@ export interface Notice {
 interface NotificationStore {
   items: Notice[];
   toasts: Notice[];
-  push: (kind: NoticeKind, title: string, detail?: string) => void;
+  /** `quiet`: only in the bell's list, where something else on the screen says it already. */
+  push: (kind: NoticeKind, title: string, detail?: string, quiet?: boolean) => void;
   dismissToast: (id: number) => void;
   /** Held with the pointer: it doesn't go away under it, even when its time is up. */
   hold: (id: number) => void;
@@ -39,9 +40,14 @@ function goAfter(id: number, ms: number) {
 export const useNotifications = create<NotificationStore>((set) => ({
   items: [],
   toasts: [],
-  push: (kind, title, detail) => {
+  push: (kind, title, detail, quiet = false) => {
     const n: Notice = { id: nextId++, kind, title, detail, at: Date.now(), read: false };
-    set((s) => ({ items: [n, ...s.items].slice(0, 50), toasts: [...s.toasts, n].slice(-4) }));
+    if (quiet) return set((s) => ({ items: [n, ...s.items].slice(0, 50) }));
+    set((s) => {
+      // The same thing again while it still shows (one button pressed several times): one, not a pile.
+      const shown = s.toasts.find((x) => x.kind === kind && x.title === title && x.detail === detail);
+      return { items: [n, ...s.items.filter((x) => x.id !== shown?.id)].slice(0, 50), toasts: [...s.toasts.filter((x) => x !== shown), n].slice(-4) };
+    });
     goAfter(n.id, 4500);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),

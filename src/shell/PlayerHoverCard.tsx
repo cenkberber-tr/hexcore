@@ -13,13 +13,15 @@
 // Motion: PlayerHover fades the card in and out; the in-game timer ticks.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Users } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { useChampions } from "@/hooks/useGameData";
 import { lcu } from "@/lib/lcu";
 import { challengeArtUrl, rankMiniCrestUrl, skinSplashUrl } from "@/lib/assets";
 import { formatRank, isRanked, tierName } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
-import { t } from "@/i18n";
+import { localeTag, t } from "@/i18n";
+import { useConnection } from "@/stores/connection";
 import { presenceOf, PRESENCE_TEXT } from "./presence";
 
 const SHARED = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default";
@@ -34,6 +36,8 @@ export interface CardPlayer {
   productName?: string;
   lol?: Record<string, string | undefined>;
   mine?: boolean;
+  /** A friend's: tells how long you have been friends. */
+  summonerId?: number;
   /** Your note on a friend, shown at the card's foot as in the client. */
   note?: string;
 }
@@ -112,6 +116,36 @@ export interface CardDetails {
   summary?: { overallChallengeLevel?: string; totalChallengeScore?: number; title?: { name?: string } };
   titleName?: string;
   memberNames: string[];
+  friend?: FriendSince;
+}
+
+/** Since when a friend is one, and whether the store lets you send them gifts by now. */
+interface FriendSince {
+  since: number;
+  gifts: boolean;
+}
+
+const FRIENDS_TTL = 600_000;
+/** `epoch`: of the client's connection, as another account has other friends. */
+let friendsRead: { at: number; epoch: number; list: Promise<Map<number, FriendSince>> } | null = null;
+
+/** The store's list of friends: the only place the client keeps the date. */
+function friendDates(): Promise<Map<number, FriendSince>> {
+  const { epoch } = useConnection.getState();
+  if (!friendsRead || friendsRead.epoch !== epoch || Date.now() - friendsRead.at > FRIENDS_TTL) {
+    const list = get<{ summonerId: number; friendsSince?: string; oldFriends?: boolean }[]>("/lol-store/v1/giftablefriends").then((all) => {
+      const dates = new Map<number, FriendSince>();
+      for (const f of Array.isArray(all) ? all : []) {
+        // "2026-12-25 03:12:50", without a time zone.
+        const since = Date.parse(`${(f.friendsSince ?? "").replace(" ", "T")}Z`);
+        if (since > 0) dates.set(f.summonerId, { since, gifts: !!f.oldFriends });
+      }
+      if (!dates.size) friendsRead = null;
+      return dates;
+    });
+    friendsRead = { at: Date.now(), epoch, list };
+  }
+  return friendsRead.list;
 }
 
 const DETAILS_TTL = 60_000;
@@ -153,7 +187,7 @@ export function cardDetailsKey(p: CardPlayer): string {
 async function fetchCardDetails(p: CardPlayer): Promise<CardDetails> {
   const n = needsOf(p);
   const enc = encodeURIComponent(p.puuid);
-  const [profile, ranked, summary, titles, names] = await Promise.all([
+  const [profile, ranked, summary, titles, names, friends] = await Promise.all([
     p.mine || p.puuid
       ? get<{ backgroundSkinId?: number; regalia?: string }>(p.mine ? "/lol-summoner/v1/current-summoner/summoner-profile" : `/lol-summoner/v1/summoner-profile?puuid=${enc}`)
       : undefined,
@@ -162,6 +196,7 @@ async function fetchCardDetails(p: CardPlayer): Promise<CardDetails> {
     n.title ? (titlesOnce ??= lcu.get<Record<string, { name: string }>>("/lol-challenges/v2/titles/all").catch(() => ((titlesOnce = null), null))) : null,
     // The client answers one PUUID at a time.
     Promise.all(n.members.map((id) => get<{ gameName?: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(id)}`).then((x) => x?.gameName ?? ""))),
+    p.summonerId && !p.mine ? Promise.race([friendDates(), new Promise<null>((r) => window.setTimeout(r, 1500, null))]) : null,
   ]);
   // No background chosen: the client shows their highest-mastery champion.
   let skin = n.champ ? n.champ * 1000 : profile?.backgroundSkinId || undefined;
@@ -180,6 +215,7 @@ async function fetchCardDetails(p: CardPlayer): Promise<CardDetails> {
     summary,
     titleName: n.title ? titles?.[n.title]?.name : undefined,
     memberNames: names.filter(Boolean),
+    friend: p.summonerId ? friends?.get(p.summonerId) : undefined,
   };
 }
 
@@ -390,6 +426,14 @@ export function PlayerHoverCard({ p, notch, d, flip }: { p: CardPlayer; notch: n
             <div className="flex items-center px-[16px] pb-[2px]">
               <img src={`${SOCIAL_ART}/bullhorn.png`} alt="" className="h-[16px] w-[16px] shrink-0" />
               <span className="ml-[8px] min-w-0 break-words">“{message}”</span>
+            </div>
+          )}
+          {d.friend && (
+            <div className="flex items-center px-[16px] pb-[2px] text-grey-2">
+              <Users size={14} className="mx-[1px] shrink-0" />
+              <span className="ml-[8px] min-w-0 truncate">
+                {t("Friends since {date}", { date: new Date(d.friend.since).toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: "numeric" }) })} · {d.friend.gifts ? t("can get gifts") : t("can't get gifts yet")}
+              </span>
             </div>
           )}
           {p.note?.trim() && (
