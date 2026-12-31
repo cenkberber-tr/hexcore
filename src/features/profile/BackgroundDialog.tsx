@@ -1,6 +1,6 @@
 // The background picker the client opens from Profile › Overview (the gear beside the search), over
 // the page, so the new background shows behind it. Ours besides: the switch that keeps your most
-// played champion there. Picking a skin by hand turns the switch off (lib/profileActions).
+// played champion there. The identity window has both in a tab, too (`useBackground`). Picking a skin by hand turns the switch off (lib/profileActions).
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { BackgroundPicker } from "@/components/pickers";
@@ -23,7 +23,8 @@ export function BackgroundDialog({ open, onClose }: { open: boolean; onClose: ()
   );
 }
 
-function Body({ onClose }: { onClose: () => void }) {
+/** The background now, how to change it, and the switch that lets your most played champion choose it. */
+export function useBackground() {
   const { current, refetch } = useCurrentProfile();
   const auto = useProfileKeep((s) => s.mostPlayedBackground);
   const [picked, setPicked] = useState<number | null>(null);
@@ -51,23 +52,32 @@ function Body({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const picker = current ? (
+    <BackgroundPicker value={picked ?? current.backgroundSkinId} onPick={(id) => void pick(id)} />
+  ) : (
+    <div className="flex h-40 items-center justify-center">
+      <Spinner />
+    </div>
+  );
+  const toggle = (
+    <span className="text-[13px] text-grey-1" title={t("Your friends will see your most played champion (from the last 20 games) when they view your profile.")}>
+      <Toggle checked={auto} onChange={(on) => void setAuto(on)} label={t("Always my most played champion")} />
+    </span>
+  );
+  return { picker, toggle };
+}
+
+function Body({ onClose }: { onClose: () => void }) {
+  const { picker, toggle } = useBackground();
   return (
     <>
       <div className="flex shrink-0 items-center gap-6 px-6 pb-4 pt-5">
         <h3 className="lol-title flex-1 text-[18px]">{t("Set profile background")}</h3>
-        <span className="text-[13px] text-grey-1" title={t("Your friends will see your most played champion (from the last 20 games) when they view your profile.")}>
-          <Toggle checked={auto} onChange={(on) => void setAuto(on)} label={t("Always my most played champion")} />
-        </span>
+        {toggle}
         <XButton label={t("Close")} size={28} onClick={onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-gold-5 px-6 py-4 [scrollbar-gutter:stable]">
-        {current ? (
-          <BackgroundPicker value={picked ?? current.backgroundSkinId} onPick={(id) => void pick(id)} />
-        ) : (
-          <div className="flex h-40 items-center justify-center">
-            <Spinner />
-          </div>
-        )}
+        {picker}
       </div>
     </>
   );

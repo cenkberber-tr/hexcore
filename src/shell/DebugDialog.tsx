@@ -1,6 +1,6 @@
 // The developer tools' Debug window: every action that only exists for development, in one place,
 // instead of keyboard shortcuts nobody remembers, and what Hexcore is connected to with its log. Opened
-// from Settings › App and data (stores/developer.ts). F5 is the only key left: it reloads the UI (and
+// from Settings › App and data (stores/developer.ts). F5 is the only key for it: it reloads the UI (and
 // puts Hexcore's own window back to its size when it has one).
 
 import { useNav } from "@/stores/navigation";

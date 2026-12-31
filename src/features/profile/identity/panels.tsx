@@ -1,16 +1,15 @@
+// Parts of the identity window that are ours: what friends see in chat and on your hover card, the Clash
+// banner's flag, and the redraw of the client's own window.
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Check, CircleOff, Flag, FlagOff, Info, RefreshCw, RotateCcw, Shield } from "lucide-react";
+import { Check, Flag, Info, RefreshCw, RotateCcw } from "lucide-react";
 import { ConfirmDialog, InlineError, Section, Select, Spinner } from "@/components/ui";
 import { isPlaying } from "@/lib/gamePhase";
 import { useGameflow } from "@/hooks/useGameflow";
-import { updateChallengePrefs } from "@/lib/challengePrefs";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { errorMessage, formatRank, tierName } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
-import { effectiveCrest, setRegalia, type BannerType, type CrestType } from "@/lib/regalia";
-import type { BannerFlag, ChallengeSummary, ChatMe, RankedStats, Regalia, SummonerProfile } from "@/lib/types";
+import type { BannerFlag, ChallengeSummary, ChatMe, RankedStats } from "@/lib/types";
 import { notify } from "@/stores/notifications";
-import { usePreviewExtras } from "@/stores/previewExtras";
 import { localeTag, t, tk } from "@/i18n";
 
 async function run(fn: () => Promise<unknown>, ok: string, fail: string, setBusy: (b: boolean) => void, after?: () => Promise<void>) {
@@ -26,163 +25,8 @@ async function run(fn: () => Promise<unknown>, ok: string, fail: string, setBusy
   }
 }
 
-/** Frame (crest) around the icon and the lobby banner, both from the regalia records. */
-function RegaliaPanels() {
-  const regaliaQ = useLcuQuery<Regalia>("/lol-regalia/v2/current-summoner/regalia");
-  const profileQ = useLcuQuery<SummonerProfile>("/lol-summoner/v1/current-summoner/summoner-profile");
-  const [busy, setBusy] = useState(false);
-  const setPreview = usePreviewExtras((s) => s.set);
-
-  const summaryQ = useLcuQuery<ChallengeSummary>("/lol-challenges/v1/summary-player-data/local-player");
-  const liveCrest = effectiveCrest(regaliaQ.data, profileQ.data);
-  // The banner behind your icon follows the challenges "banner accent":
-  // "1" shows it, "2" hides it (checked in the client after a UI reload).
-  const liveBanner: BannerType | undefined = summaryQ.data ? (summaryQ.data.bannerId === "2" ? "blank" : "lastSeasonHighestRank") : undefined;
-  // After a click the client sends several update events, some still carrying
-  // the old value. Hold the choice until the client reports it (or 8 s pass),
-  // so the selection and the preview card don't flip back.
-  const [pendingCrest, setPendingCrest] = useState<CrestType | null>(null);
-  const [pendingBanner, setPendingBanner] = useState<BannerType | null>(null);
-  const crest = pendingCrest ?? liveCrest;
-  const banner = pendingBanner ?? liveBanner;
-  useEffect(() => {
-    if (pendingCrest && liveCrest === pendingCrest) setPendingCrest(null);
-    if (pendingBanner && liveBanner === pendingBanner) setPendingBanner(null);
-  }, [liveCrest, liveBanner, pendingCrest, pendingBanner]);
-  useEffect(() => {
-    if (!pendingCrest && !pendingBanner) return;
-    const id = setTimeout(() => {
-      setPendingCrest(null);
-      setPendingBanner(null);
-    }, 8000);
-    return () => clearTimeout(id);
-  }, [pendingCrest, pendingBanner]);
-  useEffect(() => {
-    if (crest) setPreview({ crestType: crest });
-    if (banner) setPreview({ bannerHidden: banner === "blank" });
-  }, [crest, banner, setPreview]);
-
-  const error = regaliaQ.error ?? profileQ.error ?? summaryQ.error;
-  if (error && !(regaliaQ.data && profileQ.data && summaryQ.data)) return <InlineError message={error} />;
-
-  const refetch = async () => {
-    await Promise.all([regaliaQ.refetch(), profileQ.refetch(), summaryQ.refetch()]);
-  };
-  const setBanner = async (b: BannerType) => {
-    await updateChallengePrefs({ bannerAccent: b === "blank" ? "2" : "1" });
-    // Keep the older regalia setting in step; it isn't fatal if it refuses.
-    await setRegalia({ banner: b }).catch(() => undefined);
-  };
-
-  const crestOptions: { id: CrestType; label: string; detail: string; icon: typeof Shield }[] = [
-    { id: "ranked", label: t("Ranked crest"), detail: t("Shows your ranked emblem around your icon."), icon: Shield },
-    { id: "prestige", label: t("Level crest"), detail: t("Shows your account level border instead."), icon: Shield },
-    {
-      id: "none",
-      label: t("Empty frame (experimental)"),
-      detail: t("Only works if you finished last season unranked (experimental)."),
-      icon: CircleOff,
-    },
-  ];
-  const bannerOptions: { id: BannerType; label: string; detail: string; icon: typeof Flag }[] = [
-    { id: "lastSeasonHighestRank", label: t("Show banner"), detail: t("The banner hangs behind your icon on your profile and in lobbies."), icon: Flag },
-    { id: "blank", label: t("Hide banner"), detail: t("No banner behind your icon."), icon: FlagOff },
-  ];
-
-  return (
-    <>
-      <Section title={t("Profile crest")} actions={busy ? <Spinner size={13} /> : undefined}>
-        {!regaliaQ.data || !profileQ.data ? (
-          <Spinner />
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {crestOptions.map((o) => {
-              const selected = crest === o.id;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  className="lol-card flex flex-col gap-1.5 p-3 text-left"
-                  data-selected={selected}
-                  disabled={busy}
-                  onClick={() => {
-                    if (crest === o.id) return;
-                    setPendingCrest(o.id);
-                    void run(
-                      () =>
-                        setRegalia({ crest: o.id }).catch((e) => {
-                          setPendingCrest(null);
-                          throw e;
-                        }),
-                      t("{name} equipped", { name: o.label }),
-                      t("Could not change crest"),
-                      setBusy,
-                      refetch,
-                    );
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <o.icon size={15} className="shrink-0 text-gold-3" />
-                    {selected && <Check size={13} className="shrink-0 text-gold-2" />}
-                  </div>
-                  <div className="text-[13px] font-medium text-gold-1">{o.label}</div>
-                  <div className="text-[11px] leading-snug text-grey-faint">{o.detail}</div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </Section>
-      <Section title={t("Lobby banner")} actions={busy ? <Spinner size={13} /> : undefined}>
-        {!summaryQ.data ? (
-          <Spinner />
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {bannerOptions.map((o) => {
-              const selected = banner === o.id;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  className="lol-card flex items-start justify-between gap-3 p-3 text-left"
-                  data-selected={selected}
-                  disabled={busy}
-                  onClick={() => {
-                    if (banner === o.id) return;
-                    setPendingBanner(o.id);
-                    void run(
-                      () =>
-                        setBanner(o.id).catch((e) => {
-                          setPendingBanner(null);
-                          throw e;
-                        }),
-                      o.id === "blank" ? t("Banner hidden") : t("Banner shown"),
-                      t("Could not change the banner"),
-                      setBusy,
-                      refetch,
-                    );
-                  }}
-                >
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <o.icon size={15} className="mt-0.5 shrink-0 text-gold-3" />
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-medium text-gold-1">{o.label}</div>
-                      <div className="mt-0.5 text-[11px] leading-snug text-grey-faint">{o.detail}</div>
-                    </div>
-                  </div>
-                  {selected && <Check size={13} className="mt-0.5 shrink-0 text-gold-2" />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </Section>
-    </>
-  );
-}
-
 /** The client only redraws your own frame and banner after its window reloads. */
-function ReloadNotice() {
+export function ReloadNotice() {
   const [open, setOpen] = useState(false);
   const playing = isPlaying(useGameflow().phase);
   const [busy, setBusy] = useState(false);
@@ -213,7 +57,7 @@ function ReloadNotice() {
   );
 }
 
-function BannerFlagPanel() {
+export function BannerFlagPanel() {
   const flags = useLcuQuery<BannerFlag[]>("/lol-banners/v1/current-summoner/flags");
   // 404 "no valid banner flags" just means nothing is equipped.
   const equipped = useLcuQuery<BannerFlag>("/lol-banners/v1/current-summoner/flags/equipped", { retry: false });
@@ -222,15 +66,9 @@ function BannerFlagPanel() {
 
   const list = [...(flags.data ?? [])].sort((a, b) => b.seasonId - a.seasonId || b.level - a.level);
 
+  if (!list.length) return null;
   return (
     <Section title={t("Lobby banner flag ({n})", { n: list.length })} actions={busy ? <Spinner size={13} /> : undefined}>
-      {!flags.data && <Spinner />}
-      {flags.data && list.length === 0 && (
-        <div className="flex items-center gap-2.5 text-[12px] text-grey-faint">
-          <Flag size={14} className="shrink-0 text-grey-3" />
-          <span>{t("You haven't earned any banner flags yet (Clash and seasonal events).")}</span>
-        </div>
-      )}
       {list.length > 0 && (
         <div className="grid max-h-[220px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
           {list.map((f) => {
@@ -556,15 +394,5 @@ export function HoverScoresPanel() {
         </div>
       </div>
     </Section>
-  );
-}
-
-export function IdentityTab() {
-  return (
-    <div className="flex flex-col gap-[24px]">
-      <ReloadNotice />
-      <RegaliaPanels />
-      <BannerFlagPanel />
-    </div>
   );
 }

@@ -34,7 +34,11 @@ import { YOUR_SHOP_ICON, useYourShop } from "@/lib/yourShop";
 import { t } from "@/i18n";
 import { ConnectionIndicator, NotificationCenter, WindowControls } from "./ShellParts";
 import { openPass } from "@/features/pass/passView";
-import { usePasses } from "@/lib/passes";
+import { useCollectionAlert } from "@/features/collection/newItems";
+import { useIdentityNews } from "@/features/profile/identityNews";
+import { Pip } from "@/components/Pip";
+import { Count } from "./BarButton";
+import { usePasses, useUnclaimed } from "@/lib/passes";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { CLASH_ICON } from "@/features/clash/data";
 import { SECTIONS, sectionOf, type SectionId } from "./sections";
@@ -290,7 +294,7 @@ function TextTab({ id }: { id: SectionId }) {
 }
 
 /** An icon tab: the client's own single-colour icon, drawn in the text colour. */
-function IconTab({ id, icon }: { id: SectionId; icon: string }) {
+function IconTab({ id, icon, light = false }: { id: SectionId; icon: string; /** Something new is there. */ light?: boolean }) {
   const active = useSection() === id;
   // These pages need the client: dimmed while it is closed, still open (they offer to start it).
   const connected = useConnection((s) => s.status.state === "connected");
@@ -304,12 +308,17 @@ function IconTab({ id, icon }: { id: SectionId; icon: string }) {
       title={connected ? label : t("{page} · Needs the client", { page: label })}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
+      className={`nav-tab group relative flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
     >
       <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
+      {/* As in the client, not on the page that is open. */}
+      {light && !active && <Pip className="left-[36px] top-[26px]" />}
     </button>
   );
 }
+
+/** Collection, with the client's light when something new came to it. */
+const CollectionTab = () => <IconTab id="collection" icon="nav-icon-collections.svg" light={useCollectionAlert()} />;
 
 /** The thin divider between icon tabs, fading out at both ends. */
 const IconDivider = () => <span aria-hidden className="my-[14px] w-px bg-gradient-to-b from-transparent via-gold-5 to-transparent" />;
@@ -393,6 +402,7 @@ function WalletAmounts() {
  * gold lines, and the level on a small hexagonal plate over the bottom edge.
  */
 function LevelIcon({ me }: { me: CurrentSummoner }) {
+  const news = useIdentityNews();
   const pct = Math.max(0, Math.min(100, me.percentCompleteForNextLevel ?? 0));
   return (
     <div className="relative h-[59px] w-[59px] shrink-0">
@@ -411,6 +421,8 @@ function LevelIcon({ me }: { me: CurrentSummoner }) {
         </svg>
         <span className="relative font-display text-[12px] font-bold leading-none tracking-[0.05em] text-grey-1">{me.summonerLevel}</span>
       </span>
+      {/* The client's light: something new in Customize Your Identity. */}
+      {news && <Pip className="left-[62px] top-[2px]" />}
     </div>
   );
 }
@@ -639,6 +651,7 @@ const PASS_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-nav
 /** The client's button for the event passes, left of its other icons while one is open; one for them all, as there. */
 function PassTab() {
   const passes = usePasses();
+  const unclaimed = useUnclaimed(passes);
   const active = useSection() === "pass";
   // Only inside the client: the page is the client's own, seen through Hexcore.
   if (!CLIENT_HOST || !passes.length) return null;
@@ -656,7 +669,7 @@ function PassTab() {
         className={`nav-tab group relative flex h-full w-[50px] items-center justify-center transition-colors duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
       >
         <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
-        {passes.some((p) => p.showPip) && <span aria-hidden className="absolute right-[10px] top-[24px] h-[6px] w-[6px] rotate-45 bg-gold-2" />}
+        {unclaimed > 0 ? <Count n={unclaimed} className="absolute left-[34px] top-[25px]" /> : passes.some((p) => p.showPip) && !active && <Pip className="left-[36px] top-[26px]" />}
       </button>
       <IconDivider />
     </>
@@ -698,6 +711,7 @@ export function TopNav() {
   const postGame = usePostGame((s) => s.open);
   const inGame = useInGame((s) => s.open);
   const bare = postGame || inGame;
+  const profile = useNav((s) => s.page === "profile");
   const leftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (leftRef.current) leftRef.current.inert = bare;
@@ -716,6 +730,8 @@ export function TopNav() {
   return (
     // Over the end-of-game and in-game screens only the player card stays, as in the client.
     <header {...drag} onMouseDown={dragFromGap} className={`top-nav relative z-30 flex shrink-0 items-stretch justify-end ${bare ? "top-nav-bare" : ""}`} style={{ height: TOP_H }}>
+      {/* A layer of its own: on the bar itself the blur would hold its menus inside it. */}
+      {!bare && <span aria-hidden className={`top-nav-glass ${profile ? "top-nav-glass-profile" : ""}`} />}
       <div ref={leftRef} className={`flex min-w-0 flex-1 items-stretch transition-opacity duration-300 ${bare ? "opacity-0" : ""}`}>
       <PlayButton />
       <div className="ml-[36px] flex items-stretch">
@@ -734,7 +750,7 @@ export function TopNav() {
         <IconDivider />
         <YourShopTab />
         <IconDivider />
-        <IconTab id="collection" icon="nav-icon-collections.svg" />
+        <CollectionTab />
         <IconDivider />
         <IconTab id="loot" icon="nav-icon-loot.svg" />
         <IconDivider />

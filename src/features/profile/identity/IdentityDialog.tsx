@@ -4,14 +4,17 @@
 //
 // As in the client, choices show on the banner at once and are saved when the window closes (the X,
 // Escape or a click outside). Ours besides: "Undo changes", emptying a token slot (its x, or a
-// right click), search and orders that remember nothing half-done, and a way to Profile Studio.
+// right click), and three tabs after the client's five whose choices apply at once: backgrounds, status
+// and saved looks (all that Profile Studio had).
 import { ArtBack } from "@/components/ArtBack";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { Modal } from "@/components/Modal";
 import { DURATION, FadeSwitch, useReduceMotion, useTransition } from "@/components/motion";
 import { GameImage, Spinner } from "@/components/ui";
+import { WarmBackgrounds } from "@/components/pickers";
+import { useCurrentProfile } from "@/hooks/useCurrentProfile";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import type { CollectionChallenge } from "@/lib/challengeCollection";
@@ -20,9 +23,12 @@ import { errorMessage } from "@/lib/format";
 import { useChallengeTexts } from "@/lib/gameData";
 import { inventoryDate, placeToken, saveIdentity, toSlots, type BannerEntry, type IdentityDraft, type IdentityTitle, type Tokens } from "@/lib/identity";
 import { effectiveCrest } from "@/lib/regalia";
-import type { ChallengeSummary, CurrentSummoner, InventoryItem, Regalia, SummonerProfile } from "@/lib/types";
-import { useNav } from "@/stores/navigation";
+import type { ChallengeSummary, ChatMe, CurrentSummoner, InventoryItem, Regalia, SummonerProfile } from "@/lib/types";
+import { applyProfile, describeFields, PartialApplyError } from "@/lib/profileActions";
+import { applyLayout, type ProfileLayout } from "@/lib/profileLayout";
 import { notify } from "@/stores/notifications";
+import { useProfileHistory, type ProfileSnapshot } from "@/stores/profileHistory";
+import { useProfileKeep } from "@/stores/profileKeep";
 import { challengeIcon } from "@/lib/progression";
 import { t, tk } from "@/i18n";
 import { CollectionContext } from "../challenges/parts";
@@ -31,11 +37,17 @@ import { BANNER_ART, CrestArt, useBannerCatalog } from "./art";
 import { BannersTab } from "./BannersTab";
 import { BordersTab } from "./BordersTab";
 import { IconsTab } from "./IconsTab";
-import { art, isNew, Pip, useLastSeen, type SeenTab } from "./parts";
+import { CopyGlyph } from "@/components/CopyGlyph";
+import { useBackground } from "../BackgroundDialog";
+import { copyRiotId } from "../copyRiotId";
+import { identityOpened } from "../identityNews";
+import { art, isNew, List, Pip, useLastSeen, type SeenTab } from "./parts";
+import { SavedTab } from "./SavedTab";
+import { StatusTab } from "./StatusTab";
 import { TitlesTab } from "./TitlesTab";
 import { TokensTab } from "./TokensTab";
 
-export type IdentityTab = "icons" | "borders" | "tokens" | "titles" | "banners";
+export type IdentityTab = "icons" | "borders" | "tokens" | "titles" | "banners" | "backgrounds" | "status" | "saved";
 
 const TABS: { id: IdentityTab; label: string }[] = [
   { id: "icons", label: tk("Icons") },
@@ -43,7 +55,12 @@ const TABS: { id: IdentityTab; label: string }[] = [
   { id: "tokens", label: tk("Tokens") },
   { id: "titles", label: tk("Titles") },
   { id: "banners", label: tk("Banners") },
+  { id: "backgrounds", label: tk("Backgrounds") },
+  { id: "status", label: tk("Status") },
+  { id: "saved", label: tk("Saved##looks") },
 ];
+/** The client's own tabs come first; ours stand behind a line. */
+const CLIENTS = 5;
 
 const PREVIEWS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/videos/challenges/customizer";
 type Flash = { key: number; file: string; x: number; y: number };
@@ -76,14 +93,50 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
   const icons = useLcuQuery<InventoryItem[]>("/lol-inventory/v2/inventory/SUMMONER_ICON").data;
   const titles = useLcuQuery<IdentityTitle[]>("/lol-challenges/v2/titles/local-player").data;
   const banners = useLcuQuery<Record<string, BannerEntry>>("/lol-regalia/v3/inventory/REGALIA_BANNER").data;
+  const chat = useLcuQuery<ChatMe>("/lol-chat/v1/me").data;
+  const { current, refetch } = useCurrentProfile();
+  const chatIcon = useProfileKeep((s) => s.chatIconId);
   const list = useMemo(() => Object.values(challenges ?? {}), [challenges]);
   const collection = useCollectionValue(list, { openRequirements: noop, goTo: noop });
   const texts = useChallengeTexts();
 
   const [tab, setTab] = useState<IdentityTab>(first);
+  useEffect(() => void identityOpened(), []);
   const [draft, setDraft] = useState<IdentityDraft>({});
   const [slot, setSlot] = useState(0);
   const [flash, setFlash] = useState<Flash | null>(null);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const live = useRef(current);
+  live.current = current;
+  // The backgrounds are fetched ahead once the open tab has had its moment.
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWarm(true), 1200);
+    return () => window.clearTimeout(id);
+  }, []);
+  // What applies at once goes one after the other.
+  const line = useRef<Promise<void>>(Promise.resolve());
+  const applyNow = (patch: Partial<ProfileSnapshot>, layout?: ProfileLayout) => {
+    line.current = line.current.then(async () => {
+      const base = live.current;
+      if (!base) return;
+      const keep = (fields: string[]) => useProfileHistory.getState().record(base, t("Before changing {fields}", { fields: describeFields(fields) }));
+      try {
+        const done = await applyProfile(base, patch);
+        if (done.length) keep(done);
+        if (layout) await applyLayout(layout);
+      } catch (e) {
+        if (e instanceof PartialApplyError && e.applied.length) keep(e.applied);
+        notify.error(t("Could not apply all changes"), errorMessage(e));
+      }
+      await refetch();
+    });
+  };
+  /** A whole look: what was chosen before it no longer counts. */
+  const wear = (patch: Partial<ProfileSnapshot>, layout?: ProfileLayout) => {
+    setDraft({});
+    applyNow(patch, layout);
+  };
   const still = useReduceMotion();
   const fade = useTransition(DURATION.fade);
 
@@ -91,26 +144,37 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
   const pending = useRef<IdentityDraft>({});
   pending.current = draft;
   const saved = useRef<IdentityDraft>();
+  const store = useCallback(async () => {
+    const d = pending.current;
+    if (saved.current === d || !Object.keys(d).length) return;
+    saved.current = d;
+    const base = live.current;
+    await saveIdentity(d);
+    if (base && d.iconId !== undefined && d.iconId !== base.iconId) useProfileHistory.getState().record(base, t("Before changing {fields}", { fields: describeFields(["icon"]) }));
+  }, []);
   useEffect(() => {
-    const save = () => {
-      const d = pending.current;
-      if (saved.current === d || !Object.keys(d).length) return;
-      saved.current = d;
-      saveIdentity(d).catch((e) => notify.error(t("Could not save your identity"), errorMessage(e)));
-    };
+    const save = () => void store().catch((e) => notify.error(t("Could not save your identity"), errorMessage(e)));
     saver.current = save;
     return () => {
       save();
       saver.current = noop;
     };
-  }, [saver]);
+  }, [saver, store]);
+
+  // The title worn: yours, or one only chat shows.
+  const mine = titles?.find((x) => x.itemId === summary?.title?.itemId)?.contentId ?? "";
+  const isMine = (id: string) => !id || !titles || titles.some((x) => x.contentId === id);
+  const inChat = chat?.lol?.playerTitleSelected ?? "";
+  const titleKey = draft.chatTitle ?? (isMine(inChat) ? mine : inChat);
+  const borrowed = !isMine(titleKey);
+  const allTitles = useLcuQuery<Record<string, IdentityTitle>>(borrowed ? "/lol-challenges/v2/titles/all" : null).data;
 
   const seen: Record<SeenTab, [number | null, () => void]> = { icons: useLastSeen("icons"), tokens: useLastSeen("tokens"), titles: useLastSeen("titles"), banners: useLastSeen("banners") };
   const fresh: Partial<Record<IdentityTab, boolean>> = {
     icons: icons?.some((i) => isNew(inventoryDate(i.purchaseDate), seen.icons[0])),
     tokens: list.some((c) => c.currentLevel !== "NONE" && isNew(c.currentLevelAchievedTime, seen.tokens[0])),
     titles: titles?.some((x) => isNew(inventoryDate(x.purchaseDate), seen.titles[0])),
-    banners: Object.values(banners ?? {}).some((b) => Number(b.items[0]?.id) > 2 && isNew(inventoryDate(b.purchaseDate), seen.banners[0])),
+    banners: Object.values(banners ?? {}).some((b) => isNew(inventoryDate(b.purchaseDate), seen.banners[0])),
   };
 
   if (!me || !regalia || !profile || !summary)
@@ -121,12 +185,12 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
     );
 
   const now = {
-    iconId: draft.iconId ?? me.profileIconId,
+    // One you don't own is only in chat.
+    iconId: draft.iconId ?? (chatIcon !== null && chat?.icon === chatIcon ? chatIcon : me.profileIconId),
     crest: draft.crest?.type ?? effectiveCrest(regalia, profile),
     borderLevel: draft.crest?.level ?? (summary.prestigeCrestBorderLevel || me.summonerLevel),
     bannerId: draft.bannerId ?? (summary.bannerId || "1"),
     tokens: draft.tokens ?? toSlots(parseSelected(summary.selectedChallengesString)),
-    titleId: draft.titleId ?? summary.title?.itemId ?? -1,
   };
   const pastRank = regalia.lastSeasonHighestRank && regalia.lastSeasonHighestRank !== "NONE" ? regalia.lastSeasonHighestRank : null;
   const rank = regalia.highestRankedEntry;
@@ -136,7 +200,14 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
     if (!still) setFlash((f) => ({ key: (f?.key ?? 0) + 1, file, x, y }));
   };
   const setTokens = (tokens: Tokens) => setDraft((d) => ({ ...d, tokens }));
-  const titleName = now.titleId === -1 ? "" : texts.title(now.titleId) || titles?.find((x) => x.itemId === now.titleId)?.name || (summary.title?.itemId === now.titleId ? summary.title.name : "");
+  const worn = titleKey ? (borrowed ? Object.values(allTitles ?? {}) : titles)?.find((x) => x.contentId === titleKey) : undefined;
+  const titleName = worn ? texts.title(worn.itemId) || worn.name : "";
+  const pickTitle = (title: IdentityTitle | null, owned: boolean) => {
+    // One you don't own leaves the profile's as it is.
+    const change = { chatTitle: title?.contentId ?? "", titleId: owned ? (title?.itemId ?? -1) : undefined };
+    if (title) choose(change, "preview-title", 98, 327);
+    else setDraft((d) => ({ ...d, ...change }));
+  };
 
   return (
     <CollectionContext.Provider value={collection}>
@@ -148,7 +219,12 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
           <button type="button" onClick={() => setTab(tab === "icons" ? "borders" : "icons")} aria-label={t("Icons")} data-sound="none" className="group absolute left-[48px] top-[155px] flex h-[100px] w-[100px] items-center justify-center">
             <CrestArt iconId={now.iconId} level={now.borderLevel} crest={now.crest} tier={rank?.tier} division={rank?.division} crystal={summary.overallChallengeLevel} />
           </button>
-          <span className="pointer-events-none absolute inset-x-[10px] top-[288px] truncate text-center font-display text-[16px] leading-[20px] tracking-[0.0375em] text-gold-1">{me.gameName}</span>
+          <button type="button" onClick={() => copyRiotId(me)} title={t("Copy Riot ID")} className="group/copy absolute inset-x-[10px] top-[288px] flex items-center justify-center gap-[5px] font-display text-[16px] leading-[20px] tracking-[0.0375em] text-gold-1">
+            <span className="truncate">{me.gameName}</span>
+            <span className="shrink-0 text-grey-1 transition-colors group-hover/copy:text-gold-1">
+              <CopyGlyph />
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => setTab("titles")}
@@ -174,11 +250,12 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
         </div>
 
         <div className="absolute left-[255px] top-0 flex h-full w-[700px] flex-col">
-          <h3 className="ml-[8px] h-[55px] shrink-0 font-display text-[18px] font-bold leading-[70px] tracking-[0.05em] text-gold-1">{t("Customize Your Identity")}</h3>
+          <h3 className="ml-[8px] mt-[-2px] h-[55px] shrink-0 font-display text-[18px] font-bold leading-[70px] tracking-[0.05em] text-gold-1">{t("Customize Your Identity")}</h3>
           <nav className="mb-[17px] ml-[-4px] flex h-[25px] shrink-0">
-            {TABS.map(({ id, label }) => (
+            {TABS.map(({ id, label }, i) => (
+              <Fragment key={id}>
+              {i === CLIENTS && <span aria-hidden className="mx-[8px] h-[12px] w-px shrink-0 self-center bg-grey-3" />}
               <button
-                key={id}
                 type="button"
                 role="tab"
                 aria-selected={tab === id}
@@ -187,8 +264,9 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
               >
                 {t(label)}
                 <span aria-hidden className={`absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-2)),transparent)] transition-opacity duration-200 ${tab === id ? "opacity-100" : "opacity-0"}`} />
-                {fresh[id] && tab !== id && <Pip className="right-[1px] top-[3px]" />}
+                {fresh[id] && tab !== id && <Pip className="right-[-1px] top-[8px]" />}
               </button>
+              </Fragment>
             ))}
           </nav>
           <FadeSwitch id={tab} className="flex min-h-0 flex-1 flex-col">
@@ -199,7 +277,7 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
                 rank={rank}
                 crest={now.crest}
                 borderLevel={now.borderLevel}
-                onPick={(crest) => choose({ crest }, crest.type === "ranked" ? "preview-border-ranked" : "preview-border", 98, 199)}
+                onPick={(crest) => (crest.type === "none" ? setDraft((d) => ({ ...d, crest })) : choose({ crest }, crest.type === "ranked" ? "preview-border-ranked" : "preview-border", 98, 199))}
               />
             )}
             {tab === "tokens" && (
@@ -212,8 +290,37 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
                 onPick={(id) => choose({ tokens: placeToken(now.tokens, slot, id) }, "preview-token", [48, 100, 150][slot]!, 369)}
               />
             )}
-            {tab === "titles" && <TitlesTab owned={titles} value={now.titleId} seen={seen.titles} onPick={(titleId) => (titleId === -1 ? setDraft((d) => ({ ...d, titleId })) : choose({ titleId }, "preview-title", 98, 327))} />}
+            {tab === "titles" && <TitlesTab owned={titles} value={titleKey} borrowed={borrowed} seen={seen.titles} onPick={pickTitle} onReset={() => setDraft((d) => ({ ...d, titleId: undefined, chatTitle: mine }))} />}
             {tab === "banners" && <BannersTab all={banners} pastRank={pastRank} value={now.bannerId} seen={seen.banners} onPick={(bannerId) => choose({ bannerId }, "preview-banner", 98, 240)} />}
+            {tab === "backgrounds" && <BackgroundsTab />}
+            {tab === "status" && (
+              <List at={0}>
+                <div className="pb-[20px] pr-[20px]">{current ? <StatusTab live={current} onApply={applyNow} /> : <Spinner />}</div>
+              </List>
+            )}
+            {tab === "saved" && (
+              <List at={0}>
+                <div className="pb-[20px] pr-[20px]">
+                  {current ? (
+                    <SavedTab
+                      look={{ ...current, iconId: now.iconId }}
+                      settle={async () => {
+                        await store();
+                        setDraft({});
+                      }}
+                      loadedId={loadedId}
+                      onLoad={(p) => {
+                        setLoadedId(p.id);
+                        wear({ iconId: p.iconId, backgroundSkinId: p.backgroundSkinId, ...(p.statusMessage === undefined ? {} : { statusMessage: p.statusMessage }) }, p.layout);
+                      }}
+                      onRestore={(s) => wear({ iconId: s.iconId, backgroundSkinId: s.backgroundSkinId, statusMessage: s.statusMessage, availability: s.availability })}
+                    />
+                  ) : (
+                    <Spinner />
+                  )}
+                </div>
+              </List>
+            )}
           </FadeSwitch>
         </div>
 
@@ -233,22 +340,25 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
             </motion.button>
           )}
         </AnimatePresence>
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            useNav.getState().go("profile-studio");
-          }}
-          title={t("Icons you don't own, statuses, saved looks and more")}
-          className="absolute bottom-[8px] left-[12px] font-body text-[12px] leading-[16px] tracking-[0.025em] text-grey-2 transition-colors hover:text-gold-soft"
-        >
-          {t("Profile Studio")}
-        </button>
+        {warm && tab !== "backgrounds" && <WarmBackgrounds />}
         <button type="button" onClick={onClose} aria-label={t("Close")} className="absolute right-[11px] top-[9px] flex h-[20px] w-[20px] items-center justify-center text-grey-1 transition-colors hover:text-gold-1">
           <X size={16} strokeWidth={1.5} />
         </button>
       </div>
     </CollectionContext.Provider>
+  );
+}
+
+/** Ours: the skin behind your profile. */
+function BackgroundsTab() {
+  const { picker, toggle } = useBackground();
+  return (
+    <List at={0}>
+      <div className="pb-[20px] pr-[20px]">
+        <div className="mb-[12px]">{toggle}</div>
+        {picker}
+      </div>
+    </List>
   );
 }
 

@@ -3,7 +3,7 @@
 import { parseSelected } from "./challengePrefs";
 import { saveIdentity, toSlots } from "./identity";
 import { lcu } from "./lcu";
-import { effectiveCrest, setRegalia, type CrestType } from "./regalia";
+import { effectiveCrest, type CrestType } from "./regalia";
 import type { ChallengeSummary, Regalia, SummonerProfile } from "./types";
 
 export interface ProfileLayout {
@@ -43,10 +43,9 @@ export async function readLayout(): Promise<ProfileLayout> {
 
 export async function applyLayout(l: ProfileLayout): Promise<void> {
   await saveIdentity({
-    crest: l.crest === "none" ? undefined : { type: l.crest, level: l.borderLevel || undefined },
+    crest: { type: l.crest, level: l.crest === "none" ? undefined : l.borderLevel || undefined },
     bannerId: l.bannerId,
     titleId: l.titleId,
     tokens: toSlots(l.tokens),
   });
-  if (l.crest === "none") await setRegalia({ crest: "none" });
 }

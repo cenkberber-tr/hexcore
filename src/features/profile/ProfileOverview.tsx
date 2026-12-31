@@ -21,12 +21,15 @@ import { IdentityDialog, type IdentityTab } from "./identity/IdentityDialog";
 import { bannerLevel, tournamentName, trophyTier } from "@/lib/clashArt";
 import { HONOR_LOCK, honorEmblem, honorLines, honorShowsLock, type HonorProfile } from "@/lib/honorTexts";
 import { usePageActive } from "@/components/PageActive";
+import { CopyGlyph } from "@/components/CopyGlyph";
 import { PageBackdrop } from "@/components/PageBackdrop";
+import { Pip } from "@/components/Pip";
+import { copyRiotId } from "./copyRiotId";
+import { useIdentityNews } from "./identityNews";
 import { PageShownContext } from "@/components/ready";
 import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, UserSearch } from "lucide-react";
-import { notify } from "@/stores/notifications";
 import { RequiresClient } from "@/components/RequiresClient";
 import { RoundChampionIcon } from "@/components/league";
 import { RiotIdDialog } from "@/components/RiotIdDialog";
@@ -49,7 +52,6 @@ import type { ChallengeSummary, ChatMe, CurrentSummoner, Regalia, SummonerProfil
 import { useConnection } from "@/stores/connection";
 import { openHonorPanel } from "@/stores/honorPanel";
 import { useNav, usePageView } from "@/stores/navigation";
-import { setSessionValue } from "@/stores/sessionState";
 import { localeTag, t, tk } from "@/i18n";
 
 const PROFILES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-profiles/global/default";
@@ -60,22 +62,16 @@ const QUEUE_LABEL: Record<string, string> = {
 };
 
 const SHARED = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default";
-/** The client's mastery crest (levels 1–10, 10 for anything above) and the banner for the season's milestone. */
+/** The client's mastery crest (levels 1–10, 10 for anything above) and the banner under it, by the level, too. */
 const masteryCrestUrl = (level: number) => `${SHARED}/mastery-${Math.max(1, Math.min(10, level))}.png`;
-// Banner 1 is bronze, 2 blue, 3 purple; the client shows milestone 3 in blue.
 /** The client's mastery level mark, used as a mask. */
 const MASTERY_LEVEL_MASK =
   "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/champion-mastery/icon-mastery.svg) center / contain no-repeat";
-const masteryBannerUrl = (milestone: number) =>
-  milestone > 1 ? `${SHARED}/mastery-banner-${Math.min(3, milestone - 1)}.svg` : `${SHARED}/mastery-banner-0.png`;
+/** Bronze up to level 4, blue from 5, purple from 10 (getMasteryBannerAsset in rcp-fe-lol-shared-components). */
+const masteryBannerUrl = (level: number) => (level < 1 ? `${SHARED}/mastery-banner-0.png` : `${SHARED}/mastery-banner-${level >= 10 ? 3 : level >= 5 ? 2 : 1}.svg`);
 
-type StudioTab = "icons" | "backgrounds" | "challenges" | "identity";
-
-/** Opens Customize on one of its tabs. */
-function customize(tab: StudioTab) {
-  setSessionValue("profile.tab", tab);
-  useNav.getState().go("profile-studio");
-}
+/** Opens the identity window on one of its tabs. */
+type Customize = (tab: IdentityTab) => void;
 
 interface Mastery {
   championId: number;
@@ -106,7 +102,7 @@ function MasteryIcon({ m, primary }: { m: Mastery; primary?: boolean }) {
     <span className="relative block shrink-0" style={{ width: box, height: box }}>
       <img src={`${PROFILES}/mastery_default_frame.png`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
       <img
-        src={masteryBannerUrl(m.championSeasonMilestone ?? 0)}
+        src={masteryBannerUrl(m.championLevel)}
         alt=""
         draggable={false}
         className="pointer-events-none absolute left-1/2 top-[54%] h-full w-full -translate-x-1/2"
@@ -329,7 +325,7 @@ function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, min
  * below the window's top): the boost mark, which opens the frame and banner settings, and
  * on hover the Boosts box (active XP boosts, or "No active boosts").
  */
-function StatusIcons({ mine }: { mine: boolean }) {
+function StatusIcons({ mine, onOpen }: { mine: boolean; onOpen: () => void }) {
   const [open, setOpen] = useState(false);
   const { data } = useLcuQuery<{ xpBoostEndDate?: string; xpBoostPerWinCount?: number }>(mine ? "/lol-active-boosts/v1/active-boosts" : null, { keep: true, retry: false });
   const until = data?.xpBoostEndDate ? Date.parse(data.xpBoostEndDate) : 0;
@@ -350,7 +346,7 @@ function StatusIcons({ mine }: { mine: boolean }) {
       {/* The client's own boost mark: lit while a boost runs. */}
       <button
         type="button"
-        onClick={() => customize("identity")}
+        onClick={onOpen}
         aria-label={t("Change frame and banner")}
         className="h-[41px] w-[32px] bg-[length:24px] bg-top bg-no-repeat transition-[filter] hover:brightness-150"
         style={{ backgroundImage: `url(${PROFILES}/${lines.length ? "perks_boost" : "perks_boost_disabled"}.png)` }}
@@ -381,16 +377,6 @@ const BANNER_W = 196;
 const BANNER_H = 592;
 /** Where this page starts below the window's top (top bar and sub-tabs). */
 const PAGE_TOP = 118;
-
-/** The client's copy icon next to the name: two stacked pages. */
-function CopyGlyph() {
-  return (
-    <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden fill="currentColor">
-      <path d="M0 2h8v10H0z" opacity="0.55" />
-      <path d="M3 0h8v10H3z" />
-    </svg>
-  );
-}
 
 /**
  * The client's level plate (summoner-xp-radial): its own 20px plate picture, a 13px ring
@@ -479,11 +465,10 @@ function BannerArt({ p }: { p: PlayerData }) {
   );
 }
 
-function Banner({ p }: { p: PlayerData }) {
+function Banner({ p, onCustomize }: { p: PlayerData; onCustomize: Customize }) {
   const { summoner: me, iconId, summary, crest, rank, mine } = p;
   const [renaming, setRenaming] = useState(false);
-  const [customizing, setCustomizing] = useState<IdentityTab | null>(null);
-  const closeIdentity = useCallback(() => setCustomizing(null), []);
+  const news = useIdentityNews();
   const texts = useChallengeTexts();
   const unroll = useTransition(0.45);
   const appear = useTransition(DURATION.size);
@@ -496,13 +481,7 @@ function Banner({ p }: { p: PlayerData }) {
   }));
   const title = summary?.title && summary.title.itemId !== -1 ? texts.title(summary.title.itemId) || summary.title.name : "";
   const xp = me.xpSinceLastLevel + me.xpUntilNextLevel;
-  const copyId = () => {
-    const id = `${me.gameName}#${me.tagLine}`;
-    void navigator.clipboard.writeText(id).then(
-      () => notify.success(t("Riot ID copied"), id),
-      () => notify.error(t("Could not copy")),
-    );
-  };
+  const copyId = () => copyRiotId(me);
   return (
     // The outer layer unrolls (an animated clip); the banner keeps its own pointed shape inside.
     <motion.div
@@ -514,12 +493,14 @@ function Banner({ p }: { p: PlayerData }) {
     >
       <BannerArt p={p} />
       {/* The client opens its customizer from anywhere on the banner; ours on the part pressed. */}
-      {mine && <button type="button" onClick={() => setCustomizing("banners")} title={t("Change banner")} aria-label={t("Change banner")} className="absolute inset-0" />}
+      {mine && <button type="button" onClick={() => onCustomize("banners")} title={t("Change banner")} aria-label={t("Change banner")} className="absolute inset-0" />}
       <LevelPlate level={me.summonerLevel} percent={me.percentCompleteForNextLevel} xp={me.xpSinceLastLevel} total={xp} />
       {/* The client's crest box (100px) sits 235px below the window's top. */}
       <div className="absolute inset-x-0" style={{ top: 235 - PAGE_TOP }}>
-        <Crest iconId={iconId} level={me.summonerLevel} borderLevel={borderLevel} crest={crest} tier={rank?.tier} division={rank?.division} crystal={summary?.overallChallengeLevel} mine={mine} onOpen={() => setCustomizing("icons")} />
+        <Crest iconId={iconId} level={me.summonerLevel} borderLevel={borderLevel} crest={crest} tier={rank?.tier} division={rank?.division} crystal={summary?.overallChallengeLevel} mine={mine} onOpen={() => onCustomize("icons")} />
       </div>
+      {/* The client's light beside the crest: something new in Customize Your Identity. */}
+      {mine && news && <Pip className="left-[125px]" style={{ top: 254 - PAGE_TOP }} />}
       {/* The client's name block (style-profile-summoner-namings): 357 + 10px below the window's
           top; the name in the display font at 16px on a 28px line, the title below it. */}
       <div className="group/name absolute inset-x-0 flex flex-col items-center" style={{ top: 367 - PAGE_TOP }}>
@@ -552,7 +533,7 @@ function Banner({ p }: { p: PlayerData }) {
           )}
         </div>
         {title && (
-          <button type="button" disabled={!mine} onClick={() => setCustomizing("titles")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-grey-1 transition-colors hover:text-gold-1">
+          <button type="button" disabled={!mine} onClick={() => onCustomize("titles")} className="relative top-[2px] max-w-[180px] truncate font-body text-[14px] leading-5 text-grey-1 transition-colors hover:text-gold-1">
             {title}
           </button>
         )}
@@ -573,7 +554,7 @@ function Banner({ p }: { p: PlayerData }) {
         )}
       </div>
       {/* 26px lower than the client's, for the button above. */}
-      <button type="button" disabled={!mine} onClick={() => setCustomizing("tokens")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[340px] flex -translate-x-1/2 gap-[4px]">
+      <button type="button" disabled={!mine} onClick={() => onCustomize("tokens")} title={mine ? t("Change challenge tokens") : undefined} className="absolute left-1/2 top-[340px] flex -translate-x-1/2 gap-[4px]">
         {[0, 1, 2].map((i) => {
           const tok = tokens[i];
           return (
@@ -583,7 +564,6 @@ function Banner({ p }: { p: PlayerData }) {
           );
         })}
       </button>
-      {mine && <IdentityDialog tab={customizing} onClose={closeIdentity} />}
       {mine && <RiotIdDialog open={renaming} current={{ gameName: me.gameName, tagLine: me.tagLine }} onClose={() => setRenaming(false)} onChanged={() => undefined} />}
     </motion.div>
   );
@@ -701,7 +681,7 @@ function useTrophy(p: PlayerData): { cup: string | null; pedestal: string | null
   };
 }
 
-function BottomRow({ p }: { p: PlayerData }) {
+function BottomRow({ p, onCustomize }: { p: PlayerData; onCustomize: Customize }) {
   const { honor, masteries, rank, mine } = p;
   // The client's Mastery Score is the sum of all champion mastery levels.
   const score = masteries?.reduce((n, m) => n + m.championLevel, 0);
@@ -732,7 +712,8 @@ function BottomRow({ p }: { p: PlayerData }) {
       <Stat
         index={1}
         label={t("Honor")}
-        detail={honor ? t("Honor level {n}", { n: honor.honorLevel }) : undefined}
+        detail={honor ? t("Level {n}", { n: honor.honorLevel }) : undefined}
+        help={honor ? { title: t("What is Honor?"), open: openHonorPanel } : undefined}
         onClick={honor ? openHonorPanel : undefined}
         popup={honor || !mine ? <SlotTip key="honor" title={t("Honor")} lines={honor ? honorLines(honor) : [t("Other players' Honor levels are not shown.")]} /> : undefined}
       >
@@ -768,7 +749,7 @@ function BottomRow({ p }: { p: PlayerData }) {
         index={4}
         label={t("Banner")}
         detail={flag?.name}
-        onClick={mine ? () => customize("identity") : undefined}
+        onClick={mine ? () => onCustomize("banners") : undefined}
         popup={
           <SlotTip
             key="banner"
@@ -809,6 +790,8 @@ function Overview() {
   const moving = useAnimatedSkins(!!bgSkin).get(bgSkin ?? 0);
   const bg = bgSkin ? (moving?.splash ?? skinSplashUrl(bgSkin)) : null;
   const bgVideo = (!reduceMotion && moving?.video) || null;
+  const [customizing, setCustomizing] = useState<IdentityTab | null>(null);
+  const closeIdentity = useCallback(() => setCustomizing(null), []);
   const [videoDrawn, setVideoDrawn] = useState<string | null>(null);
   // Left and come back to, the video starts over: the still stands in until it draws again, or the
   // backdrop was black for that long.
@@ -845,6 +828,22 @@ function Overview() {
             className={backdropClass}
           />
         )}
+        {/* Behind the top bar the client's see-through picture has its own blurred copy on it, and the two
+            add up: some 1.8 times as light as under it (measured). So its strip is drawn twice here. */}
+        {bg && (
+          <motion.img
+            key={`${bg}|bar`}
+            src={bg}
+            alt=""
+            draggable={false}
+            decoding="sync"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: !shown || (bgVideo && videoDrawn === bgVideo) ? 0 : 0.8 }}
+            exit={{ opacity: 0 }}
+            transition={{ ...fade, ease: EASE }}
+            className={`${backdropClass} [clip-path:inset(0_0_calc(100%-80px)_0)]`}
+          />
+        )}
         {bgVideo && (
           <motion.video
             key={bgVideo}
@@ -867,9 +866,10 @@ function Overview() {
       {p && (
         // Keyed by player: switching to another player plays the entrance again.
         <div key={p.summoner.puuid} className="absolute inset-0">
-          <Banner p={p} />
-          <StatusIcons mine={p.mine} />
-          <BottomRow p={p} />
+          <Banner p={p} onCustomize={setCustomizing} />
+          <StatusIcons mine={p.mine} onOpen={() => setCustomizing("borders")} />
+          <BottomRow p={p} onCustomize={setCustomizing} />
+          {p.mine && <IdentityDialog tab={customizing} onClose={closeIdentity} />}
         </div>
       )}
     </div>

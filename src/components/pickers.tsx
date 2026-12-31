@@ -1,14 +1,13 @@
-// Icon and background galleries shared by Profile Studio and Customization.
-// Both list everything in the game, not just what you own: unowned skins work
-// as profile backgrounds, unowned icons show in chat and the friends list.
+// The background gallery (every skin in the game: unowned ones work as profile backgrounds, too) and the
+// parts it shares with the identity window's icons.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Clapperboard, Lock, Search, Star } from "lucide-react";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useNear } from "@/hooks/useNear";
-import { clientCopyUrl, lcuAssetUrl, profileIconUrl } from "@/lib/assets";
+import { clientCopyUrl, lcuAssetUrl } from "@/lib/assets";
 import { useGameData, useSkinNames } from "@/lib/gameData";
 import { isRealChampionId } from "@/lib/champions";
-import type { CurrentSummoner, InventoryItem, SkinMinimal } from "@/lib/types";
+import type { CurrentSummoner, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
 import { useSessionState } from "@/stores/sessionState";
 import { useChampions } from "@/hooks/useGameData";
@@ -17,10 +16,8 @@ import { GameImage, InlineError, Select, Spinner } from "./ui";
 import { RoundChampionIcon } from "./league";
 import { useReduceMotion } from "./motion";
 import { useAnimatedSkins, type AnimatedSkin } from "@/lib/animatedSkins";
-import { COLOR_FAMILIES, FAMILY_SWATCH, colorSortKey, familyOf, useIconColors, useSkinColors, type ColorFamily, type Hsv } from "@/lib/iconColors";
+import { COLOR_FAMILIES, FAMILY_SWATCH, colorSortKey, familyOf, useSkinColors, type ColorFamily, type Hsv } from "@/lib/iconColors";
 import { localeTag, t, tk } from "@/i18n";
-
-const PAGE = 120;
 
 /** Icon metadata from the client's own game data (localized titles and descriptions). */
 export interface IconInfo {
@@ -28,19 +25,6 @@ export interface IconInfo {
   title: string;
   descriptions?: { description: string }[];
   yearReleased?: number;
-}
-
-export function useOwnedIcons() {
-  return useLcuQuery<InventoryItem[]>("/lol-inventory/v2/inventory/SUMMONER_ICON");
-}
-
-/**
- * Set of owned icon ids, or null while loading; counted as the Collection does (useOwned): only
- * rentals are left out, and the starter icons (0 to 28) are everyone's.
- */
-export function useOwnedIconIds(): Set<number> | null {
-  const { data } = useOwnedIcons();
-  return useMemo(() => (data ? new Set([...Array.from({ length: 29 }, (_, id) => id), ...data.filter((i) => i.owned || !i.rental).map((i) => i.itemId)]) : null), [data]);
 }
 
 /** Every icon with its title and description in the app language (not the client's). */
@@ -63,7 +47,7 @@ export function useAllSkins() {
 
 type Scope = "all" | "owned" | "favorites";
 
-function FavStar({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+export function FavStar({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <span
       role="button"
@@ -80,7 +64,7 @@ function FavStar({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   );
 }
 
-function LockBadge() {
+export function LockBadge() {
   return (
     <span className="absolute bottom-0.5 left-0.5 z-10 bg-hex-black/75 p-0.5 text-grey-1" title={t("Not owned")}>
       <Lock size={10} />
@@ -114,7 +98,7 @@ function ScopeSwitch({ value, onChange, favCount }: { value: Scope; onChange: (s
 // Case-folding that works for both languages (Turkish İ/ı and English I/i).
 const norm = (s: string) => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/\p{M}/gu, "");
 
-const FAMILY_LABEL: Record<ColorFamily, string> = {
+export const FAMILY_LABEL: Record<ColorFamily, string> = {
   red: tk("Red"),
   orange: tk("Orange"),
   yellow: tk("Yellow"),
@@ -156,6 +140,26 @@ function inColor<T extends { id: number }>(list: T[], colors: Record<number, Hsv
     .map((x) => x.item);
 }
 
+/** A round button for each colour family; the chosen one again takes it off. */
+export function ColorSwatches({ value, onChange, size = 22 }: { value: ColorFamily | null; onChange: (family: ColorFamily | null) => void; size?: number }) {
+  return (
+    <>
+      {COLOR_FAMILIES.map((f) => (
+        <button
+          key={f}
+          type="button"
+          onClick={() => onChange(value === f ? null : f)}
+          aria-pressed={value === f}
+          title={t(FAMILY_LABEL[f])}
+          aria-label={t(FAMILY_LABEL[f])}
+          className={`shrink-0 rounded-full border-2 transition-[transform,border-color] duration-150 hover:scale-110 ${value === f ? "scale-110 border-gold-1" : "border-grey-3"}`}
+          style={{ backgroundColor: FAMILY_SWATCH[f], width: size, height: size }}
+        />
+      ))}
+    </>
+  );
+}
+
 /** "Sort by colour" and the colour filter; `children` go before them. */
 function ColorBar({ color, onChange, missing, children }: { color: ColorChoice; onChange: () => void; missing: number; children?: ReactNode }) {
   return (
@@ -165,20 +169,7 @@ function ColorBar({ color, onChange, missing, children }: { color: ColorChoice; 
         {t("Sort by colour")}
       </button>
       <span className="mx-[4px] h-[18px] w-px bg-grey-3" />
-      {COLOR_FAMILIES.map((f) => (
-        <button
-          key={f}
-          type="button"
-          onClick={() => (color.set({ family: color.family === f ? null : f }), onChange())}
-          aria-pressed={color.family === f}
-          title={t(FAMILY_LABEL[f])}
-          aria-label={t(FAMILY_LABEL[f])}
-          className={`h-[22px] w-[22px] rounded-full border-2 transition-[transform,border-color] duration-150 hover:scale-110 ${
-            color.family === f ? "scale-110 border-gold-1" : "border-grey-3"
-          }`}
-          style={{ backgroundColor: FAMILY_SWATCH[f] }}
-        />
-      ))}
+      <ColorSwatches value={color.family} onChange={(family) => (color.set({ family }), onChange())} />
       {color.family && (
         <button type="button" onClick={() => color.set({ family: null })} className="ml-[2px] text-[11px] text-grey-2 underline-offset-2 hover:text-gold-1 hover:underline">
           {t("Clear")}
@@ -194,84 +185,8 @@ function ColorBar({ color, onChange, missing, children }: { color: ColorChoice; 
   );
 }
 
-export function IconPicker({ value, onPick, banner }: { value: number; onPick: (id: number) => void; banner?: ReactNode }) {
-  const catalog = useIconCatalog();
-  const owned = useOwnedIconIds();
-  const { icons: favs, toggleIcon } = useFavorites();
-  const [query, setQuery] = useState("");
-  // Opens on what you own, as the maintainer asked; "All" is one click away.
-  const [scope, setScope] = useState<Scope>("owned");
-  const [limit, setLimit] = useState(PAGE);
-  const color = useColorChoice();
-
-  const matching = useMemo(() => {
-    const list = (catalog.data ?? []).filter((i) => i.id >= 0);
-    const q = norm(query.trim());
-    return list
-      .filter((i) => scope === "all" || (scope === "owned" ? owned?.has(i.id) : favs.includes(i.id)))
-      .filter(
-        (i) =>
-          !q ||
-          String(i.id) === q ||
-          norm(i.title).includes(q) ||
-          (i.descriptions ?? []).some((d) => norm(d.description).includes(q)),
-      )
-      .sort((a, b) => b.id - a.id);
-  }, [catalog.data, owned, favs, scope, query]);
-  const matchingIds = useMemo(() => matching.map((i) => i.id), [matching]);
-  const { colors, missing } = useIconColors(matchingIds, profileIconUrl, color.on);
-  const icons = useMemo(() => inColor(matching, colors, color), [matching, colors, color]);
-
-  if (catalog.error) return <InlineError message={catalog.error} />;
-  if (!catalog.data)
-    return (
-      <div className="flex h-40 items-center justify-center">
-        <Spinner />
-      </div>
-    );
-
-  return (
-    <div>
-      <div className="mb-3 flex items-center gap-3">
-        <div className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
-          <input
-            className="lol-input pl-9"
-            placeholder={t("Search by name, description or ID")}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setLimit(PAGE);
-            }}
-          />
-        </div>
-        <ScopeSwitch value={scope} onChange={(s) => (setScope(s), setLimit(PAGE))} favCount={favs.length} />
-        <span className="w-24 shrink-0 text-right text-[12px] tabular-nums text-grey-faint">{t("{n} icons", { n: icons.length })}</span>
-      </div>
-      <ColorBar color={color} onChange={() => setLimit(PAGE)} missing={missing} />
-      {banner}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">
-        {icons.slice(0, limit).map((i) => (
-          <button
-            key={i.id}
-            className="lol-card pic-wait group aspect-square p-0.5"
-            data-selected={i.id === value}
-            onClick={() => onPick(i.id)}
-            title={`${i.title} (#${i.id})${i.descriptions?.[0]?.description ? `\n${i.descriptions[0].description}` : ""}`}
-          >
-            <FavStar on={favs.includes(i.id)} onToggle={() => toggleIcon(i.id)} />
-            {owned && !owned.has(i.id) && <LockBadge />}
-            <GameImage src={profileIconUrl(i.id)} alt={i.title} className="h-full w-full" />
-          </button>
-        ))}
-      </div>
-      <MoreButtons total={icons.length} limit={limit} step={PAGE} onLimit={setLimit} />
-    </div>
-  );
-}
-
 /** "Show 120 more" adds one page; "Show all" shows every remaining item. */
-function MoreButtons({ total, limit, step, onLimit }: { total: number; limit: number; step: number; onLimit: (n: number) => void }) {
+export function MoreButtons({ total, limit, step, onLimit }: { total: number; limit: number; step: number; onLimit: (n: number) => void }) {
   if (total <= limit) return null;
   const remaining = total - limit;
   const next = Math.min(step, remaining);

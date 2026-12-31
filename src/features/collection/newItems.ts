@@ -9,17 +9,11 @@ import { lcu } from "@/lib/lcu";
 import type { InventoryItem } from "@/lib/types";
 import { loadPrefs, useCollectionPrefs, type PrefTab } from "@/stores/collectionPrefs";
 import { useConnection } from "@/stores/connection";
+import { NOTICES_OFF, unread, type Notice } from "@/features/profile/identityNews";
 import type { CollectionTab } from "./collectionTabs";
 import { riotDate } from "./parts";
 
-interface Notice {
-  id: number;
-  itemId: number;
-  type: string;
-  acknowledged: boolean;
-}
 type NoticeType = "SUMMONER_ICON" | "EMOTE" | "SKIN_BORDER";
-const unread = (list: Notice[] | undefined) => (Array.isArray(list) ? list : []).filter((n) => n.type === "CREATE" && !n.acknowledged);
 
 function useNotices(type: NoticeType, on = true) {
   const path = `/lol-inventory/v1/notifications/${type}`;
@@ -86,4 +80,41 @@ export function useCollectionDots(): ReadonlySet<CollectionTab> {
     if (runes.data === true) out.add("runes");
     return out;
   }, [on, tabs, icons.data, emotes.data, borders.data, skins.data, wards.data, finishers.data, runes.data, catalog]);
+}
+
+/**
+ * Whether skins or chromas came after their tab was last opened. Both share one inventory, and which is
+ * which takes the big skin list: "which" asks for it, only where a date falls between the two visits.
+ */
+export function newestSince(bought: number[], skins: number, chromas: number): boolean | "which" {
+  if (!skins || !chromas) return false;
+  const newest = Math.max(0, ...bought);
+  return newest >= Math.max(skins, chromas) ? true : newest >= Math.min(skins, chromas) ? "which" : false;
+}
+
+/** The light on Collection in the top bar, by the client's rule: new icons, emotes, borders, skins, chromas or wards. */
+export function useCollectionAlert(): boolean {
+  const { data: setting, loading } = useLcuQuery<{ data?: { disableCollectionsNotifications?: boolean } | null }>(NOTICES_OFF, { refetchOn: [NOTICES_OFF], retry: false });
+  const on = !loading && !setting?.data?.disableCollectionsNotifications;
+  const notices = [useNotices("SUMMONER_ICON", on), useNotices("EMOTE", on), useNotices("SKIN_BORDER", on)];
+  const inventory = (type: string) => (on ? `/lol-inventory/v2/inventory/${type}` : null);
+  const skins = useLcuQuery<InventoryItem[]>(inventory("CHAMPION_SKIN"), { refetchOn: ["/lol-inventory/v2/inventory/CHAMPION_SKIN"] }).data;
+  const wards = useLcuQuery<InventoryItem[]>(inventory("WARD_SKIN"), { refetchOn: ["/lol-inventory/v2/inventory/WARD_SKIN"] }).data;
+  const epoch = useConnection((s) => s.epoch);
+  const tabs = useCollectionPrefs((s) => s.tabs);
+  useEffect(() => {
+    if (on) for (const tab of ["skins", "chromas", "wards"] as const) void loadPrefs(tab);
+  }, [on, epoch]);
+  const visits = { skins: tabs.skins?.lastVisit ?? 0, chromas: tabs.chromas?.lastVisit ?? 0, wards: tabs.wards?.lastVisit ?? 0 };
+  const bought = useMemo(() => (skins ?? []).filter((i) => i.ownershipType !== "F2P").map((i) => ({ id: i.itemId, at: riotDate(i.purchaseDate) })), [skins]);
+  const some = useMemo(() => newestSince(bought.map((b) => b.at), visits.skins, visits.chromas), [bought, visits.skins, visits.chromas]);
+  const { data: catalog } = useGameData<Record<string, { chromas?: { id: number }[] | null }>>(on && some === "which" ? "skins.json" : null);
+  const skinOrChroma = useMemo(() => {
+    if (some !== "which") return some;
+    if (!catalog) return false;
+    const chromas = new Set(Object.values(catalog).flatMap((s) => (s.chromas ?? []).map((c) => c.id)));
+    return bought.some((b) => b.at >= (chromas.has(b.id) ? visits.chromas : visits.skins));
+  }, [some, catalog, bought, visits.skins, visits.chromas]);
+  const ward = !!visits.wards && !!wards?.some((i) => i.ownershipType !== "F2P" && riotDate(i.purchaseDate) >= visits.wards);
+  return on && (notices.some((n) => unread(n.data).length > 0) || skinOrChroma || ward);
 }

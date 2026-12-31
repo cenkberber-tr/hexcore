@@ -798,7 +798,13 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
                 <p className="px-[12px] pb-[12px] pt-[4px] text-[12px] leading-[16px] text-grey-1">{filter.trim() ? (folders.length ? t("Only offline friends match") : t("Nothing found")) : t("No friends are online right now.")}</p>
               )}
               {!draft && searchingNow && folders?.length === 0 && <p className="px-[12px] pt-[14px] text-center text-[12px] text-grey-1">{t("Nothing found")}</p>}
-              {folders?.map((f) => (
+              {/* The client's poro, in place of empty folders. */}
+              {!draft && !searchingNow && allFriends?.length === 0 && (
+                <p className="mt-[100px] bg-[length:102px_96px] bg-top bg-no-repeat px-[18px] pt-[116px] text-center text-[12px] leading-[16px] tracking-[0.025em] text-grey-1" style={{ backgroundImage: `url(${SOCIAL_ART}/poro_question.png)` }}>
+                  {t("Looks like you haven't added any friends yet. Invite friends to chat and play together.")}
+                </p>
+              )}
+              {(draft || searchingNow || allFriends?.length !== 0) && folders?.map((f) => (
                 <FolderView key={f.id} folder={f} open={!isClosed(f) || searchingNow} onToggle={() => toggle(f)} onDropFriend={dropOn(f)} onMenu={setMenu} onFolderMenu={(group, x, y) => setFolderMenu({ group, x, y })} unread={unread} />
               ))}
             </motion.div>

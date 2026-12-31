@@ -7,7 +7,6 @@ export const PAGE_IDS = [
   "patch-summary",
   "home-event",
   "profile",
-  "profile-studio",
   "profile-challenges",
   "profile-ranked",
   "profile-matches",

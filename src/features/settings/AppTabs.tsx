@@ -9,7 +9,7 @@ import { Select, Toggle } from "@/components/ui";
 import { Collapse } from "@/components/motion";
 import { Box, Choice, Group } from "@/features/panel/ui";
 import { CLIENT_HOST } from "@/host/clientHost";
-import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
+import { isInside, useAttachment } from "@/stores/attachment";
 import { pagesMemoryMb } from "@/lib/appMemory";
 import { cacheSize, clearCache } from "@/lib/ddragon";
 import { formatDecimal, errorMessage, formatNumber } from "@/lib/format";
@@ -139,28 +139,18 @@ function WindowSizeRow() {
 
 /** Hexcore inside the client (Pengu Loader and our plugin): one button, in or out. */
 function ClientIntegrationPanel() {
-  const [state, setState] = useState<ClientIntegration | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { state, busy, read, toggle } = useAttachment();
 
   useEffect(() => {
-    if (!isTauri()) return;
-    const read = () => void readClientIntegration().then(setState).catch(() => setState(null));
-    read();
+    void read();
     // The other side (the app's own window or the view inside the client) may have changed it.
-    window.addEventListener("focus", read);
-    return () => window.removeEventListener("focus", read);
-  }, []);
+    const again = () => void read();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [read]);
 
   if (!state) return null;
-  // Earlier versions could hide the view and stay attached: attaching again brings it back.
-  const inside = isAttached(state) && state.view;
-
-  async function run(action: () => Promise<boolean>) {
-    setBusy(true);
-    await action();
-    setBusy(false);
-    setState(await readClientIntegration().catch(() => null));
-  }
+  const inside = isInside(state);
 
   return (
     <Item id="attach" flush>
@@ -176,7 +166,7 @@ function ClientIntegrationPanel() {
               : t("Hexcore goes back to its own window. This turns Pengu Loader off, so other Pengu plugins stop loading too. Windows asks for administrator approval.")
           }
         >
-          <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(detachFromClient)}>
+          <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void toggle()}>
             {t("Detach")}
           </button>
         </Row>
@@ -189,7 +179,7 @@ function ClientIntegrationPanel() {
               : t("The client's window reloads and Hexcore opens in it; this window closes. Windows asks for administrator approval.")
           }
         >
-          <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void run(attachToClient)}>
+          <button className="lol-btn-ghost lol-btn-sm" disabled={busy} onClick={() => void toggle()}>
             {t("Attach")}
           </button>
         </Row>

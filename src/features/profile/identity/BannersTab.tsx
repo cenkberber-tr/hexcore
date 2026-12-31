@@ -11,6 +11,7 @@ import { t } from "@/i18n";
 import { BANNER_ART, useBannerCatalog } from "./art";
 import { cardLook } from "./BordersTab";
 import { Controls, EmptySearch, isNew, List, matches, Pip, SearchBox, useOnLeave } from "./parts";
+import { BannerFlagPanel, ReloadNotice } from "./panels";
 
 interface Tile {
   id: string;
@@ -88,6 +89,10 @@ export function BannersTab({ all, pastRank, value, seen: [seen, markSeen], onPic
             })}
           </div>
         )}
+        <div className="flex flex-col gap-[16px] pb-[16px] pr-[20px]">
+          <BannerFlagPanel />
+          <ReloadNotice />
+        </div>
       </List>
     </>
   );

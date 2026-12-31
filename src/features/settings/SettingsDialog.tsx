@@ -20,6 +20,7 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isTauri, subscribe } from "@/lib/lcu";
 import type { CurrentSummoner } from "@/lib/types";
+import { ATTACH_KEY, isInside, useAttachment } from "@/stores/attachment";
 import { useIsConnected } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { useSettings, type WindowSize } from "@/stores/settings";
@@ -113,6 +114,20 @@ function Results({ list, onPick }: { list: SettingEntry[]; onPick: (e: SettingEn
 
 /** A new version waits: beside Updates here, and on the gear. */
 export const UpdateDot = ({ className = "" }: { className?: string }) => <span aria-hidden className={`h-[7px] w-[7px] shrink-0 rotate-45 bg-teal-2 ${className}`} />;
+
+/** Out of the client or back into it, under the sections of every tab. */
+function AttachButton() {
+  const { state, busy, read, toggle } = useAttachment();
+  useEffect(() => void read(), [read]);
+  return (
+    <div className="shrink-0 border-t border-hex-line p-[14px]">
+      <button type="button" className="lol-btn-ghost lol-btn-sm flex w-full items-center justify-center gap-[8px]" disabled={!state || busy} onClick={() => void toggle()}>
+        <span className="truncate">{state && !isInside(state) ? t("Attach to the client") : t("Detach from the client")}</span>
+        <kbd className="shrink-0 rounded-[2px] bg-grey-3 px-[4px] font-sans text-[11px] leading-[16px] text-grey-1">{ATTACH_KEY}</kbd>
+      </button>
+    </div>
+  );
+}
 
 function SectionNav({ group, current, faded, available, onPick }: { group: NavGroup; current: SettingsSection; faded: boolean; available: (it: NavItem) => boolean; onPick: (id: SettingsSection) => void }) {
   // Its own name for each mount: a new mount never slides in from where an old one was.
@@ -232,10 +247,13 @@ export function SettingsDialog() {
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <div className="w-[212px] shrink-0 overflow-y-auto border-r border-hex-line py-[14px]">
-          <FadeSwitch id={group.group}>
-            <SectionNav group={group} current={wanted} faded={searching} available={available} onPick={go} />
-          </FadeSwitch>
+        <div className="flex w-[212px] shrink-0 flex-col border-r border-hex-line">
+          <div className="min-h-0 flex-1 overflow-y-auto py-[14px]">
+            <FadeSwitch id={group.group}>
+              <SectionNav group={group} current={wanted} faded={searching} available={available} onPick={go} />
+            </FadeSwitch>
+          </div>
+          <AttachButton />
         </div>
         <div className="flex min-w-0 flex-1 flex-col pl-[26px]">
           <div className="flex h-[74px] shrink-0 items-center justify-between gap-[20px] pr-[28px]">

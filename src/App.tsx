@@ -60,6 +60,7 @@ import { useShownTheme } from "@/stores/theme";
 import { PageCache } from "@/shell/PageCache";
 import { ClientTransition } from "@/shell/ClientTransition";
 import { ClientClosedScreen, useClientClosedScreen } from "@/shell/ClientClosedScreen";
+import { ATTACH_KEY, useAttachment } from "@/stores/attachment";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
 import { startAutoUpdateChecks } from "@/stores/update";
@@ -122,7 +123,6 @@ function usePreload(on: boolean) {
 }
 
 const HomeEventPage = page(() => import("@/features/home/HomeEventPage"));
-const ProfileStudioPage = page(() => import("@/features/profile/ProfileStudioPage"));
 const ProfileOverviewPage = page(() => import("@/features/profile/ProfileOverview"));
 const ProfileChallengesPage = page(() => import("@/features/profile/ProfileChallenges"));
 const ProfileRankedPage = page(() => import("@/features/profile/ProfileRanked"));
@@ -163,8 +163,6 @@ function Page({ id }: { id: PageId }) {
       return <ProfileMatchesPage />;
     case "profile-highlights":
       return <HighlightsPage />;
-    case "profile-studio":
-      return <ProfileStudioPage />;
     case "lobby":
       return <LobbyPage />;
     case "champselect":
@@ -324,13 +322,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // F5, the only key shortcut (the rest are in the dev app's Debug window): window back to its
+    // Two key shortcuts (the rest are in the dev app's Debug window). F8: out of the client and back in; a
+    // key held down counts once. F5: window back to its
     // default size and centered, then the UI is reloaded. Inside the client only the UI there
     // reloads: Hexcore's own window stays in the tray. Ctrl+R does nothing (the webview's own
     // reload is blocked too).
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") {
         e.preventDefault();
+        return;
+      }
+      if (e.key === ATTACH_KEY && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        if (!e.repeat) void useAttachment.getState().toggle();
         return;
       }
       if (e.key !== "F5") return;
@@ -361,7 +365,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Back: the mouse's back button (no key: F5 is the only key shortcut).
+    // Back: the mouse's back button (no key: F5 and F8 are the only ones).
     const onMouse = (e: MouseEvent) => {
       if (e.button === 3) {
         e.preventDefault();

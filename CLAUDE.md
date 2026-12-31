@@ -16,6 +16,10 @@ Current state, recent work and what to do next: see `HANDOFF.md`.
 Hexcore copies the League client's layout as closely as possible, so players' muscle memory works
 and familiar menus are where they expect them; our features improve on what is there. Before placing
 anything, ask where the real client puts it. The maintainer sends client screenshots when needed.
+**Take sizes, colours, motion, texts and rules from the client's own files, never by eye** (the maintainer's rule, 2026-12-31):
+`https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-<part>/global/default/rcp-fe-lol-<part>.css` and `.js` (navigation, social,
+profiles, collections, shared-components…; `trans.json` for texts). Then compare pixels with a client screenshot: a rule in the
+CSS may not apply where you think. What we added on purpose stays.
 
 - The UI is laid out for **1280×720** (the client's default) and the whole webview is zoomed with
   the window (`src-tauri/src/window.rs`, `apply_zoom`): measure client screenshots at 1280×720 and
@@ -33,7 +37,7 @@ anything, ask where the real client puts it. The maintainer sends client screens
 - Missions are the client's Objectives window (`features/missions/ObjectivesDialog.tsx`), opened from the bottom bar, not a page.
 - The event pass is the client's own page, seen and clicked through an opening in Hexcore's view (`features/pass/`, "The client's own page
   through Hexcore" in the plugin): never copied. What opens over it is found by itself (`floats.ts`); what stands behind the pages gets `data-behind`.
-- Keys: F5 (reload the UI) is the only shortcut for now. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
+- Keys: F5 (reload the UI) and F8 (out of the client and back in, `stores/attachment.ts`) are the only shortcuts. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
   (`src/shell/DebugDialog.tsx`, opened from Settings › App and data: always in the dev app, with the
   code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log, its API Console any request to the client.
@@ -99,7 +103,7 @@ not from an agent's shell: that one can see a private AppData and registry.
 
 - `src/shell/`: the client-style frame (see above).
 - `src/features/<page>/`: one folder per page (`accounts`, `automation`, `champions`, `clash`, `client-tools` (lobby,
-  champion select), `collection`, `customization`, `discord`, `home`, `item-sets`, `items`,
+  champion select), `collection`, `discord`, `home`, `item-sets`, `items`,
   `lookup`, `loot`, `matches`, `missions`, `panel`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`, `trolls`).
 - `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
   (SummonerIcon, ChampionIcon), `RequiresClient.tsx`, `PlayerMenu.tsx` (right-click on a player: every name gets `playerMenu()`), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),

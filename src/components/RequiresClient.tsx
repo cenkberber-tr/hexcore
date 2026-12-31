@@ -27,7 +27,7 @@ export function RequiresClient({ children, fallbackHeader }: { children: React.R
   if (status.state === "connected") return <>{children}</>;
   return (
     <>
-      {/* A page's own header (Profile Studio) comes first. */}
+      {/* A page's own header comes first. */}
       {fallbackHeader}
       <ClientWelcome />
     </>

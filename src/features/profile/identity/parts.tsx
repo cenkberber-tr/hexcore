@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { TipCard } from "@/components/HoverTip";
+export { Pip } from "@/components/Pip";
 import { challengeArtUrl } from "@/lib/assets";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcu } from "@/lib/lcu";
@@ -74,8 +75,6 @@ export function EmptySearch({ onClear }: { onClear?: () => void }) {
   );
 }
 
-/** The client's glowing dot on what is new. */
-export const Pip = ({ className = "" }: { className?: string }) => <span aria-hidden className={`pointer-events-none absolute h-[9px] w-[9px] rounded-full bg-[#ffd75e] shadow-[0_0_8px_2px_rgb(var(--gold-3)/0.8)] ${className}`} />;
 
 export const art = (name: string) => challengeArtUrl(name);
 

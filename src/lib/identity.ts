@@ -2,6 +2,7 @@
 // orders and rules are the client's own (rcp-fe-lol-shared-components, "identity-customizer").
 import { updateChallengePrefs, type ChallengePrefs } from "./challengePrefs";
 import { levelRank, sections, type CollectionChallenge, type Section } from "./challengeCollection";
+import { lcu } from "./lcu";
 import { applyIcon } from "./profileActions";
 import { setRegalia, type CrestType } from "./regalia";
 import type { ChallengeTitle } from "./types";
@@ -240,11 +241,13 @@ export function eventBanners(all: Record<string, BannerEntry> | undefined, regio
 export interface IdentityDraft {
   iconId?: number;
   /** `level`: the border's level, for a level border. */
-  crest?: { type: Exclude<CrestType, "none">; level?: number };
+  crest?: { type: CrestType; level?: number };
   bannerId?: string;
   tokens?: Tokens;
   /** -1: no title. */
   titleId?: number;
+  /** The title friends see in chat, by its content id ("": none). One you don't own is set only here. */
+  chatTitle?: string;
 }
 
 /** The challenge preferences a draft changes, or null when it changes none of them. */
@@ -253,7 +256,7 @@ export function draftPrefs(d: IdentityDraft): Partial<ChallengePrefs> | null {
   if (d.tokens) p.challengeIds = d.tokens.filter((x): x is number => x !== null);
   if (d.titleId !== undefined) p.titleId = d.titleId;
   if (d.bannerId) p.bannerAccent = d.bannerId;
-  if (d.crest) {
+  if (d.crest && d.crest.type !== "none") {
     p.crestBorder = d.crest.type === "ranked" ? "2" : "1";
     if (d.crest.level) p.borderLevel = d.crest.level;
   }
@@ -271,4 +274,9 @@ export async function saveIdentity(d: IdentityDraft): Promise<void> {
     });
   const prefs = draftPrefs(d);
   if (prefs) await updateChallengePrefs(prefs);
+  if (d.chatTitle !== undefined) {
+    const sent = lcu.put("/lol-chat/v1/me", { lol: { playerTitleSelected: d.chatTitle } });
+    // With a title of your own the profile already has it: chat only follows.
+    await (d.titleId === undefined ? sent : sent.catch(() => undefined));
+  }
 }

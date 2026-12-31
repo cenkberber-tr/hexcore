@@ -14,12 +14,12 @@ describe("i18n", () => {
   beforeEach(() => setLang("en"));
 
   it("returns the English key unchanged", () => {
-    expect(t("Profile Studio")).toBe("Profile Studio");
+    expect(t("Titles")).toBe("Titles");
   });
 
   it("translates to Turkish", () => {
     setLang("tr");
-    expect(t("Profile Studio")).toBe("Profil Stüdyosu");
+    expect(t("Titles")).toBe("Unvanlar");
   });
 
   it("interpolates variables in both languages", () => {

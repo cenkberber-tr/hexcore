@@ -159,7 +159,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "notifyClash", section: "social", label: tk("Before your Clash team can lock in"), words: tk("notify tournament reminder") },
   { id: "hideAccount", section: "social", label: tk("Hide account info"), words: tk("stream blur") },
   { id: "discord", section: "social", label: tk("Show your client status on Discord"), words: tk("presence rank") },
-  { id: "attach", section: "app", label: tk("Hexcore in the client"), words: tk("attach detach show inside Pengu plugin") },
+  { id: "attach", section: "app", label: tk("Hexcore in the client"), words: tk("attach detach show inside Pengu plugin shortcut key F8") },
   { id: "restartClient", section: "app", label: tk("Restart the client's interface"), words: tk("reload glitch black screen UX") },
   { id: "closeClient", section: "app", label: tk("Close the client"), words: tk("quit exit") },
   { id: "cacheMode", section: "app", label: tk("Caching mode"), words: tk("memory RAM speed performance") },

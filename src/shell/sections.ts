@@ -51,7 +51,6 @@ export const SECTIONS: Record<SectionId, Section> = {
       { id: "profile-ranked", label: tk("Ranked") },
       // Shown only while the client has it (SubNav).
       { id: "profile-highlights", label: tk("Highlights") },
-      { id: "profile-studio", label: tk("Customize") },
     ],
   },
   collection: {

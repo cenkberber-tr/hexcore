@@ -27,12 +27,12 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 - **LoL:** Yama Özeti, istemcinin etkinlik sayfaları ve Yama Notları.
 - **Araçlar:** Profil Analizi, Senaryo Oluşturucu ve Otomasyon (Şakamatik de bunun içinde).
 - Sağdaki simge sekmeleri: **Clash**, **Koleksiyon** (Koleksiyon, Rünler, Eşyalar), **Ganimet** (Zanaatkârlık, Sunak, İhtişamlı Mağaza), **Mağaza** ve **Sana Özel Mağaza**.
-- **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Karşılaşmalar, Dereceli, Önemli Anlar ve Özelleştir.
+- **Profil** sağ üstteki oyuncu kartından açılır: Genel Bakış, İddialar, Karşılaşmalar, Dereceli ve Önemli Anlar.
 - **Davranış Durumu** paneli, kartındaki takdir simgesinden veya profilindeki Takdir bölümünden açılır: takdir seviyen, etkin cezaların ve ödüllerin. Üstteki beş işaretin üzerine gelince her seviyenin ne getirdiğini görürsün. Etkin bir cezan varsa arkadaş listesinin üstünde kırmızı bir kutu, kaç oyun ya da ne kadar süre kaldığını yazar; tıklayınca bu panel açılır.
 - Sağ sütunda arkadaşlar ve sohbet; altta görevler (istemcinin Hedefler penceresi), sesli sohbet, Discord ve sürüm.
 - Sağ üstteki hesap düğmesi **Hesaplar** penceresini, çark **Ayarlar**'ı açar.
 
-Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Karşılaşmalar Profil › Karşılaşmalar; Profil Analizi Araçlar altında).
+Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Ganimet Yöneticisi Ganimet › Üretim, Karşılaşmalar Profil › Karşılaşmalar; Profil Analizi Araçlar altında).
 
 ### Hexcore ayarları (Ayarlar › Hexcore)
 
@@ -42,6 +42,7 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
 - **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler ve sohbetler dosyaya girmez.
 - **Rose:** özel modlar ve Rose'un kendi ayarları.
+- **İstemciden ayır / İstemciye bağla:** sol altta, her sekmede durur; **F8** tuşu da aynı işi yapar. Windows yönetici onayı isteyebilir.
 - **Uygulama ve Veri:** dil, Windows ile başlatma, tepsiye küçültme, hareketi azaltma, pencere boyutu, Hexcore'u istemciye bağlama veya ayırma, önbellek modu, saklanan veriler ve klasörler.
 - **Güncellemeler:** Hexcore'un güncel olup olmadığı, son ve sıradaki denetim. Hexcore açılışta ve saatte bir kendisi denetler; yeni sürüm çıkınca çarkta küçük bir işaret belirir.
 
@@ -81,7 +82,13 @@ Clash için hesabında doğrulanmış bir cep telefonu numarası olmalı. Yoksa 
 Profil arka planın, simgen, seviyen ve dereceli derecelerin. Arama kutusunun yanındaki dişli arka plan seçiciyi açar; oradaki **Her zaman en çok oynadığım şampiyonu göster** açıkken arka plan son 20 oyununa göre kendiliğinden değişir (elle bir arka plan seçince kapanır). Derecenin üstündeki soru işareti **Dereceli nedir?** penceresini açar.
 - Adının yanındaki kalemle Riot ID'ni değiştirebilirsin. Değişiklikten sonra Riot ID **90 gün** boyunca tekrar değiştirilemez; uygulama bunu söyleyip onayını ister.
 
-- **Kimliğini Kişiselleştir**: sancağındaki simgeye, unvana, sembollere veya sancağın kendisine tıklayınca istemcideki pencere açılır. Simgeler, Çerçeveler, Semboller, Unvanlar ve Sancaklar sekmelerinde seçtiklerin soldaki sancakta hemen görünür, pencereyi kapatınca kaydedilir. **Değişiklikleri geri al** seçimleri siler; bir sembolü yuvasından çıkarmak için yuvaya sağ tıkla. Sahip olmadığın simgeler ve diğer seçenekler Profil Stüdyosu'nda.
+- **Kimliğini Kişiselleştir**: sancağındaki simgeye, unvana, sembollere veya sancağın kendisine tıklayınca istemcideki pencere açılır. Simgeler, Çerçeveler, Semboller, Unvanlar ve Sancaklar sekmelerinde seçtiklerin soldaki sancakta hemen görünür, pencereyi kapatınca kaydedilir. **Değişiklikleri geri al** seçimleri siler; bir sembolü yuvasından çıkarmak için yuvaya sağ tıkla. Çizginin sağındaki üç sekme Hexcore'undur ve seçimleri hemen uygular:
+  - **Arka planlar:** oyundaki tüm kostümler; sahip olmadıkların da arka plan olur. Renge göre süzebilir, yalnızca hareketlileri gösterebilirsin.
+  - **Durum:** çevrimiçi durumun, durum mesajın (karakter sınırı yok), sohbette görünen derecen ve profil kartındaki puanların. Son ikisi yalnızca arkadaşlarının gördüğünü değiştirir, istemci yeniden başlayınca sıfırlanır; **Sıfırla** gerçek değerleri geri koyar.
+  - **Kayıtlılar:** şu anki görünümünü hazır ayar olarak kaydet, tek tıkla geri dön; **Dışa aktar** ve **İçe aktar** ile taşı. Altındaki **Geçmiş** her değişiklikten önceki profilini saklar.
+- **Simgeler:** renk noktalarıyla süz; menüden sete, aşamaya veya renge göre diz, favorilerini ya da sahip olmadıklarını göster. Ad, açıklama veya ID ile arayabilirsin. Üzerine gelip yıldıza tıklayınca favorilere eklenir. **Sahip olmadığın simge** yalnızca sohbette, arkadaş listesinde ve profil kartında görünür; Riot kaydetmediği için yeniden girişte kalkar. **Her giriş yaptığımda bu simgeyi otomatik olarak yeniden uygula** açıksa Hexcore geri koyar.
+- **Unvanlar:** sahip olmadığın bir unvan istemci yeniden başlayana kadar sohbette ve profil kartında görünür. Bu Riot'un kurallarına aykırıdır, sorumluluğu sana aittir.
+- **Çerçeveler:** **Boş çerçeve (deneysel)** yalnızca geçen sezonu derecesiz bitirdiysen çalışır. Diğer oyuncular çerçeve ve sancak değişikliğini hemen görür; istemci kendi penceresini **İstemci penceresini yeniden yükle** ile günceller.
 - Arka plan seçicide kostümleri aşama, set veya şampiyona göre başlıklar altında dizebilirsin.
 
 ### Profil › Dereceli
@@ -89,28 +96,6 @@ Kendi liginle açılır: kümeler, ligdeki yerin ve kümendeki oyuncular (Riot y
 
 ### Profil › Önemli Anlar
 Oyun tekrarlarından kaydettiğin klipler: izle, yeniden adlandır, klasöründe göster veya sil. Silmek dosyayı da siler.
-
-### Profil Stüdyosu
-Soldaki **profil kartı** yaptığın her seçimi canlı gösterir: simge, çerçeve (dereceli kanatları veya seviye halkası), arka plan, durum mesajı, iddialar ve unvan.
-- Oyundaki **tüm** simgeler (5.000+) ve **tüm** kostümler arasından seç, **canlı önizlemede** gör, sonra **İstemciye uygula**. **Sahip olunan** filtresi yalnızca kendi koleksiyonunu gösterir; sahip olmadıkların kilit işaretiyle görünür.
-- Simgeleri ad, açıklama veya ID ile ara (ör. "pentakill", "ARAM").
-- **Sahip olmadığın kostüm** arka plan olarak normal şekilde uygulanır.
-- **Sahip olmadığın simge** Riot tarafından profile izin verilmez. Bunun yerine sohbette, arkadaş listesinde ve profil kartında görünür; profil sayfan mevcut simgende kalır. Riot bu simgeyi kaydetmediği için tekrar giriş yaptığında istemci onu kaldırır. **"Her girişten sonra bu simgeyi yeniden uygula"** kutusunu işaretlersen Hexcore açık olduğu sürece simgeyi otomatik olarak geri koyar.
-- **Durum:** durum mesajı (karakter sınırı yok) ve çevrimiçi durumun (Çevrimiçi, Uzakta, Mobil, Çevrimdışı görün). "Bu durum mesajını hazır ayarlara ekle" kutusu, Özel Profil'e kaydettiğin ayarlara mesajın dahil edilip edilmeyeceğini belirler.
-- **İddialar:** profilinde görünen 3 iddia simgesini ve unvanını seç ("Unvan yok" ile kaldırabilirsin).
-- **Çerçeve ve Sancak:**
-  - Profil çerçevesi: dereceli çerçevesi, seviye çerçevesi veya **Boş çerçeve (deneysel)**. Boş çerçeve yalnızca geçen sezonu derecesiz bitirdiysen çalışır.
-  - Lobi sancağı: **Göster** profilinde ve lobilerde simgenin arkasındaki sancağı gösterir, **Gizle** kaldırır. Diğer oyuncular değişikliği hemen görür; istemci ise kendi çerçeveni ve sancağını ancak penceresi yeniden yüklenince günceller. Bunun için **İstemci penceresini yeniden yükle** düğmesi var (oturumun açık kalır).
-  - Sancak bayrağı (liste uzunsa kendi içinde kayar) ve sohbet kartında görünen derece. **Sıfırla** gerçek dereceni geri getirir.
-
-  - **Profil kartı puanları:** arkadaşlarının sohbette ve profil kartında gördüğü ustalık skorunu, iddia puanını ve iddia seviyesini değiştir. **Sıfırla** gerçek değerlerini geri koyar.
-
-  > Sohbet derecesi ve profil kartı puanları yalnızca arkadaşlarının sohbet ve profil kartında gördüğünü değiştirir; gerçek derecen ve puanların değişmez ve istemci yeniden başlayınca sıfırlanır.
-- **Geçmiş:** her uygulamadan önceki profilini saklar; tek tıkla karta geri yükleyebilirsin. **Tümünü temizle** listeyi boşaltır.
-- **Özel Profil:** soldaki kartı hazır ayar olarak kaydet (simge, arka plan, çerçeve, iddialar, unvan ve isteğe bağlı durum mesajı). Bir ayara tıklayınca karta yüklenir; **İstemciye uygula** ile uygularsın. **Dışa aktar** hepsini panoya JSON olarak kopyalar; **İçe aktar** ile geri yüklersin.
-- Arka planları renge göre sıralayıp süzebilir, yalnızca hareketli kostümleri gösterebilirsin.
-- Bir simge veya arka planın üzerine gelip yıldıza tıklarsan favorilerine eklenir. Listenin altındaki **{n} tane daha göster** bir sayfa ekler, **Tümünü göster** kalanların hepsini açar.
-- Alttaki **Sıfırla**, Profil Stüdyosu'ndaki her şeyi (simge, arka plan, durum, iddialar, unvan, çerçeve ve sancak taslakları) mevcut profiline döndürür.
 
 ### Lobi Kur
 Lobi oluştur, oyuncuları ve konumları gör, çevrimiçi arkadaşlarını tek tek veya **Hepsini davet et** ile davet et, sıraya gir veya sıradan çık.

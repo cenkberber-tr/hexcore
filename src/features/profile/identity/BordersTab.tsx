@@ -1,5 +1,6 @@
 // The identity window's borders: your rank's, and the level borders you have reached.
 import { useState } from "react";
+import { CircleOff } from "lucide-react";
 import { challengeArtUrl, levelFrameUrl, rankEmblemUrl } from "@/lib/assets";
 import { formatRank, isRanked } from "@/lib/format";
 import { earnedBorders, borderTheme, type IdentityDraft } from "@/lib/identity";
@@ -7,6 +8,7 @@ import type { Regalia } from "@/lib/types";
 import { t, tk } from "@/i18n";
 import { LevelBorder } from "./art";
 import { Controls, EmptySearch, List, matches, SearchBox } from "./parts";
+import { ReloadNotice } from "./panels";
 
 /** The client's names for the level borders, in order. */
 const NAMES = [
@@ -34,13 +36,15 @@ export function BordersTab({ level, rank, crest, borderLevel, onPick }: { level:
     .filter((b) => matches(query, b.name, b.detail));
   const showRank = matches(query, rankTitle, rankDetail);
   const worn = borderTheme(borderLevel);
+  const none = [t("Empty frame (experimental)"), t("Only works if you finished last season unranked.")] as const;
+  const showNone = matches(query, ...none);
   return (
     <>
       <Controls>
         <SearchBox value={query} onChange={setQuery} />
       </Controls>
       <List>
-        {!showRank && !levels.length ? (
+        {!showRank && !levels.length && !showNone ? (
           <EmptySearch onClear={() => setQuery("")} />
         ) : (
           <div className="flex flex-wrap gap-[16px] pb-[16px]">
@@ -73,8 +77,18 @@ export function BordersTab({ level, rank, crest, borderLevel, onPick }: { level:
                 </button>
               );
             })}
+            {/* Ours: no frame at all. */}
+            {showNone && (
+              <button type="button" data-sound="identitySelect" aria-pressed={crest === "none"} onClick={() => crest !== "none" && onPick({ type: "none" })} title={none[1]} className={`${CARD} ${cardLook(crest === "none", false)}`}>
+                <CircleOff size={40} strokeWidth={1.25} className="absolute left-[57px] top-[68px] text-grey-2" />
+                <Label title={none[0]} detail="" />
+              </button>
+            )}
           </div>
         )}
+        <div className="pb-[16px] pr-[20px]">
+          <ReloadNotice />
+        </div>
       </List>
     </>
   );
