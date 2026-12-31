@@ -28,7 +28,6 @@ CSS may not apply where you think. What we added on purpose stays.
 - The shell is `src/shell/`: `TopNav` (Play button, text tabs, icon tabs, wallet, player card and
   window buttons), `SubNav` (sub-tabs), `SocialPanel` (friend folders). `sections.ts` says which
   top tab and sub-tab every page sits under; a test checks every page is placed once.
-- Pages written before the shell still render inside it and are restyled one by one.
 - Window sizes are the client's 1024×576, 1280×720, 1600×900 (Settings › App and data;
   `window_set_size` falls back to the largest size that fits the screen). No full screen: Hexcore
   mostly runs inside the client's window.
@@ -103,12 +102,13 @@ not from an agent's shell: that one can see a private AppData and registry.
 ## Layout
 
 - `src/shell/`: the client-style frame (see above).
-- `src/features/<page>/`: one folder per page (`accounts`, `automation`, `champions`, `clash`, `client-tools` (lobby,
-  champion select), `collection`, `discord`, `home`, `item-sets`, `items`,
-  `lookup`, `loot`, `matches`, `missions`, `panel`, `patchnotes`, `profile`, `runes`, `scenario`, `settings`, `trolls`).
+- `src/features/<page>/`: one folder per page or screen: `accounts`, `automation`, `champions` (the champion's card), `clash`,
+  `client-tools` (game select, lobby), `champselect`, `readycheck`, `ingame`, `livegame`, `postgame`, `honor`, `celebrations`, `collection`,
+  `home`, `items`, `item-sets`, `lookup` (Profile Analysis), `loot`, `matches`, `missions`, `pass`, `patchnotes`, `profile`, `runes`,
+  `scenario`, `settings`, `panel` (Hexcore's settings), `trolls`, and the small `discord`, `notices`, `report`, `status`, `voice`.
 - `src/components/`: shared UI. `ui.tsx` (Panel, Tabs, Select, ConfirmDialog…), `league.tsx`
   (SummonerIcon, ChampionIcon), `RequiresClient.tsx`, `PlayerMenu.tsx` (right-click on a player: every name gets `playerMenu()`), `motion.tsx` (Collapse, FadeSwitch, AutoHeight),
-  `QuickSignIn.tsx`, `layout/` (tooltips, toasts, logo; `Sidebar.tsx` only keeps `NAV_META`).
+  `QuickSignIn.tsx`, `layout/` (tooltips, toasts, logo, backgrounds).
 - `src/lib/`: logic and data. `lcu.ts` (client calls), `externalProfile.ts` (OP.GG / U.GG; its readers are in `external/`),
   `matchAnalytics.ts` (SGP pages, match detail cache), `seasonMatchLoader.ts` (a player's season from
   all sources), `matchStore.ts` (season matches kept in IndexedDB), `champSelectLogic.ts`, `dodge.ts`,
@@ -177,7 +177,7 @@ What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx
     need hidden game information, such as other players' augment offers.
 14. **No scrollbar that comes and goes.** A brief entrance must never make a scroll box
     overflow for its duration (a y-rise, a scale-up, a crossfade that stacks old and new
-    content). The page root in `App.tsx` clips overflow that isn't layout (`overflow-y: clip`)
+    content). The page root in `shell/PageCache.tsx` clips overflow that isn't layout (`overflow-y: clip`)
     and runs the page's rise on an inner box; do the same for any inner scroll area that
     animates its content (clip it, or enter without moving past the bottom). Space for a
     scrollbar that can appear for real is reserved (`scrollbar-gutter: stable`), so content

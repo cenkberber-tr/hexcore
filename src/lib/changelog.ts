@@ -55,7 +55,7 @@ export const CHANGELOG: Release[] = [
       tk("Automation is explained in shorter, plainer words, and runes, items, champions and item sets that Hexcore suggests now say so."),
       tk("Patch Summary says what it goes by: which mode, champion and day, with a tab for each mode you play and that mode's own changes. Items you built once or twice are listed apart."),
       tk("A swap request in champion select looks as in the client: beside the player's portrait, with the role's icon on a role swap and a line that shows how long it still waits."),
-      tk("Profile Analysis: the Overview is tidier. Notable stats stand beside the basic stats, lanes are part of them, who you play with starts right by the matches, and the whole rank line is under Progress."),
+      tk("Profile Analysis: the Overview is tidier. Notable stats stand beside the basic stats, who you play with starts right by the matches, and the whole rank line is under Progress."),
       tk("Profile Analysis says more about a player: the strongest champion, how the game after a loss goes and the best time of day. Point at a playstyle tag to see what it means and which numbers it comes from."),
       tk("The rank cards in Profile Analysis are new: the emblem stands in a ring of your LP and turns to the pointer in 3D, with light in the tier's colour."),
       tk("Buying a cart follows the client's speed: quicker while it keeps up, slower when it struggles, and Hexcore reads nothing else from it meanwhile. Its card shows the item, how far it is, Stop and Close, and how it ended."),

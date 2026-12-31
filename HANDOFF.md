@@ -1,7 +1,8 @@
-# HANDOFF — where Hexcore stands (2026-12-27)
+# HANDOFF — where Hexcore stands (2026-12-31)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "At a glance" is the
-whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work.
+whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work
+and tells how things stood then.
 
 ## At a glance
 
@@ -9,38 +10,32 @@ whole project in short, "Start here" the details of the latest versions; everyth
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.3.4** (2026-12-27, tag `v0.3.4` at `6d890f6`). Next: **0.4.0**, a big one; the version is moved up everywhere since 2026-12-28 (notes on top of `changelog.ts`, to be added to until it goes out).
-- All work is on `main` since 2026-12-26: no branch per version.
+- Published: **0.4.0** (2026-12-31, tag `v0.4.0`). Before it 0.3.4 (2026-12-27, tag `v0.3.4` at `6d890f6`).
+- All work is on `main`, and only there: no other branch or worktree.
 
-**New in 0.3.0**
-| What | State |
-|---|---|
-| No premium, codes or admin; everything open to everyone | Done, looked at in the browser |
-| Trolls as a panel section for everyone, with limits the player sets within bounds | Done, tried in practice mode only (nothing is sent) |
-| Live game panel on the game screen (there on alt-tab), and in Profile Analysis for any player | Done, seen with a real OP.GG game and made-up players; not with an own game |
-| Honor cards always with the champion in the middle | Done, but not what was reported: parts of the cards still stay undrawn (below) |
-| Diagnostics (connections, log) as a tab of the Debug window | Done |
-| Rose: status, install, settings, custom mods, mods and skins in champion select | Built; the maintainer tried skins and chromas in the dev app. Mods not reported on |
-| "View Abilities" in champion select | Done, the maintainer tried it in the dev app |
-| Sign-in videos with their own switch | Done, seen in the browser; the sound not confirmed by ear |
+**Next**
+1. What players say about 0.4.0 comes first; it goes into a 0.4.1 or 0.5.0, at the maintainer's word. If they are content, a break.
+2. 0.5.0: the Scenario Builder (below).
 
-**Last checks** (2026-12-27, for 0.3.4): `pnpm typecheck`, `pnpm build` and `cargo check` clean, 836 UI tests, all 37 Rust tests, no translation key missing or unused. The built UI opened under its own page rules, the
-published files are the local ones and their signature holds. Not tried: the installer itself and the update inside the app.
+**What 0.4.0 brought:** Clash; every screen compared with the client's own files; Profile Analysis, settings, automation, items and the champion's card laid out anew; the event pass; Arena's season journey; setting profiles, automatic replays,
+friends by rank, purchase history; the client's art kept on the computer; far less work while standing still. The details stand under "0.4.0".
 
-**To see in a real game, then fix what the maintainer reports**
-1. The live game panel filling after alt-tab, above all in ARAM: Mayhem and Arena.
-2. "Queued together" on the right players.
-3. **Parts of the screen left undrawn inside the client** (open, see "After 0.3.0").
-4. Rose: whether a custom mod and a chosen skin get in each other's way (the skin is sent to Rose again every 350 ms), and the map, font and announcer mods.
+**Last checks** (2026-12-31, for 0.4.0): type check, build and translations clean, 1028 UI tests, 57 Rust tests. The signed build opened, 12 of its pages were walked through under the page rules with the client closed (nothing blocked), the
+published files are the local ones and their signature holds. Not tried: the installer itself, the update inside the app, and the release build inside the client (the dev app was).
+
+**Not seen for real yet** (what to ask about when something is reported)
+1. The live game panel in a real Arena and ARAM: Mayhem; "Queued together" on the right players.
+2. Clash's requests (create, invite, lock in…) and its reminder: they wait for a tournament.
+3. A setting profile through a whole game, a replay downloaded by itself, a real swap request, a penalised queue.
+4. Rose: whether a custom mod and a chosen skin get in each other's way, and the map, font and announcer mods.
+5. An update from inside the client; Windows notifications for messages and invites.
+6. **Parts of the screen left undrawn inside the client:** not seen since 2026-12-31, the cause never proven ("What Hexcore cost standing still").
 Older untried things are named in each section below ("not seen", "to try").
-
-**How 0.3.0 went out:** the built UI was tried under its own page rules (nothing blocked, the ability videos play), the draft's files compared with the local ones, then
-published. The checks above were not done before it: what players report there goes into a 0.3.1.
 
 **Set aside by the maintainer (2026-12-27; they bring it up when they want it, don't offer it again):** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
 skin by itself on lock-in (favorite or random), through the client's own skin selection.
 
-**Rose:** part of 0.3.0 since 2026-12-25; details under "Start here". Two agreements: Rose's working logic (`rose.rs`, `lib/rose.ts`, the skin and chroma hand-off)
+**Rose:** part of Hexcore since 0.3.0; details under "0.3.0". Two agreements: Rose's working logic (`rose.rs`, `lib/rose.ts`, the skin and chroma hand-off)
 is changed only when the maintainer asks for that very change; and Claude does not work on choosing skins the account doesn't own, the maintainer's own part.
 
 ## Start here
@@ -49,7 +44,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`, `lib/championMechanics.ts`, `lib/durabilityScenario.ts`; still marked beta) completely and without faults, to the standard
 of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
 
-### 0.4.0 (in work since 2026-12-27, version moved up on 2026-12-28, nothing committed)
+### 0.4.0 (2026-12-27 to 2026-12-31)
 
 **Screens compared with the client, one by one (2026-12-31).** Done: game select (all five tabs) and the party lobby (draft, ranked, Swiftplay), side by side at 1280x720.
 - Lobby parts: `play/PartyButtons.tsx` (invite link, friends' ranking, open/closed switch), `RankedProgress.tsx`, `ModeTutorial.tsx`. The invite link itself was not clicked (it makes a code and writes to the clipboard).
@@ -70,15 +65,13 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 - **Frozen for a minute or two after an update** (players, 0.3.1 to 0.3.2/0.3.3), then fine. Not measured, no log of theirs. Likely: a computer in "without the graphics card" mode tries the card anew with each version, so a blank window for 40 s, then a restart.
   A slow first start could also fall into that mode by itself. `display.rs` waits 90 s on a version's first start now and tries once more with the card. Else: new files scanned, everything compiled anew, the client's window started again for the new plugin. Ask for `data/logs/Hexcore.log` if it comes back.
 - **Card switches** (Settings › Look, both on): `stillShopCards`, `stillMayhemCards`; off, Mayhem's cards are dealt with the client's films (`FilmCard` in `CardSelect.tsx`), seen with the sample.
-- Next: nothing left on the list; what stays is above, and what only the maintainer can try.
+- Profile Analysis › Overview, its three cards (2026-12-31): the lanes moved from the basic stats to Playstyle as columns, minions and vision a minute came in, notable stats stand in two columns. The scroll and Back buttons stand in the page's margin. Tried with ranked games and Mayhem.
 - The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
 
-Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.
-**Next: the maintainer looks at everything together** (they asked for no question after each step: work through, review at the end). Restarts are fine meanwhile: the maintainer isn't playing during this stretch.
-- **Joined on 2026-12-31 with the work of six threads**, which had started from the published 0.3.4 (`6d890f6`) without knowing of 0.4.0. Everything goes on `main` alone from here on (see CLAUDE.md, Working agreements). Tests only: **none of it seen in the client on top of 0.4.0 yet.**
-  - **Came in.** Blinking: what lies under Hexcore is `opacity: 0` too, the page is watched anew when the client re-creates it, `client screens:` lines in the log, `scripts/film-blink.ps1` (films the client's window; not run on Windows yet).
+- **Joined on 2026-12-31 with the work of six threads**, which had started from the published 0.3.4 (`6d890f6`) without knowing of 0.4.0. Everything goes on `main` alone from here on (see CLAUDE.md, Working agreements).
+  - **Came in.** Blinking: what lies under Hexcore is `opacity: 0` too, the page is watched anew when the client re-creates it, `client screens:` lines in the log, `scripts/film-blink.ps1` (films the client's window; not run yet).
     Live game: a session that failed is asked again, the last game's session is told apart (`ended`), OP.GG's game must be this one (`sameGame`), late champions (`toldOf`), five players asked at once, busy client and pages asked again (`loadHistoryPatiently`), `live game:` lines in the log without names.
-    Report a problem (`shell/ErrorReport.tsx`, `report.rs`, `redact.rs`; Settings › App and data, and the box of a crashed page): sends nothing itself. Its GitHub form works once `.github/ISSUE_TEMPLATE/bug.yml` is on `main`.
+    Report a problem (`shell/ErrorReport.tsx`, `report.rs`, `redact.rs`; Settings › Report a problem, and the box of a crashed page): sends nothing itself, fills in GitHub's form (`.github/ISSUE_TEMPLATE/bug.yml`).
     Code scan: time limit on the client's event stream, the Riot Client Hexcore closed isn't started again (`CLOSED`), setup's fallback folder, UI scale by the real mode, Hexcore's window stays away while a game runs, OP.GG names with Turkish letters, `mayJoin`, `keptAfterLoss`.
     Season 2027 for U.GG and OP.GG (`external/seasons.ts`, `ugg_profile`'s `seasonYear`; the later ids are a rule, not seen), short match lists filled in for Patch Summary and the background, the dot on Patch Notes, broken pictures hidden, "1 game" in English, "TEST" behind the version in the dev app.
   - **Left out, at the maintainer's word of 2026-12-27** (skin features rest until they bring them up): auto skin and the sale notice for starred skins. Their code is gone with the branches: written anew if they are wanted.
@@ -130,7 +123,7 @@ Order agreed: rough edges first, then Claude's proposals (done in one go at the 
   (`launch_if_signed_in`, **not seen for real**: the Riot Client closes with the client). Five sign-ins in a row on Kas Adam, two of them after a double request and a Cancel: 21 to 22 s each, of which 7 s are Riot's own start of League.
 - **The cart follows the client** (2026-12-29, the maintainer's wish): `clientPace` in `lib/purchasePace.ts` (0.7 s after a purchase, down to 0.3 while the wallet is answered at once, up to 5 s when it isn't, a 2 s breather every 8); `lib/quietTime.ts` holds back what `useLcuQuery` would read again after each purchase until the run is over.
   The card (`PurchaseProgress.tsx`) shows the item, Stop and Close, then the outcome; the bell has the same bar and cuts long lists. Tried with a made-up client (`buyAll.test.ts`, `purchasePace.test.ts`). **No real purchase made.**
-- **Profile Analysis › Overview laid out anew** (2026-12-29): the last-20 chart is gone; row of basic stats (lanes in it), notable stats, playstyle (a card on each tag: `PlayerTag.info`); beside the matches who they play with (7, the rest in their tab) and this season's rank line (`mini`), the whole line under Progress. Six
+- **Profile Analysis › Overview laid out anew** (2026-12-29): the last-20 chart is gone; row of basic stats, notable stats, playstyle (a card on each tag: `PlayerTag.info`); beside the matches who they play with (7, the rest in their tab) and this season's rank line (`mini`), the whole line under Progress. Six
   comments instead of three (`profileComment.ts`: champion, the game after a loss, part of the day). Rank cards: `.rank-card` in `index.css`; only the art turns, text would blur in the client's browser. "Loading matches" stands at the end of the tabs' row.
 - **Spectating takes 3 minutes** by Riot's delay (the client's log: "Waiting for spectate delay", 179 s); the notice says so.
 - **The swap request box is the client's** (the maintainer's wish, 2026-12-28; measured from `swap-dialog-component` in its champion select): over the other player's row beside the portrait, 300 px wide, sent to the left with Cancel, received in the middle with a title and Accept / Decline,
@@ -238,7 +231,7 @@ Order agreed: rough edges first, then Claude's proposals (done in one go at the 
   The top bar blurs what is behind it (10 px). On Profile the client's see-through picture and its blurred copy add up, so its strip is drawn twice there: within 3 of 255 of the client. Objectives shows no number where the client counts Classic missions, on purpose.
 - **Profile Studio is gone; all it had is in Customize Your Identity** (`profile/identity/`, the maintainer's wish, 2026-12-31): after the client's five tabs and a line, ours: Backgrounds, Status, Saved (presets and history), which apply at once.
   Icons has the colour dots, by colour, favorites and those you don't own; Titles puts one you don't own in chat (`IdentityDraft.chatTitle`); Borders has the empty frame; Borders and Banners the client's redraw, Banners the Clash flags. The page `profile-studio`, `features/customization/` and `previewExtras` are deleted.
-- **F2 (Ctrl+H until it turned out to be the browser's history, as Ctrl+J is its downloads; `host/browserKeys.ts` blocks all of those) and a button at the foot of Settings** take Hexcore out of the client and back in (`stores/attachment.ts`): a held key counts once, 3 s of rest after each change, shared by both windows. Not tried for real yet: Windows asks for approval.
+- **F2 (Ctrl+H until it turned out to be the browser's history, as Ctrl+J is its downloads; `host/browserKeys.ts` blocks all of those) and a button at the foot of Settings** take Hexcore out of the client and back in (`stores/attachment.ts`): a held key counts once, 3 s of rest after each change, shared by both windows. The maintainer tried both keys in the client (2026-12-31).
 - **Sounds against the client's scripts** (2026-12-31): every `.ogg` its plugins name was compared with `lib/sounds.ts`, and what is pressed got its own (runes and paths each have one, `playRuneSound`). Left out on purpose: what the client only names and never plays (emote reset, mission claim), looping ambience, the Eternals'
   (long, tied to a card we don't have), the Clash flags' (their files aren't there), Classic and TFT, the Store's catalogue (a web page of its own), and events, which the client plays itself underneath.
 - **What Hexcore cost standing still** (2026-12-31, the maintainer's Task Manager; measured over the debugging port, 12 cores, 240 Hz, share of one core): 207 % before, of it 63 % LeagueClient and 32 % LeagueClientUx, which spin on one thread of their own
@@ -941,7 +934,7 @@ two (honor sound, lobby members) they have not reported on yet.
 - The maintainer is Cenk Berber, GitHub `cenkberber-tr`, repo `cenkberber-tr/hexcore` (public;
   also the updater's release source). Git's author is already set in the repo's local config.
 - **Testing against the client:** it may be opened through Hexcore's Quick Sign-in, with the
-  account **XLR8** when several are listed. Never type passwords. Also:
+  test account **Kas Adam** (since 2026-12-29); on XLR8, the maintainer's own, only look. Never type passwords. Also:
   - Don't touch the app while the maintainer is in queue or in a game.
   - Don't send friend requests, and never press "Tüm arkadaşları sil" (remove all friends).
   - Don't use "Ayır" (detach): it needs an administrator prompt.
@@ -976,8 +969,7 @@ two (honor sound, lobby members) they have not reported on yet.
 
 ### Git and releases
 - **0.2.0** went out on 2026-12-24, built from branch `0.2.0`, which `main` was moved up to.
-- Each version is worked on in a branch of its name (`0.3.0` now), and `main` is moved up to it when the maintainer asks. The `lobby-leftovers`
-  branch was merged and is gone.
+- Until 0.3.0 each version had a branch of its name; since 2026-12-26 everything is on `main`.
 - **Fresh start (2026-12-20):** the maintainer restarted the repo and the versions as a beta at
   **0.1.0**; earlier releases and history are gone from GitHub. Updates go on from here with the same
   signing key and address. A PC with an older, higher-numbered Hexcore needs one manual install.
@@ -1057,29 +1049,11 @@ two (honor sound, lobby members) they have not reported on yet.
 - Checked in the browser with a made-up client, not live: accepting a real invite, joining a real
   open lobby, and the friends list in a real draft.
 
-### To do, in order
-1. Collection: Icons, Wards, Chromas and Finishers now follow the client (`CollectibleTab.tsx`,
-   `lib/collectionGroups.ts`; tried with sample data only, putting an icon or finisher
-   on not yet tried in the live client). Spells has no difference. Items is the client's item set
-   manager now (`features/item-sets/`, `lib/itemSets.ts`), with Hexcore's own "Recommend a set"
-   (`recommendedBlocks` in `lib/itemAdvice.ts`); Item Info moved to Tools. Tried with
-   sample data only: no set was saved in the live client, and no set made from real OP.GG data.
-   - The LoL tab's Overview page is removed (`features/dashboard/`); Patch Summary
-     (`features/home/PatchSummaryPage.tsx`, `lib/patchSummary.ts`, `hooks/useMyPlay.ts`) took its
-     place: your champions and items against the official notes, buffed or nerfed by their numbers.
-   - Attach (`lib/clientIntegration.ts`) restarts the client's window process
-     (`kill-and-restart-ux`) so Hexcore goes straight into the open client; in a queue pop, draft
-     or game it waits until that is over. Not yet tried in the live client.
-2. The maintainer tries honor voting, the in-game screens and the end-of-game screen after real
-   games; fix what they report.
-3. The Progression tab of the end-of-game screen: built, to be checked after a real game.
-4. Style debt (partly done for 0.4.0, see above): about 1100 hard-coded colour classes (109 colours) to
-   named colours; about 1400 pixel text sizes to a small named scale; very large files
-   (`externalProfile.ts` 4000 lines, `PlayerLookupPage.tsx`, `PlayerProfileWidgets.tsx`) split when
-   those pages are worked on.
-5. Still to check by hand: the Quit dialog from the tray, and the window painting only partly after
+### To do, in order (as of 2026-12-20; what is still open)
+1. Style debt: the colours have their names since 0.4.0; the pixel text sizes were left on purpose.
+2. Still to check by hand: the Quit dialog from the tray, and the window painting only partly after
    the administrator (UAC) prompt, if it happens again.
-6. Older open items: "Not done yet / open decisions" and the unticked boxes in the list below.
+3. Older open items: "Not done yet / open decisions" below.
 
 ### Rules the maintainer has set (besides CLAUDE.md)
 - Page reviews: make the changes and run the checks; the maintainer tests in the app and reports.
@@ -1104,6 +1078,9 @@ two (honor sound, lobby members) they have not reported on yet.
   under `AnimatePresence`; measure the rail instead (see `AdvancedDetails.tsx`).
 
 ## Earlier state, in detail (written 2026-12-12 and the morning of 2026-12-13)
+
+Changed since, so don't look for it: Profile Studio (`profile-studio`) is Customize Your Identity, Player Lookup is Profile Analysis under Tools, Item Info is part of Items,
+Champion Info is the champion's card, Hexcore Settings and the Client and data page are the one settings window, and there are two more keys than F5 (F1 and F2).
 
 - **0.1.0** was published 2026-12-13. Crate `hexcore`, identifier `app.hexcore.desktop`, storage names
   `hexcore.*`, account export format `hexcore-accounts`.
@@ -1243,14 +1220,13 @@ two (honor sound, lobby members) they have not reported on yet.
    `--render` it makes the files again from the saved renders. The opening's 3D scene
    (`src/shell/splash/coreScene.ts`) builds the same shapes: change both together. `build.rs`
    re-embeds the icons whenever that folder changes.
-2. **Top icons**: the client's first two icon tabs are Events (cards) and Clash (laurel with a
-   sword); lucide stand-ins for now, left for later by the maintainer.
+2. **Top icons**: done, the client's own pictures, order and groups (0.4.0).
 3. **Updates**: code and releases live in one public repo, `cenkberber-tr/hexcore`; the updater
    reads `releases/latest/download/latest.json` there. The signing key matching tauri.conf's
    pubkey is `%USERPROFILE%\.tauri\hexcore.key` (with `hexcore.key.pub`), where
    `scripts/release.mjs` looks for it.
-4. **Riot**: before a public release, add a "not endorsed by Riot Games" notice and check Riot's
-   current rules on the name and assets.
+4. **Riot**: the "not endorsed by Riot Games" notice stands in the README and in About. Riot's current rules on the name and
+   assets weren't gone through.
 5. Old badges (Live in champion select, unread patch, update available, Scenario "Beta") are not
    shown anywhere yet.
 6. The profile hover card could not be checked with simulated mouse moves; check it by hand.
@@ -1268,7 +1244,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
       last season's rank in its own column. TFT and Double Up left out.
 - [x] Top bar: drop the Missions and Profile icon tabs (profile = the player card, missions = the
       bottom bar button).
-- [x] F5 is the only key shortcut for now; every development action (samples, reload, reset window) is in the dev app's Debug window (opened from Settings › Client and data).
+- [x] F5 was the only key shortcut then (F1 and F2 since 0.4.0); every development action (samples, reload, reset window) is in the dev app's Debug window (opened from Settings › Client and data).
 - [x] Player card: hovering the status line opens the status menu (client), not "View profile".
 - [x] Overview: the gap by the social column was the reserved scrollbar strip; full-bleed pages
       (`FULL_BLEED` in `App.tsx`: profile pages, loot, home event pages) no longer reserve it.
@@ -1310,7 +1286,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
   crafting plays the out clips. Picked shards show "1 (-1)" and fill the slots in picking order; the orb
   still asks for confirmation (the client doesn't). Reduce motion: videos stand still, one-off
   clips skipped. Not tested: an actual reroll (it spends shards).
-- [ ] Update and error-report system: to be discussed in detail first.
+- [x] Update screen and "Report a problem" (0.4.0).
 - [x] Blue, orange and mythic essence icons (2026-12-12): `ESSENCE_ICON` / `essenceIconOf` in
       `lib/assets.ts` (the client's top-bar BE and RP, the loot tray's Orange Essence, the store's
       Mythic mark) used by the Store, Loot bar, Mythic Shop, Accounts and Overview (icon + amount,
@@ -1334,7 +1310,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
 - [x] Ranked tab: the title block tidied: one-line queue picker, season and time left, and on the
       right two aligned lines (Decay in · days ?, Ladder update · clock).
 - [x] Profile studio: Icons and Backgrounds open filtered to owned items.
-- [ ] Animations everywhere, honouring Reduce motion.
+- [x] Animations everywhere, honouring Reduce motion (now a rule in `CLAUDE.md`).
 - [x] Friends list menu like the client's (2026-12-12, `SortMenu` in `shell/SocialPanel.tsx`):
       Alphabetical / By status, group games and servers, Riot Mobile, offline. They are the
       client's own chat settings (`/lol-chat/v1/settings`: sortBy, chatGBG, chatGroupMobile,
