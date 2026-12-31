@@ -77,7 +77,7 @@ Windows, PowerShell 5.1: no `&&` / `||`; chain with `;` and check `$LASTEXITCODE
 | Rust check | `cargo check --no-default-features` in `src-tauri/` |
 | Flicker check | `node scripts/check-flicker.mjs [screen…]`: films every screen inside the client in the hardest case. The client open and in front, a few minutes |
 | Signed release | `pnpm release` (see `scripts/release.mjs`) |
-| Try a release build | `pnpm tauri build --no-bundle`, then `src-tauri/target/release/hexcore.exe`, own window and inside the client. **Before every release:** the page rules (CSP) hold only there, the dev app has none; and the flicker check must come out clean on it (developer tools on). No release with a flickering screen (the maintainer's rule, 2026-12-31) |
+| Try a release build | `pnpm tauri build --no-bundle`, then `src-tauri/target/release/hexcore.exe`, own window and inside the client. **Before every release:** the page rules (CSP) hold only there, the dev app has none; and the flicker check must come out clean on it. No release with a flickering screen (the maintainer's rule, 2026-12-31) |
 
 Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm build` (plus
 `cargo check` after Rust changes), and report what each run actually returned.

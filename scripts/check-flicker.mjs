@@ -11,7 +11,7 @@
 // With --pictures the worst place of each such screen is kept: the frame before, the frame itself and the one after.
 // They show your client as it was, names included.
 //
-// Needs: the client open with Hexcore in it (the dev app, or a release with the developer tools on), its window in
+// Needs: the client open with Hexcore in it (the dev app or a release), its window in
 // front and left alone meanwhile, ffmpeg, and Pengu's debugging port: "RemoteDebuggingPort=9555" in the file
 // %LOCALAPPDATA%\Hexcore\data\pengu\config, read when the client starts. Changes no setting, sends nothing to
 // anyone, joins no queue. Ends with 0 when all is clean, 1 when something flickers, 2 when it couldn't tell.
@@ -64,17 +64,33 @@ async function connect() {
   return { run, close: () => ws.close() };
 }
 
+/** In a release the hook comes with the developer tools; without them its file is found in the bundle and loaded, which changes no setting. */
+const HOOK = `
+  if (!document.querySelector('.top-nav')) return false;
+  for (const s of window.hexcoreCheck ? [] : document.querySelectorAll('script[src], link[rel=modulepreload]')) {
+    const url = s.src || s.href;
+    const name = new URL(url).origin === location.origin && /screenCheck-[\\w-]+\\.js/.exec(await fetch(url).then((r) => r.text()))?.[0];
+    if (name) { await import(new URL(name, new URL('/assets/', location.origin)).href); break; }
+    // The app itself is loaded by the entry (main.tsx).
+    for (const e of performance.getEntriesByType('resource')) {
+      if (!/\\/assets\\/boot-[\\w-]+\\.js$/.test(e.name)) continue;
+      const inside = /screenCheck-[\\w-]+\\.js/.exec(await fetch(e.name).then((r) => r.text()))?.[0];
+      if (inside) await import(new URL(inside, new URL('/assets/', location.origin)).href);
+    }
+    if (window.hexcoreCheck) break;
+  }
+  return !!window.hexcoreCheck;`;
 /** The view, once its page is up and has the hook of src/shell/screenCheck.ts. */
 async function view() {
   for (let i = 0; i < 40; i++) {
     const v = await connect().catch((e) => (i < 39 ? null : Promise.reject(e)));
     if (v) {
-      if (await v.run("return !!window.hexcoreCheck && !!document.querySelector('.top-nav')").catch(() => false)) return v;
+      if (await v.run(HOOK).catch(() => false)) return v;
       v.close();
     }
     await sleep(500);
   }
-  throw new CannotTell("Hexcore's page has no check in it: turn the developer tools on (Settings › App and data) and press F5");
+  throw new CannotTell("Hexcore's page isn't up, or has no check in it (0.4.1 and later have)");
 }
 
 const dir = mkdtempSync(join(tmpdir(), "hexcore-flicker-"));
