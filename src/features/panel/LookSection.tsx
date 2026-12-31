@@ -1,7 +1,7 @@
 // Settings › Look: the theme, what stands behind the pages, the opening, and which pictures move.
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Expand, ImageIcon, PersonStanding, Pipette, Play, Volume2, Wind } from "lucide-react";
+import { Expand, GalleryHorizontalEnd, ImageIcon, PersonStanding, Pipette, Play, Tag, Volume2, Wind } from "lucide-react";
 import { ColourField } from "@/components/ColourField";
 import { Collapse } from "@/components/motion";
 import { OwnMediaTiles, PageBackgroundPanel, Tile } from "@/features/settings/PageBackgroundPanel";
@@ -140,6 +140,12 @@ function Pictures() {
             checked={s.clientBackgrounds}
             onChange={(v) => s.set("clientBackgrounds", v)}
           />
+        </Item>
+        <Item id="stillShopCards" flush>
+          <Option icon={Tag} label={t("Turn off Your Shop's card animations")} detail={t("The cards show their skin at once. Off, the client's smoke and reveal videos play.")} checked={s.stillShopCards} onChange={(v) => s.set("stillShopCards", v)} />
+        </Item>
+        <Item id="stillMayhemCards" flush>
+          <Option icon={GalleryHorizontalEnd} label={t("Turn off ARAM: Mayhem's card animations")} detail={t("The champion cards are there at once. Off, they are dealt and turned over as in the client, so you choose about two seconds later.")} checked={s.stillMayhemCards} onChange={(v) => s.set("stillMayhemCards", v)} />
         </Item>
         <Item id="hdSplash" flush>
           <Option icon={Expand} label={t("4K splash art")} detail={t("The champion's card shows skins in 4K from Nerfplz, an unofficial fan site.")} checked={s.hdSplash} onChange={(v) => s.set("hdSplash", v)} />

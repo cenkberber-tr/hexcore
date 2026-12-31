@@ -1,9 +1,13 @@
-// A key shortcut the player chooses: how a press is written ("Ctrl+H", "F8"), and which ones can be had.
+// A key shortcut the player chooses: how a press is written ("Ctrl+E", "F8"), and which ones can be had.
 
 type Press = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
 
 /** Editing text, reloading, and the developer tools of the client's browser. */
 const TAKEN = new Set(["F5", "F12", "Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Y", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Shift+V", "Ctrl+R", "Ctrl+Shift+R", "Ctrl+Shift+I"]);
+
+/** What the browser under Hexcore does by itself on a key: find, history, downloads, print, save, new window… Never ours to use. */
+const BROWSER = new Set(["F3", "Shift+F3", "F7", ...["F", "G", "H", "J", "N", "O", "P", "S", "T", "U", "W"].map((k) => `Ctrl+${k}`), ...["B", "C", "G", "J", "N", "O", "P", "S", "T", "W"].map((k) => `Ctrl+Shift+${k}`)]);
+export const isBrowserKey = (keys: string | null) => keys !== null && BROWSER.has(keys);
 
 /**
  * The shortcut a press is, or null when it can't be one: a function key, or Ctrl (with Shift or not) and a
@@ -20,4 +24,4 @@ export function shortcutOf(e: Press): string | null {
   return digit || letter ? held + (digit ?? letter) : null;
 }
 
-export const isTaken = (keys: string) => TAKEN.has(keys);
+export const isTaken = (keys: string) => TAKEN.has(keys) || BROWSER.has(keys);

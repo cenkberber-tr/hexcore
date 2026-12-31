@@ -96,6 +96,8 @@ const SOUNDS = {
   pinAlly3: ["sfx-notifications", `${CS}/sfx-cs-draft-posassign-ally-3.ogg`],
   pinAlly4: ["sfx-notifications", `${CS}/sfx-cs-draft-posassign-ally-4.ogg`],
   cardHover: ["sfx-ui", `${CS}/sfx-cs-aram-card-hover.ogg`],
+  cardsAppear2: ["sfx-ui", `${CS}/sfx-cs-aram-card-2-appear.ogg`],
+  cardsAppear3: ["sfx-ui", `${CS}/sfx-cs-aram-card-3-appear.ogg`],
   cardSelect: ["sfx-ui", `${CS}/sfx-cs-aram-card-select.ogg`],
   honorVote: ["sfx-ui", `${HONOR}/sfx-honor-vote-cast.ogg`],
   /** With Reduce motion, as in the client's low spec mode. */

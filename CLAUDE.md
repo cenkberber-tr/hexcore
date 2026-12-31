@@ -20,6 +20,7 @@ anything, ask where the real client puts it. The maintainer sends client screens
 `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-<part>/global/default/rcp-fe-lol-<part>.css` and `.js` (navigation, social,
 profiles, collections, shared-components…; `trans.json` for texts). Then compare pixels with a client screenshot: a rule in the
 CSS may not apply where you think. What we added on purpose stays.
+**Not its flaws** (the maintainer's rule, 2026-12-31): where the client itself looks broken (crooked, crowded, out of line), keep its layout and put that part right our own way.
 
 - The UI is laid out for **1280×720** (the client's default) and the whole webview is zoomed with
   the window (`src-tauri/src/window.rs`, `apply_zoom`): measure client screenshots at 1280×720 and
@@ -37,7 +38,7 @@ CSS may not apply where you think. What we added on purpose stays.
 - Missions are the client's Objectives window (`features/missions/ObjectivesDialog.tsx`), opened from the bottom bar, not a page.
 - The event pass is the client's own page, seen and clicked through an opening in Hexcore's view (`features/pass/`, "The client's own page
   through Hexcore" in the plugin): never copied. What opens over it is found by itself (`floats.ts`); what stands behind the pages gets `data-behind`.
-- Keys: F5 (reload the UI), Ctrl+H (out of the client and back in, `stores/attachment.ts`) and Ctrl+J (Hexcore's view aside at once and back, also when it is stuck: `host/peek.ts` and the plugin) are the only shortcuts; the player can choose other keys for the last two. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
+- Keys: F5 (reload the UI), F9 (out of the client and back in, `stores/attachment.ts`) and F2 (Hexcore's view aside at once and back, also when it is stuck: `host/peek.ts` and the plugin) are the only shortcuts; the player can choose other keys for the last two. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
   (`src/shell/DebugDialog.tsx`, opened from Settings › App and data: always in the dev app, with the
   code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log, its API Console any request to the client.

@@ -816,15 +816,18 @@ function MemberTarget({ member }: { member: LobbyMember }) {
   return <span ref={box} aria-hidden onMouseEnter={hover.onMouseEnter} onMouseLeave={hover.onMouseLeave} onContextMenu={hover.close} className="absolute inset-y-0 left-0 w-[260px]" />;
 }
 
-/** A player's best rank and its wins, right-aligned on their row (as the client shows it). */
+const RANK_QUEUES: Record<string, string> = { RANKED_SOLO_5x5: tk("Solo/Duo"), RANKED_FLEX_SR: tk("Flex"), RANKED_PREMADE_5x5: tk("5v5") };
+/** A player's best rank and its wins, right-aligned on their row. The client doesn't say which queue it is from; we do. */
 function MemberRankText({ puuid }: { puuid?: string }) {
-  const { data } = useLcuQuery<{ highestRankedEntry?: { tier?: string; division?: string; wins?: number } | null }>(puuid ? `/lol-ranked/v1/ranked-stats/${puuid}` : null, { retry: false, keep: true });
+  const { data } = useLcuQuery<{ highestRankedEntry?: { tier?: string; division?: string; wins?: number; queueType?: string } | null }>(puuid ? `/lol-ranked/v1/ranked-stats/${puuid}` : null, { retry: false, keep: true });
   const e = data?.highestRankedEntry;
-  if (!e?.tier || !isRanked(e.tier)) return null;
+  const queue = RANK_QUEUES[e?.queueType ?? ""];
+  // Another game's rank (Classic, TFT) isn't shown here.
+  if (!e?.tier || !isRanked(e.tier) || !queue) return null;
   return (
     <span className="ml-[8px] shrink-0 pr-[10px] text-right text-[14px] leading-[20px] tracking-[0.025em]">
       <span className="block">{formatRank(e.tier, e.division ?? "")}</span>
-      <span className="block">{t("W: {n} (RANKED)", { n: e.wins ?? 0 })}</span>
+      <span className="block">{t("{queue} · W: {n}", { queue: t(queue), n: e.wins ?? 0 })}</span>
     </span>
   );
 }
@@ -1196,13 +1199,15 @@ export function CustomLobbyTeams({
           <span aria-hidden className="absolute left-[40px] top-[7px] h-[36px] w-[36px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url(${PARTIES}/button-back-arrow-over.png)` }} />
         </button>
         <span className="absolute left-[91px] top-[33px] h-[32px] w-px bg-white/25" />
-        {mapArt && <img src={mapArt} alt="" draggable={false} className="absolute left-[107px] top-[22px] h-[38px] w-[38px] max-w-none object-contain" />}
+        {mapArt && <img src={mapArt} alt="" draggable={false} className="absolute left-[104px] top-[28px] h-[42px] w-[42px] max-w-none object-contain" />}
         <div className="absolute left-[156px] top-[24px] w-[440px]">
           <div className="truncate font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{title}</div>
-          {subtitle && <div className="mt-[6px] flex items-center text-[12px] leading-[16px] tracking-[0.1em] text-grey-1">{subtitle}</div>}
-        </div>
-        <div className="absolute left-[86px] top-[79px] flex">
-          <ModeRewards large queueId={lobby.gameConfig.queueId} rewards={rewards} />
+          {/* Ours: the client hangs what the game gives under the arrow, in line with nothing; it goes on the title's second line here. */}
+          <div className="mt-[6px] flex h-[16px] items-center whitespace-nowrap text-[12px] leading-[16px] tracking-[0.1em] text-grey-1">
+            {subtitle}
+            {subtitle && rewards && <span aria-hidden className="mx-[12px] h-[14px] w-px bg-white/25" />}
+            <ModeRewards queueId={lobby.gameConfig.queueId} rewards={rewards} />
+          </div>
         </div>
       </div>
 

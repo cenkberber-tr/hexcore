@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { isTaken, shortcutOf } from "@/lib/shortcut";
+import { isBrowserKey, isTaken, shortcutOf } from "@/lib/shortcut";
+import { ATTACH_KEYS, freeKeys, migrateSettings, PEEK_KEYS } from "@/stores/settings";
 
 const press = (key: string, held: Partial<Record<"ctrlKey" | "altKey" | "shiftKey", boolean>> = {}, code = "") => shortcutOf({ key, code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...held });
 
@@ -16,5 +17,14 @@ it("refuses what is typed, AltGr and keys on their own", () => {
 });
 
 it("knows the ones in use", () => {
-  expect([isTaken("Ctrl+C"), isTaken("F5"), isTaken("Ctrl+H")]).toEqual([true, true, false]);
+  expect([isTaken("Ctrl+C"), isTaken("F5"), isTaken("Ctrl+E")]).toEqual([true, true, false]);
+});
+
+it("keeps off the browser's own keys, and moves old choices away from them", () => {
+  expect([isBrowserKey("Ctrl+J"), isBrowserKey("Ctrl+C"), isBrowserKey(null)]).toEqual([true, false, false]);
+  expect([isTaken("Ctrl+H"), isTaken(ATTACH_KEYS), isTaken(PEEK_KEYS)]).toEqual([true, false, false]);
+  expect(freeKeys({ attachKeys: "Ctrl+H", peekKeys: "Ctrl+J" })).toEqual({ attachKeys: ATTACH_KEYS, peekKeys: PEEK_KEYS });
+  expect(freeKeys({ attachKeys: "Ctrl+E", peekKeys: "Ctrl+J" })).toEqual({ attachKeys: "Ctrl+E", peekKeys: PEEK_KEYS });
+  expect(freeKeys({ attachKeys: PEEK_KEYS, peekKeys: "Ctrl+J" })).toEqual({ attachKeys: ATTACH_KEYS, peekKeys: PEEK_KEYS });
+  expect(migrateSettings({ attachKeys: "Ctrl+H" }, 4).attachKeys).toBe(ATTACH_KEYS);
 });

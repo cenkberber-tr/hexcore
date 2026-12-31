@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { backdropPool, namesSkin, ownBackdrop, pickBackdrop, searchBackdrops, stayFor } from "../loginBackdrop";
+import { backdropPool, lastShown, namesSkin, ownBackdrop, pickBackdrop, searchBackdrops, stayFor } from "../loginBackdrop";
 import { stillSize } from "../ownMedia";
 import { useSettings } from "@/stores/settings";
 import { OLD_LOGINS, oldLoginName } from "../oldLogins";
 import { barShare, sideShare, zoomFor } from "@/shell/useBarZoom";
+
+describe("lastShown", () => {
+  it("lists the last ones first, without the one on show and those that are gone", () => {
+    const all = ["a", "b", "c", "d"].map((key) => ({ key }));
+    expect(lastShown(all, ["d", "a", "gone", "b", "c"], "c", 2).map((b) => b.key)).toEqual(["b", "a"]);
+  });
+});
 
 describe("pickBackdrop", () => {
   const pool = ["a", "b", "c", "d"].map((key) => ({ key }));

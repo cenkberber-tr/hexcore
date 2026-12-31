@@ -103,7 +103,7 @@ export function pickBackdrop<T extends { key: string }>(pool: T[], recent: strin
   return choices[Math.floor(random() * choices.length)] ?? null;
 }
 
-function readRecent(): string[] {
+export function readRecent(): string[] {
   try {
     const list: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
     return Array.isArray(list) ? list.filter((k) => typeof k === "string") : [];
@@ -131,6 +131,12 @@ export interface LoginBackdrop {
   began: (key: string, seconds: number) => void;
   /** When the next one comes, and how long this one stays in all (ms); null: it stays. */
   turn: { endsAt: number; total: number } | null;
+}
+
+/** The last ones shown, newest first, without the one on show. */
+export function lastShown<T extends { key: string }>(all: T[], recent: string[], now: string, count: number): T[] {
+  const byKey = new Map(all.map((b) => [b.key, b]));
+  return [...recent].reverse().flatMap((k) => (k !== now && byKey.get(k)) || []).slice(0, count);
 }
 
 export function useLoginBackdrop(): LoginBackdrop {

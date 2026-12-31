@@ -1,3 +1,4 @@
+import { isBrowserKey } from "@/lib/shortcut";
 import { create } from "zustand";
 import type { AutoReplay } from "@/lib/autoReplay";
 import { persist } from "@/stores/persist";
@@ -50,6 +51,10 @@ export interface Settings {
   autoMultiSearch: boolean;
   /** Champion card: load 4K splash art from Nerfplz (off by default; a third-party site). */
   hdSplash: boolean;
+  /** Your Shop's cards turn over without the client's smoke and reveal videos. */
+  stillShopCards: boolean;
+  /** ARAM: Mayhem's champion cards are simply there, without the client's dealing and turning. */
+  stillMayhemCards: boolean;
   /** Window size, of Hexcore's own window (Settings › App and data); the client's three. */
   windowSize: WindowSize;
   /** Keep the window above other windows. */
@@ -109,8 +114,16 @@ interface SettingsStore extends Settings {
   reset: () => void;
 }
 
-export const ATTACH_KEYS = "Ctrl+H";
-export const PEEK_KEYS = "Ctrl+J";
+// Function keys the browser underneath and the client leave alone: Ctrl+H and Ctrl+J, the first choice, are its history and downloads.
+export const ATTACH_KEYS = "F9";
+export const PEEK_KEYS = "F2";
+
+/** Shortcuts saved while they could still be the browser's own keys go back to the usual ones. */
+export function freeKeys<T extends Pick<Settings, "attachKeys" | "peekKeys">>(s: T): T {
+  const attachKeys = isBrowserKey(s.attachKeys) ? ATTACH_KEYS : s.attachKeys;
+  const peekKeys = isBrowserKey(s.peekKeys) ? PEEK_KEYS : s.peekKeys;
+  return attachKeys === peekKeys ? { ...s, attachKeys: ATTACH_KEYS, peekKeys: PEEK_KEYS } : { ...s, attachKeys, peekKeys };
+}
 
 const defaults: Settings = {
   language: "auto",
@@ -137,6 +150,8 @@ const defaults: Settings = {
   revealTeamNames: false,
   autoMultiSearch: false,
   hdSplash: false,
+  stillShopCards: true,
+  stillMayhemCards: true,
   windowSize: "1280x720",
   alwaysOnTop: false,
   followChampSelect: true,
@@ -174,7 +189,8 @@ export function migrateSettings(old: unknown, version: number): Settings {
     s.cacheMode = true;
     s.cacheLimitGb = 1;
   }
-  return s;
+  // Version 5: the shortcuts keep off the browser's own keys.
+  return freeKeys(s);
 }
 
 export const useSettings = create<SettingsStore>()(
@@ -186,7 +202,7 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: "hexcore.settings",
-      version: 4,
+      version: 5,
       migrate: (old, version) => migrateSettings(old, version) as unknown as SettingsStore,
     },
   ),

@@ -26,7 +26,7 @@ describe("searching settings", () => {
   const ids = (q: string) => searchSettings(q).map((s) => s.id);
   it("finds by name, section and other words", () => {
     expect(ids("tray")).toEqual(["tray"]);
-    expect(ids("mayhem")).toEqual(["benchQueue"]);
+    expect(ids("mayhem")).toEqual(["stillMayhemCards", "benchQueue"]);
     expect(ids("window size")).toEqual(["clientWindow", "windowSize"]);
     expect(ids("minimap scale")).toEqual(["HUD.MinimapScale"]);
     expect(ids("")).toEqual([]);

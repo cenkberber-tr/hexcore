@@ -323,7 +323,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Two key shortcuts (the rest are in the dev app's Debug window). Ctrl+H, or what was chosen instead: out of the client and back in; a
+    // Two key shortcuts (the rest are in the dev app's Debug window). F9, or what was chosen instead: out of the client and back in; a
     // key held down counts once. F5: window back to its
     // default size and centered, then the UI is reloaded. Inside the client only the UI there
     // reloads: Hexcore's own window stays in the tray. Ctrl+R does nothing (the webview's own
@@ -367,7 +367,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Back: the mouse's back button (no key: F5 and Ctrl+H are the only ones).
+    // Back: the mouse's back button (no key: F5 and the two in Settings are the only ones).
     const onMouse = (e: MouseEvent) => {
       if (e.button === 3) {
         e.preventDefault();

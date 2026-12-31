@@ -8,6 +8,7 @@
 // locally and can't be bought.
 import { ArtBack } from "@/components/ArtBack";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSettings } from "@/stores/settings";
 import { AnimatePresence, motion } from "framer-motion";
 import { Modal } from "@/components/Modal";
 import { XButton } from "@/components/XButton";
@@ -205,7 +206,8 @@ type CardState = "hidden" | "intro" | "outro" | "shown";
 
 /** One card: face down (the hextech back over its blue smoke), the reveal videos, then the skin. */
 function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: { offer: YourShopOffer; index: number; name: string; art: string; gem: string | null; legacy: boolean; onReveal: () => Promise<boolean>; onOpen: () => void }) {
-  const reduce = useReduceMotion();
+  const still = useSettings((s) => s.stillShopCards);
+  const reduce = useReduceMotion() || still;
   const [state, setState] = useState<CardState>(offer.revealed ? "shown" : "hidden");
   // The reveal call and the intro video run together; the outro starts when both are done.
   const pending = useRef<{ video: boolean; result: boolean | null }>({ video: false, result: null });
@@ -223,7 +225,8 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
     pending.current = { video: reduce, result: null };
     setState("intro");
     playSound("shopReveal");
-    playSound("shopRevealIntro");
+    // The video's own sound.
+    if (!reduce) playSound("shopRevealIntro");
     const ok = await onReveal();
     pending.current.result = ok;
     settle();

@@ -252,7 +252,7 @@ export function useEligibility(party: boolean, active: boolean): Map<number, Eli
 const REWARD_ART = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default";
 
 /** What a queue gives, as the client's three marks: XP, champion mastery, Eternals. Those it doesn't give are dimmed. */
-export function ModeRewards({ queueId, rewards, large = false }: { /** The custom lobby's size. */ large?: boolean; queueId: number; rewards: { isXpEnabled?: boolean; isChampionPointsEnabled?: boolean } | undefined }) {
+export function ModeRewards({ queueId, rewards }: { queueId: number; rewards: { isXpEnabled?: boolean; isChampionPointsEnabled?: boolean } | undefined }) {
   const { data: eternals } = useLcuQuery<number[]>("/lol-statstones/v1/statstones-enabled-queue-ids", { retry: false, keep: true });
   if (!rewards) return null;
   const list = [
@@ -261,10 +261,10 @@ export function ModeRewards({ queueId, rewards, large = false }: { /** The custo
     { key: "eternals", art: "icon-eternals", label: t("Eternals"), on: Array.isArray(eternals) && eternals.includes(queueId) },
   ];
   return (
-    <span className={`inline-flex shrink-0 items-center ${large ? "gap-[12px]" : "gap-[2px]"}`}>
+    <span className="inline-flex shrink-0 items-center gap-[2px]">
       {list.map((r) => {
         const label = r.on ? t("Gives: {what}", { what: r.label }) : t("Doesn't give: {what}", { what: r.label });
-        return <img key={r.key} src={`${REWARD_ART}/${r.art}${r.on ? "" : "-disabled"}.png`} alt={label} title={label} draggable={false} className={`object-contain ${large ? "h-[23px] w-[23px]" : `h-[16px] w-[16px] ${r.on ? "" : "opacity-40"}`}`} />;
+        return <img key={r.key} src={`${REWARD_ART}/${r.art}${r.on ? "" : "-disabled"}.png`} alt={label} title={label} draggable={false} className={`h-[16px] w-[16px] object-contain ${r.on ? "" : "opacity-40"}`} />;
       })}
     </span>
   );

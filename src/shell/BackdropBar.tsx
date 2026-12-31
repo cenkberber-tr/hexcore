@@ -10,7 +10,7 @@ import { Spinner, Tabs, Toggle } from "@/components/ui";
 import { t, tk } from "@/i18n";
 import { isTauri } from "@/lib/lcu";
 import { useOwnMedia } from "@/lib/ownMedia";
-import { searchBackdrops, useLoginMoves, type Backdrop, type LoginBackdrop } from "@/lib/loginBackdrop";
+import { searchBackdrops, useLoginMoves, type Backdrop, type LoginBackdrop, lastShown, readRecent } from "@/lib/loginBackdrop";
 import { BACKDROP_KINDS, useSettings, type BackdropKind } from "@/stores/settings";
 
 const KIND_LABEL: Record<BackdropKind, string> = {
@@ -207,6 +207,8 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
   const searching = !!typed.trim();
   const [tab, setTab] = useState<"videos" | "settings">("videos");
   const picked = login.backdrop?.key ?? onShow.key;
+  // For the one that went by too fast.
+  const before = useMemo(() => lastShown(login.all, readRecent(), picked, 6), [login.all, picked]);
   // Opens at the one that plays.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -312,6 +314,26 @@ function BackdropMenu({ login, onShow, coming, moving }: { login: LoginBackdrop;
                   </div>
                 </Collapse>
               </div>
+            )}
+            {before.length > 0 && (
+              <section className="border-t border-hex-line pt-[10px]">
+                <span className="text-[13px] text-gold-1">{t("Shown before")}</span>
+                <div className="grid grid-cols-3 gap-x-[10px] gap-y-[6px] pt-[6px]">
+                  {before.map((b) => (
+                    <button key={b.key} type="button" title={b.name} className="group/video block min-w-0 text-left" onClick={() => login.choose(b)} onPointerEnter={() => moving && rest(b)} onPointerLeave={() => rest(null)}>
+                      <span className="relative block aspect-video overflow-hidden border border-hex-line bg-hex-black transition-colors duration-150 group-hover/video:border-gold-4">
+                        <img src={b.thumb} alt="" draggable={false} className="h-full w-full object-cover opacity-75 transition-opacity duration-150 group-hover/video:opacity-100" />
+                        {coming?.key === b.key && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-hex-black/60">
+                            <Spinner size={16} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-[4px] block truncate text-[11px] leading-[14px] text-grey-1 transition-colors group-hover/video:text-gold-1">{b.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             )}
           </div>
         ) : (
