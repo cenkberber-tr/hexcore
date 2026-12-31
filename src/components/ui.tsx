@@ -320,7 +320,7 @@ export function Tabs<T extends string>({
       {tabs.map((tab) => (
         <button key={tab.id} className="lol-tab" data-active={tab.id === value} onClick={() => onChange(tab.id)}>
           {english(tab.label)}
-          {tab.id === value && <motion.span layoutId={underline} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} />}
+          {tab.id === value && <motion.span layoutDependency={0} layoutId={underline} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} />}
         </button>
       ))}
     </div>

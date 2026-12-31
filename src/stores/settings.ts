@@ -34,6 +34,8 @@ export interface Settings {
   closeToTray: boolean;
   /** The shortcut that takes Hexcore out of the client and back in, as lib/shortcut.ts writes it. */
   attachKeys: string;
+  /** The shortcut that puts Hexcore's view aside, or back over the client (host/peek.ts). */
+  peekKeys: string;
   /** Accounts page: blur names, Riot IDs, sign-in names and wallets (e.g. while streaming). */
   hideAccountInfo: boolean;
   /** Show the League status on the Discord profile (Rich Presence). */
@@ -108,6 +110,7 @@ interface SettingsStore extends Settings {
 }
 
 export const ATTACH_KEYS = "Ctrl+H";
+export const PEEK_KEYS = "Ctrl+J";
 
 const defaults: Settings = {
   language: "auto",
@@ -126,6 +129,7 @@ const defaults: Settings = {
   openingSound: true,
   closeToTray: true,
   attachKeys: ATTACH_KEYS,
+  peekKeys: PEEK_KEYS,
   hideAccountInfo: false,
   discordRpc: false,
   discordClientId: "",

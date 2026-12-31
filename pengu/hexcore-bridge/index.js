@@ -438,6 +438,71 @@ function onViewMessage(e) {
   if (e.data.state === "left") gone();
 }
 
+/* ---- The way out ---- */
+
+// One key puts Hexcore's view aside at once and brings it back (src/host/peek.ts tells which). Pressed in
+// Hexcore, its page passes it on. A page that no longer answers hears no key: the keyboard is taken from it
+// then, so the same key is heard here.
+let peekKeys = "Ctrl+J";
+let askedAt = 0;
+let heardAt = 0;
+/** This long without an answer, and the page is stuck, in ms. */
+const STUCK_MS = 3000;
+
+/** A press as src/lib/shortcut.ts writes it. */
+function pressed(e) {
+  if (e.altKey || e.metaKey) return "";
+  const held = `${e.ctrlKey ? "Ctrl+" : ""}${e.shiftKey ? "Shift+" : ""}`;
+  if (/^F([1-9]|1\d|2[0-4])$/.test(e.key)) return held + e.key;
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+  const letter = /^\p{L}$/u.test(e.key) ? e.key.toUpperCase().replace("İ", "I") : "";
+  return e.ctrlKey && (digit || letter) ? held + (digit || letter) : "";
+}
+
+function togglePeek() {
+  const frame = frameEl();
+  if (!frame || leaving) return;
+  if (pass) leavePass();
+  shown = !shown;
+  const button = buttonEl();
+  if (button) button.textContent = "Hexcore";
+  layout();
+  if (shown) frame.focus({ preventScroll: true });
+  else {
+    frame.blur();
+    window.focus();
+  }
+}
+
+function onPeekKey(e) {
+  if (!frameEl() || pressed(e) !== peekKeys) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (!e.repeat) togglePeek();
+}
+
+function onPeekMessage(e) {
+  if (!frameEl() || e.source !== frameEl().contentWindow || e.data?.type !== "hexcore-peek") return;
+  heardAt = performance.now();
+  if (typeof e.data.keys === "string") peekKeys = e.data.keys;
+  if (e.data.toggle) togglePeek();
+}
+
+/** Asks the page once a second whether it is there; a stuck one gives up the keyboard. */
+function heartbeat() {
+  const frame = frameEl();
+  const now = performance.now();
+  // The computer slept, or the page is unseen: the clocks say nothing.
+  if (!frame || !shown || document.visibilityState !== "visible" || now - askedAt > STUCK_MS) heardAt = now;
+  askedAt = now;
+  if (!frame) return;
+  frame.contentWindow?.postMessage?.({ type: "hexcore-ping" }, "*");
+  if (now - heardAt > STUCK_MS && document.activeElement === frame) {
+    frame.blur();
+    window.focus();
+  }
+}
+
 /* ---- The client under Hexcore ---- */
 
 // While Hexcore covers the client whole, the client's screens aren't drawn: they go on working under it, unseen.
@@ -1131,6 +1196,9 @@ export function init(context) {
   }
   window.addEventListener("message", onUiMessage);
   window.addEventListener("message", onViewMessage);
+  window.addEventListener("message", onPeekMessage);
+  window.addEventListener("keydown", onPeekKey, true);
+  setInterval(heartbeat, 1000);
   window.addEventListener("message", (e) => {
     if (frameEl() && e.source === frameEl().contentWindow && e.data?.type === "hexcore-pass") openPass(e.data.ask);
   });

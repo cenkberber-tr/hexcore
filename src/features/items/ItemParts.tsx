@@ -218,7 +218,7 @@ export function Segmented<T extends string>({ options, value, onChange, fill }: 
         >
           {value === o.id && (
             <motion.span
-              layoutId={highlight}
+              layoutDependency={0} layoutId={highlight}
               className="absolute -inset-px border border-gold-3 bg-gold-6"
               transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE }}
             />

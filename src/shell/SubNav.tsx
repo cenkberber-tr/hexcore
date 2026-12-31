@@ -3,7 +3,7 @@
 // tab that is clicked (`.sub-tab` in index.css, the client's own values). Hidden for sections with a single page. Profile ›
 // Overview has the client's player search at the right end (ProfileSearch).
 
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { HIGHLIGHTS_CONFIG, type HighlightsConfig } from "@/lib/highlights";
 import { challengesRetire } from "@/lib/rankedNotices";
@@ -44,6 +44,7 @@ export function SubNav() {
   const sectionId = useNav((s) => sectionOf(s.page));
   const section = SECTIONS[sectionId];
   const inProfile = sectionId === "profile";
+  const loot = sectionId === "loot";
   const retiring = useRetiring(page, inProfile);
   // The client too shows its Highlights tab only where the feature is on.
   const { data: highlights } = useLcuQuery<HighlightsConfig>(inProfile ? HIGHLIGHTS_CONFIG : null, { retry: false, keep: true });
@@ -56,14 +57,14 @@ export function SubNav() {
   // Create Lobby has the client's own tab row in this place; champion select covers the window.
   if (sectionId === "play" || section.pages.length < 2) return null;
   return (
-    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pb-[4px] pl-[36px] pr-[31px]">
+    <nav className={`relative z-10 flex h-[36px] shrink-0 items-stretch pr-[31px] ${loot ? "pl-[17px] pt-[4px]" : "pb-[4px] pl-[36px]"}`}>
       {section.pages.map((p) => {
         const active = p.id === page;
         if (p.id === "profile-highlights" && !active && !highlights?.isHighlightsEnabled) return null;
         const news = p.id === "profile-challenges" ? retiring : null;
         return (
+          <Fragment key={p.id}>
           <button
-            key={p.id}
             type="button"
             data-sound="textClick"
             aria-current={active ? "page" : undefined}
@@ -74,11 +75,14 @@ export function SubNav() {
               if (searched && (p.id === "profile" || p.id === "profile-matches")) useNav.getState().setView("player", searched, false);
             }}
             title={news?.tip}
-            className="sub-tab relative"
+            className={`sub-tab relative ${loot ? "client-caps [&:lang(tr)]:normal-case" : ""}`}
           >
             {t(p.label)}
             {news?.fresh && <span aria-hidden className="absolute right-[2px] top-[6px] h-[6px] w-[6px] rotate-45 bg-gold-3" />}
           </button>
+          {/* The client sets Crafting apart from the rest of Loot. */}
+          {p.id === "loot" && <span aria-hidden className="mx-[20px] h-[20px] w-px self-center bg-gradient-to-t from-transparent via-gold-soft to-transparent" />}
+          </Fragment>
         );
       })}
       {/* The client shows its player search on Overview only. */}

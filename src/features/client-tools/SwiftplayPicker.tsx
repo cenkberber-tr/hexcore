@@ -339,7 +339,7 @@ function Tabs({ tab, onTab }: { tab: "champions" | "cosmetics"; onTab: (t: "cham
       {(["champions", "cosmetics"] as const).map((k) => (
         <button key={k} type="button" aria-pressed={tab === k} onClick={() => onTab(k)} className={`relative h-full pb-[4px] font-display text-[13px] font-bold tracking-[0.05em] transition-colors duration-150 ${tab === k ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}>
           {k === "champions" ? t("Champion") : t("Cosmetics")}
-          {tab === k && <motion.span layoutId={`qp-tab-${rail}`} className="absolute inset-x-[-10px] bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-2)),transparent)]" />}
+          {tab === k && <motion.span layoutDependency={0} layoutId={`qp-tab-${rail}`} className="absolute inset-x-[-10px] bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-2)),transparent)]" />}
         </button>
       ))}
     </div>

@@ -36,7 +36,7 @@ export function VersionNotes({ installed }: { installed: string }) {
                   active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"
                 }`}
               >
-                {active && <motion.span layoutId={`version-notes-rail-${rail}`} transition={slide} className="absolute inset-y-[6px] left-0 w-[2px] bg-gold-2" />}
+                {active && <motion.span layoutDependency={0} layoutId={`version-notes-rail-${rail}`} transition={slide} className="absolute inset-y-[6px] left-0 w-[2px] bg-gold-2" />}
                 {r.version}
                 {r.version === installed && <span className="h-[6px] w-[6px] rotate-45 bg-gold-3" title={t("Installed")} />}
               </button>

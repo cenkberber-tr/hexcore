@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GameImage } from "@/components/ui";
 import { useReduceMotion } from "@/components/motion";
-import { formatNumber } from "@/lib/format";
 import { playLootSound } from "@/lib/sounds";
 import { LOOT_ASSETS } from "./art";
 import { CENTRED, LootClip } from "./clips";
@@ -49,8 +48,8 @@ export function TrayCount({ lootId, count, label, icon, mask }: { lootId: string
     if (gained) playLootSound(`tray-receive-${asset}`);
   }, [count, asset]);
   return (
-    <div className="relative flex w-[50px] shrink-0 flex-col items-center gap-[3px]" title={label}>
-      <span className="relative flex h-[24px] w-[24px] items-center justify-center">
+    <div className="relative flex w-[40px] shrink-0 flex-col items-center gap-[5px]" title={label}>
+      <span className="relative flex h-[26px] w-[26px] items-center justify-center">
         {mask ? (
           <span aria-hidden className="h-[22px] w-[22px] bg-grey-1" style={{ mask: `url(${mask}) center / contain no-repeat`, WebkitMask: `url(${mask}) center / contain no-repeat` }} />
         ) : (
@@ -60,7 +59,7 @@ export function TrayCount({ lootId, count, label, icon, mask }: { lootId: string
           <LootClip key={burst.key} src={`${LOOT_ASSETS}/videos/resource_${burst.kind}_${asset}.webm`} onEnd={() => setBurst(null)} className={`${CENTRED} h-[150px] w-[150px]`} />
         )}
       </span>
-      <span className="font-display text-[13px] font-bold tabular-nums tracking-[0.05em] text-grey-1">{formatNumber(shown)}</span>
+      <span className="font-display text-[12px] font-bold tabular-nums leading-[16px] tracking-[0.075em] text-grey-1">{shown}</span>
     </div>
   );
 }

@@ -92,11 +92,11 @@ export function OpenScreen({
     if (!ok) setPhase("idle");
   }
 
-  const button = "lol-btn h-[34px] min-w-[126px] justify-center";
+  const button = "lol-btn client-caps h-[32px] !min-w-0 justify-center !px-[18px]";
   return (
     <div className="relative h-full w-full">
       {/* The chest itself. */}
-      <div className="absolute inset-x-0 bottom-[60px] top-0">
+      <div className="pointer-events-none absolute inset-x-0 top-[-38px] h-[543px] [-webkit-mask-image:linear-gradient(180deg,transparent_0,#000_25%)]">
         {clips ? (
           <>
             <LootClip src={clips.intro} play={phase === "in"} onEnd={() => setPhase((p) => (p === "in" ? "idle" : p))} early={0.05} className={CENTRED} />
@@ -108,10 +108,10 @@ export function OpenScreen({
         )}
       </div>
 
-      <div className="absolute inset-x-0 top-[40px] flex items-center justify-center gap-[8px] px-[60px]">
-        <h2 className="truncate font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em] text-gold-1 [text-shadow:0_0_6px_#000]">{name}</h2>
+      <div className="absolute inset-x-0 top-[2px] flex items-center justify-center gap-[8px] px-[60px]">
+        <h2 className="client-caps truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1 [text-shadow:2px_2px_2px_#000]">{name}</h2>
         {recipe.hasVisibleLootOdds && (
-          <button type="button" onClick={() => setContents(true)} title={t("What's inside and drop rates")} aria-label={t("What's inside and drop rates")} className="h-[18px] w-[18px] shrink-0 opacity-80 transition-opacity hover:opacity-100">
+          <button type="button" onClick={() => setContents(true)} title={t("What's inside and drop rates")} aria-label={t("What's inside and drop rates")} className="h-[20px] w-[20px] shrink-0 transition-opacity hover:opacity-80">
             <img src={`${LOOT_ASSETS}/tooltips/loot_odds_tooltip_icon.svg`} alt="" className="h-full w-full" />
           </button>
         )}
@@ -122,13 +122,13 @@ export function OpenScreen({
         title={t("Close")}
         disabled={busy}
         onClick={onClose}
-        className="absolute right-[24px] top-[36px] h-[30px] w-[30px] bg-[image:var(--x)] bg-[length:30px_30px] hover:bg-[image:var(--xh)] disabled:opacity-40"
+        className="absolute right-[6px] top-[-2px] h-[30px] w-[30px] bg-[image:var(--x)] bg-[length:30px_30px] hover:bg-[image:var(--xh)] disabled:opacity-40"
         style={{ "--x": `url(${LOOT_ASSETS}/flexible_crafter/button-close.png)`, "--xh": `url(${LOOT_ASSETS}/flexible_crafter/button-close-hover.png)` } as React.CSSProperties}
       />
 
       <div className="absolute inset-x-0 bottom-0">
         {recipe.lootMilestoneIds?.[0] && <MilestoneTracker trackId={recipe.lootMilestoneIds[0]} preview={hovered} count={inventory.get(item.lootId)?.count ?? 0} onClaim={onClaim} />}
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: busy ? 0 : 1 }} transition={fade} className={`flex justify-center gap-[20px] ${recipe.lootMilestoneIds?.[0] ? "pb-[15px]" : "pb-[30px]"}`}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: busy ? 0 : 1 }} transition={fade} className={`flex justify-center gap-[20px] ${recipe.lootMilestoneIds?.[0] ? "pb-[15px]" : "pb-[31px]"}`}>
                     {can < 1 ? (
             <HoverTip className="inline-flex" tip={<span className="block px-[4px] text-[12px] text-grey-1">{missingText(fills, inventory, item)}</span>}>
               {/* Lets the pointer through, so the tip opens over a disabled button too. */}

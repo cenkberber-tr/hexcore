@@ -192,7 +192,7 @@ export function RuneInventory() {
                   className={`relative flex h-[26px] w-[42px] items-center justify-center transition-opacity duration-150 ${active ? "opacity-100" : "opacity-70 hover:opacity-100"}`}
                 >
                   <PathGlyph id={id} size={24} />
-                  {active && <motion.span layoutId={`rune-filter-rail-${rail}`} transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-gold-3" />}
+                  {active && <motion.span layoutDependency={0} layoutId={`rune-filter-rail-${rail}`} transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-gold-3" />}
                 </button>
               );
             })}

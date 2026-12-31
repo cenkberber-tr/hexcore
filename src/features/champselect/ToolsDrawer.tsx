@@ -93,7 +93,7 @@ export function ToolsDrawer({
                 onClick={() => setTab(x.id)}
                 className={`group relative flex h-[52px] items-center gap-[12px] px-[20px] text-left transition-colors duration-150 ${active ? "text-gold-1" : "text-grey-1 hover:bg-gold-1/5 hover:text-gold-1"}`}
               >
-                {active && <motion.span layoutId={`cs-assistant-rail-${rail}`} transition={{ duration: 0.25, ease: EASE }} className="absolute inset-0 border-l-[3px] border-gold-2 bg-gradient-to-r from-gold-3/25 to-transparent" />}
+                {active && <motion.span layoutDependency={0} layoutId={`cs-assistant-rail-${rail}`} transition={{ duration: 0.25, ease: EASE }} className="absolute inset-0 border-l-[3px] border-gold-2 bg-gradient-to-r from-gold-3/25 to-transparent" />}
                 <x.icon size={18} className={`relative shrink-0 transition-colors duration-150 ${active ? "text-gold-2" : ""}`} />
                 <span className="relative min-w-0 flex-1 font-display text-[14px] font-bold leading-[17px] tracking-[0.03em]">{t(x.label)}</span>
                 {x.id === "automation" && running > 0 && (

@@ -54,7 +54,9 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 **Screens compared with the client, one by one (2026-12-31).** Done: game select (all five tabs) and the party lobby (draft, ranked, Swiftplay), side by side at 1280x720.
 - Lobby parts: `play/PartyButtons.tsx` (invite link, friends' ranking, open/closed switch), `RankedProgress.tsx`, `ModeTutorial.tsx`. The invite link itself was not clicked (it makes a code and writes to the clipboard).
 - Not compared yet: Arena, ARAM and custom lobbies; a lobby with several players. The friends' ranking opens Profile › Ranked, where the client has a flyout.
-- Next: top bar (Play button about 10 px further left in the client; order pass, Clash, Collection, Loot, Your Shop, Store), then Collection, Loot, Objectives, social panel.
+- **Loot › Crafting done, too**: list, bottom bar, chest screen, text card of chests. Ours stay: "Ready to open", "Select" (`pickByHand`), the X. Mythic Essence is no longer a tile (the client has none; it stands top right). Not compared: The Sanctum, Mythic Shop, cards and menus of shards (the test account has none).
+- **Ctrl+J** (`host/peek.ts` and "The way out" in the plugin): tried with the page blocked for 12 s, the key still brought the client. Sliding markers need `layoutDependency={0}` (`motion.tsx`, `railsStay.test.ts`).
+- Next: top bar (Play button about 10 px further left in the client; order pass, Clash, Collection, Loot, Your Shop, Store), then Collection, Objectives, social panel.
 - The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
 
 Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.

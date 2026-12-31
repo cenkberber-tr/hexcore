@@ -22,6 +22,9 @@
 // drawn off the pixel grid on the way and visibly jumps onto it at the end (CLAUDE.md, 15).
 //
 //   layoutId     a marker sliding between options (active tab rails)
+//                Always a motion.span with layoutDependency={0}: it then moves only when another option
+//                takes it. Without it, a page kept hidden was measured at 0,0 and its marker flew in from
+//                the top left when the page came back (seen 2026-12-31).
 //
 // No exit animations on content that swaps in place: when the window is
 // hidden (the client opening) a paused exit kept the old content on screen, so

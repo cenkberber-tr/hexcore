@@ -45,7 +45,7 @@ function Pills<T extends string>({ label, value, options, onChange }: { label: s
               onClick={() => onChange(o.id)}
               className={`relative flex h-[28px] items-center gap-[5px] whitespace-nowrap border px-[8px] text-[11px] transition-[color,border-color,opacity] duration-150 ${on ? "border-transparent text-gold-1" : "border-hex-line2 bg-hex-black/40 text-grey-1 enabled:hover:border-gold-5 enabled:hover:text-gold-1 disabled:opacity-40"}`}
             >
-              {on && <motion.span layoutId={light} transition={slide} className="absolute -inset-px border border-gold-2 bg-gold-6/60" />}
+              {on && <motion.span layoutDependency={0} layoutId={light} transition={slide} className="absolute -inset-px border border-gold-2 bg-gold-6/60" />}
               <span className="relative">{o.label}</span>
               {o.count !== undefined && <span className="relative tabular-nums text-grey-faint">{formatNumber(o.count)}</span>}
             </button>

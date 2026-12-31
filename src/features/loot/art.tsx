@@ -45,7 +45,7 @@ export function LootTileArt({ item, name, lit }: { item: LootItem; name: string;
   const mark = item.tags?.toLowerCase().split(",").find((x) => x === "legacy" || x === "exclusive");
   return (
     <>
-      <GameImage src={lcuAssetUrl(item.tilePath)} alt={name} className="absolute inset-0 h-full w-full object-cover" />
+      <GameImage src={lcuAssetUrl(item.tilePath)} alt={name} className="absolute inset-0 h-full w-full object-cover opacity-90" />
       <span aria-hidden className={`absolute inset-0 bg-black transition-opacity duration-150 ${lit ? "opacity-0" : "opacity-0 group-hover/tile:opacity-25"}`} />
       <img src={`${border}.png`} alt="" draggable={false} className={`absolute left-1/2 top-1/2 w-[70px] max-w-none -translate-x-1/2 -translate-y-1/2 ${lit ? "opacity-0" : "group-hover/tile:opacity-0"}`} />
       <img src={`${border}_hover.png`} alt="" draggable={false} className={`absolute left-1/2 top-1/2 w-[70px] max-w-none -translate-x-1/2 -translate-y-1/2 ${lit ? "" : "opacity-0 group-hover/tile:opacity-100"}`} />
@@ -81,8 +81,8 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
     const el = box.current;
     if (!el) return;
     const middle = anchor.top + anchor.height / 2;
-    const flip = anchor.right + 16 + el.offsetWidth > window.innerWidth - 8;
-    const left = flip ? Math.max(8, anchor.left - el.offsetWidth - 16) : anchor.right + 16;
+    const flip = anchor.right + 14 + el.offsetWidth > window.innerWidth - 8;
+    const left = flip ? Math.max(8, anchor.left - el.offsetWidth - 14) : anchor.right + 14;
     const top = Math.max(24, Math.min(middle - el.offsetHeight / 2, window.innerHeight - el.offsetHeight - 8));
     setPos({ left: wholePixel(left), top: wholePixel(top), arrow: middle - top, flip });
   }, [anchor]);
@@ -93,6 +93,8 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
   const essence = item.disenchantLootName === "CURRENCY_cosmetic" ? "currency_cosmetic.png" : "currency_champion.png";
   const square = /^(WARDSKIN|EMOTE|SUMMONERICON)/.test(item.type);
   const kind = kindOf(item);
+  // What isn't a picture of something to own (chests, materials) says in words what it is, as in the client.
+  const words = /^(CHEST|MATERIAL|CURRENCY)/.test(item.type);
   const line = (label: string, amount: number) => (
     <div className="flex items-center justify-between leading-[20px]">
       <span>{label}</span>
@@ -114,7 +116,7 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
       {/* The pointer to the tile, with the border on its two sides. */}
       <span
         aria-hidden
-        className={`absolute h-[15px] w-[15px] -translate-y-1/2 rotate-45 border-gold-4 bg-[#0b141d] ${pos?.flip ? "-right-[9px] border-r-2 border-t-2" : "-left-[9px] border-b-2 border-l-2"}`}
+        className={`absolute h-[15px] w-[15px] -translate-y-1/2 rotate-45 border-gold-4 bg-[#1a1c21] ${pos?.flip ? "-right-[9px] border-r-2 border-t-2" : "-left-[9px] border-b-2 border-l-2"}`}
         style={{ top: pos?.arrow ?? 0 }}
       />
       {status && (
@@ -124,6 +126,13 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
           </span>
         </span>
       )}
+      {words && (
+        <div className="p-[18px]">
+          <div className="client-caps mb-[8px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">{nameOf(item)}</div>
+          {item.localizedDescription}
+        </div>
+      )}
+      {!words && (
       <div className={`relative overflow-hidden bg-hex-black ${square ? "h-[300px]" : "h-[200px]"}`}>
         <GameImage src={artOf(item)} alt="" className="h-full w-full object-cover object-[center_20%]" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(0deg, rgb(var(--hex-black)) 15%, rgb(var(--hex-black)/0) 55%)" }} />
@@ -149,6 +158,7 @@ export function LootHoverCard({ item, anchor }: { item: LootItem; anchor: DOMRec
           </div>
         </div>
       </div>
+      )}
       {(item.disenchantValue > 0 || item.upgradeEssenceValue > 0) && (
         <div className="border-t border-grey-4 px-[16px] py-[10px]">
           {item.disenchantValue > 0 && line(t("Disenchant for essence"), item.disenchantValue)}

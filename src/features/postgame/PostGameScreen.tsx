@@ -60,7 +60,7 @@ function Tabs({ tab, onTab }: { tab: TabId; onTab: (id: TabId) => void }) {
           className={`relative px-[8px] pb-[3px] font-display text-[12px] font-bold leading-[18px] tracking-[0.05em] transition-colors duration-200 ${tab === id ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
         >
           {label}
-          {tab === id && <motion.span layoutId="postgame-tab" transition={slide} aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-2))_30%,rgb(var(--gold-2))_70%,transparent)]" />}
+          {tab === id && <motion.span layoutDependency={0} layoutId="postgame-tab" transition={slide} aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(var(--gold-2))_30%,rgb(var(--gold-2))_70%,transparent)]" />}
         </button>
       ))}
     </div>

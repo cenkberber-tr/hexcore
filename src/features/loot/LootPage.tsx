@@ -3,7 +3,8 @@
 // Multi-Disenchant, or what the last of them gave.
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Box, CircleUserRound, Flame, Gem, LayoutGrid, Plus, Search, Smile, Sparkles, Swords, VenetianMask, X } from "lucide-react";
+import { Gem, Search, Sparkles, X } from "lucide-react";
+import { PageBackdrop } from "@/components/PageBackdrop";
 import { ClientBackground } from "@/components/layout/ClientBackground";
 import { isMultiClick, noShiftTextSelect, rangeBetween } from "@/hooks/useRangeSelect";
 import { useChampions } from "@/hooks/useGameData";
@@ -25,7 +26,7 @@ import { fold } from "@/lib/searchText";
 import { t, tk } from "@/i18n";
 import { forceLootRefresh, lootApi, lootChange, LootError, useLootSample, type CraftResult, type LootErrorType } from "./api";
 import { CHEST_ICON, LOOT_ASSETS, LootHoverCard, LootTileArt } from "./art";
-import { LootClip } from "./clips";
+import { CENTRED, LootClip } from "./clips";
 import { gainsOf, type Gain } from "./gains";
 import { LootClosed } from "./LootClosed";
 import { LootErrorDialog } from "./LootErrorDialog";
@@ -41,17 +42,8 @@ import { StageRest } from "./StageRest";
 import { TrayCount } from "./Tray";
 import { useClientTexts } from "./useClientTexts";
 
-const CATEGORY_ICON: Record<Category, typeof Box> = {
-  all: LayoutGrid,
-  chests: Box,
-  champions: Swords,
-  skins: VenetianMask,
-  eternals: Flame,
-  wards: Flame,
-  emotes: Smile,
-  icons: CircleUserRound,
-  other: Sparkles,
-};
+/** The short line before the last entries of the rail. */
+const RAIL_LINE = "mb-[5px] ml-[19px] mt-[15px] h-px w-[18px] shrink-0 bg-gold-4";
 
 /** The client's category icons for the rail (others keep a drawn icon). */
 const CATEGORY_ART: Partial<Record<Category, string>> = {
@@ -78,7 +70,6 @@ const SORTS: { id: LootSort; label: string }[] = [
 
 /** Shown even at 0, as in the client. */
 const ALWAYS = "CHEST_generic";
-const MYTHIC = "CURRENCY_mythic";
 /** Counted in the bottom bar instead of the list. */
 const IN_TRAY = new Set(["MATERIAL_key", "MATERIAL_key_fragment"]);
 /** The metered crafter winds down for this long before its reward shows. */
@@ -188,7 +179,7 @@ function Loot() {
   const inventory = useMemo(() => new Map((data ?? []).map((i) => [i.lootId, i])), [data]);
   const shown = useMemo(() => {
     void textReady;
-    return (data ?? []).filter((i) => i.lootId === MYTHIC || (i.type !== "CURRENCY" && (i.count > 0 || i.lootId === ALWAYS) && !isHiddenLoot(i) && !IN_TRAY.has(i.lootId)));
+    return (data ?? []).filter((i) => i.type !== "CURRENCY" && (i.count > 0 || i.lootId === ALWAYS) && !isHiddenLoot(i) && !IN_TRAY.has(i.lootId));
   }, [data, textReady]);
   const isNew = (i: LootItem) => !!i.isNew && i.count > 0 && !seen.has(i.lootId);
   const counts = new Map<Category, { all: number; fresh: number }>();
@@ -301,7 +292,6 @@ function Loot() {
 
   /** A chest opens on its stage with one click; anything with more to choose from opens its menu. */
   async function openItem(i: LootItem, rect: DOMRect) {
-    if (i.lootId === MYTHIC) return useNav.getState().go("mythic-shop");
     if (categoryOf(i) === "chests") {
       const recipes = await lootApi()
         .recipes(i.lootId)
@@ -482,6 +472,7 @@ function Loot() {
 
   // The metered crafter's open slot waits for one of these; the rest of the list dims.
   const meterFills = stage?.kind === "meter" && crafterItem ? fillSlots(stage.recipe, crafterItem, inventory, chosen) : [];
+  const openFills = stage?.kind === "open" && crafterItem ? fillSlots(stage.recipe, crafterItem, inventory) : [];
   const openSlot = meterFills.findIndex((f) => !f.lootId && f.candidates.length > 1);
   const wanted = openSlot >= 0 ? new Set(meterFills[openSlot]!.candidates) : null;
   const pickable = (i: LootItem): boolean => (mode === "mass" ? canDisenchant(i) : mode === "reroll" ? rerollable(i) : wanted ? wanted.has(i.lootId) : true);
@@ -528,39 +519,35 @@ function Loot() {
     // Full bleed under the sub-tabs, measured on the client at 1280×720: the category rail
     // (62px), then the 321px list with search and sort, the bottom bar under it.
     <div className="relative isolate -mx-6 -my-5 flex h-[calc(100vh-118px)] min-h-[560px] overflow-hidden">
-      <ClientBackground>
-        <LootClip src={`${LOOT_ASSETS}/videos/background_ambient.webm`} loop className="absolute inset-0 -z-10 h-full w-full object-cover" />
-      </ClientBackground>
-      <div className={`flex w-[383px] shrink-0 flex-col pt-[8px] transition-opacity duration-300 ${locked ? "pointer-events-none opacity-50" : ""}`}>
+      {/* The whole window's film, behind the sub-tabs too, as in the client. */}
+      <PageBackdrop>
+        <ClientBackground>
+          <LootClip src={`${LOOT_ASSETS}/videos/background_ambient.webm`} loop className="absolute left-0 top-0 h-[720px] w-[1280px] object-cover" />
+        </ClientBackground>
+      </PageBackdrop>
+      <div className={`flex w-[383px] shrink-0 flex-col pt-[7px] transition-opacity duration-300 ${locked ? "pointer-events-none opacity-50" : ""}`}>
         <div className="flex min-h-0 flex-1">
           {/* Category rail, in the client's order; Multi-Disenchant under it. */}
-          <nav className="flex w-[62px] shrink-0 flex-col items-center">
+          <nav className="-mt-[5px] flex w-[61px] shrink-0 flex-col">
             {CATEGORIES.map((c, idx) => {
-              const Icon = CATEGORY_ICON[c.id];
               const has = counts.get(c.id);
-              const empty = c.id !== "all" && !has;
+              // Ours, for what fits nowhere: only while there is something in it.
+              if (c.id === "other" && !has && category !== "other") return <span key={c.id} className={RAIL_LINE} />;
               return (
                 <div key={c.id} className="contents">
-                  {idx === CATEGORIES.length - 1 && <span className="my-[6px] h-px w-[22px] bg-grey-3" />}
+                  {idx === CATEGORIES.length - 1 && <span className={RAIL_LINE} />}
                   <button
-                    className={`relative flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${category === c.id ? "text-gold-1" : empty ? "text-grey-3" : "text-grey-1 hover:text-gold-1"}`}
+                    className="group/rail relative flex h-[42px] w-full shrink-0 items-center pl-[19px]"
                     title={`${t(c.label)} (${has?.all ?? 0})`}
-                    disabled={empty}
                     onClick={() => setCategory(c.id)}
                   >
                     {category === c.id && (
-                      <motion.span layoutId={`loot-category-rail-${rail}`} className="absolute inset-y-[6px] left-[3px] w-[3px] bg-gold-3" transition={{ duration: DURATION.size, ease: EASE }} />
+                      <motion.span layoutDependency={0} layoutId={`loot-category-rail-${rail}`} className="absolute inset-y-[5px] left-0 w-[4px] bg-gold-3" transition={{ duration: DURATION.size, ease: EASE }} />
                     )}
-                    {CATEGORY_ART[c.id] ? (
-                      <span
-                        aria-hidden
-                        className="h-[20px] w-[20px] bg-current"
-                        style={{ mask: `url(${LOOT_ASSETS}/category_icons/${CATEGORY_ART[c.id]}) center / contain no-repeat`, WebkitMask: `url(${LOOT_ASSETS}/category_icons/${CATEGORY_ART[c.id]}) center / contain no-repeat` }}
-                      />
-                    ) : (
-                      <Icon size={20} strokeWidth={1.8} />
-                    )}
-                    {!!has?.fresh && <span className="pointer-events-none absolute left-[38px] top-[4px] rounded-[4px] bg-gold-3 px-[4px] py-[2px] text-[10px] font-black leading-[10px] text-black">{has.fresh}</span>}
+                    <span className={`flex transition-opacity duration-150 ${category === c.id ? "opacity-70 group-hover/rail:opacity-100" : "opacity-[.35] group-hover/rail:opacity-50"}`}>
+                      {CATEGORY_ART[c.id] ? <img src={`${LOOT_ASSETS}/category_icons/${CATEGORY_ART[c.id]}`} alt="" draggable={false} className="h-[20px] w-[20px]" /> : <Sparkles size={20} strokeWidth={1.8} className="text-white" />}
+                    </span>
+                    {!!has?.fresh && <span className="pointer-events-none absolute left-[34px] top-[4px] rounded-[4px] bg-gold-3 px-[4px] py-[2px] text-[10px] font-black leading-[10px] text-black">{has.fresh}</span>}
                   </button>
                 </div>
               );
@@ -571,7 +558,7 @@ function Loot() {
               aria-label={t("Multi-Disenchant")}
               title={t("Multi-Disenchant")}
               onClick={openMass}
-              className={`mt-[4px] flex h-[41px] w-full shrink-0 items-center justify-center transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-grey-2 hover:text-grey-1"}`}
+              className={`flex h-[42px] w-full shrink-0 items-center pl-[19px] transition-colors duration-150 ${mode === "mass" ? "text-[rgb(var(--cool-lit))]" : "text-grey-2 hover:text-grey-1"}`}
             >
               <svg width="20" height="20" viewBox="0 0 19 20" fill="currentColor" aria-hidden>
                 <path fillRule="evenodd" clipRule="evenodd" d={BOLT} />
@@ -579,13 +566,13 @@ function Loot() {
             </button>
           </nav>
 
-          <div className="flex w-[321px] shrink-0 flex-col">
+          <div className="flex w-[322px] shrink-0 flex-col">
             {/* Search and sort. */}
             <div className="flex gap-[4px]">
-              <label className="flex h-[32px] w-[200px] items-center gap-[6px] border border-gold-4 bg-hex-black px-[8px] transition-colors focus-within:border-gold-3">
-                <Search size={13} className="shrink-0 text-gold-1" />
+              <label className="flex h-[32px] w-[200px] items-center gap-[6px] border border-gold-4 bg-hex-black/70 px-[8px] transition-colors focus-within:border-gold-3">
+                <img src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/uikit/magnifying-glass-icon.png" alt="" draggable={false} className="h-[16px] w-[16px] shrink-0" />
                 <input
-                  className="min-w-0 flex-1 bg-transparent text-[13px] text-gold-1 outline-none placeholder:text-grey-2"
+                  className="min-w-0 flex-1 bg-transparent text-[12px] tracking-[0.025em] text-gold-1 outline-none placeholder:text-grey-1"
                   placeholder={t("Search")}
                   spellCheck={false}
                   value={query}
@@ -599,7 +586,7 @@ function Loot() {
               </label>
               <Select
                 size="sm"
-                className="w-[117px] shrink-0"
+                className="w-[118px] shrink-0"
                 buttonClassName="!h-[32px]"
                 value={sort}
                 onChange={(v) => setSort(v as LootSort)}
@@ -609,7 +596,7 @@ function Loot() {
             </div>
 
             {/* Grouped grid. */}
-            <div className="-mr-[14px] mt-[14px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-[10px]" onScroll={() => selectedId && setSelectedId(null)}>
+            <div className="-mr-[14px] mt-[20px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-[10px]" onScroll={() => selectedId && setSelectedId(null)}>
               <FadeSwitch id={category}>
                 {items.length === 0 ? (
                   query.trim() ? (
@@ -622,15 +609,15 @@ function Loot() {
                     const shards = list.filter(canDisenchant);
                     const allIn = mode === "mass" && shards.every((i) => (amounts[i.lootId] ?? 0) >= i.count);
                     return (
-                    <section key={c.id} className={`mr-[1px] ${list.length ? "mb-[19px]" : "mb-[16px]"}`}>
-                      <div className={`${list.length ? "mb-[16px]" : ""} flex items-baseline justify-between border-b border-gold-4 pb-[5px] font-display text-[13px] font-bold leading-[18px] tracking-[0.05em] text-grey-1`}>
+                    <section key={c.id} className={`mr-[4px] ${list.length ? "mb-[16px]" : ""}`}>
+                      <div className="client-caps mb-[14px] flex items-baseline justify-between border-b border-gold-4 pb-[4px] pt-[5px] font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-grey-1">
                         {t(c.label)}
                         {shards.length > 0 && (mode === null || mode === "mass") && (
                           <button
                             type="button"
                             title={t("Picks shards to disenchant. Ctrl + click picks one tile, Shift + click everything between two.")}
                             onClick={() => pickSection(shards, !allIn)}
-                            className="font-sans text-[12px] font-normal tracking-normal text-gold-2 transition-colors hover:text-gold-1"
+                            className="font-sans text-[12px] font-normal normal-case tracking-normal text-gold-2 transition-colors hover:text-gold-1"
                           >
                             {allIn ? t("Clear selection") : t("Select all")}
                           </button>
@@ -641,6 +628,7 @@ function Loot() {
                           const can = pickable(i);
                           // How many of it are put in: the crafter's own mark, "3 (-1)".
                           const taken = mode === "mass" ? (amounts[i.lootId] ?? 0) : mode === "reroll" ? copies(i.lootId) : Object.values(chosen).filter((x) => x === i.lootId).length;
+                          const spent = crafterItem && stage?.kind === "open" ? openFills.filter((f) => f.lootId === i.lootId).reduce((n, f) => n + f.quantity, 0) : 0;
                           const lit = taken > 0 || i.lootId === selectedId || i.lootId === crafterId;
                           return (
                             <Tile
@@ -648,7 +636,8 @@ function Loot() {
                               item={i}
                               lit={lit}
                               dim={!can}
-                              taken={taken}
+                              taken={taken || Math.min(spent, i.count)}
+                              rest={stage?.kind === "open" && !spent}
                               fresh={isNew(i)}
                               hint={mode === "mass" && can ? t("Click for one more, right-click for one fewer; Ctrl takes all of it, Shift everything between two") : undefined}
                               onEnter={(el) => {
@@ -685,27 +674,25 @@ function Loot() {
         </div>
 
         {/* Bottom bar as in the client: help, "+ chest", then orange essence, keys and chests. */}
-        <div className="flex h-[80px] shrink-0 items-center">
-          <span className="flex w-[62px] justify-center">
+        <div className="relative h-[78px] shrink-0">
+          <span aria-hidden className="absolute left-[63px] top-0 h-px w-[330px] bg-no-repeat" style={{ backgroundImage: `url(${LOOT_ASSETS}/tray_icons/footer-bar-decoration.png)` }} />
+          <button
+            type="button"
+            aria-label={t("How Hextech Crafting works")}
+            title={t("How Hextech Crafting works")}
+            onClick={() => setHelp(true)}
+            className="absolute left-[17px] top-[27px] h-[25px] w-[25px] bg-[image:var(--q)] bg-contain bg-no-repeat hover:bg-[image:var(--qh)]"
+            style={{ "--q": `url(${LOOT_ASSETS}/flexible_crafter/button-crafter-tooltip.png)`, "--qh": `url(${LOOT_ASSETS}/flexible_crafter/button-crafter-tooltip-hover.png)` } as React.CSSProperties}
+          />
+          <div className="absolute left-[73px] top-[16px] flex w-[290px] items-start justify-between">
             <button
               type="button"
-              aria-label={t("How Hextech Crafting works")}
-              title={t("How Hextech Crafting works")}
-              onClick={() => setHelp(true)}
-              className="h-[25px] w-[25px] bg-[image:var(--q)] bg-contain bg-no-repeat hover:bg-[image:var(--qh)]"
-              style={{ "--q": `url(${LOOT_ASSETS}/flexible_crafter/button-crafter-tooltip.png)`, "--qh": `url(${LOOT_ASSETS}/flexible_crafter/button-crafter-tooltip-hover.png)` } as React.CSSProperties}
-            />
-          </span>
-          <div className="flex h-full w-[321px] items-center justify-between border-t border-gold-4 pr-[10px]">
-            <button
-              className="flex h-[35px] w-[68px] shrink-0 items-center justify-center gap-[2px] border border-gold-4 bg-hex-black/60 text-gold-1 transition-colors hover:border-gold-2"
+              className="mr-[10px] mt-[5px] h-[38px] w-[72px] shrink-0 bg-[image:var(--b)] bg-contain bg-no-repeat hover:bg-[image:var(--bh)] active:bg-[image:var(--bp)]"
+              style={{ "--b": `url(${LOOT_ASSETS}/purchase_buttons/chest_generic.png)`, "--bh": `url(${LOOT_ASSETS}/purchase_buttons/chest_generic_hover.png)`, "--bp": `url(${LOOT_ASSETS}/purchase_buttons/chest_generic_pressed.png)` } as React.CSSProperties}
               onClick={goLootStore}
               title={t("Get chests and keys in the Store")}
               aria-label={t("Get chests and keys in the Store")}
-            >
-              <Plus size={15} strokeWidth={2.5} />
-              <span aria-hidden className="h-[20px] w-[20px] bg-current" style={{ mask: `url(${CHEST_ICON}) center / contain no-repeat`, WebkitMask: `url(${CHEST_ICON}) center / contain no-repeat` }} />
-            </button>
+            />
             <TrayCount lootId="CURRENCY_cosmetic" count={count("CURRENCY_cosmetic")} label={t("Orange Essence")} icon={essenceIconOf("CURRENCY_cosmetic")} />
             <TrayCount lootId="MATERIAL_key" count={count("MATERIAL_key")} label={t("Keys")} mask={`${LOOT_ASSETS}/tray_icons/material_key.png`} />
             {fragments && fragments.count > 0 && (
@@ -719,8 +706,20 @@ function Loot() {
         </div>
       </div>
 
+      {/* Picking shards one click at a time; the crafter on the right shows what they give. */}
+      <button
+        type="button"
+        aria-pressed={mode === "mass"}
+        disabled={locked}
+        title={mode === "mass" ? t("Clears the selection") : t("Click shards one after another to pick them, then disenchant them together.")}
+        onClick={() => (mode === "mass" ? close() : pickByHand({}))}
+        className={`client-caps absolute left-[391px] top-[7px] z-10 flex h-[32px] items-center border bg-grey-4/50 px-[14px] font-display text-[12px] font-bold tracking-[0.075em] transition-colors duration-150 disabled:opacity-50 ${mode === "mass" ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft hover:border-gold-2 hover:text-gold-1"}`}
+      >
+        {mode === "mass" ? t("Cancel") : t("Select")}
+      </button>
+
       {/* The stage. Old and new cross-fade in the same place. */}
-      <div className="relative min-w-0 flex-1">
+      <div className="relative ml-[36px] mr-[18px] min-w-0 flex-1">
         <AnimatePresence initial={false}>
           {!stage && (
             <motion.div key="rest" className="absolute inset-0 flex items-center justify-center pb-[40px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={stageFade}>
@@ -806,7 +805,7 @@ function Loot() {
         </AnimatePresence>
       </div>
 
-      {hover && !selected && inventory.get(hover.id) && hover.id !== MYTHIC && <LootHoverCard item={inventory.get(hover.id)!} anchor={hover.rect} />}
+      {hover && !selected && inventory.get(hover.id) && <LootHoverCard item={inventory.get(hover.id)!} anchor={hover.rect} />}
       {selected && anchor && (
         <LootMenu
           key={selected.lootId}
@@ -852,6 +851,7 @@ function Tile({
   item,
   lit,
   dim,
+  rest,
   taken,
   fresh,
   hint,
@@ -863,6 +863,8 @@ function Tile({
   item: LootItem;
   lit: boolean;
   dim: boolean;
+  /** A crafter that doesn't take it is open: in its shade, but still a click away. */
+  rest: boolean;
   taken: number;
   fresh: boolean;
   hint?: string;
@@ -878,7 +880,7 @@ function Tile({
     <button
       aria-label={`${nameOf(item)}${essence}${note}`}
       title={hint}
-      className={`group/tile relative isolate h-[69px] w-[69px] bg-hex-black transition-[box-shadow,opacity,filter] duration-150 ${lit ? "shadow-[0_0_14px_rgb(var(--gold-1)/0.45)]" : ""} ${dim ? "opacity-35" : none ? "opacity-60 grayscale-[0.7] hover:opacity-90" : ""}`}
+      className={`group/tile relative isolate h-[69px] w-[69px] bg-hex-black transition-[opacity,filter] duration-150 ${dim ? "opacity-35" : none ? "opacity-60 grayscale-[0.7] hover:opacity-90" : ""}`}
       onMouseDown={noShiftTextSelect}
       onMouseEnter={(e) => onEnter(e.currentTarget)}
       onMouseLeave={onLeave}
@@ -889,12 +891,14 @@ function Tile({
       }}
     >
       <LootTileArt item={item} name={nameOf(item)} lit={lit} />
+      {lit && <LootClip src={`${LOOT_ASSETS}/loot_item_states/anim_item_state_context_menu_loop.webm`} loop className={`${CENTRED} h-[100px] w-[100px]`} />}
+      <span aria-hidden className={`pointer-events-none absolute inset-0 bg-black/50 transition-opacity duration-150 ${rest ? "group-hover/tile:opacity-0" : "opacity-0"}`} />
       {/* The client's light on something new, until the pointer has been on it. */}
       <AnimatePresence>
         {fresh && <motion.img key="new" src={`${LOOT_ASSETS}/border_images/new_state.png`} alt={t("New")} exit={{ opacity: 0 }} transition={{ duration: DURATION.fade }} className="loot-new pointer-events-none absolute left-1/2 top-1/2 h-[88px] w-[88px] max-w-none -translate-x-1/2 -translate-y-1/2" />}
       </AnimatePresence>
       {(item.count !== 1 || taken > 0) && (
-        <span className="absolute bottom-[3px] right-[5px] font-display text-[13px] font-medium leading-[16px] tracking-[0.075em] text-gold-soft [text-shadow:0_0_3px_#000,0_0_3px_#000]">
+        <span className="absolute bottom-[3px] right-[4px] font-display text-[13px] font-medium leading-[16px] tracking-[0.075em] text-gold-soft [text-shadow:0_0_3px_#000,0_0_3px_#000]">
           {formatNumber(item.count)}
           {taken > 0 && (
             <>

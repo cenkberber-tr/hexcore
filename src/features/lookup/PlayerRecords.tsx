@@ -279,7 +279,7 @@ function RecordsDialog({
                       {/* The highlight slides to the picked stat. */}
                       {d.id === def.id && (
                         <motion.span
-                          layoutId={`${morph.layoutId}-pick`}
+                          layoutDependency={0} layoutId={`${morph.layoutId}-pick`}
                           transition={{ duration: 0.25, ease: EASE }}
                           className="absolute inset-0 bg-gold-6/50"
                         />

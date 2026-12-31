@@ -248,7 +248,7 @@ function Highlights() {
           return (
             <li key={c.id} className="group/clip relative flex h-[53px] items-center gap-[6px] pl-[12px] pr-[6px] transition-colors hover:bg-[linear-gradient(90deg,transparent,rgba(211,184,65,.15)_2%,transparent_70%)]">
               {on && (
-                <motion.span layoutId={`clip-${rail}`} transition={{ duration: DURATION.size, ease: EASE }} className="pointer-events-none absolute inset-0 border-l-[5px] border-gold-4 bg-[linear-gradient(90deg,rgb(var(--gold-4)),transparent),linear-gradient(90deg,rgb(var(--gold-4)),transparent)] bg-[length:100%_1px] bg-[position:0_0,0_100%] bg-no-repeat" />
+                <motion.span layoutDependency={0} layoutId={`clip-${rail}`} transition={{ duration: DURATION.size, ease: EASE }} className="pointer-events-none absolute inset-0 border-l-[5px] border-gold-4 bg-[linear-gradient(90deg,rgb(var(--gold-4)),transparent),linear-gradient(90deg,rgb(var(--gold-4)),transparent)] bg-[length:100%_1px] bg-[position:0_0,0_100%] bg-no-repeat" />
               )}
               <button type="button" aria-current={on || undefined} onClick={() => setPicked(c.id)} title={c.name} className={`relative flex h-full min-w-0 flex-1 items-center gap-[9px] text-left transition-colors ${on ? "text-gold-1" : "text-grey-1 group-hover/clip:text-gold-1"}`}>
                 {champion > 0 && <RoundChampionIcon id={champion} size={30} ring={1} />}

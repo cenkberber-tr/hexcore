@@ -26,7 +26,7 @@ import { usePastNamesArchive } from "@/stores/pastNamesArchive";
 import { CACHE_LIMITS, SAVED_PROFILES, useSettings, WINDOW_SIZES, type CacheLimitGb, type LanguagePref, type WindowSize } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 import { AboutPanels } from "./AboutTab";
-import { AttachKeysRow } from "./AttachKeys";
+import { ShortcutRow } from "./AttachKeys";
 import { ClientControlPanel } from "./ClientControl";
 import { Item, Row, Rows } from "./parts";
 
@@ -173,7 +173,14 @@ function ClientIntegrationPanel() {
         </Row>
       )}
       <div className="border-t border-hex-line">
-        <AttachKeysRow />
+        <Item id="attachKeys" flush>
+          <ShortcutRow id="attachKeys" />
+        </Item>
+      </div>
+      <div className="border-t border-hex-line">
+        <Item id="peekKeys" flush>
+          <ShortcutRow id="peekKeys" />
+        </Item>
       </div>
       <p className="border-t border-hex-line py-3 text-[12px] text-grey-faint">{t("Pengu Loader shows Hexcore in the client and lets it change the client's own screens, in a way Riot does not approve: use it at your own risk.")}</p>
     </Box>

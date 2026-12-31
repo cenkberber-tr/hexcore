@@ -10,6 +10,7 @@ import { restUnseen } from "./host/restUnseen";
 import { keepArt } from "./host/artKeeper";
 import { holdTab } from "./host/tabKey";
 import { isTauri } from "./lib/lcu";
+import { installPeek } from "@/host/peek";
 import { useSettings, type Settings } from "./stores/settings";
 import { t } from "./i18n";
 import "./index.css";
@@ -22,8 +23,9 @@ watchDrawing();
 holdTab();
 hideBrokenImages();
 if (CLIENT_HOST) restUnseen();
+installPeek();
 
-const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "attachKeys", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop", "roseWithHexcore"];
+const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "attachKeys", "peekKeys", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop", "roseWithHexcore"];
 const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as unknown as Settings;
 
 /**

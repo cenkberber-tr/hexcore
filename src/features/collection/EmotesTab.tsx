@@ -362,7 +362,7 @@ export function EmotesTab() {
               className={`relative pb-[5px] font-display text-[13px] font-bold tracking-[0.03em] transition-colors duration-150 ${view === v ? "text-gold-1" : "text-grey-1 hover:text-gold-1"}`}
             >
               {v === "wheel" ? t("Emote Wheel") : t("Reactions")}
-              {view === v && <motion.span layoutId={`emote-view-${rail}`} transition={swap} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" />}
+              {view === v && <motion.span layoutDependency={0} layoutId={`emote-view-${rail}`} transition={swap} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" />}
             </button>
           ))}
         </div>

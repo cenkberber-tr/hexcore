@@ -1390,7 +1390,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
                   >
                     {active && (
                       <motion.span
-                        layoutId={`item-changes-preset-${rail}`}
+                        layoutDependency={0} layoutId={`item-changes-preset-${rail}`}
                         className="absolute -inset-px border border-gold-3 bg-gold-6"
                         transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE }}
                       />
@@ -1420,7 +1420,7 @@ function ChangesTab({ map, keep, shop, byId, version, locale }: { map: ShopId; k
                 >
                   {viewMode === m.id && (
                     <motion.span
-                      layoutId={`item-changes-view-${rail}`}
+                      layoutDependency={0} layoutId={`item-changes-view-${rail}`}
                       className="absolute inset-0 border border-gold-4/70 bg-gold-6/80"
                       transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: EASE }}
                     />

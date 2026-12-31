@@ -156,7 +156,7 @@ function SectionNav({ group, current, faded, available, onPick }: { group: NavGr
             onClick={() => onPick(it.id)}
             className={`relative h-[40px] w-full text-left font-display text-[14px] font-bold tracking-[0.025em] transition-colors duration-150 disabled:opacity-35 ${active ? "text-gold-1" : "text-gold-soft enabled:hover:bg-gold-1/[0.04] enabled:hover:text-gold-1"}`}
           >
-            {active && <motion.span layoutId={`settings-nav-rail-${rail}`} transition={slide} className="absolute inset-0 border-l-[3px] border-gold-2 bg-gold-1/[0.06]" />}
+            {active && <motion.span layoutDependency={0} layoutId={`settings-nav-rail-${rail}`} transition={slide} className="absolute inset-0 border-l-[3px] border-gold-2 bg-gold-1/[0.06]" />}
             <span className="relative flex items-center gap-[10px] pl-[20px] pr-[10px]">
               <span className="truncate">{t(it.label)}</span>
               {it.id === "updates" && update && <UpdateDot />}

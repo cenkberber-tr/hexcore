@@ -644,7 +644,7 @@ export function ChampionDetail({
             {(["guide", "abilities", "stats", "progress", "skins"] as const).map((id) => (
               <button key={id} className="lol-tab pt-[18px]" data-active={tab === id} onClick={() => setTab(id)}>
                 {tabLabel(id)}
-                {tab === id && <motion.span layoutId={`champion-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: SIZE_DURATION, ease: EASE }} />}
+                {tab === id && <motion.span layoutDependency={0} layoutId={`champion-tab-${rail}`} className="absolute inset-x-0 bottom-0 h-[2px] bg-gold-2" transition={{ duration: SIZE_DURATION, ease: EASE }} />}
               </button>
             ))}
           </div>

@@ -503,7 +503,7 @@ function Ranked() {
               {/* Yours, whichever one is open. */}
               {own && tr === mine?.division && <span title={t("Your division")} className="h-[6px] w-[6px] rotate-45 bg-gold-2" />}
               {(own ? division : tier) === tr && (
-                <motion.span layoutId={`ranked-tier-rail-${rail}`} className="absolute inset-x-0 -bottom-px h-[2px] bg-gold-2" transition={{ duration: DURATION.size, ease: EASE }} />
+                <motion.span layoutDependency={0} layoutId={`ranked-tier-rail-${rail}`} className="absolute inset-x-0 -bottom-px h-[2px] bg-gold-2" transition={{ duration: DURATION.size, ease: EASE }} />
               )}
             </button>
           ))}
@@ -580,7 +580,7 @@ function Ranked() {
                     >
                       {on && (
                         <motion.span
-                          layoutId="ranked-row"
+                          layoutDependency={0} layoutId="ranked-row"
                           className="absolute inset-0 -left-[37px] border-l-[3px] border-gold-2 bg-gradient-to-r from-[#1e3a55] to-[#1e3a55]/60"
                           transition={{ duration: DURATION.size, ease: EASE }}
                         />
