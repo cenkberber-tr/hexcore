@@ -13,6 +13,7 @@ import { isTauri } from "./lib/lcu";
 import { installPeek } from "@/host/peek";
 import { blockBrowserKeys } from "@/host/browserKeys";
 import { freeKeys, useSettings, type Settings } from "./stores/settings";
+import { useDeveloper } from "./stores/developer";
 import { t } from "./i18n";
 import "./index.css";
 import { loadClientFonts } from "./clientFonts";
@@ -93,4 +94,6 @@ void Promise.allSettled([loadSettings()]).then(() => {
     </React.StrictMode>,
   );
   setTimeout(reportDisplay);
+  // For scripts/check-flicker.mjs.
+  if (CLIENT_HOST && (import.meta.env.DEV || useDeveloper.getState().on)) void import("./shell/screenCheck");
 });

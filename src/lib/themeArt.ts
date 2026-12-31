@@ -61,7 +61,7 @@ const OWN_COLOURS = [
   "ranked-emblem", "ranked-mini-crests", "videos/ranked/", "division_icon", "themed-borders", "emblem_level", "mastery-", "champion-mastery/", "honor", "trophies", "grade-",
   "crystal_", "crystal-levels", "icon-token", "challenge-", "vgn_",
   "currency", "icon-rp", "icon-be", "mythic", "spark", "essence", "tray_icons", "item_icons", "category_icons", "chest", "material_", "reward_ipboost", "rewardicons",
-  "gems/", "rarity", "tooltips/", "borders/", "finisher", "icon-legacy", "sale", "chroma-icon", "icon-chroma",
+  "bravery_card", "gems/", "rarity", "tooltips/", "borders/", "finisher", "icon-legacy", "sale", "chroma-icon", "icon-chroma",
   "perks/images/construct", "inventory_card", "precision/", "domination/", "sorcery/", "inspiration/", "resolve/", "spells/spells_", "poro", "background.", "backgrounds/", "/background/", "match-history/global/default/map", "minion-", "-dragons", "grub", "subteams", "nexus", "sanctum",
   "position-assignment-intro/", "lol-loot/global/default/assets/videos", "reroll_crafter/",
 ];
@@ -101,6 +101,13 @@ export function filmTint(to: Rgb): string {
   return `grayscale(1) sepia(1) hue-rotate(${best.hue}deg) saturate(${best.strength})`;
 }
 
+/** The two as a canvas takes them (`ctx.filter`): for a still picture, and for a film. */
+export const pictureFilter = (choice: string) => (themeOf(choice).id === DEFAULT_THEME ? "none" : "url(#theme-art)");
+export const filmFilter = (choice: string) => (themeOf(choice).id === DEFAULT_THEME ? "none" : filmTint(movedTones(choice).teal.to));
+
+/** The films whose light is gold (measured in the files, 2026-12-31); those with both colours over a picture: ColouredFilm.tsx. */
+const GOLD_FILMS = ["/customizer/preview-", "/reward-claimable-particles", "/pin_me_intro", "/anim_reveal_permanent_loop"];
+
 /** Where the filter lies; Tailwind's own filters (brightness, grey…) go on working on top of it. */
 function artRule(): string {
   const not = (attr: string) => `:not(.own-art, ${OWN_COLOURS.map((part) => `[${attr}*="${part}" i]`).join(", ")})`;
@@ -108,7 +115,7 @@ function artRule(): string {
   const films = `video:is([src*="game-select-icon"], [src*="/icon-empty"]), video[src*="/rcp-fe-lol-"]${not("src")}`;
   return `.theme-art, .nav-tab::before, img:is([src*="game-select-icon"], [src*="/icon-empty"]), img[src*="/rcp-fe-lol-"]${not("src")}, :empty[style*="/rcp-fe-lol-"]:not([style*="mask"], video)${not("style")} { filter: url(#theme-art) ${ours}; }
 ${films} { filter: var(--film-tint) ${ours}; }
-video[src*="/navigation_magic_"] { --film-tint: var(--film-tint-gold); }`;
+video:is(${GOLD_FILMS.map((part) => `[src*="${part}"]`).join(", ")}) { --film-tint: var(--film-tint-gold); }`;
 }
 
 /** The rule's stylesheet. Made in script: a `<style>` put on the page is blocked by the release build's CSP. */
@@ -131,7 +138,7 @@ export function applyArtFilter(choice: string) {
     document.body.append(box);
   }
   const { gold, teal } = movedTones(choice);
-  // The client's films are blue light; its menu's are gold.
+  // Nearly all of the client's films are blue light.
   document.documentElement.style.setProperty("--film-tint", filmTint(teal.to));
   document.documentElement.style.setProperty("--film-tint-gold", filmTint(gold.to));
   box.innerHTML = `<svg width="0" height="0"><filter id="theme-art" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">${inside}</filter></svg>`;

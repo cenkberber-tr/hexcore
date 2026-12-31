@@ -1,4 +1,5 @@
 // The big game mode cards of the Play screen.
+import { ColouredFilm } from "@/components/ColouredFilm";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { playSound } from "@/lib/sounds";
 import { HoverTip } from "@/components/HoverTip";
@@ -172,16 +173,6 @@ export function GameTypeCard({
       />
     ) : null;
   };
-  const video = (src: string, rest: React.VideoHTMLAttributes<HTMLVideoElement>) => (
-    <video
-      src={src}
-      muted
-      playsInline
-      disablePictureInPicture
-      style={videoBox}
-      {...rest}
-    />
-  );
   const brk = extra?.whole ? "" : breakLabel(list[0]);
   return (
     // Without its lower half the column is just the card, so the card's middle is the column's.
@@ -224,17 +215,11 @@ export function GameTypeCard({
                   {img("game-select-icon-active", !playing, false)}
                   {playing && introUrl && (
                     <Fragment key={intro}>
-                      {video(introUrl, { autoPlay: true, onEnded: () => setIntroDone(intro), onError: () => setIntroDone(intro) })}
+                      <ColouredFilm src={introUrl} style={videoBox} onEnded={() => setIntroDone(intro)} onError={() => setIntroDone(intro)} />
                     </Fragment>
                   )}
-                  {!playing && !reduceMotion && loopUrl &&
-                    video(loopUrl, {
-                      autoPlay: true,
-                      loop: true,
-                      // Hidden until it draws, the image showing meanwhile.
-                      onPlaying: () => setLoopShown(true),
-                      style: { ...videoBox, opacity: loopShown ? 1 : 0 },
-                    })}
+                  {/* Hidden until it draws, the image showing meanwhile. */}
+                  {!playing && !reduceMotion && loopUrl && <ColouredFilm src={loopUrl} loop style={{ ...videoBox, opacity: loopShown ? 1 : 0 }} onPlaying={() => setLoopShown(true)} />}
                 </motion.span>
               )}
             </AnimatePresence>

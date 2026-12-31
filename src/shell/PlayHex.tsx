@@ -4,6 +4,8 @@
 // the edge itself is drawn as a sharp line in the screen's own pixels, coloured row by row from
 // the arc. Every effect follows it. The whole button is drawn on the one canvas, so no seam shows.
 import { useEffect, useRef, type RefObject } from "react";
+import { filmFilter, pictureFilter } from "@/lib/themeArt";
+import { useShownTheme } from "@/stores/theme";
 
 /** The client's pictures and videos, in their own pixels. */
 const ART_W = 146;
@@ -61,6 +63,7 @@ function makeCanvas(width: number, height: number) {
  */
 export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watch: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useShownTheme();
   useEffect(() => {
     const canvas = ref.current;
     const box = layers.current;
@@ -126,6 +129,22 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
       mask.stroke();
     };
 
+    // The theme's colours are drawn in here. As a filter over the canvas, which is drawn anew all the
+    // while, they are what makes the client's window go black in places (themeArt.ts). A picture is coloured once.
+    const [ofPictures, ofFilms] = [pictureFilter(theme), filmFilter(theme)];
+    const coloured = new Map<HTMLImageElement, HTMLCanvasElement>();
+    const inColour = (layer: HTMLImageElement) => {
+      if (ofPictures === "none") return layer;
+      let done = coloured.get(layer);
+      if (!done) {
+        const pen = makeCanvas(layer.naturalWidth, layer.naturalHeight);
+        pen.filter = ofPictures;
+        pen.drawImage(layer, 0, 0);
+        coloured.set(layer, (done = pen.canvas));
+      }
+      return done;
+    };
+
     let fading = false;
     /** Draws what shows now; true while a video or a cross-fade runs. */
     const draw = () => {
@@ -141,7 +160,10 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
         if (opacity > 0 && opacity < 1) fading = true;
         if (!ready || opacity <= 0) continue;
         flat.clearRect(0, 0, flat.canvas.width, height);
-        flat.drawImage(layer, 0, top, ART_W * kx, ART_H * ky);
+        const film = layer instanceof HTMLVideoElement;
+        flat.filter = film ? ofFilms : "none";
+        flat.drawImage(film ? layer : inColour(layer), 0, top, ART_W * kx, ART_H * ky);
+        flat.filter = "none";
         // The videos' light runs up to their sides: faded out there, or the side shows as a line.
         flat.globalCompositeOperation = "destination-in";
         const across = flat.createLinearGradient(0, 0, FADE_X * kx, 0);
@@ -233,8 +255,8 @@ export function HexEnd({ layers, watch }: { layers: RefObject<HTMLElement>; watc
       box.removeEventListener("load", again, true);
       window.removeEventListener("resize", again);
     };
-  }, [layers, watch]);
-  return <canvas ref={ref} aria-hidden className="theme-art pointer-events-none absolute left-0 top-[-9px]" />;
+  }, [layers, watch, theme]);
+  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute left-0 top-[-9px]" />;
 }
 
 /** The thin frame's left end: half a hexagon around the emblem, in the client's frame colours. */

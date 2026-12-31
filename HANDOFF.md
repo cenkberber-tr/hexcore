@@ -49,8 +49,13 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 - **Flicker and black boxes inside the client: found and fixed.** A player's report on 0.4.0, which the maintainer brought about on their own computer (own theme colour, a moving background, a party). The client's
   browser can't keep up with an SVG filter (`url(#theme-art)`) over a playing film: for a frame at a time a strip went black, or a part such as the name at the top right was missing, anywhere in the window. Measured in the
   running client: a black box in 101 of 120 frames, 0 of 480 with CSS's own filters. A still background made it rare (5 of 120). Films now get one colour from `filmTint` (`lib/themeArt.ts`); pictures keep the SVG filter.
+  Which films are gold is a list (`GOLD_FILMS`; the rest are blue, measured from the files); the game types' icons have both colours over a picture and go through `ColouredFilm.tsx`, which draws them on a canvas with the pictures' filter.
   The green film of an open party keeps its colour. The top bar's blurred copy is always the still picture (`PageBackground.tsx`): less work, not the cause.
-  Measured again with 0.4.1's dev app inside the client: 0 of 600 frames, and 119 of 120 with the old filter put back. Not yet with a release build. It may also be what "parts left undrawn" below was; the original theme has no filter, so not there.
+  Measured again with 0.4.1's dev app inside the client: 0 of 600 frames, and 119 of 120 with the old filter put back.
+- **The Play button** no longer has the filter over its canvas either: `PlayHex.tsx` colours what it draws. The maintainer saw its light spill over once in a while; never caught on film, so whether this ends it isn't known.
+- **`scripts/check-flicker.mjs`** opens every page and sample screen inside the client in the hardest case and films each (hook: `src/shell/screenCheck.ts`, there only with the developer tools on). It first brings the old
+  flicker about on purpose, for a few seconds, and says so on the screen. 2026-12-31, dev app: all screens clean (the event page's slides had to be told from a flicker). **Still to run on the release build before publishing.**
+  It sees large parts that go for up to four frames, on this one computer; a small light or another graphics card may do what it can't show. It may also be what "parts left undrawn" below was; the original theme has no filter, so not there.
 
 ### 0.4.0 (2026-12-27 to 2026-12-31)
 
