@@ -13,7 +13,9 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { hasEnded, isEnding, type HomeNavItem } from "@/lib/homeContent";
 import { useConnection } from "@/stores/connection";
 import { useHomeSeen } from "@/stores/homeSeen";
+import { usePatchList } from "@/features/patchnotes/usePatches";
 import { useNav } from "@/stores/navigation";
+import { hasUnreadPatch, usePatchSeen } from "@/stores/patchSeen";
 import { t } from "@/i18n";
 import { preloadHomePages } from "./preloadPages";
 
@@ -45,6 +47,12 @@ export function HomeRail() {
   // No page picked yet (the tab was just opened): the first one shows, as in the client.
   const shown = items.find((i) => i.navigationItemID === tab) ?? items[0];
   const seen = useHomeSeen((s) => s.seen);
+  // A patch newer than the last one read here: a dot on Patch Notes.
+  const unread = usePatchSeen(hasUnreadPatch);
+  const newest = usePatchList().list?.[0]?.patch;
+  useEffect(() => {
+    if (newest) usePatchSeen.getState().setLatest(newest);
+  }, [newest]);
   // The client's 48px entries, 13px apart, close up to fit (down to 43px in all); past that the list scrolls.
   const list = useRef<HTMLDivElement>(null);
   const fadeEnds = useCallback(() => {
@@ -104,7 +112,7 @@ export function HomeRail() {
       </div>
       <div className="shrink-0">
         <div className="mx-[25px] mb-[16px] h-px bg-grey-4 opacity-50 mix-blend-screen" />
-        <RailItem className="h-[32px]" active={page === "patch-notes"} onClick={() => useNav.getState().go("patch-notes")} icon={<ScrollText size={17} strokeWidth={1.8} />} label={t("Patch Notes")} />
+        <RailItem className="h-[32px]" active={page === "patch-notes"} onClick={() => useNav.getState().go("patch-notes")} icon={<ScrollText size={17} strokeWidth={1.8} />} label={t("Patch Notes")} unseen={unread} />
       </div>
     </nav>
     </div>

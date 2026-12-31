@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forLane, listInUse, putInList } from "@/lib/automationRules";
+import { forLane, mayJoin, listInUse, putInList } from "@/lib/automationRules";
 import { automationDefaults } from "@/stores/automation";
 
 const s = { ...automationDefaults, autoPick: true, autoChat: true, pickChampions: [1], banChampions: [2], laneLists: true, lanePicks: { top: [86], jungle: [] }, laneBans: { top: [122] } };
@@ -25,5 +25,12 @@ describe("the small window's lists", () => {
     expect(putInList(base, "ban", null, 0, 0)).toEqual({ banChampions: [] });
     expect(putInList(base, "pick", null, 0, 3)).toEqual({ pickChampions: [3, 2] });
     expect(putInList(base, "pick", null, 1, 0)).toEqual({ pickChampions: [1, 3] });
+  });
+});
+
+describe("accepting invites", () => {
+  it("only while idle, and not when the client doesn't say", () => {
+    for (const phase of ["None", "Lobby", "EndOfGame"]) expect(mayJoin(phase)).toBe(true);
+    for (const phase of ["Matchmaking", "ChampSelect", "InProgress", "", null, undefined]) expect(mayJoin(phase)).toBe(false);
   });
 });

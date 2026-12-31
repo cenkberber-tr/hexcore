@@ -294,7 +294,7 @@ function NoGames() {
   return (
     <div className="pl-[35px] pt-[60px] text-grey-1">
       <h2 className="font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{t("We didn't find any matches for this player.")}</h2>
-      <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This might be because...")}</h3>
+      <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This might be because…")}</h3>
       <ul className="list-disc space-y-[6px] pl-[18px] text-[14px] leading-[20px]">
         <li>{t("This player hasn't played any ranked matches")}</li>
         <li>{t("This player isn't friends with you (and thus you can't see their matches)")}</li>
@@ -391,7 +391,7 @@ function Matches() {
               {/* The client's list was short: the rest is on its way. */}
               {recent.filling && only === null && (
                 <div className="flex h-[72px] items-center gap-[10px] pl-[20px] text-[13px] text-grey-1">
-                  <Spinner size={18} /> {t("Loading more games...")}
+                  <Spinner size={18} /> {t("Loading more games…")}
                 </div>
               )}
             </div>

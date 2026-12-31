@@ -18,7 +18,7 @@ import { loadItems, type Item, type StatKey } from "@/lib/items";
 import { abilityRows, afterResist, autoAttack, compute, cooldownAt, orderSequence, ranksAt, setLevelUp, type AbilityRow, type DamageType, type LevelUpSlot, type ScenarioResult, type Slot } from "@/lib/scenario";
 import { defaultPerks, type Perk, type PerkStyle } from "@/lib/runes";
 import { formatPercent, formatStat, statLabel, STAT_ORDER } from "@/lib/statNames";
-import { errorMessage, formatNumber } from "@/lib/format";
+import { formatDecimal, errorMessage, formatNumber } from "@/lib/format";
 import { getSessionValue, setSessionValue, useSessionState } from "@/stores/sessionState";
 import { useItemBuilds } from "@/stores/itemBuilds";
 import { t, tk, useLang, type Lang } from "@/i18n";
@@ -508,7 +508,7 @@ function ChampionCard({ champ, level, onLevel, onPick }: { champ: DDChampion | u
               <div className="text-[10px] uppercase tracking-[0.08em] text-grey-faint">{t("Level")}</div>
               <div className="font-display text-[30px] font-bold leading-none tabular-nums text-gold-2">{level}</div>
             </div>
-            <input type="range" min={1} max={18} value={level} onChange={(e) => onLevel(Number(e.target.value))} className="h-1 flex-1 accent-gold-3" />
+            <input type="range" aria-label={t("Level")} min={1} max={18} value={level} onChange={(e) => onLevel(Number(e.target.value))} className="h-1 flex-1 accent-gold-3" />
           </div>
         )}
       </div>
@@ -769,7 +769,7 @@ function StatSheet({ r }: { r: ScenarioResult }) {
     { k: "mr", label: t("Magic Resist"), value: s.mr, scale: 250 },
   ];
   const small: [string, string][] = [
-    [t("Attack Speed"), s.attackSpeed.toFixed(3)],
+    [t("Attack Speed"), formatDecimal(s.attackSpeed, 3)],
     [t("Critical Strike Chance"), formatPercent(s.crit)],
     [t("Critical Strike Damage"), formatPercent(s.critDamage * 100)],
     [t("Ability Haste"), formatNumber(Math.round(s.ah))],
@@ -1185,8 +1185,8 @@ function Combo({
 
       <div className="mt-5 grid grid-cols-2 gap-4 border-t border-hex-line pt-4 md:grid-cols-4">
         <Tile label={t("Basic attack")} value={formatNumber(Math.round(c.aa))} sub={t("average, with crits")} />
-        <Tile label={t("Attack DPS")} value={formatNumber(Math.round(c.dps))} sub={t("{as} attacks/s", { as: r.stats.attackSpeed.toFixed(2) })} />
-        <Tile label={t("Time to kill")} value={Number.isFinite(c.ttk) ? t("{s} s", { s: c.ttk.toFixed(1) }) : "—"} sub={t("with basic attacks only")} />
+        <Tile label={t("Attack DPS")} value={formatNumber(Math.round(c.dps))} sub={t("{as} attacks/s", { as: formatDecimal(r.stats.attackSpeed, 2) })} />
+        <Tile label={t("Time to kill")} value={Number.isFinite(c.ttk) ? t("{s} s", { s: formatDecimal(c.ttk, 1) }) : "—"} sub={t("with basic attacks only")} />
         <Tile label={t("Target resists")} value={`${Math.round(r.target.effArmor)} / ${Math.round(r.target.effMr)}`} sub={t("armor / MR after penetration")} />
       </div>
       {(r.amp > 0 || r.abilityAmp > 0) && (

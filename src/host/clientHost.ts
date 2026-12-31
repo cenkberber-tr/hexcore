@@ -61,6 +61,16 @@ interface HostMessage {
   key?: string;
 }
 
+/**
+ * What still waits to be sent once the connection is lost. The calls in it were just reported as failed:
+ * sent later they would still buy or join something. Listening for events may come late.
+ */
+export const keptAfterLoss = (queue: string[]): string[] =>
+  queue.filter((text) => {
+    const m = JSON.parse(text) as { type: string; cmd?: string };
+    return m.type === "invoke" && m.cmd === "plugin:event|listen";
+  });
+
 type ClientAction = "minimize" | "hide";
 let sendAction: (action: ClientAction) => void = () => undefined;
 
@@ -115,6 +125,7 @@ function install() {
       // Calls in flight are lost with the connection; the UI's queries retry.
       for (const p of pending.values()) p.reject("Hexcore is not reachable");
       pending.clear();
+      queue = keptAfterLoss(queue);
       setTimeout(connect, 2000);
     };
   };

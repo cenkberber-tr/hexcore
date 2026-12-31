@@ -169,6 +169,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "folders", section: "app", label: tk("Data folders"), words: tk("logs files") },
   { id: "updates", section: "updates", label: tk("Updates"), words: tk("new version download") },
   { id: "about", section: "updates", label: tk("Version notes"), words: tk("what's new") },
+  { id: "report", section: "app", label: tk("Report a problem"), words: tk("bug error problem log GitHub") },
   { id: "licenses", section: "app", label: tk("Open-source licenses") },
 ];
 

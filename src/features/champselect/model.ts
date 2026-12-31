@@ -127,7 +127,7 @@ export function phaseMessage(v: DraftView, session: ChampSelectSession, nameOf: 
   // Everyone else banning at once is nobody's turn in particular.
   if (other && !(v.bansOpen && v.acting.size > 1)) {
     const ally = session.myTeam.find((p) => p.cellId === other[0]);
-    if (!ally) return { text: tk("Enemy team is picking..."), mine: false };
+    if (!ally) return { text: tk("Enemy team is picking…"), mine: false };
     return { text: other[1] === "ban" ? tk("{name} is banning") : tk("{name} is picking"), vars: { name: nameOf(ally) }, mine: false };
   }
   return { text: tk("Waiting for other players"), mine: false };

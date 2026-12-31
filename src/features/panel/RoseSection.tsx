@@ -17,6 +17,7 @@ import { notify } from "@/stores/notifications";
 import { useSettings } from "@/stores/settings";
 import { t, tk } from "@/i18n";
 import { Box, Group, Line, Option } from "./ui";
+import { formatDecimal } from "@/lib/format";
 
 export function RoseSection() {
   const status = useRoseStatus();
@@ -203,7 +204,7 @@ function RoseSettingsGroup({ settings }: { settings: RoseSettings }) {
               onKeyUp={() => threshold !== settings.threshold && save(settings, { threshold })}
               style={{ "--fill": fill } as React.CSSProperties}
             />
-            <span className="w-[44px] text-right tabular-nums text-gold-1">{t("{s} s", { s: threshold.toFixed(2) })}</span>
+            <span className="w-[44px] text-right tabular-nums text-gold-1">{t("{s} s", { s: formatDecimal(threshold, 2) })}</span>
           </label>
         </Line>
         <Option icon={Rocket} label={t("Start Rose with Windows")} checked={!!settings.autostart} onChange={(v) => save(settings, { autostart: v })} />

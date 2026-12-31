@@ -70,7 +70,7 @@ export function ChampionPickerDialog({
 export function Stepper({ value, min, max, onChange, width = "w-12" }: { value: number; min: number; max: number; onChange: (v: number) => void; width?: string }) {
   return (
     <div className="flex items-center border border-grey-3 bg-hex-black">
-      <button className="flex h-7 w-6 items-center justify-center text-grey-1 hover:text-gold-1 disabled:opacity-30" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>
+      <button className="flex h-7 w-6 items-center justify-center text-grey-1 hover:text-gold-1 disabled:opacity-30" aria-label={t("One fewer")} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>
         <Minus size={11} />
       </button>
       <input
@@ -81,7 +81,7 @@ export function Stepper({ value, min, max, onChange, width = "w-12" }: { value: 
           if (!Number.isNaN(v)) onChange(Math.min(max, Math.max(min, v)));
         }}
       />
-      <button className="flex h-7 w-6 items-center justify-center text-grey-1 hover:text-gold-1 disabled:opacity-30" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>
+      <button className="flex h-7 w-6 items-center justify-center text-grey-1 hover:text-gold-1 disabled:opacity-30" aria-label={t("One more")} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>
         <Plus size={11} />
       </button>
     </div>

@@ -85,7 +85,8 @@ export function normalizeUggProfile(
     const label = uggSeasonLabel(hr.season);
     const canonical = CANONICAL_SEASON_BY_LABEL[normalizeSeasonLabel(label)];
     const badge: PreviousSeasonBadge = {
-      seasonId: canonical ? canonical.seasonId : hr.season,
+      // OP.GG's ids, so a season both know is one: later ones by the same rule as in opggSeasonLabel.
+      seasonId: canonical ? canonical.seasonId : hr.season > 26 ? 33 + (hr.season - 26) * 2 : hr.season,
       label,
       tier,
       division: normalizeDivision(hr.rank, tier),

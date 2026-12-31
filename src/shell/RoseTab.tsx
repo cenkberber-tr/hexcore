@@ -11,6 +11,7 @@ import { roseAsk, roseError, roseSend, saveRoseSettings, useRose, useRoseIcon, u
 import { openSettings } from "@/stores/settingsDialog";
 import { notify } from "@/stores/notifications";
 import { t } from "@/i18n";
+import { formatDecimal } from "@/lib/format";
 
 const MIN_S = 0.35;
 const MAX_S = 2;
@@ -133,7 +134,7 @@ function Settings({ settings }: { settings: RoseSettings }) {
       <label className="block">
         <span className="flex items-center justify-between text-[13px] text-gold-1">
           {t("Injection threshold")}
-          <span className="tabular-nums text-grey-1">{t("{s} s", { s: threshold.toFixed(2) })}</span>
+          <span className="tabular-nums text-grey-1">{t("{s} s", { s: formatDecimal(threshold, 2) })}</span>
         </span>
         <input
           type="range"

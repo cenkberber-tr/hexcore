@@ -170,7 +170,7 @@ export function AdvancedQueuePanel({
               ref={inputRef}
               type="text"
               className="lol-input w-full pl-9 pr-8"
-              placeholder={t("Queue ID, name, description, or gameMode (e.g. 420, ARAM, CHERRY)...")}
+              placeholder={t("Queue ID, name, description, or gameMode (e.g. 420, ARAM, CHERRY)…")}
               value={query}
               onFocus={() => setOpen(true)}
               onClick={() => setOpen(true)}

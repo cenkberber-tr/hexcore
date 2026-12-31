@@ -10,6 +10,8 @@ import { isTauri } from "@/lib/lcu";
 import { DEVELOPER_WORD, useDeveloper, useDeveloperTools } from "@/stores/developer";
 import { notify } from "@/stores/notifications";
 import { openDebug } from "@/shell/DebugDialog";
+import { useErrorReport } from "@/stores/errorReport";
+import { versionLabel } from "@/lib/versionLabel";
 import { t } from "@/i18n";
 import { Item } from "./parts";
 
@@ -53,7 +55,7 @@ export function AboutPanels() {
           <div className="flex justify-between">
             <span className="text-grey-muted">Hexcore</span>
             <button type="button" data-sound="none" className="cursor-default select-none text-gold-1" onClick={click}>
-              v{version} {t("Beta")}
+              v{versionLabel(version)} {t("Beta")}
             </button>
           </div>
           <Collapse open={asking || tools}>
@@ -88,6 +90,14 @@ export function AboutPanels() {
             {t("Hexcore talks to the client and the Riot Client on this computer, Riot's own services, OP.GG, U.GG, GitHub (for updates), public game-asset mirrors and, if you use it, Rose; the full list is in SECURITY.md on GitHub. It never reads or changes the game, its memory or its network traffic, and leaves Vanguard's files alone. Rose, a separate app, does change the game's files. To show inside the client Hexcore uses Pengu Loader, which loads its plugin into the client. It is not endorsed by Riot Games.")}
           </p>
         </Card>
+      <Item id="report">
+        <Card title={t("Report a problem")} bodyClassName="flex items-center justify-between gap-5 p-5 text-[13px]">
+          <p className="text-[12px] leading-relaxed text-grey-faint">{t("The report will be public on GitHub. Nothing is shared until you send it there yourself.")}</p>
+          <button type="button" className="lol-btn-ghost lol-btn-sm shrink-0" onClick={() => useErrorReport.getState().show()}>
+            {t("Report a problem")}
+          </button>
+        </Card>
+      </Item>
       <Item id="licenses" flush>
         <LicensesPanel />
       </Item>

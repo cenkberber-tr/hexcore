@@ -8,6 +8,7 @@ import { pickBest, type BuildOption, type ChampBuild } from "./champBuild";
 import type { DDChampion } from "./ddragon";
 import type { DDItem } from "./items";
 import { changeItemSets, type ItemSet, type ItemSetBlock } from "./itemSets";
+import { formatDecimal } from "@/lib/format";
 
 /** Champions whose healing makes anti-heal worth buying (Data Dragon ids). */
 const HEALERS = new Set([
@@ -148,7 +149,7 @@ export function recommendedBlocks(
   const others = ranked(build.core, 0.01).filter((id) => !coreIds.has(id) && !bootIds.includes(id)).slice(0, 5);
   const late = ranked(build.lastItems, 0.01).filter((id) => !coreIds.has(id) && !bootIds.includes(id) && !others.includes(id)).slice(0, 10);
   block(labels.starter, starter?.value ?? []);
-  block(core && core.play > 0 ? `${labels.core} (${labels.rate((winRate(core) * 100).toFixed(1))})` : labels.core, core?.value ?? []);
+  block(core && core.play > 0 ? `${labels.core} (${labels.rate(formatDecimal(winRate(core) * 100, 1))})` : labels.core, core?.value ?? []);
   block(labels.boots, bootIds);
   block(labels.others, others);
   block(labels.late, late);

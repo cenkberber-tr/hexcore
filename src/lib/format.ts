@@ -28,7 +28,7 @@ export function formatRank(tier: string, division: string): string {
 
 export function winRate(wins: number, losses: number): string {
   const total = wins + losses;
-  return total === 0 ? "—" : `${Math.round((wins / total) * 100)}%`;
+  return total === 0 ? "—" : t("{n}%", { n: Math.round((wins / total) * 100) });
 }
 
 export function kda(k: number, d: number, a: number): string {

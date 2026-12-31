@@ -123,6 +123,10 @@ What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx
   at 1280×720; screenshots may be downscaled, so compare proportions, not raw pixels.
 - For a page review: propose a short numbered list (bugs, layout and look, animations), wait for the
   go-ahead, implement, test in the running app, then report.
+- **Always work on `main`, and only on `main`** (the maintainer's rule, 2026-12-31): no other branch, no worktree, in this
+  folder or in a cloud or project session. If a tool puts you on a branch of its own, say so and don't build on it.
+  Before starting, `git fetch` and check that you are on the newest `main`: work once went on from the published 0.3.4
+  because 0.4.0 hadn't been pushed. When `main` has commits GitHub doesn't, say so, as other sessions start from GitHub.
 - Commit only when asked, push only when asked.
 - Changes apply instantly where possible (no Apply/Reset-all footers); a Reset button only where it
   restores the real value.

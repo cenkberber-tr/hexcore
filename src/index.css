@@ -713,6 +713,11 @@ html.reduce-motion *::after {
   transition: opacity 100ms ease-out;
 }
 /* Sub-tabs: medium weight, and a 1px line that fades out at both ends. */
+/* A picture that could not be fetched (host/brokenImages.ts): its place stays, empty. */
+img[data-broken] {
+  opacity: 0 !important;
+}
+
 .sub-tab {
   position: relative;
   display: flex;

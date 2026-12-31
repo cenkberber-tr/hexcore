@@ -38,6 +38,10 @@ export function useLang(): Lang {
 /** One English text with two meanings: "Objectives##window" reads "Objectives" and has its own translation. */
 const english = (key: string) => key.replace(/##\w+$/, "");
 
+/** "{n} games" with one of them reads "1 game". Turkish needs none of this: a number takes the singular there. */
+const PLURAL = /\{(\w+)\} (account|bot|challenge|champion|chroma|day|file|friend|game|hour|icon|item|kill|loss|match|message|milestone|minute|mod|patch|player|preset|profile|result|reward|second|server|shard|teammate|time|win)(?:es|s)\b/g;
+const singular = (s: string, vars: Vars) => s.replace(PLURAL, (m, k: string, noun: string) => (String(vars[k]) === "1" ? `{${k}} ${noun}` : m));
+
 type Vars = Record<string, string | number>;
 
 function interpolate(s: string, vars?: Vars): string {
@@ -51,7 +55,7 @@ function interpolate(s: string, vars?: Vars): string {
 export function t(key: string, vars?: Vars): string {
   const lang = currentLang();
   const s = lang === "en" ? english(key) : (DICTS[lang][key] ?? english(key));
-  return interpolate(s, vars);
+  return interpolate(lang === "en" && vars ? singular(s, vars) : s, vars);
 }
 
 /** Marks a string as a translation key without translating it yet (for constant tables). */

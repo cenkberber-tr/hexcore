@@ -276,4 +276,20 @@ export async function loadHistory(puuid: string, from: number, tell: (h: LiveHis
   if (asked && mine.since <= from && mine.rows.length) void writeHistory(puuid, { rows: mine.rows, since: mine.since, raw: mine.next }).catch(() => undefined);
 }
 
+/** Asked again after these when a page couldn't be had: Arena's eighteen players are a lot at once. */
+const AGAIN = [10_000, 30_000];
+
+/** `loadHistory`, going on from where it failed. */
+export async function loadHistoryPatiently(puuid: string, from: number, tell: (h: LiveHistory) => void, on: () => boolean): Promise<void> {
+  for (const ms of AGAIN) {
+    try {
+      return await loadHistory(puuid, from, tell, on);
+    } catch {
+      await new Promise((go) => setTimeout(go, ms));
+      if (!on()) return;
+    }
+  }
+  await loadHistory(puuid, from, tell, on);
+}
+
 export const forgetHistories = () => held.clear();

@@ -12,7 +12,7 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
 import { pagesMemoryMb } from "@/lib/appMemory";
 import { cacheSize, clearCache } from "@/lib/ddragon";
-import { errorMessage, formatNumber } from "@/lib/format";
+import { formatDecimal, errorMessage, formatNumber } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { forgetHistories } from "@/lib/liveHistory";
 import { artSize, clearArt } from "@/host/artKeeper";
@@ -218,7 +218,7 @@ function CachePanel() {
       window.clearInterval(timer);
     };
   }, []);
-  const used = usedMb === null ? null : usedMb >= 1024 ? `${(usedMb / 1024).toFixed(1)} GB` : `${usedMb} MB`;
+  const used = usedMb === null ? null : usedMb >= 1024 ? `${formatDecimal(usedMb / 1024, 1)} GB` : `${usedMb} MB`;
   return (
     <Rows title={t("Performance")}>
       <Item id="cacheMode">

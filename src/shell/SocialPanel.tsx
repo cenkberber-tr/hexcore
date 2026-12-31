@@ -43,6 +43,7 @@ import { partyOf, useActivity } from "./PlayerHoverCard";
 import { usePlayerHover } from "./PlayerHover";
 import { t } from "@/i18n";
 import { getVersion } from "@tauri-apps/api/app";
+import { versionLabel } from "@/lib/versionLabel";
 import { presenceOf, PRESENCE_ORDER } from "./presence";
 import { DRAFT_FRIENDS_W, SOCIAL_W } from "./metrics";
 import { PartyModeButton } from "./PartyMode";
@@ -416,9 +417,10 @@ function BottomBar() {
           onClick={() => useVersionNotes.getState().show()}
           title={t("Hexcore notes")}
           aria-label={t("Hexcore version")}
-          className="px-[4px] font-display text-[11px] font-bold text-grey-2 transition-colors duration-150 hover:text-gold-1"
+          // The dev app's "TEST" behind it has to stay on the line: a third one runs out of the bar.
+          className="whitespace-nowrap px-[1px] font-display text-[11px] font-bold text-grey-2 transition-colors duration-150 hover:text-gold-1"
         >
-          {version}
+          <span className={import.meta.env.DEV ? "text-[8px]" : ""}>{versionLabel(version)}</span>
         </button>
       </div>
     </div>

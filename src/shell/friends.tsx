@@ -162,7 +162,7 @@ export function RemoveAllFriendsDialog({ friends, open, onClose }: { friends: Fr
             <div className="h-1 bg-hex-line">
               <div className="h-full origin-left bg-loss transition-transform duration-200" style={{ transform: `scaleX(${work.done / Math.max(1, total)})` }} />
             </div>
-            <div className="mt-2 tabular-nums text-gold-1">{stopping ? t("Stopping...") : t("{done} of {total} removed", { done: work.done, total })}</div>
+            <div className="mt-2 tabular-nums text-gold-1">{stopping ? t("Stopping…") : t("{done} of {total} removed", { done: work.done, total })}</div>
           </>
         ) : (
           <>

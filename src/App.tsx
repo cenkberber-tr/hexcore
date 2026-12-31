@@ -64,6 +64,7 @@ import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
 import { startAutoUpdateChecks } from "@/stores/update";
 import { showNotesAfterUpdate } from "@/stores/versionNotes";
+import { ErrorReport } from "@/shell/ErrorReport";
 import { VersionNotes } from "@/shell/VersionNotes";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
@@ -446,6 +447,7 @@ export default function App() {
         <Tooltips />
         <UpdatePrompt installed={installed} />
         <VersionNotes installed={installed} />
+        <ErrorReport />
         <VanguardPrompt />
       </div>
       <ClientClosedScreen />

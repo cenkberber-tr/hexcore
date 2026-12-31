@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { Spinner } from "@/components/ui";
 import type { LiveGame } from "@/lib/liveGame";
-import { hasHistories, heldHistory, loadHistory, scopeStart, type LiveHistory, type LiveScope } from "@/lib/liveHistory";
+import { hasHistories, heldHistory, loadHistoryPatiently, scopeStart, type LiveHistory, type LiveScope } from "@/lib/liveHistory";
 import { persist } from "@/stores/persist";
 import { t, tk } from "@/i18n";
 
@@ -39,13 +39,13 @@ export function useHistories(game: LiveGame): ReadonlyMap<string, LiveHistory> {
     const first = list.map((id) => {
       const known = heldHistory(id);
       if (known) add(id, known);
-      return loadHistory(id, from, (h) => add(id, h), () => alive)
+      return loadHistoryPatiently(id, from, (h) => add(id, h), () => alive)
         .catch(() => undefined)
         .finally(() => alive && useLiveScope.setState({ waiting: --left }));
     });
     void Promise.all(first).then(() => {
       const season = scopeStart("season", Date.now());
-      if (alive && season < from) for (const id of list) void loadHistory(id, season, (h) => add(id, h), () => alive).catch(() => undefined);
+      if (alive && season < from) for (const id of list) void loadHistoryPatiently(id, season, (h) => add(id, h), () => alive).catch(() => undefined);
     });
     return () => {
       alive = false;

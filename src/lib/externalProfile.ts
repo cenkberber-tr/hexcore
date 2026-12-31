@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { extractEncounter, mergePastNameSources, normalizePastNameRecords, primeMatchDetailCache, isLegacyNameTime, type EncounterMatch, type PastNameCoverage, type PastNameRecord, type PastNameScanResult, type PastNameSource } from "./matchAnalytics";
 import type { ChampRowStat } from "./playerProfileAnalytics";
+import { currentSeasonYear } from "./season";
 import { findSeenPuuid } from "./seenPlayers";
 import type { MatchDetail, MatchGame, RankedQueue } from "./types";
 import { ROMAN_NUM, canonicalPlatform, externalPuuid, platformToOpggRegion, platformToUggRegion } from "@/lib/external/regions";
@@ -149,6 +150,7 @@ export async function fetchExternalProfile(
       regionId: uggRegion,
       gameName: targetName,
       tagLine: targetTag,
+      seasonYear: currentSeasonYear(),
     }).then((raw) => normalizeUggProfile(raw, { gameName: targetName, tagLine: targetTag, platformId })),
   ]);
 
@@ -818,6 +820,7 @@ export async function fetchProfileEnrichment(
       regionId: uggRegion,
       gameName,
       tagLine,
+      seasonYear: currentSeasonYear(),
     }).then((raw) => normalizeUggProfile(raw, { gameName, tagLine, platformId })),
     invoke<string>("opgg_mcp_call", {
       tool: "lol_list_summoner_matches",

@@ -68,8 +68,18 @@ pub async fn json_file_open(app: tauri::AppHandle, label: String, max: u64) -> A
 /// Saves `text` as a .json file where the player chooses. False: nothing chosen.
 #[tauri::command]
 pub async fn json_file_save(app: tauri::AppHandle, label: String, name: String, text: String) -> AppResult<bool> {
+    save(app, label, "json", name, text).await
+}
+
+/// The same for a .txt file.
+#[tauri::command]
+pub async fn text_file_save(app: tauri::AppHandle, label: String, name: String, text: String) -> AppResult<bool> {
+    save(app, label, "txt", name, text).await
+}
+
+async fn save(app: tauri::AppHandle, label: String, kind: &'static str, name: String, text: String) -> AppResult<bool> {
     tauri::async_runtime::spawn_blocking(move || -> AppResult<bool> {
-        let Some(file) = builder(&app).and_then(|d| d.add_filter(label, &["json"]).set_file_name(name).blocking_save_file()) else { return Ok(false) };
+        let Some(file) = builder(&app).and_then(|d| d.add_filter(label, &[kind]).set_file_name(name).blocking_save_file()) else { return Ok(false) };
         let path = file.into_path().map_err(|e| err(e.to_string()))?;
         std::fs::write(path, text).map_err(|e| err(e.to_string()))?;
         Ok(true)

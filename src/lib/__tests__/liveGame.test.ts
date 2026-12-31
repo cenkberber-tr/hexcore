@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arenaOrder, byLane, fromOpgg, fromSession, mergeLive, mergeRanks, missingFrom, rankFromClient, recentOf, streakOf, tagsOf, teamNumbers, withGames, withLanes, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { arenaOrder, byLane, fromOpgg, fromSession, mergeLive, mergeRanks, missingFrom, rankFromClient, recentOf, sameGame, streakOf, tagsOf, teamNumbers, toldOf, withGames, withLanes, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
 import type { GameflowSession, MatchGame, RankedQueue } from "@/lib/types";
 
 const session = {
@@ -188,5 +188,95 @@ describe("what the numbers say", () => {
     expect(byLane(out).map((p) => p.key)).toEqual(["c", "b", "a"]);
     const given = [player({ lane: "top" }), player({})];
     expect(withLanes(given, () => new Map())).toBe(given);
+  });
+});
+
+/** A session as the client sends it, `party` being everyone's teamParticipantId. */
+const sessionOf = (queue: { id: number; gameMode: string }, one: [champion: number, party: number][], two: [champion: number, party: number][], more: object = {}) => {
+  const side = (list: [number, number][], from: number) => list.map(([, teamParticipantId], i) => ({ puuid: `p${from + i}`, selectedPosition: "NONE", teamParticipantId }));
+  return {
+    phase: "InProgress",
+    map: { id: queue.gameMode === "CHERRY" ? 30 : 12 },
+    gameData: {
+      gameId: 5,
+      queue: { description: "", ...queue },
+      teamOne: side(one, 0),
+      teamTwo: side(two, one.length),
+      playerChampionSelections: [...one, ...two].map(([championId], i) => ({ puuid: `p${i}`, championId, spell1Id: 4, spell2Id: 32 })),
+      ...more,
+    },
+  } as unknown as GameflowSession;
+};
+const spectated = (queue_id: number, game_map: string, blue: number[], red: number[]): OpggLiveGame => ({
+  game_map,
+  queue_id,
+  participants: [...blue.map((id) => ["BLUE", id] as const), ...red.map((id) => ["RED", id] as const)].map(([team_key, champion_id]) => ({ team_key, champion_id, summoner: { game_name: `N${champion_id}`, tagline: "T" } })),
+});
+
+describe("ARAM: Mayhem", () => {
+  const mayhem = { id: 2400, gameMode: "KIWI" };
+  const base = fromSession(sessionOf(mayhem, [[1, 1], [2, 1], [3, 1], [4, 2], [5, 3]], [[1, 4], [7, 4], [8, 5], [9, 6], [10, 6]]), "p0")!;
+  it("has two teams without lanes and its parties", () => {
+    expect(base).toMatchObject({ queueId: 2400, gameMode: "KIWI", rift: false });
+    expect(base.players.every((p) => p.lane === null)).toBe(true);
+    expect(base.players.map((p) => p.party)).toEqual([1, 1, 1, undefined, undefined, 2, 2, undefined, 3, 3]);
+  });
+  it("keeps the two players of one champion apart, and shows who hides", () => {
+    const extra = fromOpgg(spectated(2400, "HOWLING_ABYSS", [1, 2, 3, 4, 5], [1, 7, 8, 9]))!;
+    expect(sameGame(base, extra)).toBe(true);
+    const both = mergeLive(base, extra);
+    expect(both.players.map((p) => p.puuid)).toEqual(["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", undefined]);
+    expect(both.players[9]).toMatchObject({ championId: 10, gameName: "", party: 3 });
+  });
+});
+
+describe("Arena", () => {
+  const arena = { id: 1750, gameMode: "CHERRY" };
+  const nine = (from: number) => Array.from({ length: 9 }, (_, i): [number, number] => [from + i, Math.floor((from + i) / 3) + 1]);
+  const base = fromSession(sessionOf(arena, nine(30), nine(39)), "p10")!;
+  it("reads eighteen players, none of them missing", () => {
+    expect(base.players).toHaveLength(18);
+    expect([missingFrom(base, 100), missingFrom(base, 200)]).toEqual([0, 0]);
+    expect(base.players.slice(0, 6).map((p) => p.party)).toEqual([1, 1, 1, 2, 2, 2]);
+  });
+  it("finds everyone when OP.GG splits the lobby differently", () => {
+    const ids = base.players.map((p) => p.championId);
+    for (const [blue, red] of [[ids, []], [ids.filter((_, i) => i % 2), ids.filter((_, i) => !(i % 2))]] as const) {
+      const extra = fromOpgg(spectated(1750, "", [...blue], [...red]))!;
+      expect(extra.gameMode).toBe("CHERRY");
+      expect(sameGame(base, extra)).toBe(true);
+      const both = mergeLive(base, extra);
+      expect(both.players.map((p) => p.puuid)).toEqual(base.players.map((p) => p.puuid));
+      expect(both.players.map((p) => p.gameName)).toEqual(ids.map((id) => `N${id}`));
+    }
+  });
+  it("still says nothing of who hides, nor guesses between two of one champion", () => {
+    const extra = fromOpgg(spectated(1750, "", base.players.slice(0, 17).map((p) => p.championId), []))!;
+    expect(mergeLive(base, extra).players[17]).toMatchObject({ gameName: "", championId: 47 });
+    expect(mergeLive(base, extra).players[17]!.puuid).toBeUndefined();
+    const twice = { ...base, players: base.players.map((p) => (p.championId === 47 ? { ...p, championId: 46 } : p)) };
+    expect(mergeLive(twice, extra).players.slice(16).map((p) => p.puuid)).toEqual([undefined, undefined]);
+  });
+  it("waits for the champion Bravery draws", () => {
+    const told = (champion: number) => fromSession(sessionOf(arena, [[champion, 1], [31, 1]], [[32, 2], [33, 2]]))!;
+    expect(told(-3).players[0]!.championId).toBe(0);
+    expect(toldOf(told(30))).toBeGreaterThan(toldOf(told(-3)));
+  });
+  it("puts you first, then your party", () => {
+    expect(arenaOrder(base.players, (p) => !!p.me).map((p) => p.championId)).toEqual([40, 39, 41, 30, 31, 32, 33, 34, 35, 36, 37, 38, 42, 43, 44, 45, 46, 47]);
+  });
+});
+
+describe("OP.GG's answer for the client's game", () => {
+  it("is not taken when it is still the game before", () => {
+    const base = fromSession(session, "me")!;
+    expect(sameGame(base, fromOpgg(opgg)!)).toBe(true);
+    expect(sameGame(base, fromOpgg(spectated(420, "SUMMONERS_RIFT", [103, 1, 2, 3, 4], [157, 5, 6, 7, 8]))!)).toBe(false);
+    // The same champion on the other team is somebody else.
+    expect(sameGame(base, fromOpgg(spectated(420, "SUMMONERS_RIFT", [157], [103, 64]))!)).toBe(false);
+  });
+  it("says nothing of parties in a custom game, where nobody queued", () => {
+    const game = fromSession(sessionOf({ id: 3270, gameMode: "KIWI" }, [[1, 1], [2, 1]], [[3, 1], [4, 1]], { isCustomGame: true }))!;
+    expect(game.players.every((p) => p.party === undefined)).toBe(true);
   });
 });

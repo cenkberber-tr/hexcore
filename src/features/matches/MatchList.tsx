@@ -1340,8 +1340,8 @@ export function GameDetailView({
                 <span>
                   <span className="text-gold-1">{kills}</span> / <span className="text-loss">{deaths}</span> / {assists}
                 </span>
-                <span>{t("{n} gold", { n: `${formatDecimal(sum((p) => p.stats.goldEarned) / 1000, 1)}k` })}</span>
-                <span>{t("{n} damage", { n: `${formatDecimal(sum((p) => p.stats.totalDamageDealtToChampions) / 1000, 1)}k` })}</span>
+                <span>{t("{n} gold", { n: t("{n}k", { n: formatDecimal(sum((p) => p.stats.goldEarned) / 1000, 1) }) })}</span>
+                <span>{t("{n} damage", { n: t("{n}k", { n: formatDecimal(sum((p) => p.stats.totalDamageDealtToChampions) / 1000, 1) }) })}</span>
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -1424,7 +1424,7 @@ export function GameDetailView({
                         {hasStats ? (
                           <>
                             {cs(s)}
-                            <div className="text-[10px] text-gold-3">{`${formatDecimal(s.goldEarned / 1000, 1)}k`}</div>
+                            <div className="text-[10px] text-gold-3">{t("{n}k", { n: formatDecimal(s.goldEarned / 1000, 1) })}</div>
                           </>
                         ) : (
                           "—"
@@ -1748,7 +1748,7 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
               {insights.killParticipation !== null && (s.totalDamageDealtToChampions > 0 || s.goldEarned > 0) && (
                 <div className="hidden min-w-[68px] shrink-0 whitespace-nowrap text-[12px] tabular-nums 2xl:block">
                   <div className="text-grey-1">{t("{n}k dmg", { n: formatDecimal(s.totalDamageDealtToChampions / 1000, 1) })}</div>
-                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: `${formatDecimal(s.goldEarned / 1000, 1)}k` })}</div>
+                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: t("{n}k", { n: formatDecimal(s.goldEarned / 1000, 1) }) })}</div>
                 </div>
               )}
             </div>

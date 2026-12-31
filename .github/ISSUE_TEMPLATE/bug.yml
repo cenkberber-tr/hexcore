@@ -1,0 +1,27 @@
+name: Hata bildir / Report a problem
+description: Hexcore'da çalışmayan bir şey / Something in Hexcore doesn't work
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bu kayıt herkese açıktır. Hexcore'daki **Hatayı bildir** düğmesi (Ayarlar › Uygulama ve Veri) formu doldurur ve günlüğü panoya kopyalar.
+
+        This issue is public. **Report a problem** in Hexcore (Settings › App and data) fills this form in and copies the log.
+  - type: textarea
+    id: what
+    attributes:
+      label: Ne oldu? / What happened?
+      description: Ne yapıyordun, ne bekliyordun? / What were you doing, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: Sistem / System
+      description: Hexcore ve Windows sürümü / Hexcore's and Windows' version
+  - type: textarea
+    id: log
+    attributes:
+      label: Günlük / Log
+      description: Hexcore'un kopyaladığı metni buraya yapıştır (Ctrl+V). / Paste what Hexcore copied (Ctrl+V).
+      render: text

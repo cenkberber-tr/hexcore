@@ -14,6 +14,8 @@ mod own_media;
 mod paths;
 mod payments;
 mod pengu;
+mod redact;
+mod report;
 mod riotclient;
 mod rose;
 mod startup;
@@ -38,6 +40,7 @@ pub fn run() {
     if let Some(code) = pengu::run_setup() {
         std::process::exit(code);
     }
+    report::log_crashes();
     let manager = Arc::new(LcuManager::new());
 
     tauri::Builder::default()
@@ -168,6 +171,7 @@ pub fn run() {
             window::app_memory_mb,
             payments::payments_open,
             paths::log_tail,
+            report::problem_report,
             window::window_match_client,
             paths::data_dirs,
             file_dialog::app_in_front,
@@ -176,6 +180,7 @@ pub fn run() {
             file_dialog::json_file_open,
             file_dialog::json_file_save,
             file_dialog::picture_save,
+            file_dialog::text_file_save,
             own_media::own_media_list,
             own_media::own_media_add,
             own_media::own_media_still,

@@ -22,8 +22,9 @@ function explain(error: string | null): string {
 export function DiscordPanel() {
   const s = useSettings();
   const status = useDiscordStatus();
-  const app = useDiscordApp(discordClientId(s.discordClientId));
+  const found = useDiscordApp(discordClientId(s.discordClientId));
   const custom = !!s.discordClientId.trim();
+  const app = found === "unreachable" ? undefined : found;
   return (
     <Box>
       <Item id="discord" flush><Option
@@ -57,6 +58,7 @@ export function DiscordPanel() {
             {app ? t("Discord will show: Playing {name}", { name: app.name }) : t("Discord doesn't know an application with this ID.")}
           </div>
         )}
+        {custom && found === "unreachable" && <div className="mt-2 text-[12px] text-grey-muted">{t("Discord can't be reached right now, so this ID couldn't be checked.")}</div>}
         {custom && app && !app.icon && (
           <div className="mt-1 text-[12px] text-[#f0b232]">
             {t("This application has no icon, so Discord shows a \"?\" as the game icon. Add an App Icon in the Developer Portal.")}

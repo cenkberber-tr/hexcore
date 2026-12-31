@@ -225,6 +225,12 @@ Mavi Öz bakiyen, sahip olmadığın şampiyonlar ve fiyatları (parçan varsa p
 
 Hazır ayarlar, favoriler, profil geçmişi, ayarlar ve kayıtlı hesaplar yalnızca bu bilgisayarda, uygulamanın kurulduğu klasördeki `data` klasöründe tutulur; AppData'ya veya başka bir yere bir şey yazılmaz. Hiçbir sunucuya gönderilmez. Güncellemeler bu klasöre dokunmaz; kaldırırken "Uygulama verilerini sil" işaretlenirse o da silinir. Uygulama günlükleri `data\logs` klasöründedir ve parola ya da oturum bilgisi içermez. Kayıtlı parolalar ve oturumlar Windows hesabına bağlı olarak şifrelenir; klasör başka bir bilgisayara kopyalanırsa onlar açılamaz.
 
+## Hata bildirme
+
+**Ayarlar › Uygulama ve Veri › Hatayı bildir** (bir sayfa çökerse oradaki kutuda da var) bir rapor hazırlar: ne olduğunu yazarsın, Hexcore sürümleri ve günlüğünün son 300 satırını ekler. Klasör yolları, Windows kullanıcı adın, Riot ID'ler, kayıtlı hesaplarının adları, kimlik numaraları ve anahtarlar kendiliğinden çıkarılır; Rose, otomasyon ve trol satırları sen işaretlemedikçe girmez. Metni göndermeden önce gözden geçirip değiştirebilirsin.
+
+**Kopyala ve GitHub'ı aç** günlüğü panoya kopyalar ve GitHub'da doldurulmuş bir form açar. Günlüğü oradaki kutuya yapıştırıp formu kendin gönderirsin; Hexcore kendisi hiçbir şey göndermez. Kayıt herkese açıktır ve GitHub hesabı ister. Hesabın yoksa raporu dosyaya kaydedebilirsin.
+
 ## Sorun giderme
 
 | Sorun | Çözüm |

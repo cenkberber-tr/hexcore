@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { joinRecent, onlyPlayer, RECENT } from "@/lib/recentGames";
-import type { MatchDetail } from "@/lib/types";
+import { joinRecent, onlyPlayer, recentChampions, RECENT } from "@/lib/recentGames";
+import type { MatchDetail, MatchGame } from "@/lib/types";
 
 const g = (gameId: number, from = "client") => ({ gameId, gameCreation: gameId * 10, from });
 
@@ -16,5 +16,13 @@ describe("the last games", () => {
     expect(onlyPlayer(detail, "b")).toMatchObject({ gameId: 1, endOfGameResult: "x", participants: [{ championId: 6 }] });
     expect(onlyPlayer(detail, "c")).toBeNull();
     expect(onlyPlayer(null, "a")).toBeNull();
+  });
+  it("counts champions over the games the client's short list leaves out, each game once", async () => {
+    const own = [{ gameId: 9, gameCreation: 90, participants: [{ championId: 1 }] }] as unknown as MatchGame[];
+    const row = (id: number, championId: number) => ({ id, at: id * 10, championId, queueId: 420, seconds: 1800, win: true, kills: 0, deaths: 0, assists: 0 });
+    const more = async () => ({ rows: [row(9, 1), row(8, 2), row(7, 2)], raw: 3 });
+    expect((await recentChampions(own, "me", more)).map((g) => g.championId)).toEqual([1, 2, 2]);
+    // The service not answering leaves the client's own.
+    expect(await recentChampions(own, "me", () => Promise.reject(new Error("no")))).toHaveLength(1);
   });
 });

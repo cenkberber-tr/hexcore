@@ -216,8 +216,11 @@ export function hadAccountBeforeRiotIds(seasons: { seasonId: number }[]): boolea
   return seasons.some((s) => s.seasonId > 0 && s.seasonId <= 21);
 }
 export function opggSeasonLabel(seasonId: number): string {
-  return OPGG_SEASON_LABELS[seasonId] ?? `S${seasonId}`;
+  // From 2025 on a year is one season and OP.GG's ids go up by two: 35 should be 2027 (not seen yet).
+  const later = seasonId > 33 && seasonId % 2 === 1 ? `S${2026 + (seasonId - 33) / 2}` : undefined;
+  return OPGG_SEASON_LABELS[seasonId] ?? later ?? `S${seasonId}`;
 }
 export function uggSeasonLabel(season: number): string {
-  return UGG_SEASON_LABELS[season] ?? `S${season}`;
+  // From 2025 on U.GG counts by the year (25, 26…).
+  return UGG_SEASON_LABELS[season] ?? (season > 26 ? `S${2000 + season}` : `S${season}`);
 }
