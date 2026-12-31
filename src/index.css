@@ -498,7 +498,7 @@
 /* See-through and blurred like the client's: the page's picture shows dimly beneath. */
 .top-nav {
   pointer-events: auto;
-  /* The client's: the page's picture shows through, blurred, under a light shade (.top-nav-glass). */
+  /* The client's: the page's picture shows through, blurred (BarBlur.tsx), under a light shade (.top-nav-glass). */
   isolation: isolate;
   border-bottom: 1px solid rgb(var(--gold-1) / 0.25);
 }
@@ -508,8 +508,6 @@
   z-index: -1;
   pointer-events: none;
   background: rgba(1, 0, 13, 0.3);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 /* Over a profile the client has no shade (its picture is lighter there: ProfileOverview.tsx). */
 .top-nav-glass-profile {

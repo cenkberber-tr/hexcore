@@ -84,7 +84,7 @@ export function ReadyCheckOverlay() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduce ? 0 : DURATION.modal, ease: EASE }}
-          className="fixed inset-0 z-[120] flex select-none items-center justify-center bg-black/60 backdrop-blur-[4px]"
+          className="fixed inset-0 z-[120] flex select-none items-center justify-center bg-black/70"
         >
           <Ring check={shownCheck} session={session} onReply={sample?.reply} />
         </motion.div>

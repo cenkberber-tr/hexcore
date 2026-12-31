@@ -37,7 +37,7 @@ CSS may not apply where you think. What we added on purpose stays.
 - Missions are the client's Objectives window (`features/missions/ObjectivesDialog.tsx`), opened from the bottom bar, not a page.
 - The event pass is the client's own page, seen and clicked through an opening in Hexcore's view (`features/pass/`, "The client's own page
   through Hexcore" in the plugin): never copied. What opens over it is found by itself (`floats.ts`); what stands behind the pages gets `data-behind`.
-- Keys: F5 (reload the UI) and Ctrl+H (out of the client and back in, `stores/attachment.ts`) are the only shortcuts. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
+- Keys: F5 (reload the UI) and Ctrl+H (out of the client and back in, `stores/attachment.ts`; the player can choose other keys) are the only shortcuts. Tab goes only between the text boxes of a form or dialog (`src/host/tabKey.ts`), and only text boxes show a focus border. Development-only actions (samples of
   champion select, Match Found, in-game, end of game, honor) go in the Debug window
   (`src/shell/DebugDialog.tsx`, opened from Settings › App and data: always in the dev app, with the
   code word in a release; there is no floating button), never on a key. Its Diagnostics tab has the connections and the log, its API Console any request to the client.
@@ -193,3 +193,4 @@ What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx
     `<button>` isn't stretched there: give a button's halves and backgrounds their own height, never
     rely on `items-stretch`. Newer CSS and JS (`color-mix`, `text-wrap`, unprefixed `mask` alone,
     `toSorted`, `Object.groupBy`) doesn't exist there either.
+    `backdrop-filter` is there but leaves rectangles behind when something moves under it: never use it (`BarBlur.tsx` blurs a still copy).

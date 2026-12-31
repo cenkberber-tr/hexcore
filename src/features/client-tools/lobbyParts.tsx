@@ -1,6 +1,7 @@
 // Pieces both lobbies (party and custom) and the game select share: a member's right-click menu
 // and hover card, the notes over Find Match, a penalty's clock, which modes are locked, and what
 // a mode gives. The words and rules are in lib/lobbyRules.
+import { lcuAssetUrl } from "@/lib/assets";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Ban, Clock, Crown, MicOff, ShieldCheck, Shuffle, TriangleAlert, UserMinus, UserPlus, UserRound, UsersRound } from "lucide-react";
@@ -151,6 +152,8 @@ export function useMemberHover(member: LobbyMember, target: RefObject<HTMLElemen
 
 export interface LobbyNote {
   key: string;
+  /** Ranked: the client's emblem of the guaranteed role after the words. */
+  emblem?: boolean;
   icon: "warn" | "voice" | "shield" | "fill" | "clock";
   title: string;
   /** What the hover says; without it the title says it all. */
@@ -169,7 +172,7 @@ export function LobbyNotes({ notes }: { notes: LobbyNote[] }) {
   const fade = useTransition(DURATION.micro);
   return (
     // 400px is the room between the chat box and the invite panel.
-    <div className="flex h-[30px] w-[400px] items-center justify-center gap-[6px]">
+    <div className="flex h-[26px] w-[400px] items-center justify-center gap-[6px]">
       <AnimatePresence initial={false} mode="popLayout">
         {notes.map((n, i) => (
           <motion.div key={n.key} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className={`pointer-events-auto ${i === 0 ? "min-w-0" : "shrink-0"}`}>
@@ -182,12 +185,16 @@ export function LobbyNotes({ notes }: { notes: LobbyNote[] }) {
                   </div>
                 ) : null
               }
-              className={`flex h-[30px] items-center justify-center rounded-full border border-grey-1/20 bg-grey-4 text-[12px] leading-[16px] tracking-[0.025em] text-gold-soft ${i === 0 ? "max-w-full gap-[7px] px-[11px]" : "w-[30px]"}`}
+              className={`flex h-[26px] items-center justify-center rounded-full border border-[rgba(161,156,140,.1)] bg-grey-4 text-[12px] leading-[16px] tracking-[0.025em] text-teal-1 ${i === 0 ? "max-w-full px-[8px]" : "w-[26px]"}`}
             >
-              <span role="img" aria-label={n.title} className="shrink-0">
-                {NOTE_ICON[n.icon]}
-              </span>
+              {/* The client shows "Autofill Protected" as words alone. */}
+              {(i > 0 || n.icon !== "shield") && (
+                <span role="img" aria-label={n.title} className={`shrink-0 ${i === 0 ? "mr-[4px]" : ""}`}>
+                  {NOTE_ICON[n.icon]}
+                </span>
+              )}
               {i === 0 && <span className="truncate">{n.title}</span>}
+              {i === 0 && n.emblem && <img src={lcuAssetUrl("/lol-game-data/assets/ASSETS/LeagueClient/LolRanked/2026Season1/autofill-valor-icon.svg") ?? ""} alt="" draggable={false} className="h-[17px] w-[24px] shrink-0" />}
             </HoverTip>
           </motion.div>
         ))}

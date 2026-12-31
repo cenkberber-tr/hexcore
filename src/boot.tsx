@@ -23,7 +23,7 @@ holdTab();
 hideBrokenImages();
 if (CLIENT_HOST) restUnseen();
 
-const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop", "roseWithHexcore"];
+const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "attachKeys", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "hideAccountInfo", "windowSize", "alwaysOnTop", "roseWithHexcore"];
 const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as unknown as Settings;
 
 /**

@@ -17,7 +17,7 @@ import { t } from "@/i18n";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { PARTIES } from "@/features/client-tools/play/queueInfo";
-import { POSITION_LABEL, PositionIcon } from "@/features/client-tools/play/queueInfo";
+import { POSITION_LABEL } from "@/features/client-tools/play/queueInfo";
 import { STATIC_VIDEOS } from "@/features/client-tools/play/FindMatchButton";
 
 /** The banner of a player who chose none. */
@@ -335,7 +335,7 @@ export function LobbyBanner({
         </div>
       </div>
       <div onMouseEnter={hover.onMouseEnter} onMouseLeave={hover.onMouseLeave} className="absolute inset-x-[18px] flex h-[20px] items-center justify-center gap-[5px]" style={{ top: at.name - up }}>
-        {member.isLeader && <Crown size={15} className="shrink-0 fill-current text-gold-2" aria-label={t("Party leader")} />}
+        {member.isLeader && <img src={`${PARTIES}/icon-crown.png`} alt={t("Party leader")} draggable={false} className="h-[16px] w-[16px] shrink-0" />}
         <span className="truncate font-display text-[16px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{member.isBot ? t("Bot player") : (name ?? "…")}</span>
       </div>
       {/* Under the name the player's title, then their three challenge tokens (empty rings when unset). */}
@@ -372,15 +372,15 @@ export function LobbyBanner({
         </div>
       )}
       {quickPlay && !member.isBot && (
-        <div className="absolute inset-x-0 top-[398px] z-10">
+        <div className="absolute inset-x-0 top-[376px] z-10">
           <QuickPicks member={member} onOpen={local ? onOpenPicks : undefined} />
         </div>
       )}
       {showPositions && positions.length > 0 && (
         <div className={`absolute inset-x-0 flex justify-center gap-[14px] transition-opacity duration-300 ${away ? "pointer-events-none opacity-0" : ""}`} style={{ top: at.positions }}>
-          {positions.map((p) => (
+          {positions.map((p, i) => (
             <span key={p} title={t(POSITION_LABEL[p] ?? p)} className="flex">
-              <PositionIcon position={p} size={24} />
+              <img src={`${PARTIES}/icon-position-banner-${i ? "secondary" : "primary"}-${p.toLowerCase()}.png`} alt="" draggable={false} className="h-[24px] w-[24px]" />
             </span>
           ))}
         </div>

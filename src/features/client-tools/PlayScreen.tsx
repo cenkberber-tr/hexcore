@@ -8,10 +8,10 @@
 // Queue grouping comes from each queue's gameSelectCategory / gameSelectModeGroup /
 // gameSelectPriority (/lol-game-queues/v1/queues, patch 16.23). Position picks:
 // PUT /lol-lobby/v2/lobby/members/localMember/position-preferences.
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { english } from "@/components/EnglishWords";
-import { ArrowDownUp, Bookmark, Check, Crown, Eye, Lock, Plus, UserMinus, UserPlus, Users } from "lucide-react";
+import { ArrowDownUp, Bookmark, Crown, Eye, Plus, UserMinus, UserPlus, Users } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { ConfirmDialog, GameImage, Spinner, useEscape } from "@/components/ui";
 import { XButton } from "@/components/XButton";
@@ -31,19 +31,22 @@ import { useSavedLobbies, type SavedLobbyMember } from "@/stores/savedLobbies";
 import { PenaltyDialog } from "./PenaltyDialog";
 import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, useCustomGame } from "./CustomGame";
 import { QuickPlayPicker } from "./SwiftplayPicker";
-import { JoinCustomList, useJoinCustom } from "./JoinCustom";
+import { TournamentButton, JoinCustomList, useJoinCustom } from "./JoinCustom";
 import { autofillNote, canStartQueue, canWatch, isFull, lockReason, longestPenalty, hidesSecond, missingPositions, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
 import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
 import { LobbyChat } from "./LobbyChat";
+import { ModeTutorial, type Tutorial } from "./ModeTutorial";
 import { ArrowFooter } from "@/components/ArrowFooter";
 import { t, tk, useLang } from "@/i18n";
 import { useNav } from "@/stores/navigation";
 import { motion } from "framer-motion";
+import { fivesOpenAt } from "@/lib/fivesQueue";
 import { EASE, FadeSwitch, Pop, useReduceMotion } from "@/components/motion";
-import { InfoMark, type MapInfo, PARTIES, PriorityMark, POSITIONS, POSITION_LABEL, PositionIcon, type QueueInfo, isTft } from "@/features/client-tools/play/queueInfo";
+import { FIVES_QUEUE, InfoMark, queueOrder, type MapInfo, PARTIES, PriorityMark, POSITIONS, POSITION_LABEL, PositionIcon, type QueueInfo, isTft } from "@/features/client-tools/play/queueInfo";
 import { GameTypeCards, TRAINING_EXTRAS } from "@/features/client-tools/play/GameTypeCards";
 import { AdvancedQueuePanel } from "@/features/client-tools/play/AdvancedQueues";
 import { EmptyBanner, LobbyBanner, useMemberLook } from "@/features/client-tools/play/LobbyBanner";
+import { CopyLinkButton, FriendRanksButton, PartySwitch } from "@/features/client-tools/play/PartyButtons";
 import { AutoAcceptToggle, FindMatchButton } from "@/features/client-tools/play/FindMatchButton";
 
 /* ------------------------------------------------------------------ */
@@ -59,16 +62,18 @@ const CATEGORIES = [
   { id: "saved", label: tk("Saved lobbies") },
   { id: "advanced", label: tk("Advanced") },
 ] as const;
-/** The client's own tabs keep its spacing; ours stand closer, so the switch beside them has room. */
-const CLIENT_TABS = new Set<string>(["kPvP", "kVersusAI", "training"]);
 type Category = (typeof CATEGORIES)[number]["id"];
+/** "2 d 4 h", "5 h 12 m". */
+const span = (ms: number) => {
+  const min = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(min / 60);
+  return h >= 24 ? t("{d}d {h}h", { d: Math.floor(h / 24), h: h % 24 }) : t("{h}h {m}m", { h, m: min % 60 });
+};
 /**
  * `onClose`: opened from a party lobby's Back to pick another mode: X goes back to the lobby,
  * and so does a mode confirmed here (the party moves to it).
  */
 export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
-  // Its own name for each mount: a new mount never slides in from where an old one was.
-  const rail = useId();
   const { data: queues } = useLcuQuery<QueueInfo[]>("/lol-game-queues/v1/queues");
   const { data: maps } = useLcuQuery<MapInfo[]>("/lol-maps/v2/maps");
   const names = useQueueNames();
@@ -79,14 +84,15 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
   const setQueueId = (id: number | null) => setPlay({ queueId: id });
   const [busy, setBusy] = useState(false);
   const [savingLobby, setSavingLobby] = useState(false);
-  const reduceMotion = useReduceMotion();
 
+  // The client's own order of the queues under a card, a list of their ids.
+  const { data: order } = useLcuQuery<string>("/lol-client-config/v3/client-config/operational.queues.order", { retry: false, keep: true });
   const available = useMemo(
     () =>
       (queues ?? []).filter(
         (q) =>
           // What you can't play yet shows too, locked, as in the client.
-          (q.queueAvailability === "Available" || q.queueAvailability === "DoesntMeetRequirements") &&
+          (q.queueAvailability === "Available" || q.queueAvailability === "DoesntMeetRequirements" || q.id === FIVES_QUEUE) &&
           !q.isCustom &&
           q.isVisible !== false &&
           q.gameSelectCategory === category &&
@@ -103,9 +109,9 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
       const g = q.gameSelectModeGroup ?? `map${q.mapId}`;
       m.set(g, [...(m.get(g) ?? []), q]);
     }
-    for (const list of m.values()) list.sort((a, b) => (b.gameSelectPriority ?? 0) - (a.gameSelectPriority ?? 0));
+    for (const list of m.values()) list.sort((a, b) => queueOrder(a.id, b.id, order) || (b.gameSelectPriority ?? 0) - (a.gameSelectPriority ?? 0));
     return [...m.entries()].sort((a, b) => (b[1][0]?.gameSelectPriority ?? 0) - (a[1][0]?.gameSelectPriority ?? 0));
-  }, [available]);
+  }, [available, order]);
 
   // Training, as in the client: the tutorial (its three parts as the queues) and the Practice Tool
   // (a custom queue, created as a private custom game).
@@ -129,7 +135,9 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
   const myId = useLcuQuery<{ summonerId: number }>("/lol-summoner/v1/current-summoner", { keep: true }).data?.summonerId ?? 0;
   const lockNames = useSummoners([...eligibility.values()].flatMap((e) => (e.restrictions ?? []).flatMap((r) => r.summonerIds ?? [])));
   /** Why a queue can't be played, or "". */
+  const { data: chat } = useLcuQuery<{ platformId?: string }>("/lol-chat/v1/me", { keep: true });
   const lockOf = (q: QueueInfo): string =>
+    (q.id === FIVES_QUEUE && q.queueAvailability === "PlatformDisabled" && t("Available in {time}", { time: span(fivesOpenAt(Date.now(), chat?.platformId ?? "") - Date.now()) })) ||
     lockReason(eligibility.get(q.id), (id) => lockNames.get(id)?.gameName, myId) || (q.queueAvailability === "DoesntMeetRequirements" ? t("You haven't unlocked this mode yet.") : "");
   const open = options.filter((q) => !lockOf(q));
   const selected = open.find((q) => q.id === queueId) ?? open[0] ?? options[0];
@@ -194,38 +202,31 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
 
   return (
     <div className="relative flex h-full flex-col">
-      {/* The client's game select tabs: PvP / Co-op vs. AI / Training | Hexcore's own. */}
-      <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[29px] pr-[14px]">
+      {/* The client's game select tabs, at its places (measured in the client): PvP / Co-op vs. AI /
+          Training | custom games, then Hexcore's own two. */}
+      <nav className="relative z-10 flex h-[36px] shrink-0 items-center pb-[2px] pl-[17px]">
         {CATEGORIES.map((c) => (
           <Fragment key={c.id}>
-            {c.id === "custom" && <span className="my-auto mr-[14px] h-[14px] border-l border-gold-5" />}
+            {c.id === "custom" && <span className="ml-[11px] mr-[34px] h-[14px] shrink-0 border-l border-gold-4" />}
             <button
               type="button"
+              data-sound="textClick"
+              aria-current={category === c.id ? "page" : undefined}
               onClick={() => {
                 if (c.id !== category) setPlay({ category: c.id, group: null, queueId: null });
               }}
-              className={`relative ${CLIENT_TABS.has(c.id) ? "mr-[16px]" : "mr-[12px]"} flex items-center gap-1.5 whitespace-nowrap font-display text-[12px] font-bold uppercase tracking-[0.07em] transition-colors duration-150 ${
-                category === c.id ? "text-gold-1" : "text-gold-soft hover:text-gold-1"
-              }`}
+              className="sub-tab h-[20px] shrink-0"
             >
               {english(t(c.label))}
               {c.id === "saved" && savedCount > 0 && (
-                <span className="border border-gold-5/60 bg-gold-6/30 px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none text-gold-1">{savedCount}</span>
-              )}
-              {category === c.id && (
-                <motion.span
-                  layoutId={`play-category-underline-${rail}`}
-                  className="absolute inset-x-0 bottom-[6px] h-[2px] bg-gold-1/80"
-                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 38 }}
-                />
+                <span className="ml-[6px] border border-gold-5/60 bg-gold-6/30 px-[4px] py-[1px] font-sans text-[10px] font-semibold leading-none tracking-normal text-gold-1">{savedCount}</span>
               )}
             </button>
           </Fragment>
         ))}
-        {/* Where the client has its tournament button: Hexcore's auto-accept. */}
-        <div className="ml-auto flex shrink-0 items-center whitespace-nowrap">
-          <AutoAcceptToggle />
-        </div>
+        <span className="absolute left-[1002px] top-[7px]">
+          <TournamentButton state={join} />
+        </span>
       </nav>
 
       <FadeSwitch id={category} className="relative min-h-0 flex-1">
@@ -253,7 +254,7 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
           )
         ) : category === "custom" ? (
           // Laid out like the client's Create Custom: no frame, the footer over its bottom edge.
-          <div className="absolute inset-0 overflow-y-auto pb-[72px] [scrollbar-gutter:stable]">
+          <div className="absolute inset-0 overflow-hidden">
             <CustomGameForm game={custom} upper={lang === "en"} />
           </div>
         ) : category === "join" ? (
@@ -268,7 +269,7 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
 
       {/* The client's game select footer: the arrow footer (close and Confirm), with Hexcore's
           save just outside it on the right (kept, dimmed, where there's nothing to save). */}
-      <Pop show={hasFooter} className="pointer-events-none absolute inset-x-0 bottom-[18px] z-10 flex h-[44px] items-center justify-center">
+      <Pop show={hasFooter} className="pointer-events-none absolute inset-x-0 bottom-[13px] z-10 flex h-[44px] items-center justify-center">
         <div className="pointer-events-auto">
           <ArrowFooter
             label={category !== "join" ? t("Confirm") : watchOnly ? t("Spectate") : t("Join")}
@@ -300,6 +301,10 @@ export function PlayScreen({ onClose }: { onClose?: () => void } = {}) {
               </button>
             )}
           />
+        </div>
+        {/* Hexcore's own, in the row's free corner: the tabs above take all of theirs. */}
+        <div className="pointer-events-auto absolute bottom-[12px] right-[17px] whitespace-nowrap">
+          <AutoAcceptToggle />
         </div>
       </Pop>
       {selected && category !== "training" && (
@@ -404,12 +409,26 @@ function PositionPicker({
         aria-expanded={open}
         disabled={disabled}
         data-sound={open ? "none" : "rolesOpen"}
-        className={`relative flex items-center justify-center rounded-full border bg-hex-black/70 transition-colors hover:border-gold-2 disabled:opacity-50 ${needed ? "border-gold-2" : "border-gold-4"} ${small ? "h-[32px] w-[32px]" : "h-10 w-10"}`}
+        className={`relative flex items-center justify-center rounded-full ${small ? "group h-[32px] w-[32px] disabled:brightness-[.8] disabled:grayscale" : `h-10 w-10 border bg-hex-black/70 transition-colors hover:border-gold-2 disabled:opacity-50 ${needed ? "border-gold-2" : "border-gold-4"}`}`}
         onClick={() => setOpen((o) => !o)}
         title={POSITION_LABEL[value] ? t(POSITION_LABEL[value]!) : t("Choose a position")}
       >
         {needed && <span aria-hidden className="absolute inset-[-1px] animate-pulse rounded-full shadow-[0_0_8px_2px_rgb(var(--gold-2)/0.7)] motion-reduce:animate-none" />}
-        <PositionIcon position={value} size={small ? 18 : 22} />
+        {small ? (
+          <>
+            {["", "-over", "-down"].map((state) => (
+              <span
+                key={state}
+                aria-hidden
+                className={`absolute inset-0 bg-cover transition-opacity duration-150 ${state && "opacity-0"} ${state === "-over" ? "group-enabled:group-hover:opacity-100" : state ? "group-enabled:group-active:opacity-100" : ""}`}
+                style={{ backgroundImage: `url(${PARTIES}/button-role-selector${state}.png)` }}
+              />
+            ))}
+            <img src={`${PARTIES}/icon-position-button-${(POSITION_LABEL[value] ? value : "UNSELECTED").toLowerCase()}.png`} alt="" draggable={false} className="relative h-[18px] w-[18px] saturate-[.2]" />
+          </>
+        ) : (
+          <PositionIcon position={value} size={22} />
+        )}
       </button>
       {open &&
         createPortal(
@@ -765,12 +784,17 @@ export interface LobbyHeading {
   map?: string;
   /** How champions are picked (BLIND, DRAFT, RANDOM). */
   pick?: string;
+  /** The queue's short name ("Normal"). */
+  name?: string;
   /** The mode's description, shown over the info mark. */
   info?: string;
+  /** The client's guide to the mode, for the modes that have one. */
+  tutorial?: Tutorial;
   /** What the mode gives. */
   rewards?: { isXpEnabled?: boolean; isChampionPointsEnabled?: boolean };
 }
-const Dot = () => <span aria-hidden className="text-[12px] text-gold-3">·</span>;
+/** The client's small gold diamond between the words. */
+const Dot = () => <span aria-hidden className="mx-px h-[3px] w-[3px] shrink-0 rotate-45 border border-hex-black/50 bg-gold-1" />;
 const PARTIES_BACK = `${PARTIES}/button-back-arrow`;
 /** The party whose lobby was on screen last. */
 let lastParty = "";
@@ -816,6 +840,7 @@ export function PartyLobby({
   const [updatingParty, setUpdatingParty] = useState(false);
   const reduceMotion = useReduceMotion();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [guide, setGuide] = useState(false);
   // Back to the party you were looking at: its banners are simply there, only new ones rise in.
   const returning = useRef(lastParty === lobby.partyId);
   useEffect(() => {
@@ -869,7 +894,7 @@ export function PartyLobby({
     if ((!lobby.canStartActivity || missing.first.length > 0 || missing.second.length > 0) && why.length) notes.push({ key: "why", icon: "warn", title: why[0]!, text: why.length > 1 ? why.slice(1).join("\n") : undefined });
     for (const w of partyWarnings(lobby, nameById)) notes.push({ key: w.key, icon: w.key === "voice" ? "voice" : "warn", title: w.title, text: w.text });
     const fill = showPositions ? autofillNote(lobby, Array.isArray(autofill) ? autofill.find((a) => a.queueId === lobby.gameConfig.queueId) : undefined, rankedLobby) : null;
-    if (fill) notes.push({ key: "autofill", icon: fill.state === "protected" ? "shield" : "fill", title: fill.title, text: fill.text });
+    if (fill) notes.push({ key: "autofill", icon: fill.state === "protected" ? "shield" : "fill", emblem: rankedLobby && fill.state === "protected", title: fill.title, text: fill.text });
   }
   const invitedMembersToSave: SavedLobbyMember[] = others
     .filter((m) => !m.isBot && m.summonerId > 0)
@@ -939,42 +964,48 @@ export function PartyLobby({
     <div className="h-full [overflow-y:clip]">
       <div className="relative h-full min-h-[600px] shrink-0">
         {/* Top left: back to the game select, the map icon and the queue. */}
-        <div className="absolute left-0 top-0 z-10 flex h-[50px] items-center">
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-[2px] h-[64px] bg-[linear-gradient(rgb(var(--hex-black)/.8)_29%,transparent)] opacity-80" />
+        <div className="absolute left-0 top-0 z-10 flex h-[52px] items-center">
           <button
             type="button"
             onClick={onChooseMode}
             disabled={!isLeader || searching || updatingParty || busy}
             title={t("Choose another mode")}
             aria-label={t("Choose another mode")}
-            className="group relative flex h-[50px] w-[60px] items-center justify-center disabled:pointer-events-none disabled:opacity-35"
+            className="group relative h-[52px] w-[70px] disabled:pointer-events-none disabled:opacity-35"
           >
             {/* The client's gold back arrow, its hover picture fading over it. */}
-            <span aria-hidden className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${PARTIES_BACK}.png)` }} />
+            <span aria-hidden className="absolute left-[19px] top-[8px] h-[36px] w-[36px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${PARTIES_BACK}.png)` }} />
             <span
               aria-hidden
-              className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-active:opacity-0"
+              className="absolute left-[19px] top-[8px] h-[36px] w-[36px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-active:opacity-0"
               style={{ backgroundImage: `url(${PARTIES_BACK}-over.png)` }}
             />
             <span
               aria-hidden
-              className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-75 group-active:opacity-100"
+              className="absolute left-[19px] top-[8px] h-[36px] w-[36px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-75 group-active:opacity-100"
               style={{ backgroundImage: `url(${PARTIES_BACK}-down.png)` }}
             />
           </button>
-          <span className="h-[30px] border-l border-gold-5/60" />
-          {mapArt && <img src={mapArt} alt="" draggable={false} className="ml-[20px] h-[28px] w-[28px] object-contain" />}
+          <span className="h-[32px] w-px bg-white/25" />
+          {mapArt && <img src={mapArt} alt="" draggable={false} className="ml-[18px] h-[30px] w-[30px] object-cover" />}
           {/* "SV · Ranked Solo/Duo · DRAFT": the map and the pick type are short words in capitals. */}
-          <span className="ml-[12px] flex items-center gap-[8px] whitespace-nowrap font-display text-[16px] font-bold tracking-[0.05em] text-gold-1">
+          <span className="ml-[10px] flex items-center gap-[6px] whitespace-nowrap font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-gold-1">
             {heading?.map && <span className="uppercase">{heading.map}</span>}
             {heading?.map && <Dot />}
-            <span>{title}</span>
+            <span>{heading?.name || title}</span>
             {heading?.pick && <Dot />}
             {heading?.pick && <span className="uppercase">{heading.pick}</span>}
           </span>
           {heading?.info && (
-            <span className="ml-[12px] flex">
+            <span className="ml-[10px] flex">
               <InfoMark text={heading.info} />
             </span>
+          )}
+          {heading?.tutorial && (
+            <button type="button" onClick={() => setGuide(true)} title={heading.tutorial.title} aria-label={heading.tutorial.title} className="ml-[15px] flex h-[18px] w-[18px] items-center justify-center rounded-full bg-gold-2 font-display text-[13px] font-bold leading-none text-hex-black transition-colors hover:bg-gold-1">
+              ?
+            </button>
           )}
           {heading?.rewards && (
             <span className="ml-[12px] flex">
@@ -983,8 +1014,8 @@ export function PartyLobby({
           )}
         </div>
         {/* Top right: save, and the open/closed party switch (leader). */}
-        <div className="absolute right-[22px] top-[10px] z-10 flex items-center gap-[12px]">
-          <div className="mr-[4px] flex h-[32px] items-center">
+        <div className="absolute right-[15px] top-[9px] z-10 flex h-[35px] items-center gap-[7px]">
+          <div className="mr-[8px] flex h-[32px] items-center">
             <AutoAcceptToggle />
           </div>
           <button
@@ -997,29 +1028,9 @@ export function PartyLobby({
           >
             <Bookmark size={14} />
           </button>
-          {lobby.partyType !== undefined && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isOpenParty}
-              disabled={!isLeader || updatingParty || busy || searching}
-              onClick={() => void togglePartyType()}
-              title={isOpenParty ? t("Open party") : t("Closed party")}
-              aria-label={t("Toggle open or invite-only party")}
-              className="relative flex h-[32px] w-[60px] items-center rounded-full border-2 border-gold-4 bg-hex-black/80 transition-colors hover:border-gold-2 disabled:opacity-50"
-            >
-              <span className={`absolute inset-[2px] rounded-full transition-colors duration-200 ${isOpenParty ? "bg-[#1e5a2a]" : "bg-transparent"}`} />
-              <Check size={13} strokeWidth={3} className={`absolute left-[8px] text-[#7fe39a] transition-opacity duration-200 ${isOpenParty ? "opacity-100" : "opacity-0"}`} />
-              <motion.span
-                className="absolute top-[-2px] flex h-[32px] w-[32px] items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-1"
-                initial={false}
-                animate={{ left: isOpenParty ? 26 : -2 }}
-                transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE }}
-              >
-                {isOpenParty ? <Users size={14} /> : <Lock size={13} />}
-              </motion.span>
-            </button>
-          )}
+          <CopyLinkButton leader={isLeader} />
+          {rankedLobby && <FriendRanksButton queue={rankQueue} />}
+          {lobby.partyType !== undefined && <PartySwitch open={isOpenParty} leader={isLeader} disabled={updatingParty || busy || searching} onToggle={() => void togglePartyType()} />}
         </div>
 
         {arena ? (
@@ -1043,7 +1054,7 @@ export function PartyLobby({
             ))}
           </div>
         ) : (
-          <div className="absolute inset-x-0 top-0 flex justify-center">
+          <div className="absolute inset-x-0 top-[2px] flex justify-center">
             {ordered.slice(0, size).map((m, i) => (
               <motion.div
                 key={m ? `m${m.summonerId}` : `empty-${i}`}
@@ -1081,9 +1092,9 @@ export function PartyLobby({
 
         {/* Bottom middle: X (leave, or stop the search), Find Match, the position picks. */}
         {/* Its empty sides let clicks through to the chat box beneath. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-[18px] flex flex-col items-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[14.5px] flex flex-col items-center">
           {/* What holds the queue back and what to know; the queue timer is on the social panel's card. */}
-          <div className="mb-[12px]">
+          <div className="mb-[17.5px]">
             <LobbyNotes notes={notes} />
           </div>
           {/* As the client lays it out: two 150px sides round the 188px button, so it sits under the middle banner. */}
@@ -1108,7 +1119,7 @@ export function PartyLobby({
               title={canFind || searching ? undefined : penalty && penaltyLeft > 0 ? penaltyText(penalty, nameById, lobby.localMember.summonerId) : why.join("\n") || undefined}
               onClick={onFind}
             />
-            <div className="flex w-[150px] items-center gap-[8px] pl-[15px]">
+            <div className="flex w-[150px] items-center gap-[6px] pl-[17px]">
               {showPositions && (
                 <>
                   <PositionPicker slot="first" small needed={lacks(missing.first)} scarce={scarce} value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
@@ -1124,6 +1135,7 @@ export function PartyLobby({
 
       {isQuickPlay && <QuickPlayPicker lobby={lobby} open={picker.open} start={picker.start} onClose={() => setPicker((p) => ({ ...p, open: false }))} />}
       {saveDialog}
+      {heading?.tutorial && <ModeTutorial guide={heading.tutorial} open={guide} onClose={() => setGuide(false)} />}
       <PenaltyDialog penalty={penalty} left={penaltyLeft} nameOf={nameById} me={lobby.localMember.summonerId} />
       {menu.node}
     </div>

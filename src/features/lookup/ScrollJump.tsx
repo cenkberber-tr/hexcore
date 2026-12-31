@@ -45,7 +45,7 @@ export function ScrollJumpButtons() {
   if (!main) return null;
   const go = (top: number) => main.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
   const btn =
-    "flex h-9 w-9 items-center justify-center border border-gold-4/70 bg-hex-panel/95 text-gold-2 shadow-lg shadow-black/50 backdrop-blur-sm transition-colors hover:border-gold-2 hover:bg-hex-raised hover:text-gold-1";
+    "flex h-9 w-9 items-center justify-center border border-gold-4/70 bg-hex-panel/95 text-gold-2 shadow-lg shadow-black/50 transition-colors hover:border-gold-2 hover:bg-hex-raised hover:text-gold-1";
   const anim = {
     initial: reduceMotion ? false : { opacity: 0, y: 6 },
     animate: { opacity: 1, y: 0 },

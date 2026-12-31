@@ -239,7 +239,7 @@ export default function PostGameScreen({
           </motion.div>
         )}
       </AnimatePresence>
-      <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-[linear-gradient(180deg,rgb(var(--hex-black)/.6)_46%,rgb(var(--hex-black)/.25))] transition-opacity duration-300 ${onProgress ? "opacity-100 backdrop-blur-[12px]" : "opacity-0"}`} />
+      <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-[linear-gradient(180deg,rgb(var(--hex-black)/.6)_46%,rgb(var(--hex-black)/.25))] transition-opacity duration-300 ${onProgress ? "opacity-100" : "opacity-0"}`} />
       {/* With the details open the header is a dark band over a double gold line, as in the client. */}
       <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[80px] bg-black transition-opacity duration-200 ${details ? "opacity-60" : "opacity-0"}`} />
       <header data-tauri-drag-region className="absolute inset-x-[24px] top-0 flex h-[80px] items-center">

@@ -189,7 +189,8 @@ function Reward({ m, hubType, busy, claimed }: { m: Mission; hubType: string; bu
   );
 }
 
-export function ObjectiveCard({ m, hubType, lit }: { m: Mission; hubType: string; lit: boolean }) {
+/** `slim`: the ranked lobby's narrow card, with smaller words and a narrower reward. */
+export function ObjectiveCard({ m, hubType, lit, slim = false }: { m: Mission; hubType: string; lit: boolean; slim?: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const { busy, claimed, claim } = useClaim(m);
   const now = Date.now();
@@ -221,7 +222,7 @@ export function ObjectiveCard({ m, hubType, lit }: { m: Mission; hubType: string
         e.preventDefault();
         take();
       }}
-      className={`group/card relative flex min-h-[78px] rounded-[6px] border bg-hex-raised transition-[background-color,border-color,box-shadow] duration-300 hover:bg-hex-line ${waits ? "cursor-pointer" : ""} ${
+      className={`group/card relative flex ${slim ? "min-h-[84px] [&>:last-child]:!w-[60px]" : "min-h-[78px]"} rounded-[6px] border bg-hex-raised transition-[background-color,border-color,box-shadow] duration-300 hover:bg-hex-line ${waits ? "cursor-pointer" : ""} ${
         lit ? "border-gold-3 shadow-[0_0_12px_rgb(var(--gold-3)/0.6)]" : "border-transparent"
       }`}
     >
@@ -244,8 +245,8 @@ export function ObjectiveCard({ m, hubType, lit }: { m: Mission; hubType: string
             <div className="flex items-center">
               <Ring row={r} done={done && (between !== "or" || rows.length === 1)} nearly={!done && r.percent >= NEARLY * 100} />
               <div className="min-w-0 flex-1 pr-[12px] text-left">
-                {title && <div className="mb-[2px] truncate pr-[110px] text-[12px] leading-[16px] text-gold-soft">{title}</div>}
-                <div className="line-clamp-2 text-[14px] leading-[19px] text-gold-1" title={r.description.length > 130 ? clean(r.description) : undefined}>
+                {title && <div className={`mb-[2px] truncate ${slim ? "" : "pr-[110px]"} text-[12px] leading-[16px] text-gold-soft`}>{title}</div>}
+                <div className={`line-clamp-2 text-gold-1 ${slim ? "text-[12px] leading-[20px]" : "text-[14px] leading-[19px]"}`} title={r.description.length > 130 ? clean(r.description) : undefined}>
                   {clean(r.description || (title ? "" : missionName(m)))}
                 </div>
               </div>

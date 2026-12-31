@@ -619,14 +619,14 @@ export function ChampionDetail({
 
         {/* Right: abilities, stats, skins and story on a glass panel. */}
         <div
-          className={`relative ml-auto flex flex-col border border-gold-5/60 bg-hex-black/55 backdrop-blur-md transition-transform duration-500 ease-out motion-reduce:transition-none ${reduceMotion ? "transition-none" : ""}`}
+          className={`relative ml-auto flex flex-col border border-gold-5/60 bg-hex-black/75 transition-transform duration-500 ease-out motion-reduce:transition-none ${reduceMotion ? "transition-none" : ""}`}
           // Hidden: moved right by its own width plus the page's 3rem margin, so only the tab stays on screen.
           style={{ width: PANEL_WIDTH, flexShrink: 0, transform: panelHidden ? "translateX(calc(100% + 3rem))" : "none" }}
         >
           {/* Tab on the panel's left edge, halfway down: hides the panel or brings it back. */}
           <button
             onClick={() => setPanelHidden((v) => !v)}
-            className="absolute -left-[29px] top-1/2 flex h-20 w-7 -translate-y-1/2 items-center justify-center border border-r-0 border-gold-5/60 bg-hex-black/80 text-gold-2 backdrop-blur-md transition-colors hover:border-gold-3 hover:text-gold-1"
+            className="absolute -left-[29px] top-1/2 flex h-20 w-7 -translate-y-1/2 items-center justify-center border border-r-0 border-gold-5/60 bg-hex-black/90 text-gold-2 transition-colors hover:border-gold-3 hover:text-gold-1"
             aria-label={panelHidden ? t("Show the details") : t("Hide the details")}
             title={panelHidden ? t("Show the details") : t("Hide the details")}
             aria-expanded={!panelHidden}

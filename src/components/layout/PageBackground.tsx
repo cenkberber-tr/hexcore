@@ -7,6 +7,7 @@ import { DURATION, useTransition } from "@/components/motion";
 import { ownMediaUrl, ownStillUrl, useOwnMedia, type OwnMedia } from "@/lib/ownMedia";
 import { useSettings } from "@/stores/settings";
 import { BackgroundSmoke } from "./BackgroundSmoke";
+import { BarBlur } from "./BarBlur";
 
 /** `covered`: the sign-in screen lies over the pages, so a video needn't play. */
 export function PageBackground({ covered }: { covered: boolean }) {
@@ -42,6 +43,8 @@ export function PageBackground({ covered }: { covered: boolean }) {
   );
 }
 
+const ownStillOf = (media: OwnMedia, moving: boolean) => (media.video || !moving ? ownStillUrl(media) : ownMediaUrl(media));
+
 function OwnBackground({ media, covered, onBroken }: { media: OwnMedia; covered: boolean; onBroken: () => void }) {
   const moving = useSettings((s) => s.backgroundVideo && !s.reduceMotion);
   const dim = useSettings((s) => s.pageBackgroundDim);
@@ -63,7 +66,8 @@ function OwnBackground({ media, covered, onBroken }: { media: OwnMedia; covered:
   const picture = "absolute inset-0 h-full w-full object-cover";
   return (
     <div className="absolute inset-0 overflow-hidden bg-hex-black" aria-hidden>
-      <img src={media.video || !moving ? ownStillUrl(media) : ownMediaUrl(media)} alt="" draggable={false} className={picture} onError={onBroken} />
+      <img src={ownStillOf(media, moving)} alt="" draggable={false} className={picture} onError={onBroken} />
+      {!withVideo && <BarBlur src={ownStillOf(media, moving)} />}
       {withVideo && (
         <video
           ref={video}

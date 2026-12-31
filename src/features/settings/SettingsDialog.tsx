@@ -20,7 +20,7 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isTauri, subscribe } from "@/lib/lcu";
 import type { CurrentSummoner } from "@/lib/types";
-import { ATTACH_KEYS, isInside, useAttachment } from "@/stores/attachment";
+import { isInside, useAttachment } from "@/stores/attachment";
 import { useIsConnected } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { useSettings, type WindowSize } from "@/stores/settings";
@@ -118,7 +118,8 @@ function Results({ list, onPick }: { list: SettingEntry[]; onPick: (e: SettingEn
 export const UpdateDot = ({ className = "" }: { className?: string }) => <span aria-hidden className={`h-[7px] w-[7px] shrink-0 rotate-45 bg-teal-2 ${className}`} />;
 
 /** Out of the client or back into it, under the sections of every tab. */
-function AttachButton() {
+function AttachButton({ onKeys }: { onKeys: () => void }) {
+  const keys = useSettings((s) => s.attachKeys);
   const { state, busy, read, toggle } = useAttachment();
   useEffect(() => void read(), [read]);
   return (
@@ -127,7 +128,10 @@ function AttachButton() {
         {state && !isInside(state) ? t("Attach to the client") : t("Detach from the client")}
       </button>
       {/* Under it: beside the words there is no room, in English least of all. */}
-      <p className="mt-[8px] text-center text-[11px] leading-[14px] text-grey-2">{t("Shortcut: {keys}", { keys: ATTACH_KEYS })}</p>
+      <p className="mt-[8px] text-center text-[11px] leading-[14px] text-grey-2">{t("Shortcut: {keys}", { keys })}</p>
+      <button type="button" className="mx-auto mt-[3px] block text-[11px] leading-[14px] text-gold-3 underline-offset-2 transition-colors hover:text-gold-1 hover:underline" onClick={onKeys}>
+        {t("Change the shortcut")}
+      </button>
     </div>
   );
 }
@@ -256,7 +260,12 @@ export function SettingsDialog() {
               <SectionNav group={group} current={wanted} faded={searching} available={available} onPick={go} />
             </FadeSwitch>
           </div>
-          <AttachButton />
+          <AttachButton
+            onKeys={() => {
+              setQuery("");
+              useSettingsDialog.getState().find("app", "attachKeys");
+            }}
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col pl-[26px]">
           <div className="flex h-[74px] shrink-0 items-center justify-between gap-[20px] pr-[28px]">

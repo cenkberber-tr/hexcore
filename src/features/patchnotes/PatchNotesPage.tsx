@@ -149,7 +149,7 @@ function Reader({ list }: { list: PatchEntry[] }) {
         {doc && (
           <>
             {/* One row at every size: the filters are icons, their names in the tips. */}
-            <div className="sticky top-0 z-10 -mx-1 flex h-[48px] items-center gap-[8px] border-b border-gold-5/40 bg-hex-bg/95 px-1 backdrop-blur">
+            <div className="sticky top-0 z-10 -mx-1 flex h-[48px] items-center gap-[8px] border-b border-gold-5/40 bg-hex-bg/95 px-1">
               <div className="relative min-w-0 flex-1">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey-2" />
                 <input className="lol-input h-8 pl-9" placeholder={t("Search champions or items")} value={q} onChange={(e) => setQ(e.target.value)} />

@@ -842,7 +842,7 @@ function Overview() {
             animate={{ opacity: !shown || (bgVideo && videoDrawn === bgVideo) ? 0 : 0.8 }}
             exit={{ opacity: 0 }}
             transition={{ ...fade, ease: EASE }}
-            className={`${backdropClass} [clip-path:inset(0_0_calc(100%-80px)_0)]`}
+            className={`${backdropClass} blur-[10px] [clip-path:inset(0_0_calc(100%-80px)_0)]`}
           />
         )}
         {bgVideo && (

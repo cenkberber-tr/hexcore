@@ -32,6 +32,8 @@ export interface Settings {
   openingSound: boolean;
   /** Closing the window hides it to the system tray instead of quitting. */
   closeToTray: boolean;
+  /** The shortcut that takes Hexcore out of the client and back in, as lib/shortcut.ts writes it. */
+  attachKeys: string;
   /** Accounts page: blur names, Riot IDs, sign-in names and wallets (e.g. while streaming). */
   hideAccountInfo: boolean;
   /** Show the League status on the Discord profile (Rich Presence). */
@@ -105,6 +107,8 @@ interface SettingsStore extends Settings {
   reset: () => void;
 }
 
+export const ATTACH_KEYS = "Ctrl+H";
+
 const defaults: Settings = {
   language: "auto",
   notifyOnConnection: true,
@@ -121,6 +125,7 @@ const defaults: Settings = {
   openingVideo: null,
   openingSound: true,
   closeToTray: true,
+  attachKeys: ATTACH_KEYS,
   hideAccountInfo: false,
   discordRpc: false,
   discordClientId: "",

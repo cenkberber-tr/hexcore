@@ -77,7 +77,7 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
   return (
     <div
       className={`absolute bottom-[18px] left-[34px] z-20 flex w-[322px] flex-col border transition-[height,background-color,border-color] duration-200 ease-out ${
-        focused ? "h-[227px] border-[#1e282d] bg-hex-black/95" : "h-[116px] border-transparent"
+        focused ? "h-[227px] border-[#1e282d] bg-hex-black/95" : "h-[118px] border-transparent"
       }`}
       // At rest it shows four whole lines under the banners' tips; the fade is over in the space
       // above them, so no line is cut in half.
@@ -125,8 +125,8 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
           disabled={!path}
           aria-label={t("Type here…")}
           placeholder={t("Type here…")}
-          className="client-chat-box relative max-h-[96px] min-h-[32px] rounded-[1px] border border-[#3e3501] bg-hex-black text-[12px] leading-[16px] tracking-[0.025em] text-grey-1"
-          pad="pl-[10px] pr-[34px] py-[6px]"
+          className="client-chat-box relative max-h-[96px] min-h-[34px] rounded-[1px] border border-[#3e3501] bg-hex-black text-[12px] leading-[16px] tracking-[0.025em] text-grey-1"
+          pad="pl-[10px] pr-[34px] py-[7px]"
           inputClassName="client-chat-input"
         />
         <EmojiButton input={input} value={text} onText={setText} max={MAX_LENGTH} disabled={!path} className="absolute bottom-[4px] right-[6px]" />

@@ -386,7 +386,7 @@ function SignInPanel() {
       <motion.section
         ref={section}
         // Hidden, it can't be tabbed into.
-        className={`flex flex-col overflow-hidden border border-gold-5/60 bg-[rgb(var(--hex-black)/0.88)] shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-[3px] transition-[visibility] duration-300 ${hidden ? "invisible" : "visible"}`}
+        className={`flex flex-col overflow-hidden border border-gold-5/60 bg-[rgb(var(--hex-black)/0.88)] shadow-[0_10px_40px_rgba(0,0,0,0.6)] transition-[visibility] duration-300 ${hidden ? "invisible" : "visible"}`}
         style={{ height }}
         initial={false}
         animate={{ width }}

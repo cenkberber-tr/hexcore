@@ -3,6 +3,7 @@
 // A page with a video (a skin's music video) plays it muted and looped over its
 // still, as the client does; with Reduce motion only the still shows.
 import { AnimatePresence, motion } from "framer-motion";
+import { BarBlur } from "@/components/layout/BarBlur";
 import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
 import { TOP_H } from "@/shell/metrics";
 import { useHomeBackdrop } from "@/stores/homeBackdrop";
@@ -45,6 +46,7 @@ export function HomeBackdrop() {
         {url && kind !== "skin" && (
           <motion.div key={`${kind}:${url}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
             <img src={url} alt="" draggable={false} className="h-full w-full object-cover object-[center_25%]" />
+            {(!video || reduceMotion) && <BarBlur src={url} className="object-cover object-[center_25%]" />}
             {video && !reduceMotion && (
               <video key={video} src={video} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover object-[center_25%]" />
             )}

@@ -4,8 +4,8 @@
 // as a player or, with the eye beside it, as a spectator (a full game can only be watched).
 // Paths checked live on patch 16.24: GET /lol-lobby/v1/custom-games (+ /refresh),
 // POST /lol-lobby/v2/party/{partyId}/join { asSpectator, lobbyPassword }.
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Eye, Lock, RefreshCw, Search, Trophy, Users } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Search } from "lucide-react";
 import { Checkbox, ConfirmDialog, Spinner } from "@/components/ui";
 import { FadeSwitch } from "@/components/motion";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -14,6 +14,8 @@ import { canWatch, isFull, joinError, openGameKey, openGames, tournamentCode, ty
 import { notify } from "@/stores/notifications";
 import { localeTag, t, tk } from "@/i18n";
 import { LOBBY_WAIT_MS, useMaps } from "./CustomGame";
+import { INPUT, MaskIcon } from "./play/clientFields";
+import { PARTIES } from "./play/queueInfo";
 
 const LIST = "/lol-lobby/v1/custom-games";
 /** Teamfight Tactics' map: Hexcore is for League of Legends only. */
@@ -91,52 +93,54 @@ export function useJoinCustom(active: boolean, onJoined?: () => void) {
 type JoinCustomState = ReturnType<typeof useJoinCustom>;
 
 const COLUMNS: { by: OpenGameSort["by"]; label: string; className: string }[] = [
-  { by: "lobbyName", label: tk("Lobby name"), className: "w-[32%]" },
-  { by: "ownerDisplayName", label: tk("Owner"), className: "w-[26%]" },
-  { by: "map", label: tk("Map"), className: "w-[20%]" },
+  { by: "lobbyName", label: tk("Lobby Name"), className: "w-[332px]" },
+  { by: "ownerDisplayName", label: tk("Owner"), className: "w-[274px]" },
+  { by: "map", label: tk("Map"), className: "w-[200px]" },
 ];
-const ROUND = "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50";
+const HEAD = "client-caps flex h-full items-center whitespace-nowrap font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] transition-colors";
+const RING = "linear-gradient(0deg, rgb(var(--gold-4)) 0, rgb(var(--gold-3)) 23%, rgb(var(--gold-3)) 93%, rgb(var(--gold-2)))";
 
+/** Sizes, columns and pictures from the client's stylesheet (.custom-game-list). */
 export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
   const by = (key: OpenGameSort["by"]) => s.setSort((o) => ({ by: key, down: o.by === key ? !o.down : key === "players" }));
-  const arrow = (key: OpenGameSort["by"]) => (
-    <ChevronDown aria-hidden size={13} className={`shrink-0 transition-[opacity,transform] duration-150 ${s.sort.by === key ? "opacity-100" : "opacity-0"} ${s.sort.down ? "" : "rotate-180"}`} />
-  );
+  const arrow = (key: OpenGameSort["by"]) => s.sort.by === key && <span aria-hidden className="pl-[6px] text-[10px]">{s.sort.down ? "▲" : "▼"}</span>;
   return (
-    <div className="absolute inset-0 flex flex-col px-[34px] pb-[80px] pt-[24px]">
-      <div className="mb-[12px] flex h-[32px] shrink-0 items-center justify-between">
-        <h2 className="font-display text-[18px] font-bold uppercase tracking-[0.05em] text-gold-1">{t("Custom game lobbies")}</h2>
-        <button type="button" onClick={() => s.setCode("")} className="flex h-[32px] items-center gap-[8px] border border-gold-4 bg-grey-4 px-[12px] text-[13px] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1">
-          <Trophy size={14} /> {t("Tournament code")}
-        </button>
-      </div>
-      <div className="flex shrink-0 items-center gap-[15px] border-b border-gold-4/60 pb-[14px]">
-        <button type="button" className={ROUND} disabled={s.refreshing} onClick={() => void s.refresh()} title={t("Refresh")} aria-label={t("Refresh")}>
-          {s.refreshing ? <Spinner size={13} /> : <RefreshCw size={14} />}
-        </button>
-        <label className="relative flex h-[30px] w-[250px] items-center">
-          <Search size={13} className="pointer-events-none absolute left-[9px] text-grey-2" />
-          <input value={s.query} maxLength={48} onChange={(e) => s.setQuery(e.target.value)} placeholder={t("Find a game")} aria-label={t("Find a game")} className="lol-input h-full w-full pl-[28px] pr-[8px] text-[13px]" />
-        </label>
-        <Checkbox checked={s.watchable} onChange={s.setWatchable} label={t("Spectators allowed")} />
-        <Checkbox checked={s.locked} onChange={s.setLocked} label={t("Only lobbies with a password")} />
+    <div className="absolute inset-0 flex flex-col pb-[64px] pt-[33px]">
+      <div className="ml-[17px] w-[1024px] shrink-0">
+        <h2 className="client-caps mb-[12px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("Custom Game Lobby")}</h2>
+        <div className="flex items-center border-b border-[grey] pb-[16px]">
+          <button type="button" disabled={s.refreshing} onClick={() => void s.refresh()} title={t("Refresh")} aria-label={t("Refresh")} className="mr-[15px] h-[30px] w-[30px] shrink-0 rounded-full p-[2px]" style={{ background: RING }}>
+            <span className={`flex h-full w-full items-center justify-center rounded-full bg-grey-4 transition-colors ${s.refreshing ? "text-gold-4" : "text-gold-soft hover:text-gold-1"}`}>
+              <MaskIcon name="icon-refresh" />
+            </span>
+          </button>
+          <label className="relative mr-[15px] block h-[30px] w-[250px]">
+            <Search size={12} strokeWidth={3} className="pointer-events-none absolute left-[9px] top-[9px] text-gold-1" />
+            <input value={s.query} maxLength={48} onChange={(e) => s.setQuery(e.target.value)} placeholder={t("Find a game")} aria-label={t("Find a game")} className={`${INPUT} !pl-[26px]`} />
+          </label>
+          <span className="mr-[15px]">
+            <Checkbox checked={s.watchable} onChange={s.setWatchable} label={<span className="tracking-[0.1em]">{t("Spectators allowed")}</span>} />
+          </span>
+          <Checkbox checked={s.locked} onChange={s.setLocked} label={<span className="tracking-[0.1em]">{t("Show private lobbies only")}</span>} />
+        </div>
       </div>
 
-      <div className="mt-[10px] flex h-[32px] shrink-0 items-center pr-[12px] text-[12px] font-bold uppercase tracking-[0.075em] text-gold-soft">
-        <span className="w-[44px]" />
+      <div className="mt-[10px] flex h-[32px] w-[995px] shrink-0 items-center pl-[41px]">
         {COLUMNS.map((c) => (
-          <button key={c.by} type="button" onClick={() => by(c.by)} className={`${c.className} flex items-center gap-[4px] text-left uppercase transition-colors hover:text-gold-1`}>
-            {t(c.label)} {arrow(c.by)}
+          <button key={c.by} type="button" onClick={() => by(c.by)} className={`${HEAD} ${c.className} shrink-0 ${s.sort.by === c.by ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}>
+            {t(c.label)}
+            {arrow(c.by)}
           </button>
         ))}
-        <button type="button" onClick={() => by("players")} title={t("Players")} aria-label={t("Players")} className="flex flex-1 items-center justify-center gap-[2px] pl-[15px] transition-colors hover:text-gold-1">
-          <Users size={16} /> {arrow("players")}
+        <button type="button" onClick={() => by("players")} title={t("Players")} aria-label={t("Players")} className={`${HEAD} w-[74px] shrink-0 justify-center ${s.sort.by === "players" ? "text-gold-1" : "text-grey-1 hover:text-gold-1"}`}>
+          <MaskIcon name="icon-person-group" />
+          {arrow("players")}
         </button>
-        <span className="flex flex-1 justify-center" title={t("Spectators")}>
-          <Eye size={16} />
+        <span title={t("Spectators")} className="flex w-[74px] shrink-0 justify-center text-grey-1">
+          <MaskIcon name="icon-spectate" />
         </span>
       </div>
-      <FadeSwitch id={s.loading ? "loading" : s.list.length ? "list" : "empty"} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+      <FadeSwitch id={s.loading ? "loading" : s.list.length ? "list" : "empty"} className="client-scroll min-h-0 w-[1042px] flex-1 overflow-y-auto">
         {s.loading ? (
           <div className="flex h-[200px] items-center justify-center">
             <Spinner />
@@ -144,7 +148,7 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
         ) : s.list.length === 0 ? (
           <p className="pt-[60px] text-center text-[14px] text-grey-1">{s.query || s.watchable || s.locked ? t("No open game matches.") : t("There are no open custom games right now.")}</p>
         ) : (
-          <div role="listbox" aria-label={t("Custom game lobbies")}>
+          <div role="listbox" aria-label={t("Custom Game Lobby")}>
             {s.list.map((g) => {
               const key = openGameKey(g);
               const on = key === s.chosen;
@@ -153,21 +157,22 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
                   key={key}
                   type="button"
                   role="option"
+                  data-sound="gridClick"
                   aria-selected={on}
                   onClick={() => s.setChosen(key)}
                   onDoubleClick={() => void s.join(g, isFull(g))}
-                  className={`flex h-[32px] w-full items-center border-l-4 text-left text-[14px] transition-colors duration-150 ${
-                    on ? "border-gold-2 bg-gradient-to-r from-[rgb(var(--cool-lit)/0.25)] to-teal-3/10 text-gold-1" : "border-transparent text-grey-1 hover:border-gold-4 hover:bg-grey-4/60 hover:text-gold-1"
+                  className={`relative flex h-[32px] w-[995px] items-center whitespace-nowrap text-left font-display text-[14px] font-bold leading-[18px] tracking-[0.0375em] before:absolute before:inset-y-0 before:left-0 before:w-[4px] before:bg-gold-4 before:opacity-0 hover:text-gold-1 hover:before:opacity-100 ${
+                    on ? "bg-gradient-to-r from-[rgba(55,144,212,.3)] to-[rgba(10,150,170,.1)] text-gold-1 before:opacity-100" : "text-grey-1 hover:[background:url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default/table_hover_border_top_bottom.png)_0_0_no-repeat,url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default/table_hover_border_top_bottom.png)_0_100%_no-repeat]"
                   }`}
                 >
-                  <span className="flex w-[40px] shrink-0 justify-center">{g.hasPassword && <Lock size={14} aria-label={t("Has a password")} />}</span>
-                  <span className="w-[32%] truncate pr-[12px]">{g.lobbyName}</span>
-                  <span className="w-[26%] truncate pr-[12px]">{g.ownerDisplayName}</span>
-                  <span className="w-[20%] truncate pr-[12px]">{s.mapName(g.mapId)}</span>
-                  <span className={`flex-1 text-center tabular-nums ${isFull(g) ? "text-gold-4" : ""}`}>
+                  <span className="flex w-[41px] shrink-0 pl-[15px]">{g.hasPassword && <MaskIcon name="icon-lock" label={t("Has a password")} />}</span>
+                  <span className="w-[332px] shrink-0 truncate pr-[10px]">{g.lobbyName}</span>
+                  <span className="w-[274px] shrink-0 truncate pr-[10px]">{g.ownerDisplayName}</span>
+                  <span className="w-[200px] shrink-0 truncate pr-[10px]">{s.mapName(g.mapId)}</span>
+                  <span className={`w-[74px] shrink-0 text-center ${isFull(g) ? "text-gold-4" : ""}`}>
                     {g.filledPlayerSlots}/{g.maxPlayerSlots}
                   </span>
-                  <span className={`flex-1 text-center tabular-nums ${canWatch(g) ? "" : "text-grey-2"}`}>{g.maxSpectatorSlots > 0 ? `${g.filledSpectatorSlots}/${g.maxSpectatorSlots}` : "—"}</span>
+                  <span className={`w-[74px] shrink-0 text-center ${canWatch(g) ? "" : "text-grey-2"}`}>{g.maxSpectatorSlots > 0 ? `${g.filledSpectatorSlots}/${g.maxSpectatorSlots}` : "-"}</span>
                 </button>
               );
             })}
@@ -175,7 +180,6 @@ export function JoinCustomList({ state: s }: { state: JoinCustomState }) {
         )}
       </FadeSwitch>
       <PasswordDialog state={s} />
-      <TournamentDialog state={s} />
     </div>
   );
 }
@@ -189,6 +193,24 @@ function PasswordDialog({ state: s }: { state: JoinCustomState }) {
       <p className="mb-3">{t("This game needs a password.")}</p>
       <input className="lol-input" type="password" autoComplete="off" maxLength={40} value={password} autoFocus aria-label={t("Password")} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
     </ConfirmDialog>
+  );
+}
+
+/** The client's cup button, at the right end of the game select's tabs. */
+export function TournamentButton({ state: s }: { state: JoinCustomState }) {
+  const art = (name: string) => `url(${PARTIES}/${name}.png)`;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => s.setCode("")}
+        title={t("Tournament code")}
+        aria-label={t("Tournament code")}
+        style={{ "--art": art("btn-tournament"), "--art-hover": art("btn-tournament-hover") } as CSSProperties}
+        className="h-[32px] w-[38px] shrink-0 bg-[length:38px_32px] [background-image:var(--art)] hover:[background-image:var(--art-hover)]"
+      />
+      <TournamentDialog state={s} />
+    </>
   );
 }
 

@@ -50,6 +50,13 @@ Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`,
 of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
 
 ### 0.4.0 (in work since 2026-12-27, version moved up on 2026-12-28, nothing committed)
+
+**Screens compared with the client, one by one (2026-12-31).** Done: game select (all five tabs) and the party lobby (draft, ranked, Swiftplay), side by side at 1280x720.
+- Lobby parts: `play/PartyButtons.tsx` (invite link, friends' ranking, open/closed switch), `RankedProgress.tsx`, `ModeTutorial.tsx`. The invite link itself was not clicked (it makes a code and writes to the clipboard).
+- Not compared yet: Arena, ARAM and custom lobbies; a lobby with several players. The friends' ranking opens Profile › Ranked, where the client has a flyout.
+- Next: top bar (Play button about 10 px further left in the client; order pass, Clash, Collection, Loot, Your Shop, Store), then Collection, Loot, Objectives, social panel.
+- The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
+
 Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.
 **Next: the maintainer looks at everything together** (they asked for no question after each step: work through, review at the end). Restarts are fine meanwhile: the maintainer isn't playing during this stretch.
 - **Joined on 2026-12-31 with the work of six threads**, which had started from the published 0.3.4 (`6d890f6`) without knowing of 0.4.0. Everything goes on `main` alone from here on (see CLAUDE.md, Working agreements). Tests only: **none of it seen in the client on top of 0.4.0 yet.**

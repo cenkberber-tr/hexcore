@@ -9,7 +9,7 @@
 //  - remove bot: DELETE …/custom/bots/bot/{botUuid}/{teamId}.
 //  - switching teams or becoming a spectator: POST /lol-lobby/v2/lobby/team/{TEAM1|TEAM2|SPECTATOR}
 //    (patch 16.24; "100" and "200" are refused with 400).
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bookmark, Bot, Check, Compass, Crown, Lock, SlidersHorizontal, Trash2, TriangleAlert, UserMinus, UserPlus, Users } from "lucide-react";
 import { ChampionIcon, queueName } from "@/components/league";
 import { motion } from "framer-motion";
@@ -36,6 +36,7 @@ import { localeTag, t, tk } from "@/i18n";
 import { PARTIES, POSITION_LABEL, PositionIcon } from "@/features/client-tools/play/queueInfo";
 import { GameTypeCard } from "@/features/client-tools/play/GameTypeCards";
 import { PICK_NAME, asset } from "./play/queueInfo";
+import { Field, FieldName, INPUT, Radio } from "./play/clientFields";
 
 // The client's spectator options, in its order.
 const SPECTATORS: Record<string, string> = {
@@ -67,7 +68,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function practiceToolOption(queues: GameQueue[] | undefined): ModeOption | null {
   const q = (queues ?? []).find((x) => x.gameMode === "PRACTICETOOL" && x.isCustom && x.gameTypeConfig && x.queueAvailability === "Available");
   if (!q?.gameTypeConfig) return null;
-  return { key: `PRACTICETOOL-${q.id}`, label: t("Practice Tool"), queueId: q.id, gameTypeId: q.gameTypeConfig.id, gameMode: "PRACTICETOOL", mapId: q.mapId ?? 11, teamSize: 5 };
+  return { pick: q.name || "",
+    key: `PRACTICETOOL-${q.id}`, label: t("Practice Tool"), queueId: q.id, gameTypeId: q.gameTypeConfig.id, gameMode: "PRACTICETOOL", mapId: q.mapId ?? 11, teamSize: 5 };
 }
 
 /** Create a private Practice Tool lobby in one step. */
@@ -90,6 +92,8 @@ export async function createPracticeTool(queues: GameQueue[] | undefined) {
 
 interface ModeOption {
   key: string;
+  /** Its name among the game types of a map ("Draft Mode"). */
+  pick: string;
   label: string;
   queueId: number;
   gameTypeId: number;
@@ -97,6 +101,12 @@ interface ModeOption {
   mapId: number;
   teamSize: number;
 }
+
+/** The client's short names of the custom game types ("custom_game_mutator_type_…"), by queue. */
+const PICK_TYPES: Record<number, string> = {
+  3100: tk("Blind Pick"), 3110: tk("Draft Mode"), 3120: tk("All Random"), 3130: tk("Tournament Draft"),
+  3200: tk("Blind Pick"), 3210: tk("Draft Mode"), 3220: tk("All Random"), 3230: tk("Tournament Draft"), 3270: tk("ARAM: Mayhem"),
+};
 
 function useModeOptions(): { options: ModeOption[]; policies: string[]; loading: boolean } {
   const main = useLcuQuery<CustomGameModes>("/lol-game-queues/v1/custom");
@@ -119,6 +129,7 @@ function useModeOptions(): { options: ModeOption[]; policies: string[]; loading:
         if (!q?.gameTypeConfig) continue;
         out.push({
           key: `${sub.gameMode}-${id}`,
+          pick: PICK_TYPES[id] ? t(PICK_TYPES[id]!) : names?.get(id)?.description || q.description || q.name || String(id),
           label: names?.get(id)?.description || names?.get(id)?.name || q.description || q.name || `${sub.gameMode} ${id}`,
           queueId: id,
           gameTypeId: q.gameTypeConfig.id,
@@ -145,6 +156,7 @@ function useModeOptions(): { options: ModeOption[]; policies: string[]; loading:
 interface MapInfo {
   id: number;
   name: string;
+  gameModeName?: string;
   gameMode?: string;
   gameMutator?: string;
   assets?: Record<string, string>;
@@ -212,25 +224,6 @@ export function shortLobbyName(name: string, max = 30): string {
   return (space > 12 ? cut.slice(0, space) : cut).trim();
 }
 
-function Field({ label, children, asLabel = true }: { label: string; children: ReactNode; asLabel?: boolean }) {
-  const Tag = asLabel ? "label" : "div";
-  return (
-    <Tag className="block">
-      <span className="mb-1.5 block text-[15px] font-bold text-gold-1">{label}</span>
-      {children}
-    </Tag>
-  );
-}
-
-function Diamond({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="flex items-center gap-2.5 text-[14px] text-grey-1 hover:text-gold-1">
-      <span className={`h-3 w-3 rotate-45 border ${on ? "border-gold-2 bg-gold-2 shadow-[inset_0_0_0_2px_rgb(var(--hex-black))]" : "border-gold-2"}`} />
-      {label}
-    </button>
-  );
-}
-
 /**
  * Create Custom's state and its create call. Held by the game select screen, whose footer
  * (Confirm and save) acts on it; the form below only shows it.
@@ -244,6 +237,8 @@ export function useCustomGame() {
   const { custom, setCustom } = useLobbySetup();
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { data: me } = useLcuQuery<{ gameName?: string }>("/lol-summoner/v1/current-summoner", { keep: true });
+  const defaultName = me?.gameName ? t("{name}'s Game", { name: me.gameName }) : "";
 
   const mapIds = useMemo(() => [...new Set(options.map((o) => o.mapId))], [options]);
   /** Map, game type and ARAM look a setup comes to with what the client offers today. */
@@ -268,7 +263,7 @@ export function useCustomGame() {
         queueId: m.queueId,
         isCustom: true,
         customGameLobby: {
-          lobbyName: setup.name.trim() || shortLobbyName(m.label),
+          lobbyName: setup.name.trim() || shortLobbyName(defaultName || m.label),
           lobbyPassword: setup.password,
           configuration: {
             gameMode: m.gameMode,
@@ -294,7 +289,7 @@ export function useCustomGame() {
     }
   }
 
-  return { ...resolved, mapIds, aramChoices, policies: modes.policies, loading: modes.loading, custom, setCustom, busy, saving, setSaving, create };
+  return { ...resolved, mapIds, aramChoices, policies: modes.policies, loading: modes.loading, custom, setCustom, busy, saving, setSaving, create, defaultName };
 }
 
 /**
@@ -304,7 +299,9 @@ export function useCustomGame() {
  */
 export function CustomGameForm({ game, upper }: { game: ReturnType<typeof useCustomGame>; upper: boolean }) {
   const maps = useMaps();
-  const { map, forMap, mode, showAramMap, aramMap, mapIds, aramChoices, policies, loading, custom, setCustom } = game;
+  const { map, forMap, mode, showAramMap, aramMap, mapIds, aramChoices, policies, loading, custom, setCustom, defaultName } = game;
+  // The client writes a name in at first; once it was changed, an emptied box stays empty.
+  const [named, setNamed] = useState(false);
   const { name, password, teamSize, spectators, spectatorDelay, hidden } = custom;
 
   if (loading)
@@ -314,94 +311,84 @@ export function CustomGameForm({ game, upper }: { game: ReturnType<typeof useCus
       </div>
     );
   return (
-    <div className="flex flex-col px-[17px]">
-      <div className="flex justify-center gap-[90px]">
+    // Sizes and places from the client's stylesheet (.parties-custom-game-setup): 985 px in the middle.
+    <div className="mx-auto w-[985px] pt-[3px]">
+      <div className="flex justify-center gap-[48px] border-b border-[hsla(40,50%,88%,.35)]">
         {mapIds.map((id) => {
           const info = maps.get(id);
           return (
-            <GameTypeCard
-              key={id}
-              list={[]}
-              active={id === map}
-              selected={undefined}
-              map={undefined}
-              icons={info ? { id, gameMode: info.gameMode ?? "", name: info.name, assets: info.assets } : undefined}
-              compact={false}
-              upper={upper}
-              title={info?.name ?? t("Map {id}", { id })}
-              label={() => ""}
-              lower={false}
-              onPick={() => setCustom({ mapId: id, modeKey: null })}
-              onQueue={() => undefined}
-            />
+            <div key={id} className="-mb-px w-[280px] pt-[5px]">
+              <GameTypeCard
+                list={[]}
+                active={id === map}
+                selected={undefined}
+                map={undefined}
+                icons={info ? { id, gameMode: info.gameMode ?? "", name: info.name, assets: info.assets } : undefined}
+                compact={false}
+                upper={upper}
+                title={info?.gameModeName || info?.name || t("Map {id}", { id })}
+                label={() => ""}
+                lower={false}
+                onPick={() => setCustom({ mapId: id, modeKey: null })}
+                onQueue={() => undefined}
+              />
+            </div>
           );
         })}
       </div>
-      <hr className="m-0 border-0 border-t border-[hsla(40,50%,88%,.35)]" />
-      <div className="grid grid-cols-2 gap-x-16 px-[24px] pt-[22px]">
-        <div className="flex flex-col gap-5">
+      <div className="flex justify-between pt-[16px]">
+        <div className="flex w-[323px] flex-col gap-[25px]">
           <Field label={t("Name")}>
-            <input className="lol-input w-full max-w-[323px] border-gold-4" maxLength={40} placeholder={mode?.label} value={name} onChange={(e) => setCustom({ name: e.target.value })} />
+            <input className={INPUT} maxLength={40} value={named ? name : name || defaultName} onChange={(e) => (setNamed(true), setCustom({ name: e.target.value }))} />
           </Field>
           <Field label={t("Team Size")} asLabel={false}>
             <Select
-              size="md"
-              className="w-full max-w-[323px]"
+              size="sm"
+              className="w-full"
+              buttonClassName="!h-[32px]"
               aria-label={t("Team Size")}
               value={String(Math.min(teamSize, mode?.teamSize ?? 5))}
               onChange={(v) => setCustom({ teamSize: Number(v) })}
-              options={Array.from({ length: mode?.teamSize ?? 5 }, (_, i) => i + 1).map((n) => ({
-                value: String(n),
-                label: String(n),
-              }))}
+              options={Array.from({ length: mode?.teamSize ?? 5 }, (_, i) => i + 1).map((n) => ({ value: String(n), label: String(n) }))}
             />
           </Field>
           <Field label={t("Password (optional)")}>
-            <input className="lol-input w-full max-w-[323px] border-gold-4" maxLength={40} value={password} onChange={(e) => setCustom({ password: e.target.value })} />
+            <input className={INPUT} maxLength={40} value={password} onChange={(e) => setCustom({ password: e.target.value })} />
           </Field>
-          <Checkbox checked={hidden} onChange={(v) => setCustom({ hidden: v })} label={t("Hide from the open lobby list")} />
+          <Checkbox checked={hidden} onChange={(v) => setCustom({ hidden: v })} label={<FieldName>{t("Hide from public lobby list")}</FieldName>} />
         </div>
-        <div className="flex flex-col gap-5">
+        <div className="flex w-[487px] flex-col gap-[25px]">
           {/* Game type, and next to it the map choice for ARAM, like the client. */}
-          <div className="grid grid-cols-2 gap-[12px]">
-            <div className={showAramMap ? "" : "col-span-2"}>
+          <div className="flex gap-[10px]">
+            <div className="min-w-0 flex-1">
               <Field label={t("Game type")} asLabel={false}>
-                <Select
-                  size="md"
-                  className="w-full"
-                  aria-label={t("Game type")}
-                  value={mode?.key ?? ""}
-                  onChange={(v) => setCustom({ modeKey: v })}
-                  options={forMap.map((o) => ({ value: o.key, label: o.label }))}
-                />
+                <Select size="sm" className="w-full" buttonClassName="!h-[32px]" aria-label={t("Game type")} value={mode?.key ?? ""} onChange={(v) => setCustom({ modeKey: v })} options={forMap.map((o) => ({ value: o.key, label: o.pick }))} />
               </Field>
             </div>
             {showAramMap && (
-              <Field label={t("Map selection")} asLabel={false}>
-                <Select
-                  size="md"
-                  className="w-full"
-                  aria-label={t("Map selection")}
-                  value={aramMap}
-                  onChange={(v) => setCustom({ aramMap: v })}
-                  options={aramChoices.map((c) => ({ value: c.id, label: c.name }))}
-                />
-              </Field>
+              <div className="min-w-0 flex-1">
+                <Field label={t("Map selection")} asLabel={false}>
+                  <Select size="sm" className="w-full" buttonClassName="!h-[32px]" aria-label={t("Map selection")} value={aramMap} onChange={(v) => setCustom({ aramMap: v })} options={aramChoices.map((c) => ({ value: c.id, label: c.name }))} />
+                </Field>
+              </div>
             )}
           </div>
-          <div>
-            <span className="mb-2.5 block text-[15px] font-bold text-gold-1">{t("Allow spectators")}</span>
-            <div className="grid max-w-[420px] grid-cols-2 gap-x-8 gap-y-3">
-              {[...policies].sort((x, y) => Object.keys(SPECTATORS).indexOf(x) - Object.keys(SPECTATORS).indexOf(y)).map((p) => (
-                <Diamond key={p} on={spectators === p} label={SPECTATORS[p] ? t(SPECTATORS[p]!) : p} onClick={() => setCustom({ spectators: p })} />
+          <div role="radiogroup" aria-label={t("Allow spectators")}>
+            <FieldName>{t("Allow spectators")}</FieldName>
+            <div className="flex flex-wrap">
+              {[...policies].sort((x, y) => Object.keys(SPECTATORS).indexOf(x) - Object.keys(SPECTATORS).indexOf(y)).map((p, i) => (
+                <Fragment key={p}>
+                  {i === 2 && <span className="w-full" />}
+                  <Radio on={spectators === p} label={SPECTATORS[p] ? t(SPECTATORS[p]!) : p} onClick={() => setCustom({ spectators: p })} />
+                </Fragment>
               ))}
             </div>
           </div>
-          <div>
-            <span className="mb-2.5 block text-[15px] font-bold text-gold-1">{t("Spectator delay")}</span>
-            <div className="grid max-w-[420px] grid-cols-2 gap-x-8">
-              <Diamond on={spectatorDelay} label={t("Add delay")} onClick={() => setCustom({ spectatorDelay: true })} />
-              <Diamond on={!spectatorDelay} label={t("No delay")} onClick={() => setCustom({ spectatorDelay: false })} />
+          <div role="radiogroup" aria-label={t("Spectator delay")}>
+            <FieldName>{t("Spectator delay")}</FieldName>
+            <div className="flex">
+              <Radio on={spectatorDelay} label={t("Add delay")} onClick={() => setCustom({ spectatorDelay: true })} />
+              <Radio on={!spectatorDelay} label={t("No delay")} onClick={() => setCustom({ spectatorDelay: false })} />
             </div>
           </div>
         </div>

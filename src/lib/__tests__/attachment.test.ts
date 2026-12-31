@@ -8,7 +8,7 @@ vi.mock("@/lib/clientIntegration", () => ({
   attachToClient: async () => ((calls.in += 1), (calls.inside = true)),
   detachFromClient: async () => ((calls.out += 1), !(calls.inside = false)),
 }));
-const { REST_MS, isAttachKey, isResting, useAttachment } = await import("@/stores/attachment");
+const { REST_MS, isResting, useAttachment } = await import("@/stores/attachment");
 
 const saved = new Map<string, string>();
 beforeEach(() => {
@@ -35,11 +35,4 @@ it("rests after a change made in the other window too, and not for a clock set b
   expect(isResting(1000, 1000 + REST_MS)).toBe(false);
   expect(isResting(9000, 1000)).toBe(false);
   expect(isResting(0, 1_800_000_000_000)).toBe(false);
-});
-
-it("listens to Ctrl+H alone", () => {
-  const press = (key: string, held: Partial<Record<"ctrlKey" | "altKey" | "shiftKey", boolean>> = {}) => isAttachKey({ key, ctrlKey: false, altKey: false, shiftKey: false, ...held });
-  expect(press("h", { ctrlKey: true })).toBe(true);
-  expect(press("H", { ctrlKey: true })).toBe(true);
-  expect([press("h"), press("F8"), press("h", { ctrlKey: true, altKey: true }), press("h", { ctrlKey: true, shiftKey: true })]).toEqual([false, false, false, false]);
 });

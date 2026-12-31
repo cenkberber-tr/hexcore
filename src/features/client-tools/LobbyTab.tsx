@@ -1,14 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { createPortal } from "react-dom";
-import { ChevronDown, RotateCcw, Search, X } from "lucide-react";
-import { motion } from "framer-motion";
+import { RotateCcw, Search, X } from "lucide-react";
 import { ChampionIcon, queueName, RoundChampionIcon } from "@/components/league";
 import { ConfirmDialog, InlineError, Spinner, useEscape } from "@/components/ui";
-import { Collapse, FadeSwitch, useTransition } from "@/components/motion";
+import { Collapse, FadeSwitch } from "@/components/motion";
 import { CustomLobbyTeams } from "./CustomGame";
 import { PartyLobby, PlayScreen, type LobbyHeading } from "./PlayScreen";
-import { PICK_NAME } from "./play/queueInfo";
+import { PARTIES, PICK_NAME } from "./play/queueInfo";
 import { lcuAssetUrl } from "@/lib/assets";
 import { suggestedOrder, suggestedReason, type SuggestedPlayer } from "@/lib/lobbyRules";
 import { DodgeDialog } from "./DodgeDialog";
@@ -24,6 +23,8 @@ import { lcu } from "@/lib/lcu";
 import { addBots } from "@/lib/lobbyBots";
 import { QueueHeld, startQueue } from "@/lib/startQueue";
 import { useInvited } from "./lobbyParts";
+import type { TutorialCard } from "./ModeTutorial";
+import { RankedProgress, useRankedObjective } from "./RankedProgress";
 import { FRIEND_DRAG_TYPE, readDraggedFriend } from "@/lib/friendDrag";
 import type { RecentPlayer } from "@/lib/recentPlayers";
 import type { Friend, GameQueue, Lobby, LobbyMember, SearchState } from "@/lib/types";
@@ -193,8 +194,6 @@ function LobbyInvitePanel({
   clearing: boolean;
   onClearInvites: () => void;
 }) {
-  // Its own name for each mount: a new mount never slides in from where an old one was.
-  const rail = useId();
   const { friends, champions, candidates, invited, pending, invite } = useLobbyInvites(lobby);
   // The client's own suggestions; friends among them are in the list of online friends already.
   const { data: suggested } = useLcuQuery<SuggestedPlayer[]>("/lol-suggested-players/v1/suggested-players", { retry: false, keep: true, refetchOn: ["/lol-suggested-players/v1/suggested-players"] });
@@ -230,28 +229,36 @@ function LobbyInvitePanel({
   };
   const pendingInvites = lobby.invitations.filter((i) => i.state === "Pending");
   const invitee = useInvited(pendingInvites).nameOf;
-  const [tab, setTab] = useState<"friends" | "invited">(() => (pendingInvites.length ? "invited" : "friends"));
+  const [chosen, setTab] = useState<"friends" | "invited">(() => (pendingInvites.length ? "invited" : "friends"));
   const [open, setOpen] = useState(true);
-  const slide = useTransition(0.28);
+  // As in the client: with nobody to suggest that half rests, and the invitations are open.
+  // In a ranked lobby the client's first half is the season's ranked objective.
+  const rankedLobby = lobby.gameConfig.queueId === 420 || lobby.gameConfig.queueId === 440;
+  const objective = useRankedObjective(rankedLobby);
+  const nobody = !objective && candidates.length + others.length === 0;
+  const tab = nobody ? "invited" : chosen;
   const tabs = [
-    { id: "friends" as const, label: t("Suggested ({n})", { n: candidates.length + others.length }) },
+    { id: "friends" as const, label: objective ? t("Progress##lobby") : t("Suggested") },
     { id: "invited" as const, label: t("Invited ({n})", { n: pendingInvites.length }) },
   ];
   return (
-    <div className="border border-hex-line/70 bg-hex-black/90">
-      <div className="flex h-[40px] items-stretch gap-[18px] border-b border-gold-5/50 pl-[18px] pr-[8px]">
+    <div className="rounded-[2px] bg-hex-black/90">
+      <div className="relative flex h-[41px] items-center border-b border-[#3c3c41] bg-grey-4/20 transition-colors duration-150 hover:bg-teal-1/[0.08]">
         {tabs.map((x) => (
           <button
             key={x.id}
             type="button"
+            disabled={x.id === "friends" && nobody}
             onClick={() => {
               setTab(x.id);
               setOpen(true);
             }}
-            className={`relative text-[13px] font-bold transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
+            className={`flex h-[40px] grow items-center justify-center text-[12px] font-[550] leading-[16px] tracking-[0.05em] transition-colors duration-150 ${tab === x.id ? "text-gold-1" : "text-gold-soft enabled:hover:text-gold-1"}`}
           >
             {x.label}
-            {tab === x.id && <motion.span layoutId={`lobby-invite-tab-${rail}`} transition={slide} className="absolute inset-x-[-6px] bottom-[-1px] h-[3px] bg-gold-3" />}
+            {x.id === "friends" && !objective && (
+              <span title={t("Player suggestions are based on your recently played games")} className="ml-[4px] h-[15px] w-[15px] bg-contain" style={{ backgroundImage: `url(${PARTIES}/icon-point-eligibility.png)` }} />
+            )}
           </button>
         ))}
         <button
@@ -260,20 +267,19 @@ function LobbyInvitePanel({
           aria-expanded={open}
           aria-label={open ? t("Collapse") : t("Expand")}
           title={open ? t("Collapse") : t("Expand")}
-          className="ml-auto flex w-[28px] items-center justify-center text-gold-2 transition-colors hover:text-gold-1"
+          className="group flex h-[40px] w-[33px] shrink-0 items-center justify-center"
         >
-          <motion.span className="flex" initial={false} animate={{ rotate: open ? 0 : 180 }} transition={slide}>
-            <ChevronDown size={16} />
-          </motion.span>
+          <span aria-hidden className={`border-x-[5.196px] border-t-[6px] border-x-transparent border-t-grey-1 transition-[transform,border-color] duration-200 group-hover:border-t-gold-1 ${open ? "" : "rotate-90"}`} />
         </button>
+        {/* The bar under the open half, sliding to the other one. */}
+        <span aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-0 h-[3px] w-1/2 bg-gold-4 transition-transform duration-500 [transition-timing-function:cubic-bezier(.87,0,.19,1)] ${tab === "invited" ? "translate-x-full" : ""}`} />
       </div>
       <Collapse open={open}>
-        <div className="h-[98px] overflow-y-auto [scrollbar-gutter:stable]">
-          {tab === "friends" ? (
-            candidates.length + others.length === 0 ? (
-              <p className="px-[20px] py-[14px] text-[14px] text-grey-1">{t("No friends are online right now.")}</p>
-            ) : (
-              // The client's order: whom you honored, your friends, then those you played with.
+        <div className={`h-[98px] border-b border-[#3c3c41] ${objective && tab === "friends" ? "overflow-hidden" : "overflow-y-auto pt-[2px] [scrollbar-gutter:stable]"}`}>
+          {tab === "friends" && objective ? (
+            <RankedProgress mission={objective} />
+          ) : tab === "friends" ? (
+            // The client's order: whom you honored, your friends, then those you played with.
               <>
                 {honored.map(suggestedRow)}
                 {candidates.map((f) => (
@@ -281,9 +287,8 @@ function LobbyInvitePanel({
                 ))}
                 {played.map(suggestedRow)}
               </>
-            )
           ) : pendingInvites.length === 0 ? (
-            <p className="px-[20px] py-[14px] text-[14px] text-grey-1">{t("No pending invitations.")}</p>
+            <p className="pl-[17px] text-[14px] leading-[37.8px] tracking-[0.025em] text-grey-1">{t("No pending invites")}</p>
           ) : (
             <>
               {lobby.localMember.isLeader && (
@@ -501,6 +506,8 @@ interface LobbyMap {
   mapStringId?: string;
   gameModeDescription?: string;
   assets?: Record<string, string>;
+  locStrings?: Record<string, string>;
+  tutorialCards?: TutorialCard[];
 }
 
 /** The client's short map names (its map_name_short_* strings). */
@@ -529,13 +536,17 @@ function customSubtitle(map: LobbyMap | undefined, lobby: Lobby, queue: { pickMo
 }
 
 /** "SV · <queue> · DRAFT" and the mode's description, as the lobby's header shows them. */
-function lobbyHeading(map: LobbyMap | undefined, queue: { pickMode?: string; detailedDescription?: string; queueRewards?: LobbyHeading["rewards"] } | undefined): LobbyHeading {
+function lobbyHeading(map: LobbyMap | undefined, queue: { name?: string; pickMode?: string; detailedDescription?: string; queueRewards?: LobbyHeading["rewards"] } | undefined): LobbyHeading {
   const short = map?.mapStringId && MAP_SHORT[map.mapStringId];
   const pick = queue?.pickMode && PICK_SHORT[queue.pickMode];
   return {
+    name: queue?.name,
     map: short ? t(short) : undefined,
     pick: pick ? t(pick) : undefined,
     info: queue?.detailedDescription || map?.gameModeDescription || undefined,
+    tutorial: map?.tutorialCards?.length
+      ? { title: map.locStrings?.tutorial_title || queue?.name || "", subtitle: map.locStrings?.tutorial_subheader, icon: map.assets?.["icon-v2"], background: map.assets?.["tutorial-bg"], cards: map.tutorialCards }
+      : undefined,
     rewards: queue?.queueRewards,
   };
 }
@@ -626,7 +637,7 @@ export function LobbyTab() {
 
   const title = queueNames?.get(lobby.gameConfig.queueId)?.description || queueName(lobby.gameConfig.queueId, lobby.gameConfig.gameMode);
   const mapEntry = (maps ?? []).find((m) => m.id === lobby.gameConfig.mapId && m.gameMode === lobby.gameConfig.gameMode) ?? (maps ?? []).find((m) => m.id === lobby.gameConfig.mapId);
-  const rawArt = mapEntry?.assets?.["game-select-icon-active"];
+  const rawArt = mapEntry?.assets?.["icon-v2"] ?? mapEntry?.assets?.["game-select-icon-active"];
   const mapArt = lcuAssetUrl(rawArt && !rawArt.startsWith("/") ? `/${rawArt}` : rawArt);
   const heading = lobbyHeading(mapEntry, queueInfo);
   const otherHumans = lobby.members.filter((m) => !m.isBot && m.summonerId !== lobby.localMember.summonerId).length;

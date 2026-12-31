@@ -1,6 +1,5 @@
 // The big game mode cards of the Play screen.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Dumbbell, GraduationCap, Lock } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { playSound } from "@/lib/sounds";
 import { HoverTip } from "@/components/HoverTip";
 import { ModeRewards } from "@/features/client-tools/lobbyParts";
@@ -8,7 +7,7 @@ import { t, tk } from "@/i18n";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { GROUP_LABEL } from "@/features/client-tools/play/queueInfo";
-import { type MapInfo, type QueueInfo, asset, queueFact } from "@/features/client-tools/play/queueInfo";
+import { type MapInfo, type QueueInfo, asset, modeText, PARTIES, queueFact } from "@/features/client-tools/play/queueInfo";
 
 const RADIO = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-uikit/global/default/btn_icon.png";
 /** Team size shown over a game type's name ("5v5"); Arena has none, as in the client. */
@@ -19,8 +18,10 @@ const breakLabel = (q: QueueInfo | undefined) => {
 };
 /** What a card shows where the client's data has nothing (Training cards). */
 interface CardExtra {
-  /** Shown when the map data has no icon for the mode. */
-  icon?: ReactNode;
+  /** The client's own pictures and films for it, by the name their files begin with. */
+  art?: string;
+  /** Under the description: a picture and a line. */
+  note?: { icon: string; text: string };
   /** Shown when the map data has no description. */
   description?: string;
   /** The map data tells of one part of the mode only: the card's own name and description stand for the whole. */
@@ -29,9 +30,20 @@ interface CardExtra {
   queues?: boolean;
 }
 export const TRAINING_EXTRAS: Record<string, CardExtra> = {
-  tutorial: { icon: <GraduationCap size={56} strokeWidth={1.4} />, description: tk("Learn the basics in this instructive tutorial."), whole: true },
-  practice: { icon: <Dumbbell size={56} strokeWidth={1.4} />, description: tk("A private game on Summoner's Rift to practise freely."), queues: false },
+  tutorial: { art: "battletraining", description: tk("Learn the basics in this instructive tutorial flow."), whole: true },
+  practice: {
+    art: "practicetool",
+    description: tk("Practice your favorite champion in this 1-10 player Summoner's Rift training gym!"),
+    note: { icon: "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/item-element/free-rotation.png", text: tk("All champions are unlocked when playing solo.") },
+    whole: true,
+    queues: false,
+  },
 };
+const ownArt = (name: string): Record<string, string> => ({
+  ...Object.fromEntries(["active", "default", "hover"].map((s) => [`game-select-icon-${s}`, `${PARTIES}/${name}-${s}.png`])),
+  "game-select-icon-intro-video": `${PARTIES}/${name}-intro-video.webm`,
+  "game-select-icon-active-video": `${PARTIES}/${name}-active-video.webm`,
+});
 /**
  * The client's game type cards (rcp-fe-lol-parties .game-type-card): a row of map icons with
  * the team size and name, a line under them, and under the chosen card its description and
@@ -62,10 +74,10 @@ export function GameTypeCards({
 }) {
   const compact = groups.length >= 5;
   return (
-    // Each column is 239px for its description, its card (185px) on the left: 54px on the left
-    // of the row puts the cards' middle, not the columns', in the middle of the page.
-    <div className={`absolute inset-x-0 top-[4px] mx-auto flex ${compact ? "w-[97%] justify-between" : "justify-center pl-[54px]"}`}>
-      <hr className="absolute left-[17px] right-[14px] top-[260px] m-0 border-0 border-t border-[hsla(40,50%,88%,.35)]" />
+    // As in the client the columns (239px, for the description) stand in the middle, not the cards on
+    // their left, and the line is as long as they are together.
+    <div className={`absolute left-1/2 top-[3px] flex -translate-x-1/2 ${compact ? "w-[97%] justify-between" : "w-max"}`}>
+      <hr className="absolute inset-x-0 top-[260px] m-0 border-0 border-t border-[hsla(40,50%,88%,.35)]" />
       {groups.map(([g, list]) => (
         <GameTypeCard
           key={g}
@@ -73,7 +85,7 @@ export function GameTypeCards({
           active={g === activeGroup}
           selected={g === activeGroup ? selected : undefined}
           map={mapOf(g === activeGroup && selected ? selected : list[0])}
-          icons={mapOf(list[0])}
+          icons={extras?.[g]?.art ? { id: 0, gameMode: "", name: "", assets: ownArt(extras[g]!.art!) } : mapOf(list[0])}
           compact={compact}
           upper={upper}
           title={(!extras?.[g]?.whole && mapOf(list[0])?.gameModeName) || (GROUP_LABEL[g] ? t(GROUP_LABEL[g]!) : (list[0]?.gameMode ?? g))}
@@ -173,7 +185,7 @@ export function GameTypeCard({
   const brk = extra?.whole ? "" : breakLabel(list[0]);
   return (
     // Without its lower half the column is just the card, so the card's middle is the column's.
-    <div className={`relative mt-[30px] flex shrink-0 flex-col items-stretch text-left ${compact ? "w-[180px]" : lower ? "mr-[10px] w-[239px] last:mr-0" : "w-[185px]"}`}>
+    <div className={`relative mt-[30px] flex shrink-0 flex-col items-stretch text-left ${compact ? "w-[180px]" : lower ? "mr-[10px] w-[239px] last:mr-0" : "w-[200px]"}`}>
       <button
         type="button"
         data-sound="none"
@@ -183,11 +195,11 @@ export function GameTypeCard({
         }}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
-        className={`group relative h-[230px] cursor-pointer ${compact ? "w-[170px]" : "w-[185px]"}`}
+        className={`group relative h-[230px] cursor-pointer ${compact ? "w-[170px]" : "w-[200px]"}`}
       >
         {/* The soft light under the chosen card. */}
         <span
-          className={`pointer-events-none absolute bottom-0 h-[150px] transition-opacity duration-300 ${active ? "opacity-70" : "opacity-0"} ${compact ? "left-0 w-full" : "-left-[40px] w-[265px]"}`}
+          className={`pointer-events-none absolute bottom-0 h-[150px] transition-opacity duration-300 ${active ? "opacity-70" : "opacity-0"} ${compact ? "left-0 w-full" : "-left-[40px] w-[250px]"}`}
           style={{
             backgroundImage:
               "radial-gradient(50% 40% at bottom center, hsla(0,0%,100%,.4) 0, hsla(0,0%,100%,.3) 30%, hsla(0,0%,100%,.05) 80%, hsla(0,0%,100%,.01) 90%, hsla(0,0%,100%,0) 100%)",
@@ -202,9 +214,6 @@ export function GameTypeCard({
         >
           <span className="relative mb-[15px] shrink-0" style={{ width: frame, height: frame }}>
             {/* Under the intro the card keeps the icon it had until the intro's first frame covers it. */}
-            {!asset(a["game-select-icon-default"]) && extra?.icon && (
-              <span className={`absolute inset-0 flex items-center justify-center transition-colors duration-300 ${active || hover ? "text-gold-1" : "text-gold-soft"}`}>{extra.icon}</span>
-            )}
             {img("game-select-icon-default", (!active || playing) && !hover, true)}
             {img("game-select-icon-hover", (!active || playing) && hover, true)}
             {/* The lit icon and its videos as one layer. Leaving the card mid-intro fades this layer
@@ -247,50 +256,54 @@ export function GameTypeCard({
       {/* The lower half: shown for the chosen card, and as a preview while another is hovered. */}
       {lower && (
       <div
-        className={`flex h-[300px] flex-col transition-opacity duration-300 ${active || hover ? "opacity-100" : "opacity-0"} ${active ? "" : "pointer-events-none"}`}
+        className={`flex h-[290px] flex-col transition-opacity duration-300 ${active || hover ? "opacity-100" : "opacity-0"} ${active ? "" : "pointer-events-none"}`}
       >
         <p
-          className={`mb-[10px] mt-[15px] min-h-[80px] text-[14px] leading-[20px] tracking-[0.025em] transition-colors duration-300 ${active ? "text-gold-1" : "text-grey-1"}`}
+          className={`my-[15px] min-h-[80px] shrink-0 text-[14px] leading-[20px] tracking-[0.025em] transition-colors duration-300 ${active ? "text-gold-1" : "text-grey-1"}`}
         >
-          {(!extra?.whole && map?.gameModeDescription) || (extra?.description ? t(extra.description) : null)}
+          {(!extra?.whole && modeText(selected ?? list[0], map)) || (extra?.description ? t(extra.description) : null)}
         </p>
-        {extra?.queues !== false && (
-          <hr className={`m-0 border-0 border-t border-[hsla(40,50%,88%,.2)] transition-opacity duration-300 ${active ? "opacity-100" : "opacity-0"}`} />
+        {extra?.note && (
+          <p className={`-mt-[15px] flex w-[232px] text-[14px] leading-[20px] tracking-[0.025em] transition-colors duration-300 ${active ? "text-gold-1" : "text-grey-1"}`}>
+            <img src={extra.note.icon} alt="" className="mr-[4px] h-[24px] w-[24px] shrink-0" />
+            <span className="pt-[2px]">{t(extra.note.text)}</span>
+          </p>
         )}
-        <div className={`mt-[9px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-[10px] [scrollbar-gutter:stable] transition-opacity duration-300 ${active ? "opacity-100" : "opacity-0"}`}>
+        {extra?.queues !== false && (
+          <hr className={`m-0 border-0 shrink-0 border-t border-[hsla(45,10%,59%,.5)] transition-opacity duration-300 ${active ? "opacity-100" : "opacity-0"}`} />
+        )}
+        <div className={`mt-[14px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-[10px] [scrollbar-gutter:stable] transition-opacity duration-300 ${active ? "opacity-100" : "opacity-0"}`}>
           {extra?.queues !== false && list.map((q) => {
             const on = q.id === selected?.id;
             const fact = queueFact(q);
             const lock = lockOf?.(q) ?? "";
             return (
-              <HoverTip key={q.id} side="right" className="mb-[5px] block last:mb-0" tip={lock ? <div className="max-w-[280px] whitespace-pre-line px-[14px] py-[10px]">{lock}</div> : null}>
+              <HoverTip key={q.id} side="right" className="mb-[10px] mr-[5px] block last:mb-0" tip={lock ? <div className="max-w-[280px] whitespace-pre-line px-[14px] py-[10px]">{lock}</div> : null}>
               <button
                 type="button"
                 disabled={!!lock}
                 aria-label={lock ? `${label(q)}: ${lock}` : undefined}
                 onClick={() => onQueue(q.id)}
-                className={`group/q flex w-full min-w-0 items-center text-left ${lock ? "pointer-events-none opacity-60" : ""}`}
+                className={`group/q flex w-full min-w-0 items-center text-left ${lock ? "pointer-events-none" : ""}`}
               >
-                {lock ? (
-                  <span className="mr-[6px] flex h-[20px] w-[20px] shrink-0 items-center justify-center text-grey-1">
-                    <Lock size={14} />
-                  </span>
-                ) : (
+                {/* The client's radio: a strip of 20px pictures, for each state its own. */}
                 <span
-                  className="mr-[6px] h-[20px] w-[20px] shrink-0 bg-no-repeat"
-                  style={{ backgroundImage: `url(${RADIO})`, backgroundSize: "100%", backgroundPosition: on ? "0 -80px" : undefined }}
+                  className={`mr-[6px] h-[20px] w-[20px] shrink-0 bg-[length:100%] bg-no-repeat ${
+                    lock ? "[background-position:0_-60px]" : on ? "[background-position:0_-80px] group-hover/q:[background-position:0_-100px] group-active/q:[background-position:0_-120px]" : "group-hover/q:[background-position:0_-20px] group-active/q:[background-position:0_-40px]"
+                  }`}
+                  style={{ backgroundImage: `url(${RADIO})` }}
                 />
-                )}
+                {lock && <img src={`${PARTIES}/icon-warning-red.png`} alt="" className="own-art mr-[10px] h-[15px] w-[15px] shrink-0 object-contain" />}
                 <span className="min-w-0 flex-1">
                   <span
                     className={`flex items-center justify-between gap-[8px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] transition-colors duration-300 ${upper ? "uppercase" : ""} ${
-                      on ? "text-gold-1" : "text-gold-soft group-hover/q:text-gold-1"
+                      lock ? "text-[#5c5b57]" : on ? "text-gold-1" : "text-gold-soft group-hover/q:text-gold-1"
                     }`}
                   >
                     <span className="min-w-0">{label(q)}</span>
                     {q.queueRewards && <ModeRewards queueId={q.id} rewards={q.queueRewards} />}
                   </span>
-                  {fact && <span className="block truncate text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{fact}</span>}
+                  {fact && <span className={`block text-[12px] leading-[16px] tracking-[0.05em] ${lock ? "text-[#5c5b57]" : "text-grey-1"}`}>{fact}</span>}
                 </span>
               </button>
               </HoverTip>

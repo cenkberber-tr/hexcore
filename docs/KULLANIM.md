@@ -42,7 +42,7 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
 - **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler ve sohbetler dosyaya girmez.
 - **Rose:** özel modlar ve Rose'un kendi ayarları.
-- **İstemciden ayır / İstemciye bağla:** sol altta, her sekmede durur; **Ctrl+H** de aynı işi yapar. Windows yönetici onayı isteyebilir.
+- **İstemciden ayır / İstemciye bağla:** sol altta, her sekmede durur; **Ctrl+H** de aynı işi yapar; altındaki **Kısayolu değiştir** başka bir tuş seçmene götürür. Windows yönetici onayı isteyebilir.
 - **Uygulama ve Veri:** dil, Windows ile başlatma, tepsiye küçültme, pencere boyutu, Hexcore'u istemciye bağlama veya ayırma, önbellek modu, saklanan veriler ve klasörler.
 - **Güncellemeler:** Hexcore'un güncel olup olmadığı, son ve sıradaki denetim. Hexcore açılışta ve saatte bir kendisi denetler; yeni sürüm çıkınca çarkta küçük bir işaret belirir.
 - **Hata Bildir:** bir sorunu GitHub'da bildirmek için rapor hazırlar (aşağıda **Hata bildirme**).

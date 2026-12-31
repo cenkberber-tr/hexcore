@@ -12,7 +12,13 @@ import { PARTIES } from "@/features/client-tools/play/queueInfo";
 export const STATIC_VIDEOS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/videos";
 type FindMatchVideo = "intro" | "idle" | "hover" | "active";
 const FIND_MATCH_VIDEOS: FindMatchVideo[] = ["intro", "idle", "hover", "active"];
-const FIND_MATCH_PICTURES = ["button-find-match", "button-find-match-over", "button-find-match-down", "button-find-match-disabled"] as const;
+const BUTTONS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/buttons";
+const FIND_MATCH_PICTURES = {
+  default: `${BUTTONS}/find_match_default.png`,
+  hover: `${BUTTONS}/find_match_hover.png`,
+  active: `${BUTTONS}/find_match_active.png`,
+  disabled: `${PARTIES}/button-find-match-disabled.png`,
+};
 /**
  * Find Match as the client draws it (find-match-button-wrapper, 188x48): the button picture
  * for its state, and over it the client's videos with transparency (230x100, 21px out to the
@@ -38,7 +44,7 @@ export function FindMatchButton({ enabled, label, busy, title, onClick }: { enab
     }
   }, [enabled]);
   const playing: FindMatchVideo | null = reduceMotion ? null : clicked ? "active" : !enabled ? null : !introDone ? "intro" : hover ? "hover" : "idle";
-  const picture = !enabled ? "button-find-match-disabled" : down ? "button-find-match-down" : hover && reduceMotion ? "button-find-match-over" : "button-find-match";
+  const picture = !enabled ? "disabled" : down ? "active" : hover && reduceMotion ? "hover" : "default";
   return (
     <div ref={root} className="relative h-[48px] w-[188px] shrink-0">
       <span aria-hidden className="pointer-events-none absolute left-[-110px] top-0 h-[28px] w-[122px] bg-cover" style={{ backgroundImage: `url(${PARTIES}/footer-wing.png)` }} />
@@ -63,12 +69,12 @@ export function FindMatchButton({ enabled, label, busy, title, onClick }: { enab
         className="absolute inset-0 disabled:cursor-default"
       >
         {/* The state pictures stacked, crossfading. */}
-        {FIND_MATCH_PICTURES.map((name) => (
+        {Object.entries(FIND_MATCH_PICTURES).map(([name, url]) => (
           <span
             key={name}
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-[length:188px_47px] bg-top bg-no-repeat transition-opacity duration-150"
-            style={{ backgroundImage: `url(${PARTIES}/${name}.png)`, opacity: name === picture ? 1 : 0 }}
+            style={{ backgroundImage: `url(${url})`, opacity: name === picture ? 1 : 0 }}
           />
         ))}
         {!reduceMotion && (
@@ -82,7 +88,7 @@ export function FindMatchButton({ enabled, label, busy, title, onClick }: { enab
           />
         )}
         <span
-          className={`absolute inset-0 flex items-center justify-center pb-[2px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] transition-colors duration-150 ${lang === "en" ? "uppercase" : ""} ${
+          className={`absolute inset-0 flex items-center justify-center font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] transition-colors duration-150 ${lang === "en" ? "uppercase" : ""} ${
             !enabled ? "text-[#808080]" : down ? "text-teal-4" : "text-white"
           }`}
         >
