@@ -46,6 +46,11 @@ is changed only when the maintainer asks for that very change; and Claude does n
 ## Start here
 
 ### 0.3.4 (in work since 2026-12-27)
+- **Live game panel, gone through for a normal game, ARAM: Mayhem and Arena** (2026-12-31, made-up sessions only, tests in `liveGame.test.ts`, `liveGamesStore.test.ts`, `liveHistory.test.ts`; **still not seen in a real game**). Found and mended:
+  a session that couldn't be read while the game started was never asked for again (`InGameOverlay`); the last game's session stood until the new one came, so its players showed (`ended` in `stores/liveGames.ts`);
+  OP.GG's answer for the game before made nearly everyone "Hidden name" (`sameGame`), as did Arena's halves split otherwise on OP.GG; champions told late, Bravery's too, never came in (`toldOf`); a request the busy client left
+  unanswered wasn't repeated, nor a page of games (`loadHistoryPatiently`). Arena is one list, you and your party first: which small team a player is in isn't known. A custom game shows no parties.
+  Each game writes `live game:` lines to `Hexcore.log` (counts and party numbers, no names or ids): read those first when a mode doesn't fill. Not known: whether `teamParticipantId` is the party in Arena, or the small team.
 - **The blinking part of the screen** went on in the installed 0.3.3 (honor card 1, from x=497 to its edge, down to y=437, though a canvas draws it now). The holes of 2026-12-25, this one and the friend list's fit **one rectangle on the screen**
   (lower left corner 497, 437 at 1600x900, reaching right and up), and nothing of Hexcore stands there: it must come from the client's page under it. Suspected: one of its films, which the browser hands to the graphics card as a layer of its own
   and leaves its place out of what it draws anew. The plugin now marks what lies under a whole, solid Hexcore (`restClient`, `data-hexcore-under`: `visibility: hidden`) and takes the mark off at once when Hexcore steps aside.

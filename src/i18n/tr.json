@@ -4995,5 +4995,6 @@
   "The live game panel shows both ranks of every player, Solo/Duo and Flex.": "Canlı oyun paneli artık her oyuncunun iki ligini de gösteriyor: Tek/Çift ve Esnek.",
   "Honor voting: the Continue button is a plain circle, without the points on its sides.": "Takdir ekranındaki Devam düğmesi artık tam yuvarlak, yanlarındaki çıkıntılar yok.",
   "The smoke behind the pages moves a little more, closer to the client's own.": "Sayfaların arkasındaki duman biraz daha hareketli, istemcinin kendi dumanına daha yakın.",
-  "Hexcore no longer goes on asking the client for a game's stats long after that game.": "Hexcore, biten bir maçın istatistiklerini artık maçtan çok sonra da istemciye sorup durmuyor."
+  "Hexcore no longer goes on asking the client for a game's stats long after that game.": "Hexcore, biten bir maçın istatistiklerini artık maçtan çok sonra da istemciye sorup durmuyor.",
+  "Live game panel: in Arena everyone stands in one list with you and your party first, a busy client is asked again, and the players of the game before no longer show while the next one loads.": "Canlı oyun paneli: Arena'da herkes tek listede, sen ve partin en başta; meşgul istemciye yeniden sorulur ve yeni oyun yüklenirken önceki oyunun oyuncuları artık görünmez."
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { Spinner } from "@/components/ui";
 import type { LiveGame } from "@/lib/liveGame";
-import { hasHistories, heldHistory, loadHistory, scopeStart, type LiveHistory, type LiveScope } from "@/lib/liveHistory";
+import { hasHistories, heldHistory, loadHistoryPatiently, scopeStart, type LiveHistory, type LiveScope } from "@/lib/liveHistory";
 import { persist } from "@/stores/persist";
 import { t, tk } from "@/i18n";
 
@@ -36,7 +36,7 @@ export function useHistories(game: LiveGame): ReadonlyMap<string, LiveHistory> {
     for (const id of list) {
       const known = heldHistory(id);
       if (known) add(id, known);
-      void loadHistory(id, from, (h) => add(id, h), () => alive)
+      void loadHistoryPatiently(id, from, (h) => add(id, h), () => alive)
         .catch(() => undefined)
         .finally(() => alive && useLiveScope.setState({ waiting: --left }));
     }

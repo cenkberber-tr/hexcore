@@ -4,8 +4,9 @@ import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { canonicalPlatform, platformToOpggRegion, resolveOpggPuuid } from "@/lib/externalProfile";
-import { fromOpgg, fromSession, mergeLive, mergeRanks, rankFor, ranksFromClient, withGames, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { fromOpgg, fromSession, mergeLive, mergeRanks, rankFor, ranksFromClient, sameGame, toldOf, withGames, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
 import { isTauri, lcu } from "@/lib/lcu";
+import { logInfo } from "@/lib/log";
 import type { CurrentSummoner, GameflowSession, RankedStats, RegionLocale } from "@/lib/types";
 import { useConnection } from "@/stores/connection";
 
@@ -33,12 +34,24 @@ export async function clientPlatform(): Promise<string | null> {
   return id ? canonicalPlatform(id) : null;
 }
 
+/** The client is busy while a game loads and leaves requests unanswered: asked again after these. */
+const CLIENT_AGAIN = [3_000, 10_000];
+async function patiently<T>(path: string, on: () => boolean): Promise<T | null> {
+  for (const ms of [...CLIENT_AGAIN, 0]) {
+    const answer = await lcu.get<T>(path).catch(() => null);
+    if (answer || !ms) return answer;
+    await wait(ms);
+    if (!on()) return null;
+  }
+  return null;
+}
+
 /** What the client knows of a player of its own server; their games come apart (lib/liveHistory). Each part comes on its own: one missing doesn't take the rest. */
-async function askClient(puuid: string, queueId: number): Promise<Partial<LivePlayer>> {
+async function askClient(puuid: string, queueId: number, on: () => boolean): Promise<Partial<LivePlayer>> {
   const id = encodeURIComponent(puuid);
   const [who, ranked] = await Promise.all([
-    lcu.get<CurrentSummoner>(`/lol-summoner/v2/summoners/puuid/${id}`).catch(() => null),
-    lcu.get<RankedStats>(`/lol-ranked/v1/ranked-stats/${id}`).catch(() => null),
+    patiently<CurrentSummoner>(`/lol-summoner/v2/summoners/puuid/${id}`, on),
+    patiently<RankedStats>(`/lol-ranked/v1/ranked-stats/${id}`, on),
   ]);
   const ranks = ranked?.queues && ranksFromClient(ranked.queues);
   return {
@@ -48,15 +61,20 @@ async function askClient(puuid: string, queueId: number): Promise<Partial<LivePl
   };
 }
 
-/** Fills every player in from the client, telling after each. `find`: the client's id of one it isn't known for. */
-async function fillFromClient(game: LiveGame, find: (p: LivePlayer) => Promise<string | null>, tell: (key: string, more: Partial<LivePlayer>) => void) {
-  await Promise.all(
-    game.players.map(async (p) => {
-      if (p.bot) return;
+/** Players asked for at once: Arena has eighteen. */
+const PLAYERS_AT_ONCE = 5;
+
+/** Fills every player in from the client, telling after each. `find`: the client's id of one it isn't known for. `on`: still wanted. */
+async function fillFromClient(game: LiveGame, find: (p: LivePlayer) => Promise<string | null>, tell: (key: string, more: Partial<LivePlayer>) => void, on: () => boolean = () => true) {
+  // You first: your own card is the one looked for.
+  const left = game.players.filter((p) => !p.bot).sort((a, b) => Number(!!b.me) - Number(!!a.me));
+  const work = async () => {
+    for (let p = left.shift(); p && on(); p = left.shift()) {
       const puuid = p.puuid ?? (await find(p));
-      if (puuid) tell(p.key, await askClient(puuid, game.queueId));
-    }),
-  );
+      if (puuid) tell(p.key, await askClient(puuid, game.queueId, on));
+    }
+  };
+  await Promise.all(Array.from({ length: PLAYERS_AT_ONCE }, work));
 }
 
 const update = (game: LiveGame, key: string, more: Partial<LivePlayer>): LiveGame => ({ ...game, players: game.players.map((p) => (p.key === key ? { ...p, ...more, ...(more.rank ? { rank: withGames(more.rank, p.rank) } : {}), ...(more.ranks ? { ranks: mergeRanks(more.ranks, p.ranks) } : {}) } : p)) });
@@ -74,31 +92,58 @@ async function laned(game: LiveGame): Promise<LiveGame> {
 /** OP.GG hears of a game a little after it began: asked again after these. */
 const ASK_AGAIN = [45_000, 120_000, 240_000];
 let running = "";
+/** How much the client had told of it (`toldOf`). */
+let told = 0;
+/** The last game's session, which stands until the client answers for the next one. */
+let ended: GameflowSession | undefined;
+
+/** One line on what came, without names or ids: how a mode's game really looks is only seen in one. */
+function logGame(what: string, game: LiveGame) {
+  const half = (id: 100 | 200) => {
+    const of = game.players.filter((p) => p.teamId === id);
+    const count = (has: (p: LivePlayer) => unknown) => of.filter(has).length;
+    return `${of.length} players (${count((p) => p.championId > 0)} champions, ${count((p) => p.spells.length)} spells, ${count((p) => p.puuid)} ids, ${count((p) => p.gameName)} names, ${count((p) => p.ranks)} ranks, parties ${of.map((p) => p.party ?? "-").join("")})`;
+  };
+  logInfo(`live game: ${what}, queue ${game.queueId} ${game.gameMode}, ${half(100)} + ${half(200)}`);
+}
 
 /** Starts on the client's game, once for each; the store then shows it as it fills. */
 export async function followMine(session: GameflowSession | undefined): Promise<void> {
+  if (session === ended) return;
   const first = fromSession(session);
   if (!first || !isTauri()) return;
-  const id = `${first.id}:${first.players.length}`;
-  if (running === id) return;
-  running = id;
-  const still = () => running === id;
+  // Begun anew when the client tells more of the same game: champions or players that weren't there yet.
+  const size = toldOf(first);
+  if (running === first.id && size <= told) return;
+  running = first.id;
+  told = size;
+  const still = () => running === first.id && told === size;
   const set = (change: (game: LiveGame) => LiveGame) => still() && useLiveGames.setState((s) => (s.mine ? { mine: change(s.mine) } : s));
   const me = await lcu.get<CurrentSummoner>("/lol-summoner/v1/current-summoner").catch(() => null);
   if (!still()) return;
   const base = fromSession(session, me?.puuid)!;
   useLiveGames.setState({ mine: base, filling: true });
+  logGame("client", base);
   void laned(base).then((x) => set((g) => ({ ...g, players: g.players.map((p) => (p.lane ? p : { ...p, lane: x.players.find((y) => y.key === p.key)?.lane ?? null })) })));
 
   const platform = await clientPlatform();
-  const ask = () => (me?.gameName && platform ? askOpgg(me.gameName, me.tagLine, platform).catch(() => null) : Promise.resolve(null));
+  const ask = async () => {
+    const found = me?.gameName && platform ? await askOpgg(me.gameName, me.tagLine, platform).catch(() => null) : null;
+    if (!found || !still()) return null;
+    const same = sameGame(base, found);
+    logGame(same ? "OP.GG" : "OP.GG, another game", found);
+    return same ? found : null;
+  };
   // OP.GG's list first: who hides their name isn't in it, and then isn't asked for either.
   let extra = await ask();
   if (!still()) return;
   if (extra) set((g) => mergeLive(g, extra!));
   const mine = useLiveGames.getState().mine;
-  if (mine) await fillFromClient(mine, async () => null, (key, more) => set((g) => update(g, key, more)));
-  if (still()) useLiveGames.setState({ filling: false });
+  if (mine) await fillFromClient(mine, async () => null, (key, more) => set((g) => update(g, key, more)), still);
+  if (still()) {
+    useLiveGames.setState({ filling: false });
+    logGame("filled", useLiveGames.getState().mine ?? base);
+  }
   for (const ms of extra ? [] : ASK_AGAIN) {
     await wait(ms);
     if (!still()) return;
@@ -109,8 +154,11 @@ export async function followMine(session: GameflowSession | undefined): Promise<
   }
 }
 
-export function forgetMine() {
+/** No game runs (any more). `session`: what the client's session still says of the last one. */
+export function forgetMine(session?: GameflowSession) {
+  ended = session;
   running = "";
+  told = 0;
   useLiveGames.setState({ mine: null, filling: false });
 }
 

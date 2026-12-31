@@ -38,7 +38,9 @@ export const scopeStart = (period: LiveScope["period"], now: number) => (period 
 
 /** Normal games on Summoner's Rift count as one mode: draft, blind, Quickplay and Swiftplay. */
 const NORMALS = new Set([400, 430, 480, 490]);
-export const sameMode = (a: number, b: number) => a === b || (NORMALS.has(a) && NORMALS.has(b));
+/** Arena and ARAM: Mayhem have more than one queue id, too. */
+const FAMILIES = [NORMALS, new Set([1700, 1710, 1750]), new Set([2400, 3270])];
+export const sameMode = (a: number, b: number) => a === b || FAMILIES.some((f) => f.has(a) && f.has(b));
 
 /** Custom and practice games (no queue) and remakes don't count. */
 const counts = (r: HistoryRow) => r.queueId > 0 && r.seconds >= REMAKE_S;
@@ -182,6 +184,22 @@ export async function loadHistory(puuid: string, from: number, tell: (h: LiveHis
   }
   // Not half of it: what lies between the new games and the kept ones would be missing for good.
   if (asked && mine.since <= from && mine.rows.length) void writeHistory(puuid, { rows: mine.rows, since: mine.since, raw: mine.next }).catch(() => undefined);
+}
+
+/** Asked again after these when a page couldn't be had: Arena's eighteen players are a lot at once. */
+const AGAIN = [10_000, 30_000];
+
+/** `loadHistory`, going on from where it failed. */
+export async function loadHistoryPatiently(puuid: string, from: number, tell: (h: LiveHistory) => void, on: () => boolean): Promise<void> {
+  for (const ms of AGAIN) {
+    try {
+      return await loadHistory(puuid, from, tell, on);
+    } catch {
+      await new Promise((go) => setTimeout(go, ms));
+      if (!on()) return;
+    }
+  }
+  await loadHistory(puuid, from, tell, on);
 }
 
 export const forgetHistories = () => held.clear();

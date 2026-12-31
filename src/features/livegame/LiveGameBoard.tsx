@@ -14,7 +14,7 @@ import { rankMiniCrestUrl } from "@/lib/assets";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { recordTone, standsOut, TEAM_NOTES, teamProfile } from "@/lib/enemyIntel";
 import { formatNumber, formatRank } from "@/lib/format";
-import { byLane, kdaOf, missingFrom, rateOf, tagsOf, teamNumbers, type LiveGame, type LivePlayer, type LiveRank, type LiveTag } from "@/lib/liveGame";
+import { arenaOrder, byLane, isArena, kdaOf, missingFrom, rateOf, tagsOf, teamNumbers, type LiveGame, type LivePlayer, type LiveRank, type LiveTag } from "@/lib/liveGame";
 import { lastGames, numbersOf, type LiveScope, type ScopedNumbers } from "@/lib/liveHistory";
 import { formatPercent } from "@/lib/statNames";
 import type { MatchParticipantStats } from "@/lib/types";
@@ -177,14 +177,14 @@ function Recent({ p, numbers }: { p: LivePlayer; numbers?: ScopedNumbers }) {
   );
 }
 
-function PlayerCard({ p, focus, scope, now, queueId, runes, onOpen }: { runes: boolean; p: LivePlayer; focus: boolean; scope: LiveScope; now: number; queueId: number; onOpen?: (p: LivePlayer) => void }) {
+function PlayerCard({ p, line, focus, scope, now, queueId, runes, onOpen }: { runes: boolean; p: LivePlayer; /** The team's colour. */ line: string; focus: boolean; scope: LiveScope; now: number; queueId: number; onOpen?: (p: LivePlayer) => void }) {
   const hidden = !p.gameName && !p.puuid && !p.bot;
   const numbers = useMemo(() => (p.history ? numbersOf(p.history, p.championId, queueId, scope, now) : undefined), [p.history, p.championId, queueId, scope, now]);
   const tags = tagsOf(p, numbers?.champion, numbers?.all).slice(0, 2);
   const open = p.gameName && onOpen ? () => onOpen(p) : undefined;
   return (
     <article className={`group relative h-[294px] min-w-0 border bg-hex-panel/85 transition-colors duration-150 ${focus ? "border-gold-3" : "border-hex-line"} ${open ? "hover:border-gold-4" : ""}`}>
-      <span aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${TEAM[p.teamId].line}`} />
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${line}`} />
       {/* The whole card opens the profile; what has a note of its own lies over it. */}
       {open && <button type="button" onClick={open} aria-label={t("Open {name} in Profile Analysis", { name: p.gameName })} className="absolute inset-0 outline-none focus-visible:bg-gold-1/[0.05]" />}
       <div className="pointer-events-none relative px-[10px] pt-[9px] [&_[title]]:pointer-events-auto">
@@ -235,13 +235,14 @@ const Figure = ({ label, children }: { label: string; children: ReactNode }) => 
   </div>
 );
 
-function TeamCard({ name, teamId, players, bans, side }: { name: string; teamId: 100 | 200; players: LivePlayer[]; bans: number[]; side: "ally" | "enemy" }) {
+function TeamCard({ name, line, players, bans, side }: { name: string; line: string; players: LivePlayer[]; bans: number[]; /** null: not one team (Arena), so nothing is said of its damage. */ side: "ally" | "enemy" | null }) {
   const n = useMemo(() => teamNumbers(players), [players]);
-  const traits = teamProfile(useTraits(players.map((p) => p.championId)));
+  const profile = teamProfile(useTraits(players.map((p) => p.championId)));
+  const traits = side && profile;
   const trait = traits && standsOut(traits, side);
   return (
     <section className="relative h-[294px] min-w-0 border border-hex-line bg-hex-black/80 px-[12px] pt-[11px]">
-      <span aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${TEAM[teamId].line}`} />
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${line}`} />
       <h3 className="truncate font-display text-[14px] font-bold leading-[18px] tracking-[0.03em] text-gold-1">{name}</h3>
       <div className="mt-[8px] flex flex-col gap-[6px]">
         <Figure label={t("Average rank")}>{n.rank ? formatRank(n.rank.tier, n.rank.division) : <Dash />}</Figure>
@@ -297,6 +298,21 @@ export function LiveGameBoard({ game: given, focus, onOpen }: { game: LiveGame; 
   const mine = game.players.find((p) => p.me)?.teamId;
   const first = game.players.find(isFocus)?.teamId ?? 100;
   const order: (100 | 200)[] = first === 200 ? [200, 100] : [100, 200];
+  const card = (p: LivePlayer, line: string) => <PlayerCard p={p} line={line} focus={isFocus(p)} scope={scope} now={now} queueId={game.queueId} runes={runes} onOpen={onOpen} />;
+  // Past five the next row starts under the first card, clear of the team's own.
+  const place = (i: number) => (i >= 5 && i % 5 === 0 ? { gridColumnStart: 2 } : undefined);
+  if (isArena(game)) {
+    return (
+      <div className="grid grid-cols-[142px_repeat(5,minmax(0,1fr))] gap-[6px]">
+        <TeamCard name={t("Players")} line="bg-gold-4" players={game.players} bans={[]} side={null} />
+        {arenaOrder(game.players, isFocus).map((p, i) => (
+          <div key={p.key} style={place(i)} className="min-w-0">
+            {card(p, "bg-gold-4")}
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-[8px]">
       {order.map((id) => {
@@ -305,11 +321,10 @@ export function LiveGameBoard({ game: given, focus, onOpen }: { game: LiveGame; 
         const name = mine ? (id === mine ? t("Your team##draft") : t("Enemy team")) : t(TEAM[id].name);
         return (
           <div key={id} className="grid grid-cols-[142px_repeat(5,minmax(0,1fr))] gap-[6px]">
-            <TeamCard name={name} teamId={id} players={players} bans={game.bans[id]} side={id === first ? "ally" : "enemy"} />
+            <TeamCard name={name} line={TEAM[id].line} players={players} bans={game.bans[id]} side={id === first ? "ally" : "enemy"} />
             {players.map((p, i) => (
-              // Past five (Arena) the next row starts under the first card, clear of the team's own.
-              <div key={p.key} style={i >= 5 && i % 5 === 0 ? { gridColumnStart: 2 } : undefined} className="min-w-0">
-                <PlayerCard p={p} focus={isFocus(p)} scope={scope} now={now} queueId={game.queueId} runes={runes} onOpen={onOpen} />
+              <div key={p.key} style={place(i)} className="min-w-0">
+                {card(p, TEAM[id].line)}
               </div>
             ))}
             {/* Whoever is left out of the list: only that they are there. */}

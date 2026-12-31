@@ -42,9 +42,9 @@ export function InGameOverlay() {
   );
 
   const liveMode = inGameModeOf(phase, { honorShowing, sequenceName: seq?.name });
+  // Asked again when it fails: there is a game, only the client is busy starting it, and no event may follow.
   const { data: session } = useLcuQuery<GameflowSession>(liveMode ? "/lol-gameflow/v1/session" : null, {
     refetchOn: ["/lol-gameflow/v1/session"],
-    retry: false,
   });
 
   // Who plays, for the live game panel: asked once, as soon as the client says who is in the game.
@@ -52,7 +52,7 @@ export function InGameOverlay() {
   const playing = liveMode === "loading" || liveMode === "in-progress" || liveMode === "reconnect";
   useEffect(() => {
     if (playing && withPanel) void followMine(session);
-    else if (!playing) forgetMine();
+    else if (!playing) forgetMine(session);
   }, [playing, withPanel, session]);
 
   // Restore the overlay automatically when leaving in-game or entering an urgent phase.

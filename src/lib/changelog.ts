@@ -28,6 +28,7 @@ export const CHANGELOG: Release[] = [
       tk("Background picker: pictures come from the client's own files instead of the internet, and those further down load ahead, so scrolling no longer meets empty tiles."),
       tk("Game pictures, champion and profile icons come from the client's own files instead of the internet while it is open, so pages fill at once."),
       tk("Player cards that open to the right show their picture the right way round, as in the client."),
+      tk("Live game panel: in Arena everyone stands in one list with you and your party first, a busy client is asked again, and the players of the game before no longer show while the next one loads."),
     ],
   },
   {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchSgpRows } from "@/lib/matchAnalytics";
 import { readHistory, writeHistory, type SavedHistory } from "@/lib/liveHistoryStore";
-import { forgetHistories, heldHistory, lastGames, loadHistory, numbersOf, sameMode, scopeStart, type HistoryRow, type LiveHistory } from "@/lib/liveHistory";
+import { forgetHistories, heldHistory, lastGames, loadHistory, loadHistoryPatiently, numbersOf, sameMode, scopeStart, type HistoryRow, type LiveHistory } from "@/lib/liveHistory";
 
 vi.mock("@/lib/matchAnalytics", () => ({ fetchSgpRows: vi.fn() }));
 const disk = new Map<string, SavedHistory>();
@@ -32,6 +32,7 @@ describe("the live game panel's numbers", () => {
   });
   it("take normal games as one mode and the last games from every mode", () => {
     expect([sameMode(400, 490), sameMode(420, 440), sameMode(450, 2400)]).toEqual([true, false, false]);
+    expect([sameMode(1700, 1750), sameMode(2400, 3270), sameMode(1750, 2400)]).toEqual([true, true, false]);
     expect(lastGames(h, 1)).toMatchObject({ games: 5, results: [true, false, true, false, true], onChampion: 4 });
   });
 });
@@ -101,5 +102,23 @@ describe("loading a player's games", () => {
     await expect(loadHistory("a", 0, () => undefined, () => true)).rejects.toThrow("no");
     await loadHistory("a", 0, () => undefined, () => true);
     expect(heldHistory("a")?.rows).toHaveLength(120);
+  });
+  it("asks again when a page can't be had, and gives up in the end", async () => {
+    vi.useFakeTimers();
+    try {
+      page.mockRejectedValueOnce(new Error("busy"));
+      const done = loadHistoryPatiently("a", scopeStart("month", Date.now()), () => undefined, () => true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await done;
+      expect(heldHistory("a")?.rows).toHaveLength(50);
+      page.mockReset();
+      page.mockRejectedValue(new Error("down"));
+      const never = expect(loadHistoryPatiently("b", 0, () => undefined, () => true)).rejects.toThrow("down");
+      await vi.advanceTimersByTimeAsync(60_000);
+      await never;
+      expect(page).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

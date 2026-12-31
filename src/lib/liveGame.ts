@@ -119,6 +119,13 @@ type LiveSession = GameflowSession & {
   gameData?: { gameId?: number; isCustomGame?: boolean; teamOne?: SessionPlayer[]; teamTwo?: SessionPlayer[]; playerChampionSelections?: SessionPick[] };
 };
 
+const ARENA_QUEUES = new Set([1700, 1710, 1750]);
+/** Arena: many small teams, which neither the client nor OP.GG names; the two halves they send are no teams. */
+export const isArena = (game: Pick<LiveGame, "queueId" | "gameMode">) => game.gameMode === "CHERRY" || ARENA_QUEUES.has(game.queueId);
+
+/** A real champion's id: 0 is none yet, and Bravery (-3) stands there until the game has drawn one. */
+const championOf = (id: unknown) => Math.max(0, num(id));
+
 /** The runes a player of the session carries, when the client tells them. */
 function runesOf(raw: string | undefined): { keystone?: number; subStyle?: number } {
   if (!raw) return {};
@@ -143,7 +150,7 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
       return {
         key: `${teamId}:${i}`,
         teamId,
-        championId: num(p.championId) || num(pick?.championId),
+        championId: championOf(p.championId) || championOf(pick?.championId),
         ...(p.puuid && !bot ? { puuid: p.puuid } : {}),
         gameName: "",
         tagLine: "",
@@ -153,7 +160,7 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
         spells: [num(pick?.spell1Id), num(pick?.spell2Id)].filter((id) => id > 0),
         ...runesOf(p.gameCustomization?.perks),
         ...(p.profileIconId ? { icon: p.profileIconId } : {}),
-        ...(p.teamParticipantId ? { party: p.teamParticipantId } : {}),
+        ...(p.teamParticipantId && !data.isCustomGame ? { party: p.teamParticipantId } : {}),
       };
     }),
   );
@@ -170,6 +177,9 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
     bans: { 100: [], 200: [] },
   };
 }
+
+/** How much of the game the client has told: while it loads, champions and spells can come after the names. */
+export const toldOf = (game: LiveGame): number => game.players.reduce((n, p) => n + 1 + (p.championId > 0 ? 1 : 0) + (p.spells.length > 0 ? 1 : 0), 0);
 
 /** A party number only one player has says nothing: it goes. */
 function withParties(players: LivePlayer[]): LivePlayer[] {
@@ -286,6 +296,7 @@ const MODES: [RegExp, string][] = [[/CHERRY|ARENA/i, "CHERRY"], [/ABYSS|ARAM/i, 
 export function fromOpgg(raw: OpggLiveGame | null | undefined): LiveGame | null {
   if (!raw?.participants?.length) return null;
   const queueId = num(raw.queue_id);
+  const mode = MODES.find(([re]) => re.test(raw.game_map ?? ""))?.[1] ?? "";
   const count = { 100: 0, 200: 0 };
   const players = raw.participants.map((p): LivePlayer => {
     const teamId = /red/i.test(p.team_key ?? "") ? 200 : 100;
@@ -325,7 +336,7 @@ export function fromOpgg(raw: OpggLiveGame | null | undefined): LiveGame | null 
   return {
     id: `opgg:${raw.game_id ?? ""}`,
     queueId,
-    gameMode: MODES.find(([re]) => re.test(raw.game_map ?? ""))?.[1] ?? "",
+    gameMode: isArena({ queueId, gameMode: mode }) ? "CHERRY" : mode,
     rift: /RIFT/i.test(raw.game_map ?? ""),
     startedAt: Number.isFinite(started) ? started : null,
     players,
@@ -336,6 +347,23 @@ export function fromOpgg(raw: OpggLiveGame | null | undefined): LiveGame | null 
 /* ---- Both together ---- */
 
 const nameKey = (p: Pick<LivePlayer, "gameName" | "tagLine">) => (p.gameName ? `${p.gameName}#${p.tagLine}`.toLocaleLowerCase("en") : "");
+
+/**
+ * Whether OP.GG's game is the one the client runs. For a while after a game began OP.GG can still tell of the
+ * one before it: taken for this one, nearly everybody would count as hiding their name.
+ */
+export function sameGame(base: LiveGame, extra: LiveGame): boolean {
+  const arena = isArena(base);
+  const left = base.players.filter((p) => p.championId > 0);
+  let hits = 0;
+  for (const x of extra.players) {
+    const i = left.findIndex((p) => p.championId === x.championId && (arena || p.teamId === x.teamId));
+    if (i < 0) continue;
+    left.splice(i, 1);
+    hits++;
+  }
+  return hits > extra.players.length / 2;
+}
 
 /**
  * The client's game with what only OP.GG knows. What the client said itself stays. Riot leaves players who
@@ -357,6 +385,15 @@ export function mergeLive(base: LiveGame, extra: LiveGame): LiveGame {
     if (found.has(p.key) || p.bot) continue;
     const hit = take((x) => x.championId === p.championId && x.teamId === p.teamId);
     if (hit) found.set(p.key, hit);
+  }
+  // Arena's halves needn't be the same ones on both sides: there a champion only one player has is enough.
+  if (isArena(base)) {
+    const open = base.players.filter((p) => !found.has(p.key) && !p.bot && p.championId > 0);
+    for (const p of open) {
+      const same = (x: LivePlayer) => x.championId === p.championId;
+      if (open.filter(same).length !== 1 || left.filter(same).length !== 1) continue;
+      found.set(p.key, take(same)!);
+    }
   }
   return {
     ...base,
@@ -389,9 +426,16 @@ export function withLanes(players: LivePlayer[], guess: (ids: number[], taken: L
   return players.map((p) => ({ ...p, lane: p === jungler ? "jungle" : (lanes.get(p.championId) ?? null) }));
 }
 
+/** Arena's players: you first, then who queued with you, the rest as they came. */
+export const arenaOrder = (players: LivePlayer[], isFocus: (p: LivePlayer) => boolean): LivePlayer[] => {
+  const party = players.find(isFocus)?.party;
+  const at = (p: LivePlayer) => (isFocus(p) ? 0 : party && p.party === party ? 1 : 2);
+  return [...players].sort((a, b) => at(a) - at(b));
+};
+
 /** Players a team of five is short of: the client and the public game leave out who hides their information. */
 export const missingFrom = (game: LiveGame, teamId: 100 | 200): number => {
-  if (game.gameMode === "CHERRY" || game.custom) return 0;
+  if (isArena(game) || game.custom) return 0;
   const team = game.players.filter((p) => p.teamId === teamId).length;
   const other = game.players.length - team;
   // Only where the other team, or this one's size, says it is a five: a small custom game isn't.
