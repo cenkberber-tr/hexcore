@@ -164,7 +164,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "pastNames", section: "data", label: tk("Past names archive"), words: tk("clear delete storage") },
   { id: "folders", section: "data", label: tk("Data folders"), words: tk("logs files") },
   { id: "updates", section: "data", label: tk("Updates"), words: tk("new version download") },
-  { id: "about", section: "data", label: tk("Version notes"), words: tk("what's new") },
+  { id: "about", section: "data", label: tk("Version notes"), words: tk("what's new report problem bug error") },
   { id: "licenses", section: "data", label: tk("Open-source licenses") },
 ];
 

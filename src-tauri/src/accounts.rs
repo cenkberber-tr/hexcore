@@ -286,6 +286,14 @@ fn read_list(path: &std::path::Path) -> AppResult<Vec<Account>> {
     })
 }
 
+/// Every name the saved accounts go by, for a problem report to leave out.
+pub fn known_names(app: &tauri::AppHandle) -> AppResult<Vec<String>> {
+    Ok(read_index(app)?
+        .into_iter()
+        .flat_map(|a| [format!("{}#{}", a.game_name, a.tag_line), a.game_name, a.label, a.username])
+        .collect())
+}
+
 fn write_index(app: &tauri::AppHandle, list: &[Account]) -> AppResult<()> {
     let path = store_dir(app)?.join("accounts.json");
     let tmp = path.with_extension("json.tmp");

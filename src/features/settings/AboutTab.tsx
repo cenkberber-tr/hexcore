@@ -8,6 +8,7 @@ import { Collapse } from "@/components/motion";
 import { isTauri } from "@/lib/lcu";
 import { DEVELOPER_WORD, useDeveloper, useDeveloperTools } from "@/stores/developer";
 import { notify } from "@/stores/notifications";
+import { useErrorReport } from "@/stores/errorReport";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openDebug } from "@/shell/DebugDialog";
 import { t } from "@/i18n";
@@ -84,9 +85,12 @@ export function AboutPanels() {
               />
             )}
           </Collapse>
-          <div className="pt-1">
+          <div className="flex gap-3 pt-1">
             <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => useVersionNotes.getState().show()}>
               {t("Version notes")}
+            </button>
+            <button type="button" className="lol-btn-ghost lol-btn-sm" onClick={() => useErrorReport.getState().show()}>
+              {t("Report a problem")}
             </button>
           </div>
           <div className="lol-divider !my-4 opacity-40" />

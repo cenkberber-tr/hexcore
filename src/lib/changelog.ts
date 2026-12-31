@@ -28,6 +28,7 @@ export const CHANGELOG: Release[] = [
       tk("Background picker: pictures come from the client's own files instead of the internet, and those further down load ahead, so scrolling no longer meets empty tiles."),
       tk("Game pictures, champion and profile icons come from the client's own files instead of the internet while it is open, so pages fill at once."),
       tk("Player cards that open to the right show their picture the right way round, as in the client."),
+      tk("Report a problem from Settings, Client and data, or from a page that stopped working: Hexcore takes names and folders out of its log, shows you the text and opens a filled-in form on GitHub. Nothing is sent by itself."),
     ],
   },
   {

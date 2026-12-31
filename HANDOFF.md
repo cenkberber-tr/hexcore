@@ -67,6 +67,8 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **Tried on the maintainer's account 2026-12-27** (own window, dev): loot, collection, background picker, Add Friend, requests, and a practice champion select with runes, spells and automation: pictures all there.
 - **Hexcore's plugin was gone from Rose's Pengu since 15:21 local that day** (most likely detached by hand to show the client's own windows), attached again at 14:44 UTC with the new plugin. Filmed there: closing Hexcore (1.5 s of hexagons, the client's own screen ready under it, never black) and starting it again (back inside about 3 s after its effect began, before that some 4 s of plain blue where its window stands, dev app). The blinking counts from then on; it and Rose's skins need a real game.
 - **Seen once:** the player card said "The client is closed" while connected, gone after F5; every request had answered, it followed hot reloads with the window minimised, and eight ways of flipping the connection didn't bring it back.
+- **Report a problem** (agreed 2026-12-31): Hexcore sends nothing; the player sees the cleaned text, copies it and sends GitHub's form (`.github/ISSUE_TEMPLATE/bug.yml`, works once it is on `main`). `redact.rs` cleans, `report.rs` collects, `shell/ErrorReport.tsx` is the window
+  (Settings › Client and data, and the box of a crashed page). Page crashes and Rust panics go into the log now. A server of our own (one click, no GitHub account) is the second step if few reports come. Seen in the browser with a made-up log only: to try in the app, also inside the client (clipboard, browser, save dialog).
 - **The dev app started from an agent's shell writes to a private AppData** (found 2026-12-27): `pnpm tauri dev` run by Claude put the plugin into a private copy of Rose's folder, the real one kept that of 2026-12-25. So the plugin's change for the blinking
   most likely never ran in the maintainer's client, and "os error 4395" on Detach most likely came from there too. Start the dev app from a real terminal (the app's Terminal panel) whenever the plugin or Rose's folder matters; `BUILD` in the log tells.
 - **A renewed plugin reaches a client that is already open:** the plugin's file was renewed at Hexcore's start, but the client ran the old one on until its window started again. Each plugin carries its build now (`BUILD`, a hash of its text written in by `pengu.rs`)
@@ -1067,7 +1069,7 @@ The maintainer's notes, with client screenshots sent in chat. Ticked as they lan
   crafting plays the out clips. Picked shards show "1 (-1)" and fill the slots in picking order; the orb
   still asks for confirmation (the client doesn't). Reduce motion: videos stand still, one-off
   clips skipped. Not tested: an actual reroll (it spends shards).
-- [ ] Update and error-report system: to be discussed in detail first.
+- [x] Error reports (2026-12-31, "Report a problem"): agreed with the maintainer, see 0.3.4 above.
 - [x] Blue, orange and mythic essence icons (2026-12-12): `ESSENCE_ICON` / `essenceIconOf` in
       `lib/assets.ts` (the client's top-bar BE and RP, the loot tray's Orange Essence, the store's
       Mythic mark) used by the Store, Loot bar, Mythic Shop, Accounts and Overview (icon + amount,
