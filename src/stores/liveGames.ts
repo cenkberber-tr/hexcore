@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { fetchAllLaneMeta, guessLanes } from "@/lib/draftMeta";
 import { canonicalPlatform, platformToOpggRegion, resolveOpggPuuid } from "@/lib/externalProfile";
 import { fromOpgg, fromSession, mergeLive, mergeRanks, rankFor, ranksFromClient, sameGame, toldOf, withGames, withLanes, type LiveGame, type LivePlayer, type OpggLiveGame } from "@/lib/liveGame";
+import { findAccount } from "@/lib/accountLookup";
 import { isTauri, lcu } from "@/lib/lcu";
 import { logInfo } from "@/lib/log";
 import type { CurrentSummoner, GameflowSession, RankedStats, RegionLocale } from "@/lib/types";
@@ -191,9 +192,8 @@ export async function fillOther(game: LiveGame, platformId: string, tell: (chang
   if ((await clientPlatform()) === canonicalPlatform(platformId)) {
     const find = (p: LivePlayer) =>
       p.gameName
-        ? lcu
-            .get<{ puuid?: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(p.gameName)}&tagLine=${encodeURIComponent(p.tagLine)}`)
-            .then((r) => r.puuid ?? null)
+        ? findAccount(p.gameName, p.tagLine)
+            .then((r) => r?.puuid ?? null)
             .catch(() => null)
         : Promise.resolve(null);
     await fillFromClient(game, find, (key, more) => tell((g) => update(g, key, more)));

@@ -14,7 +14,12 @@ export interface SeenPlayer {
   /** Previous Riot IDs observed for this same PUUID (case-preserving). */
   aliases?: string[];
   seenAt: number;
+  /** When they went by `id`, as far as is known (epoch ms). */
+  namedAt?: number;
 }
+
+/** `at`: when the name was theirs, for one out of an old match; now without it. */
+export type Sighting = Omit<SeenPlayer, "seenAt" | "namedAt"> & { at?: number };
 
 /** About your last sixty games' players. */
 const MAX_SEEN = 600;
@@ -31,7 +36,7 @@ export function migrateSeenPlayers(persisted: unknown, version: number): { playe
 
 export const useSeenPlayers = create<{
   players: SeenPlayer[];
-  record: (entries: Omit<SeenPlayer, "seenAt">[]) => void;
+  record: (entries: Sighting[]) => void;
 }>()(
   persist(
     (set) => ({
@@ -56,6 +61,13 @@ export const useSeenPlayers = create<{
             const prevByKey = byKey.get(key);
             const prevPuuidKey = realPuuid ? byPuuid.get(realPuuid) : undefined;
             const prevByPuuid = prevPuuidKey ? byKey.get(prevPuuidKey) : undefined;
+            const at = e.at ?? now;
+            // Matches are read from the newest back: an older one tells a name they had before.
+            if (prevByPuuid && prevPuuidKey !== key && at < (prevByPuuid.namedAt ?? 0)) {
+              const known = prevByPuuid.aliases ?? [];
+              if (!known.some((a) => a.toLowerCase() === key)) byKey.set(prevPuuidKey!, { ...prevByPuuid, aliases: [...known, e.id].slice(0, 6) });
+              continue;
+            }
             // A Riot ID can pass to another account after a rename: the earlier holder's
             // aliases stay with the earlier holder (only the same PUUID carries them over).
             const sameHolder = !!prevByKey && (!realPuuid || !prevByKey.puuid || prevByKey.puuid === realPuuid);
@@ -86,6 +98,7 @@ export const useSeenPlayers = create<{
               level: e.level || prevSame?.level || prevByPuuid?.level,
               aliases: aliases.length ? aliases : undefined,
               seenAt: now,
+              namedAt: Math.max(at, prevSame?.namedAt ?? 0),
             });
             if (resolvedPuuid && !resolvedPuuid.startsWith("ext:")) {
               byPuuid.set(resolvedPuuid, key);
@@ -105,10 +118,10 @@ export const useSeenPlayers = create<{
   ),
 );
 
-let waiting: Omit<SeenPlayer, "seenAt">[] = [];
+let waiting: Sighting[] = [];
 
 /** Notes players seen. A page of matches brings them one match at a time: they are saved together, a moment later. */
-export function recordSeenPlayers(entries: Omit<SeenPlayer, "seenAt">[]): void {
+export function recordSeenPlayers(entries: Sighting[]): void {
   if (!entries.length) return;
   if (!waiting.length) setTimeout(flushSeenPlayers, 300);
   waiting.push(...entries);

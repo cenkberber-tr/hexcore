@@ -4,7 +4,7 @@ Hexcore, League of Legends istemcisinin yanında çalışan bir yardımcı uygul
 
 ## Kurulum
 
-`Hexcore_<sürüm>_x64-setup.exe` dosyasını çalıştır, **Kur**'a tıkla. Yalnızca senin kullanıcı hesabına kurulur ve Başlat menüsüne kısayol ekler. Kurulumdaki **İstemcinin içinde aç** seçeneği işaretli gelir: bunun için Windows bir kez yönetici onayı ister. İşaretini kaldırırsan Hexcore kendi penceresinde açılır; sonradan **Ayarlar → İstemci ve veriler**'dan değiştirebilirsin. Yeni sürümü kurmak için kurulum dosyasını çalıştırman yeterli; hazır ayarların ve ayarların korunur. Kaldırmak için **Windows Ayarları → Uygulamalar**'ı kullan.
+`Hexcore_<sürüm>_x64-setup.exe` dosyasını çalıştır, **Kur**'a tıkla. Yalnızca senin kullanıcı hesabına kurulur ve Başlat menüsüne kısayol ekler. Kurulumdaki **İstemcinin içinde aç** seçeneği işaretli gelir: bunun için Windows bir kez yönetici onayı ister. İşaretini kaldırırsan Hexcore kendi penceresinde açılır; sonradan **Ayarlar → Uygulama ve Veri**'dan değiştirebilirsin. Yeni sürümü kurmak için kurulum dosyasını çalıştırman yeterli; hazır ayarların ve ayarların korunur. Kaldırmak için **Windows Ayarları → Uygulamalar**'ı kullan.
 
 Windows 10 veya 11 ve Microsoft Edge WebView2 gerekir (Windows 11'de hazır gelir; eksikse kurulum yükler).
 
@@ -244,4 +244,4 @@ Hexcore, Riot Games tarafından onaylanmamıştır ve Riot Games'in ya da League
 
 ## Sürüm notları
 
-Her sürümün yenilikleri uygulamada, sosyal sütunun altındaki sürüm numarasına tıklayınca açılan pencerede yazar. Uygulama açılırken yeni sürüm olup olmadığına bakar (Ayarlar → İstemci ve veriler'den kapatılabilir); yeni sürüm varsa kurmadan önce onayını ister ve güncellemenin imzası doğrulanır.
+Her sürümün yenilikleri uygulamada, sosyal sütunun altındaki sürüm numarasına tıklayınca açılan pencerede yazar. Uygulama açılırken yeni sürüm olup olmadığına bakar (Ayarlar → Uygulama ve Veri'den kapatılabilir); yeni sürüm varsa kurmadan önce onayını ister ve güncellemenin imzası doğrulanır.

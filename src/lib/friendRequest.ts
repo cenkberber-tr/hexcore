@@ -1,6 +1,7 @@
 // Sending a friend request. By the player's own id wherever it is known: a Riot ID can be an old one (the
 // client goes on naming a player as before while it stays open), and the client answers "done" to a
 // request by name even when it reaches nobody. Afterwards the client's list says whether it went out.
+import { findAccount } from "@/lib/accountLookup";
 import { lcu, LcuError } from "@/lib/lcu";
 import type { FriendRequest } from "@/lib/types";
 import { notify } from "@/stores/notifications";
@@ -32,12 +33,15 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export async function sendFriendRequest(who: Wanted, io: RequestIo = lcu, wait = pause): Promise<{ name: string; listed: boolean }> {
   let puuid = who.puuid && CLIENT_PUUID.test(who.puuid) ? who.puuid : undefined;
   if (!puuid) {
+    let nobody = false;
     try {
-      puuid = (await io.get<{ puuid?: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(who.gameName)}&tagLine=${encodeURIComponent(who.tagLine)}`)).puuid || undefined;
-    } catch (e) {
-      if (e instanceof LcuError && e.status === 404) throw new Error(t("Nobody has this Riot ID now. They may have changed their name."));
+      const found = await findAccount(who.gameName, who.tagLine, io.get);
+      puuid = found?.puuid;
+      nobody = !found;
+    } catch {
       // The lookup itself is down: the name has to do.
     }
+    if (nobody) throw new Error(t("Nobody has this Riot ID now. They may have changed their name."));
   }
   const typed = `${who.gameName}#${who.tagLine}`;
   const byName = { gameName: who.gameName, tagLine: who.tagLine };

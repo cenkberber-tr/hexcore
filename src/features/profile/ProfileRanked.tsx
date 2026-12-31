@@ -18,6 +18,7 @@ import { Clock, HelpCircle, Search, Swords, UserPlus, UserRound } from "lucide-r
 import { analyseItem } from "@/components/PlayerMenu";
 import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
 import { useQuickActions } from "@/features/postgame/PlayerActions";
+import { findAccount } from "@/lib/accountLookup";
 import { lcu, LcuError } from "@/lib/lcu";
 import { openProfile } from "@/lib/openProfile";
 import { notify } from "@/stores/notifications";
@@ -373,7 +374,8 @@ function Ranked() {
         const row = rows?.find((r) => fold(nameOf(r) ?? "").startsWith(low));
         return row ? show(row.puuid, name) : void notify.info(t("No such name in the rows loaded so far"), t("Write it with the tag to search the whole ladder: Name#TAG"));
       }
-      const found = await lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(name)}&tagLine=${encodeURIComponent(tag)}`);
+      const found = await findAccount(name, tag);
+      if (!found) return void notify.info(t("Player not found"), `${name}#${tag}`);
       await goTo(found.puuid, name);
     });
   function openMenu(e: React.MouseEvent, r: LadderEntry, riotId: string) {

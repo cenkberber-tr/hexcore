@@ -13,7 +13,8 @@ import { SuggestionMenu, useRiotIdSuggestions } from "@/features/lookup/RiotIdIn
 import { BackgroundDialog } from "@/features/profile/BackgroundDialog";
 import type { SearchedPlayer } from "@/features/profile/ProfileOverview";
 import { errorMessage } from "@/lib/format";
-import { lcu, LcuError } from "@/lib/lcu";
+import { findAccount } from "@/lib/accountLookup";
+import { lcu } from "@/lib/lcu";
 import { openProfile } from "@/lib/openProfile";
 import { recordSeenPlayers } from "@/lib/seenPlayers";
 import { useRecent } from "@/stores/lookupRecent";
@@ -92,9 +93,8 @@ export function ProfileSearch() {
     setOpen(false);
     setBusy(true);
     try {
-      const found = await lcu.get<{ puuid: string; alias?: { gameName?: string; tagLine?: string } }>(
-        `/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`,
-      );
+      const found = await findAccount(gameName, tagLine);
+      if (!found) return void notify.error(t("Player not found"), `${gameName}#${tagLine}`);
       const me = await lcu.get<{ puuid: string }>("/lol-summoner/v1/current-summoner").catch(() => null);
       // The name as the player writes it, not as it was typed.
       const riotId = `${found.alias?.gameName || gameName}#${found.alias?.tagLine || tagLine}`;
@@ -104,8 +104,7 @@ export function ProfileSearch() {
       }
       await openProfile(found.puuid === me?.puuid ? undefined : { puuid: found.puuid, riotId });
     } catch (err) {
-      if (err instanceof LcuError && err.status === 404) notify.error(t("Player not found"), `${gameName}#${tagLine}`);
-      else notify.error(t("Search failed"), errorMessage(err));
+      notify.error(t("Search failed"), errorMessage(err));
     } finally {
       setBusy(false);
     }

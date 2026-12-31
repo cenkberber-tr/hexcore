@@ -155,9 +155,10 @@ function hiddenPicks(picks: SessionPick[], one: SessionPlayer[], two: SessionPla
   const first = sides.slice(0, 5).find((x) => x !== null) ?? (sides.slice(5).includes(100) ? 200 : 100);
   const other = first === 100 ? 200 : 100;
   picks.forEach((pick, i) => {
-    if (sides[i] !== null || !pick.championId) return;
+    const championId = championOf(pick.championId);
+    if (sides[i] !== null || !championId) return;
     const side = one.length >= 5 ? 200 : two.length >= 5 ? 100 : inOrder ? (i < 5 ? first : other) : null;
-    if (side) out[side].push({ championId: pick.championId, spells: [num(pick.spell1Id), num(pick.spell2Id)].filter((id) => id > 0) });
+    if (side) out[side].push({ championId, spells: [num(pick.spell1Id), num(pick.spell2Id)].filter((id) => id > 0) });
   });
   return out;
 }
@@ -208,7 +209,7 @@ export function fromSession(session: GameflowSession | undefined, myPuuid?: stri
 }
 
 /** How much of the game the client has told: while it loads, champions and spells can come after the names. */
-export const toldOf = (game: LiveGame): number => game.players.reduce((n, p) => n + 1 + (p.championId > 0 ? 1 : 0) + (p.spells.length > 0 ? 1 : 0), 0);
+export const toldOf = (game: LiveGame): number => game.players.reduce((n, p) => n + 1 + (p.championId > 0 ? 1 : 0) + (p.spells.length > 0 ? 1 : 0), 0) + (game.hidden ? game.hidden[100].length + game.hidden[200].length : 0);
 
 /** A party number only one player has says nothing: it goes. */
 function withParties(players: LivePlayer[], sides: boolean): LivePlayer[] {

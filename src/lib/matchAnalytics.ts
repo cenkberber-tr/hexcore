@@ -82,6 +82,7 @@ export function primeMatchDetailCache(detail: MatchDetail): void {
         puuid: id.player.puuid,
         region,
         profileIconId: id.player.profileIcon || undefined,
+        ...(detail.gameCreation ? { at: detail.gameCreation } : {}),
       }));
     if (seen.length) recordSeenPlayers(seen);
   }

@@ -16,7 +16,8 @@ import { accounts, type SavedAccount } from "@/lib/accounts";
 import { profileIconUrl } from "@/lib/assets";
 import { extractIconFromUrl, opggPlayer, platformToOpggRegion, searchExternalPlayers, type ExternalSearchHit } from "@/lib/externalProfile";
 import { tierName } from "@/lib/format";
-import { isTauri, lcu, LcuError } from "@/lib/lcu";
+import { findAccount } from "@/lib/accountLookup";
+import { isTauri, lcu } from "@/lib/lcu";
 import { completionOf, DEFAULT_TAGS, fold, rankSuggestions, regionOf, splitRiotId, type Suggestion, type SuggestionSource } from "@/lib/riotIdSuggest";
 import { useSeenPlayers } from "@/lib/seenPlayers";
 import { useRecent } from "@/stores/lookupRecent";
@@ -143,10 +144,9 @@ async function findIcons(rows: Suggestion[]): Promise<void> {
       .map(async (s) => {
         const { name, tag } = splitRiotId(s.id);
         try {
-          const hit = await lcu.get<{ puuid?: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(name)}&tagLine=${encodeURIComponent(tag)}`);
-          idCache.set(fold(s.id), hit?.puuid ?? null);
-        } catch (e) {
-          if (e instanceof LcuError && e.status === 404) idCache.set(fold(s.id), null);
+          idCache.set(fold(s.id), (await findAccount(name, tag))?.puuid ?? null);
+        } catch {
+          // Asked again next time.
         }
       }),
   );

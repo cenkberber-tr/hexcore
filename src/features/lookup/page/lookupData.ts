@@ -8,6 +8,7 @@ import { type PastNameScanResult } from "@/lib/matchAnalytics";
 import { readProfile, saveProfilePart, type SavedPart } from "@/lib/profileStore";
 import { loadPlayerSeasonDetails, peekSeasonDetails, type PlayerIdentity, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
 import { canonicalPlatform, fetchExternalProfile, fetchLpTimeline, type LpTimeline, fetchProfileEnrichment, searchExternalPlayers, type AverageTierInfo, type ExternalProfile, type ExternalSearchHit, type LpTimelineEntry, type SeasonSummary } from "@/lib/externalProfile";
+import { findAccount } from "@/lib/accountLookup";
 import { lcu } from "@/lib/lcu";
 import type { MatchGame, RankedStats, SummonerById } from "@/lib/types";
 import { seedHistory, type MatchHistorySnapshot, type ServiceSource } from "@/features/matches/MatchList";
@@ -151,7 +152,6 @@ export function parseMatchId(input: string): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 export async function lookup(gameName: string, tagLine: string, puuidHint?: string, regionHint?: string): Promise<Found | null> {
-  const q = `gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`;
   // Finding a player by name goes to Riot and takes up to a second. Where we have an id that the
   // client knows under this very name, that is the answer already.
   const byId = puuidHint && !puuidHint.startsWith("ext:")
@@ -160,7 +160,7 @@ export async function lookup(gameName: string, tagLine: string, puuidHint?: stri
         .then((s) => (s?.gameName?.toLowerCase() === gameName.toLowerCase() && s.tagLine?.toLowerCase() === tagLine.toLowerCase() ? { puuid: puuidHint } : null))
         .catch(() => null)
     : Promise.resolve(null);
-  const byName = lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?${q}`).catch(() => null);
+  const byName = findAccount(gameName, tagLine).catch(() => null);
   const alias = await Promise.race([byName.then((hit) => (hit?.puuid ? hit : byId)), byId.then((hit) => hit ?? byName)]);
   let puuid = alias?.puuid || (puuidHint && !puuidHint.startsWith("ext:") ? puuidHint : "");
   // Fallback for renamed accounts searched for the first time: grab PUUID from OP.GG v3 cache and resolve live Riot ID via LCU.

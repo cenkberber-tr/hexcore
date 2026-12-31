@@ -89,3 +89,18 @@ describe("past names evidence", () => {
     expect(normalizePastNameRecords(map, "XLR8", "8x8").map((r) => r.name)).toEqual(["Sedna#VB12"]);
   });
 });
+
+describe("names out of old matches", () => {
+  beforeEach(() => useSeenPlayers.setState({ players: [] }));
+  const of = () => useSeenPlayers.getState().players.map((p) => [p.id, p.aliases]);
+
+  it("keeps the newest match's name when older ones are read after it", () => {
+    recordSeenPlayers([{ id: "Kas#125", puuid: "p", at: 300 }, { id: "Kas#000", puuid: "p", at: 200 }, { id: "Kas#000", puuid: "p", at: 100 }]);
+    flushSeenPlayers();
+    expect(of()).toEqual([["Kas#125", ["Kas#000"]]]);
+    // One that was kept the wrong way round before is put right by the next match.
+    recordSeenPlayers([{ id: "New#1", puuid: "p", at: 400 }]);
+    flushSeenPlayers();
+    expect(of()).toEqual([["New#1", ["Kas#000", "Kas#125"]]]);
+  });
+});

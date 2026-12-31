@@ -19,6 +19,7 @@ import { useChampions, useSummoners } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { useRecentPlayers } from "@/hooks/useRecentPlayers";
 import { errorMessage, timeAgo } from "@/lib/format";
+import { findAccount } from "@/lib/accountLookup";
 import { lcu } from "@/lib/lcu";
 import { addBots } from "@/lib/lobbyBots";
 import { QueueHeld, startQueue } from "@/lib/startQueue";
@@ -341,7 +342,8 @@ function InviteFriendsModal({ open, lobby, onClose }: { open: boolean; lobby: Lo
     if (!byName || !byTag || looking) return;
     setLooking(true);
     try {
-      const { puuid } = await lcu.get<{ puuid: string }>(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(byName)}&tagLine=${encodeURIComponent(byTag)}`);
+      const puuid = (await findAccount(byName, byTag))?.puuid;
+      if (!puuid) throw new Error("nobody");
       const s = await lcu.get<{ summonerId: number; gameName: string; tagLine: string }>(`/lol-summoner/v2/summoners/puuid/${encodeURIComponent(puuid)}`);
       if (lobby.members.some((m) => m.summonerId === s.summonerId)) notify.info(t("Already in the lobby"), `${s.gameName}#${s.tagLine}`);
       else await invite({ summonerId: s.summonerId, gameName: s.gameName || byName, gameTag: s.tagLine || byTag });

@@ -90,6 +90,8 @@ describe("OP.GG's game", () => {
     // Both short: by the order of the picks, whichever team comes first.
     expect(of(team(1, 4), team(11, 4), ten)).toEqual({ 100: [seen(5)], 200: [seen(15)] });
     expect(of(team(1, 4), team(11, 4), [11, 12, 13, 14, 15, 1, 2, 3, 4, 5])).toEqual({ 100: [seen(5)], 200: [seen(15)] });
+    // Bravery (-3) until the game has drawn a champion: nothing to show yet.
+    expect(of(team(1, 5), [], [1, 2, 3, 4, 5, -3])).toBeUndefined();
     // An order the known players don't agree with says nothing.
     expect(of(team(1, 4), team(11, 4), [1, 11, 2, 12, 3, 13, 4, 14, 5, 15])).toBeUndefined();
     expect(of(team(1, 5), team(11, 5), ten)).toBeUndefined();

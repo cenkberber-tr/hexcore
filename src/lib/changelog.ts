@@ -92,6 +92,7 @@ export const CHANGELOG: Release[] = [
       tk("Percentages and decimals are written the Turkish way on every page (%52 and 3,74)."),
       tk("Pictures that can't be fetched leave their place empty instead of a broken-image frame."),
       tk("Store: an empty Featured tab says so."),
+      tk("Names with ı or i are found whichever way they are typed (\"SIFIR\" finds \"sıfır\"), a name nobody has says so, and a player's old tag is no longer taken for the one they use now."),
       tk("Hexcore's Turkish follows the client's own words throughout."),
     ],
   },
