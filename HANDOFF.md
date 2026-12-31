@@ -66,6 +66,7 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 - **Arena's season journey** (`ArenaJourney.tsx`, `lib/arenaJourney.ts`): the client keeps the champions' mission ids in its own code, so `data/arenaSeries.json` holds this season's (from `rcp-fe-lol-parties.js`, `ChampionIdToSeriesUuidMapping`, under the track's id).
   **A new Arena season needs a new list**; without one the store's ids are used, as the client does, and the tasks may be missing. Seen at level 0 only.
 - **The Sanctum and Mythic Shop done**: sizes, order (`storeOrder`) and card sizes come with the shop's own data (`parseMythicShop`). The pictures of the shop's guide aren't on CommunityDragon: `MythicHelp.tsx` uses near ones. Nothing was bought or rolled.
+- Profile Analysis: `ScrollJump.tsx` measured the first `<main>`, a hidden page's since pages stay mounted, so its buttons never showed: use `closest("main")`, never `document.querySelector("main")`. Back is `lib/lookupTrail.ts`.
 - Next: nothing left on the list; what stays is above, and what only the maintainer can try.
 - The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
 

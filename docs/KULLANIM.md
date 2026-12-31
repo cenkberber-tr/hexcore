@@ -151,6 +151,8 @@ Maç ayrıntılarındaki büyüteç, maçı Araçlar › Profil Analizi'nde aça
 ### Canlı oyun
 Oyundayken istemciye döndüğünde (alt-tab) oyun ekranında iki takım açık durur. Her oyuncuda aşaması, oynadığı şampiyondaki kazanma oranı ve KDA'sı, ustalığı, son maçları ve kiminle birlikte sıraya girdiği yazar. Soldaki kutuda takımın ortalaması ve hasar dağılımı var. Bir oyuncuya tıklayınca Profil Analizi'nde açılır; **OYNA** düğmesi seni oyun ekranına geri götürür. Adını gizleyen oyuncular gizli kalır. Arena'da takımlar ayrılmaz: bütün oyuncular tek listededir, sen ve birlikte sıraya girdiklerin en başta. Paneli **Ayarlar › Şampiyon seçimi → Oyun esnasında** bölümünden kapatabilirsin.
 
+Profil Analizi'nde sağ alttaki düğmeler sayfanın en üstüne ve en altına götürür; **Geri** bir önce baktığın oyuncuyu açar.
+
 Başka birinin maçını görmek için onu Profil Analizi'nde aç ve **Canlı oyun**'a bas. Oyuncu maçtaysa düğme "Şu anda oyunda" yazar.
 
 ### Etkinlik kartı

@@ -5,6 +5,7 @@ import { WhileShown } from "@/components/PageActive";
 import { useNav, useNavState } from "@/stores/navigation";
 import { ArrowLeft, Globe, History, RefreshCw, Star, UserRound, Users, X } from "lucide-react";
 import { ScrollJumpButtons } from "./ScrollJump";
+import { arrive, backTarget, type Visit } from "@/lib/lookupTrail";
 import { SummonerIcon } from "@/components/league";
 import { InlineError, Notice, PageHeader, Panel, Select, Spinner, Tabs } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
@@ -1116,6 +1117,7 @@ function Lookup({
     own,
     opening,
     playerRefreshSeq,
+    trail,
     set: setLookupSession,
     setOffline,
     setTeamOverview,
@@ -1143,6 +1145,36 @@ function Lookup({
   const pendingPlatform = useNav((s) => s.lookupPlatformId);
   const focusGameId = useNav((s) => s.focusGameId);
   const connectedPlatform = region?.region ? canonicalPlatform(region.region) : null;
+
+  const root = useRef<HTMLDivElement>(null);
+  const toTop = () => root.current?.closest("main")?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+
+  // Who is on the page, kept in order for Back.
+  const visible = activeMatchId === null && (!teamOverview || teamHidden);
+  const now: Visit | null = !visible
+    ? null
+    : connected && found
+      ? { riotId: `${found.summoner.gameName}#${found.summoner.tagLine}`, puuid: found.puuid, platform: connectedPlatform ?? canonicalPlatform(offlinePlatform) }
+      : offline
+        ? { riotId: `${offline.gameName}#${offline.tagLine}`, puuid: offline.puuid, platform: canonicalPlatform(offline.platform) }
+        : null;
+  const nowKey = now && `${now.platform}|${now.riotId}|${now.puuid ?? ""}`;
+  useEffect(() => {
+    if (!now) return;
+    const session = useLookupSession.getState();
+    setLookupSession({ trail: arrive(session.trail, now, session.backTo), backTo: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nowKey]);
+  const previous = backTarget(trail, now !== null);
+  function goBack(to: Visit) {
+    setLookupSession({ backTo: to });
+    if (isConnectedNow() && me && to.puuid === me.puuid) {
+      void openMyProfile();
+      return;
+    }
+    setInput(to.riotId);
+    void search(to.riotId, to.puuid, to.platform, { keepTeam: !!teamOverview });
+  }
 
   /** The latest search: an older one's answer that comes later is dropped. */
   const searchRef = useRef(0);
@@ -1326,7 +1358,7 @@ function Lookup({
     setHistoryOpen(false);
     setFavoritesOpen(false);
     onMatchPickHandled?.();
-    document.querySelector("main")?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    toTop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchPick]);
 
@@ -1378,7 +1410,7 @@ function Lookup({
       setHistoryOpen(false);
       setFavoritesOpen(false);
       setActiveMatchId(matchId);
-      document.querySelector("main")?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+      toTop();
       return;
     }
     const id = parseRiotId(trimmed);
@@ -1388,7 +1420,7 @@ function Lookup({
     setActiveMatchId(null);
     setHistoryOpen(false);
     setFavoritesOpen(false);
-    document.querySelector("main")?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    toTop();
 
     const activePlatform = canonicalPlatform(platformOverride || offlinePlatform);
     const clientPlatform = region?.region ? canonicalPlatform(region.region) : null;
@@ -1530,7 +1562,8 @@ function Lookup({
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={root} className="flex flex-col gap-5">
+      <ScrollJumpButtons back={previous && !opening ? { name: previous.riotId, go: () => goBack(previous) } : undefined} />
       {!connected && (
         <Notice>
           {t("Client is closed. Your data may not be completely and accurately populated.")}
@@ -2013,7 +2046,8 @@ export default function PlayerLookupPage() {
           />
         )}
       </FadeSwitch>
-      <ScrollJumpButtons />
+      {/* The profile has its own, with Back. */}
+      {tab !== "lookup" && <ScrollJumpButtons />}
     </>
   );
 }

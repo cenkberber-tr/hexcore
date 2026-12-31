@@ -10,6 +10,7 @@ import { loadPlayerSeasonDetails, peekSeasonDetails, type PlayerIdentity, type S
 import { canonicalPlatform, fetchExternalProfile, fetchLpTimeline, type LpTimeline, fetchProfileEnrichment, searchExternalPlayers, type AverageTierInfo, type ExternalProfile, type ExternalSearchHit, type LpTimelineEntry, type SeasonSummary } from "@/lib/externalProfile";
 import { findAccount } from "@/lib/accountLookup";
 import { lcu } from "@/lib/lcu";
+import type { Visit } from "@/lib/lookupTrail";
 import type { MatchGame, RankedStats, SummonerById } from "@/lib/types";
 import { seedHistory, type MatchHistorySnapshot, type ServiceSource } from "@/features/matches/MatchList";
 import { type ToolPlayer } from "@/features/lookup/ProfileTools";
@@ -45,6 +46,10 @@ interface LookupSessionState {
   /** Who is being looked up while there is nothing of them to show yet. */
   opening: string | null;
   playerRefreshSeq: number;
+  /** The players looked at, for Back. */
+  trail: Visit[];
+  /** The player Back was pressed for, until someone is on the page. */
+  backTo: Visit | null;
   detailedQuery: string;
   detailedHits: ExternalSearchHit[] | null;
   detailedServers: string[];
@@ -76,6 +81,8 @@ export const useLookupSession = create<LookupSessionState>((set) => ({
   own: false,
   opening: null,
   playerRefreshSeq: 0,
+  trail: [],
+  backTo: null,
   detailedQuery: "",
   detailedHits: null,
   detailedServers: ["TR1", "EUW1", "EUN1", "NA1", "KR"],
