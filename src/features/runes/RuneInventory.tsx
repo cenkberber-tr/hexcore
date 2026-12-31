@@ -82,7 +82,9 @@ export function RuneInventory() {
   // A new order shows at once, until the client's own list comes back.
   const [moved, setMoved] = useState<number[] | null>(null);
   const pages = useMemo(() => {
-    const list = [...(pagesQ.data ?? [])].filter((p) => p.isEditable).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const list = [...(pagesQ.data ?? [])].filter((p) => p.isEditable)
+      // Recommended pages, which stay only for a while, come first, as in the client.
+      .sort((a, b) => Number(!!b.isTemporary) - Number(!!a.isTemporary) || (a.order ?? 0) - (b.order ?? 0));
     return moved ? list.sort((a, b) => moved.indexOf(a.id) - moved.indexOf(b.id)) : list;
   }, [pagesQ.data, moved]);
   // The client's notice about pages it had to change is read here (the dot on the sub-tab).
@@ -164,20 +166,20 @@ export function RuneInventory() {
   };
 
   return (
-    <div className="-mr-[30px] ml-[10px] mt-[1px] flex h-[calc(100vh-169px)] min-h-[470px] flex-col">
+    <div className="-mr-[32px] ml-[12px] mt-[2px] flex h-[calc(100vh-169px)] min-h-[470px] flex-col">
       {/* .inventory-controls: 40 tall, a line 31 below it. */}
       <div className="box-content flex h-[40px] shrink-0 items-center justify-between border-b border-white/25 pb-[31px] pr-[28px]">
         <div className="flex items-center">
           <div className="relative">
             <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-gold-soft" />
             <input
-              className="lol-input h-[29px] w-[196px] border-[rgb(var(--gold-dim))] bg-transparent pl-[30px] text-[12px] tracking-[0.025em]"
+              className="lol-input h-[30px] w-[196px] border-[rgb(var(--gold-dim))] bg-transparent pl-[30px] text-[12px] tracking-[0.025em]"
               placeholder={t("Search")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <div className="ml-[11px] flex">
+          <div className="ml-[10px] flex">
             {(["all", ...ORDER] as const).map((id) => {
               const active = filter === id;
               const name = id === "all" ? t("All") : styles.find((s) => s.id === id)?.name;
@@ -189,9 +191,9 @@ export function RuneInventory() {
                   aria-label={name}
                   aria-pressed={active}
                   onClick={() => setFilter(id)}
-                  className={`relative flex h-[26px] w-[42px] items-center justify-center transition-opacity duration-150 ${active ? "opacity-100" : "opacity-70 hover:opacity-100"}`}
+                  className={`relative flex h-[26px] w-[42px] items-center justify-center transition-opacity duration-150 ${active ? "opacity-100" : "opacity-40 hover:opacity-100"}`}
                 >
-                  <PathGlyph id={id} size={24} />
+                  <PathGlyph id={id} size={28} />
                   {active && <motion.span layoutDependency={0} layoutId={`rune-filter-rail-${rail}`} transition={enter} className="absolute inset-x-0 bottom-[-38px] h-[3px] bg-gold-3" />}
                 </button>
               );
@@ -202,12 +204,12 @@ export function RuneInventory() {
           <span className="mr-[20px] font-display text-[16px] font-bold tracking-[1px] text-gold-soft">
             {/* A temporary page (recommended runes) takes no slot. */}
             {twoDigits(pages.filter((p) => !p.isTemporary).length)}
-            <span className="px-[6px] text-[14px] opacity-20">/</span>
+            <span className="mx-[3.5px] px-[6px] text-[14px] opacity-20">/</span>
             {twoDigits(total)}
           </span>
           <button
             type="button"
-            className="lol-btn h-[29px] w-[125px] justify-center normal-case tracking-[0.05em]"
+            className="lol-btn h-[32px] w-[127px] justify-center normal-case tracking-[0.05em]"
             disabled={!canAdd}
             title={canAdd ? "" : t("All your rune page slots are in use.")}
             onClick={() => setOpen("new")}
@@ -223,7 +225,7 @@ export function RuneInventory() {
             title={t("Delete pages")}
             disabled={!pages.some((p) => p.isDeletable)}
             onClick={() => setDeleteMode(!deleteMode)}
-            className={`relative ml-[8px] h-[26px] w-[48px] rounded-full border transition-colors duration-200 disabled:opacity-40 ${
+            className={`relative ml-[9px] h-[26px] w-[48px] rounded-full border transition-colors duration-200 disabled:opacity-40 ${
               deleteMode ? "border-gold-2 bg-[#7a1f24]" : "border-gold-4 bg-grey-4"
             }`}
           >
@@ -327,6 +329,9 @@ export function RuneInventory() {
   );
 }
 
+/** The client's mark over a page that isn't complete. */
+const INCOMPLETE = "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/perks/images/exclamation.svg) center / contain no-repeat";
+
 /** .inventory-card: the path's card art, the name and the keystone with the secondary path; on hover, the page's runes. */
 function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<number, Perk>; styles: PerkStyle[]; onOpen: () => void }) {
   const primary = styles.find((s) => s.id === page.primaryStyleId);
@@ -353,13 +358,13 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
       />
       {/* .inventory-card-details */}
       <span
-        className="absolute inset-0 border p-[14px] text-[10px] uppercase leading-[13px] tracking-[0.3pt] text-gold-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+        className="absolute inset-0 border p-[14px] font-display text-[10px] uppercase leading-[13px] tracking-[0.3pt] text-[#aaa] opacity-0 transition-opacity duration-200 group-hover:opacity-100"
         style={{ borderImage: "linear-gradient(180deg,#fff,rgb(var(--gold-2))) 1" }}
       >
-        <span className="block font-display text-[12px] font-bold normal-case leading-[18px]" style={{ color: p.dark }}>
+        <span className="block" style={{ color: p.dark }}>
           {primary?.name}
         </span>
-        <span className="mt-[4px] block pl-[15px]">
+        <span className="my-[10px] block pl-[15px]">
           {names(page.selectedPerkIds.slice(0, 4)).map((n, i) => (
             <span key={i} className="block pb-[1px]">
               <span className={`-ml-[15px] mr-[5px] inline-block ${i === 0 ? "scale-150" : ""}`}>◆</span>
@@ -367,10 +372,10 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
             </span>
           ))}
         </span>
-        <span className="mt-[8px] block font-display text-[12px] font-bold normal-case leading-[18px]" style={{ color: s.dark }}>
+        <span className="block" style={{ color: s.dark }}>
           {secondary?.name}
         </span>
-        <span className="mt-[4px] block pl-[15px]">
+        <span className="my-[10px] block pl-[15px]">
           {names(page.selectedPerkIds.slice(4, 6)).map((n, i) => (
             <span key={i} className="block pb-[1px]">
               <span className="-ml-[15px] mr-[5px] inline-block">◆</span>
@@ -381,10 +386,10 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
       </span>
       {page.isValid === false && (
         <span title={t("This page isn't complete.")} className="absolute left-[45px] top-[90px] flex h-[80px] w-[80px] items-center justify-center rounded-full border-2 border-[#ff2345] bg-black/40 shadow-[inset_0_0_38px_rgba(255,35,69,0.5),0_0_38px_rgba(255,35,69,0.5)] transition-opacity duration-200 group-hover:opacity-0">
-          <b className="font-display text-[34px] leading-none text-[#ff2345]">!</b>
+          <span aria-hidden className="h-[24px] w-[26px] bg-[#ff2345]" style={{ mask: INCOMPLETE, WebkitMask: INCOMPLETE }} />
         </span>
       )}
-      <span className="absolute inset-x-0 bottom-0 flex flex-col justify-end">
+      <span className={`absolute inset-x-0 bottom-0 flex flex-col justify-end ${page.isValid === false ? "grayscale" : ""}`}>
         {!!page.autoModifiedSelections?.length && (
           <span className="mb-[8px] flex items-center px-[14px] font-display text-[12px] font-bold uppercase leading-[13px] tracking-[0.075em] text-gold-3">
             <span className="mr-[7px] h-[6px] w-[6px] rounded-full bg-gold-1 shadow-[0_0_6px_2px_rgb(var(--gold-3))]" />

@@ -3,6 +3,9 @@
 import { useMemo, type ReactNode } from "react";
 import { GameImage, InlineError, Spinner } from "@/components/ui";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
+import { t } from "@/i18n";
+import { ClientBackground } from "@/components/layout/ClientBackground";
+import { PageBackdrop } from "@/components/PageBackdrop";
 import { formatNumber } from "@/lib/format";
 import type { InventoryItem } from "@/lib/types";
 
@@ -23,7 +26,7 @@ export function useOwned(type: string) {
   return { ...q, map };
 }
 
-export const LEGACY_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images/skins-viewer/icon-legacy.png";
+export const LEGACY_ICON = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images/control-panel/icon-legacy.png";
 
 /** A count under the total that filters the grid when clicked (a rarity gem, Legacy, Chromas). */
 export function CountButton({ icon, value, title, active, onClick }: { icon: string; value: number; title: string; active?: boolean; onClick?: () => void }) {
@@ -32,12 +35,12 @@ export function CountButton({ icon, value, title, active, onClick }: { icon: str
       type="button"
       onClick={onClick}
       title={title}
-      className={`flex flex-col items-center gap-[9px] px-[3px] py-[3px] transition-colors duration-150 ${
+      className={`flex flex-col items-center gap-[8px] px-[3px] pb-[4px] pt-[3px] transition-colors duration-150 ${
         active ? "bg-gold-6/40 outline outline-1 outline-gold-3" : onClick ? "hover:bg-hex-raised/50" : "cursor-default"
       }`}
     >
-      <GameImage src={icon} alt="" className="h-[19px] w-[19px] object-contain" />
-      <span className={`text-[12px] leading-none ${active ? "text-gold-1" : "text-grey-1"}`}>{value}</span>
+      <GameImage src={icon} alt="" className="h-[20px] w-[20px] object-contain" />
+      <span className={`text-[12px] leading-[16px] tracking-[0.1em] ${active ? "text-gold-1" : "text-grey-1"}`}>{value}</span>
     </button>
   );
 }
@@ -62,16 +65,37 @@ export function PanelFrame({ art, top, bottom }: { art: "control-panel-frame" | 
  */
 export function TotalPanel({ value, label, children }: { value: number | string; label: string; children?: ReactNode }) {
   return (
-    <div className={`relative ${children ? "pb-[18px]" : "pb-[20px]"}`}>
-      <PanelFrame art="control-panel-frame" top={144} bottom={13} />
-      <div className="relative flex h-[144px] flex-col items-center pt-[34px]">
-        <div className="bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text font-display text-[40px] font-bold leading-[44px] text-transparent">
+    <div className="relative pb-[18px]">
+      <PanelFrame art="control-panel-frame" top={145} bottom={18} />
+      <div className="relative flex h-[145px] flex-col items-center pt-[34px]">
+        <div className="bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text font-display text-[40px] font-bold leading-[42px] tracking-[0.05em] text-transparent">
           {typeof value === "number" ? formatNumber(value) : value}
         </div>
-        <div className="mt-[2px] max-w-[100px] text-center font-display text-[12px] leading-[16px] tracking-[0.05em] text-grey-1">{label}</div>
+        <div className="mt-[5px] max-w-[100px] text-center font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-grey-1">{label}</div>
       </div>
-      <div className="relative px-[14px]">{children}</div>
+      <div className="relative px-[13px]">{children}</div>
     </div>
+  );
+}
+
+/** The client's search box over a side column. */
+export function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="relative">
+      <img src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/uikit/magnifying-glass-icon.png" alt="" draggable={false} className="absolute left-[6px] top-[7px] h-[16px] w-[16px]" />
+      <input className="lol-input h-[30px] border-gold-4 !bg-hex-black/70 pl-[28px] text-[12px] tracking-[0.025em] placeholder:!text-grey-1" placeholder={t("Search")} value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/** The client's picture behind every page of the Collection. */
+export function CollectionBackdrop() {
+  return (
+    <PageBackdrop>
+      <ClientBackground>
+        <div className="absolute inset-0 bg-cover" style={{ backgroundImage: "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images/background.png)" }} />
+      </ClientBackground>
+    </PageBackdrop>
   );
 }
 

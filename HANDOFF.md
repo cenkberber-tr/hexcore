@@ -58,7 +58,10 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 - **Ctrl+J** (`host/peek.ts` and "The way out" in the plugin): tried with the page blocked for 12 s, the key still brought the client. Sliding markers need `layoutDependency={0}` (`motion.tsx`, `railsStay.test.ts`).
 - **Top bar done**: Play at x 30, icons 48 px in the client's order and groups (pass | Clash | Collection, Loot | Your Shop, Store |).
 - A profile's ranked crest unfolds on every visit (`useCrestEntrance` in `ProfileOverview.tsx`), with the tier's own sound (`playWingsSound`, heard in the lobby too).
-- Next: Collection, Objectives, social panel.
+- **Collection done**: every tab but Items (ours on purpose). The client counts Classic mode's skins (62 to our 21 on the test account): left out on purpose. `SearchBox` and `CollectionBackdrop` in `collection/parts.tsx`; `Checkbox small` is the client's size.
+- Wallet and player card done, too. A `BarButton` without a sprite (Discord) stands in the chat button's frames, so it glows and follows the theme.
+- **Objectives done**: the client's tab for Classic is left out; our summary, the times left and "New missions" stay. The head itself opens the pass (`Line` in `ObjectivesHead.tsx`).
+- Next: social panel. For the social panel the maintainer allowed signing in to their account XLR8 (2026-12-31), as the test account has no friends: look and measure only, no messages, invites or settings.
 - The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
 
 Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.

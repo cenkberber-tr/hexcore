@@ -87,7 +87,7 @@ function CategoryTab({ icon, name, active, isNew, onClick }: { icon: React.React
       className={`mx-[13px] my-[9px] flex w-[calc(100%-26px)] items-center gap-[6px] border-b-2 border-grey-3 pb-[3px] text-left transition-[filter] duration-150 ${active ? "cursor-default brightness-[1.4]" : "hover:brightness-[1.3] active:brightness-[0.6]"}`}
     >
       <span className="flex h-[23px] w-[23px] shrink-0 items-center justify-center text-grey-1">{icon}</span>
-      <span className="min-w-0 flex-1 break-words font-display text-[12px] font-bold uppercase leading-[16px] tracking-client text-grey-1">{name}</span>
+      <span className="min-w-0 flex-1 break-words client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.075em] text-grey-1">{name}</span>
       {isNew && <Pip className="mr-[6px]" />}
     </button>
   );
@@ -107,7 +107,7 @@ function GroupTab({ group, active, now, onClick }: { group: Group; active: boole
       }`}
     >
       <span aria-hidden className={`absolute bottom-[3px] left-[2px] top-[3px] w-[4px] transition-colors duration-150 ${active ? "bg-gold-3" : "bg-transparent group-hover:bg-gold-1"}`} />
-      <span className={`min-w-0 break-words font-display text-[12px] font-bold uppercase leading-[16px] tracking-client transition-colors duration-150 ${active ? "text-gold-soft" : "text-grey-1 group-hover:text-gold-1"}`}>{groupTitle(group)}</span>
+      <span className={`min-w-0 break-words client-caps font-display text-[12px] font-bold leading-[16px] tracking-[0.08em] transition-colors duration-150 ${active ? "text-gold-soft" : "text-grey-1 group-hover:text-gold-1"}`}>{groupTitle(group)}</span>
       {group.done ? (
         <img src={`${OBJ_IMG}/group-completed-checkmark.png`} alt={t("Completed")} className="h-[20px] w-[20px] shrink-0" />
       ) : (
@@ -175,7 +175,7 @@ const startDate = (ms: number) => new Date(ms).toLocaleDateString(localeTag(), {
 function UpcomingList({ missions, now }: { missions: Mission[]; now: number }) {
   return (
     <section className="mx-[16px] mb-[16px] mt-[16px] bg-hex-bg2/80">
-      <h3 className="px-[16px] py-[8px] font-display text-[14px] font-bold uppercase leading-[18px] tracking-client text-gold-1">{t("Coming up")}</h3>
+      <h3 className="px-[16px] py-[8px] client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.098em] text-gold-1">{t("Coming up")}</h3>
       {missions.map((m) => (
         <div key={m.id} className="m-[6px] flex min-h-[62px] items-center gap-[14px] rounded-[6px] bg-hex-raised px-[16px] py-[9px]">
           <CalendarClock size={20} className="shrink-0 text-teal-1" />
@@ -194,19 +194,21 @@ function Groups({ category, showCompleted, lit }: { category: Category; showComp
   return (
     <>
       {category.groups.map((g) => (
-        <section key={g.id} data-group={g.id} className="mx-[16px] mb-[16px] mt-[16px] bg-hex-bg2/80 pb-px">
-          <header className="flex min-h-[30px] items-center gap-[12px] py-[5px] pl-[16px] pr-[12px]">
-            <h3 className="font-display text-[14px] font-bold uppercase leading-[18px] tracking-client text-gold-1">{groupTitle(g)}</h3>
+        <section key={g.id} data-group={g.id} className="mx-[16px] mb-[16px] mt-[16px] flow-root bg-hex-bg2/80">
+          <header className="mb-[6px] flex h-[26px] items-center gap-[12px] pl-[16px] pr-[10px]">
+            <h3 className="client-caps font-display text-[14px] font-bold leading-[18px] tracking-[0.098em] text-gold-1">{groupTitle(g)}</h3>
             {g.refreshAt && <span className="text-[12px] text-grey-1">{t("New missions: {time}", { time: timeLeft(g.refreshAt) ?? "" })}</span>}
-            <span className="ml-auto font-display text-[14px] font-bold tabular-nums text-gold-1">{g.done ? <img src={`${OBJ_IMG}/group-completed-checkmark.png`} alt={t("Completed")} className="h-[20px] w-[20px]" /> : g.open}</span>
+            <span className="ml-auto font-display text-[14px] font-bold tabular-nums leading-[18px] tracking-[0.098em] text-gold-1">{g.done ? <img src={`${OBJ_IMG}/group-completed-checkmark.png`} alt={t("Completed")} className="h-[20px] w-[20px]" /> : g.open}</span>
           </header>
+          <div className="-mb-[6px]">
           {g.missions.map((m) => (
             <Collapse key={m.id} open={showCompleted || !isDone(m) || lit === m.id}>
-              <div className="p-[6px] pt-0">
+              <div className="px-[6px] pb-[12px]">
                 <ObjectiveCard m={m} hubType={category.hubType} lit={lit === m.id} />
               </div>
             </Collapse>
           ))}
+          </div>
         </section>
       ))}
       {category.type === "kNonPass" && category.groups.some((g) => g.id.startsWith("Ranked")) && <p className="-mt-[4px] px-[16px] pb-[16px] text-center text-[12px] text-grey-1">{t("Ranked games are counted all season.")}</p>}
@@ -300,8 +302,8 @@ function Objectives() {
   const loading = connected && !failed && (!raw || (!live && !liveError));
   return (
     <>
-      <nav aria-label={t("Objectives##window")} className="flex w-[217px] shrink-0 flex-col border-r-2 border-grey-4 bg-cover pb-[11px]" style={clientArt ? { backgroundImage: `url(${OBJ}/objectives-side-nav-bg.png)` } : undefined}>
-        <h2 className="ml-[14px] mt-[24px] font-display text-[24px] font-bold uppercase leading-[39px] tracking-[0.05em] text-gold-1">{t("Objectives##window")}</h2>
+      <nav aria-label={t("Objectives##window")} className="flex w-[219px] shrink-0 flex-col border-r-2 border-grey-4 bg-cover pb-[11px]" style={clientArt ? { backgroundImage: `url(${OBJ}/objectives-side-nav-bg.png)` } : undefined}>
+        <h2 className="ml-[14px] mt-[24px] client-caps font-display text-[24px] font-bold leading-[39px] tracking-[0.05em] text-gold-1">{t("Objectives##window")}</h2>
         <div aria-hidden className="mx-auto mt-[9px] h-px w-[90%] shrink-0 bg-gradient-to-r from-transparent via-grey-2 to-transparent" />
         <div className="mt-[8px] min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
           {categories.map((c) => (
@@ -324,7 +326,7 @@ function Objectives() {
         </div>
         {categories.length > 0 && <Summary categories={categories} now={now} onJump={jump} />}
         <div className="mx-[13px] mt-[10px]">
-          <Checkbox checked={showCompleted} onChange={setShowCompleted} disabled={!connected} label={t("Show completed")} />
+          <Checkbox small checked={showCompleted} onChange={setShowCompleted} disabled={!connected} label={t("Show completed")} />
         </div>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -370,7 +372,7 @@ export function ObjectivesDialog() {
     if (open && phase && CLOSES.has(phase)) hide();
   }, [open, phase, hide]);
   return (
-    <Modal open={open} onClose={hide} label={t("Objectives##window")} className="flex h-[554px] w-[959px] overflow-hidden">
+    <Modal open={open} onClose={hide} label={t("Objectives##window")} className="flex h-[558px] w-[963px] overflow-hidden !border-2">
       <Objectives />
       <button
         type="button"

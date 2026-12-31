@@ -5,10 +5,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { HoverTip } from "@/components/HoverTip";
 import { DURATION, FadeSwitch, useTransition } from "@/components/motion";
-import { ConfirmDialog, GameImage, Select } from "@/components/ui";
+import { Checkbox, ConfirmDialog, GameImage, Select } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
@@ -24,7 +24,7 @@ import { useSessionState } from "@/stores/sessionState";
 import { fold } from "@/lib/searchText";
 import { localeTag, t, tk } from "@/i18n";
 import { ItemTip } from "./InfoCards";
-import { Loading, useOwned } from "./parts";
+import { Loading, SearchBox, useOwned } from "./parts";
 import { useNewItems } from "./newItems";
 import { openPurchase } from "./PurchaseHost";
 
@@ -282,40 +282,36 @@ export function EmotesTab() {
   };
 
   return (
-    // Measured on the client at 1280 x 720: a 329 wide column from x 10 (title, search, sort with
-    // "Show unowned", a line, four columns of 73 tiles) and the wheel on a disc to its right.
-    <div className="-mb-5 flex h-[calc(100vh-138px)] min-h-[500px]">
+    // Measured on the client at 1280 x 720: a 330 wide column from x 12 (title, search, sort with
+    // "Show unowned", a line, four columns of 75 tiles) and the wheel on a disc to its right.
+    <div className="-mb-5 -mt-[1px] flex h-[calc(100vh-137px)] min-h-[500px]">
       {/* Above the wheel's side: the list reaches 18 past the column, and its scrollbar lies there. */}
-      <aside className="relative z-[1] ml-[10px] flex w-[329px] shrink-0 flex-col">
-        <div className="flex items-baseline gap-[10px]">
-          <h3 className="font-display text-[20px] font-bold leading-[24px] text-gold-1">{t("Emotes")}</h3>
-          <span className="font-display text-[16px] italic text-gold-2">
+      <aside className="relative z-[1] ml-[12px] flex w-[330px] shrink-0 flex-col">
+        <div className="mt-[3px] flex h-[22px] items-baseline gap-[10px]">
+          <h3 className="font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("Emotes")}</h3>
+          <span className="bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text pr-[3px] font-display text-[16px] font-bold italic leading-[22px] tracking-[0.075em] text-transparent">
             {ownedCount} / {items.length}
           </span>
         </div>
-        <div className="relative mt-[5px]">
-          <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-gold-soft" />
-          <input className="lol-input h-[29px] border-gold-4 pl-[28px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="mt-[10px]">
+          <SearchBox value={query} onChange={setQuery} />
         </div>
-        <div className="mt-[12px] flex h-[32px] items-center gap-[6px]">
+        <div className="mt-[10px] flex h-[33px] items-center gap-[6px]">
           <Select
             size="sm"
-            className="min-w-0 flex-1"
-            buttonClassName="!gap-[4px] !px-[6px]"
+            className="w-[162px] shrink-0"
+            buttonClassName="!h-[33px] !gap-[4px] !px-[6px]"
             value={sort}
             onChange={(v) => setSort(v as Sort)}
             options={(["purchase", "alpha"] as Sort[]).map((v) => ({ value: v, label: ({ purchase: t("Sort by purchase date"), alpha: t("Sort alphabetically") })[v as "purchase" | "alpha"] }))}
           />
-          <label className="flex shrink-0 cursor-pointer items-center gap-[6px] whitespace-nowrap text-[12px] leading-[15px] text-grey-1">
-            <input type="checkbox" checked={showUnowned} onChange={(e) => setShowUnowned(e.target.checked)} />
-            {t("Show unowned")}
-          </label>
+          <Checkbox small checked={showUnowned} onChange={setShowUnowned} label={t("Show unowned")} />
         </div>
-        <div className="mt-[10px] h-px bg-grey-3" />
+        <div className="mt-[10px] h-px bg-[#2d343b]" />
         <div data-emote-list className="relative -mr-[18px] mt-[10px] min-h-0 flex-1">
           <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
             {list.length === 0 && <div className="p-6 text-[13px] text-grey-2">{t("Nothing to show.")}</div>}
-            <div className="grid grid-cols-[repeat(4,73px)] gap-[12px] pb-[12px] pt-[4px]">
+            <div className="grid grid-cols-[repeat(4,75px)] gap-[10px] pb-[10px] pt-0">
               {list.map((i) => (
                 <EmoteTile
                   key={i.id}
@@ -424,7 +420,7 @@ function EmoteTile({ emote, fresh, selected, onGrab, onClick, onPlace }: { emote
   const [seen, setSeen] = useState(false);
   const sale = !emote.owned && emote.price && emote.regular && (["IP", "RP"] as const).some((c) => (emote.price![c] ?? 0) < (emote.regular![c] ?? 0));
   return (
-    <HoverTip side="right" delay={150} tip={<ItemTip item={emote} />} className="relative block h-[73px] w-[73px]">
+    <HoverTip side="right" delay={150} tip={<ItemTip item={emote} />} className="relative block h-[75px] w-[75px]">
       <button
         type="button"
         data-sound={emote.owned ? "none" : undefined}
@@ -438,9 +434,9 @@ function EmoteTile({ emote, fresh, selected, onGrab, onClick, onPlace }: { emote
           onPlace();
         }}
         onMouseEnter={() => setSeen(true)}
-        className={`block h-full w-full touch-none border bg-hex-black p-[5px] transition-[border-color,box-shadow] duration-150 ${selected ? "border-gold-1 shadow-[0_0_10px_rgb(var(--gold-2)/0.45)]" : "border-grey-3 hover:border-gold-3"}`}
+        className={`block h-full w-full touch-none border bg-hex-black/60 transition-[border-color,box-shadow] duration-150 ${selected ? "border-gold-1 shadow-[0_0_10px_rgb(var(--gold-2)/0.45)]" : "border-grey-3 hover:border-gold-3"}`}
       >
-        <GameImage src={emote.image} alt="" className={`pointer-events-none h-full w-full object-contain transition-[opacity,filter] duration-150 ${emote.owned ? "" : "opacity-50 grayscale hover:opacity-80"}`} />
+        <GameImage src={emote.image} alt="" className={`pointer-events-none h-full w-full object-contain transition-[opacity,filter] duration-150 ${emote.owned ? "opacity-80" : "opacity-50 grayscale"}`} />
       </button>
       {sale && <img src={`${BORDER_ART}/border_images/sales-banner-compact.png`} alt="" className="pointer-events-none absolute left-[-1px] top-[-1px] h-[24px] object-contain" />}
       <img src={`${BORDER_ART}/border_images/new_state.png`} alt="" className={`pointer-events-none absolute left-[-12px] top-[-12px] h-[96px] w-[96px] max-w-none object-contain transition-opacity duration-300 ${fresh && !seen ? "opacity-100" : "opacity-0"}`} />

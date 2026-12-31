@@ -11,9 +11,9 @@ import { RoseTab } from "./RoseTab";
 import { inGameModeOf } from "@/lib/inGame";
 import { useInGame } from "@/stores/inGame";
 import { usePostGame } from "@/stores/postGame";
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { PlayEmblem } from "./PlayEmblem";
 import { VideoLayers } from "@/components/VideoLayers";
 import { HoverTip } from "@/components/HoverTip";
@@ -364,28 +364,27 @@ function WalletAmounts() {
       initial={false}
       animate={{ opacity: show ? 1 : 0.45 }}
       transition={{ duration: DURATION.fade }}
-      className={`flex w-[116px] flex-col gap-[6px] font-display text-[14px] font-bold text-gold-1 ${show ? "" : "pointer-events-none"}`}
+      className={`relative h-[53px] w-[117px] font-display text-[14px] font-bold tracking-[0.075em] text-gold-1 ${show ? "" : "pointer-events-none"}`}
       title={show ? "" : t("Needs the client")}
     >
-      <div className="flex h-[26px] items-center rounded-full border border-gold-5 bg-hex-black pl-2 pr-[3px]" title={t("Riot Points")}>
-        <img src={`${STATIC}/images/icon-rp-24.png`} alt="" className="h-[15px] w-[15px]" draggable={false} />
-        <span className="ml-2 flex-1">
+      <div className="absolute inset-x-0 top-0 h-[28px] rounded-[14px] border border-[rgba(161,156,140,.5)] bg-hex-black" title={t("Riot Points")}>
+        <img src={`${STATIC}/images/icon-rp-32.png`} alt="" className="absolute left-[10px] top-[6px] h-[15px] w-[15px]" draggable={false} />
+        <span className="absolute left-[32px] top-[4px] leading-[18px]">
           <Amount value={show ? data?.RP : undefined} />
         </span>
         <button
           type="button"
           disabled={opening !== null}
           onClick={() => void openPayments("rp")}
-          className="flex h-[18px] w-[18px] items-center justify-center rounded-full border border-grey-2 text-grey-1 transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-50"
+          className="absolute left-[91px] top-[3px] h-[20px] w-[20px] bg-[image:var(--up)] bg-center bg-no-repeat hover:bg-[image:var(--up-hover)] disabled:opacity-50"
+          style={{ "--up": `url(${STATIC}/images/rp-top-up-nav-resting.svg)`, "--up-hover": `url(${STATIC}/images/rp-top-up-nav-hover.svg)` } as CSSProperties}
           aria-label={t("Buy RP")}
           title={t("Buy RP")}
-        >
-          <Plus size={11} strokeWidth={2.5} />
-        </button>
+        />
       </div>
-      <div className="flex items-center pl-[10px]" title={show && data?.lol_blue_essence !== undefined ? `${t("Blue Essence")}: ${formatNumber(data.lol_blue_essence)}` : t("Blue Essence")}>
-        <img src={`${STATIC}/images/icon-be-150.png`} alt="" className="h-[14px] w-[14px]" draggable={false} />
-        <span className="ml-2">
+      <div className="absolute left-0 top-[32px] h-[19px]" title={show && data?.lol_blue_essence !== undefined ? `${t("Blue Essence")}: ${formatNumber(data.lol_blue_essence)}` : t("Blue Essence")}>
+        <img src={`${STATIC}/images/icon-be-150.png`} alt="" className="absolute left-[9px] top-[1px] h-[17px] w-[17px] max-w-none" draggable={false} />
+        <span className="absolute left-[34px] top-0 leading-[18px]">
           <Amount value={show ? data?.lol_blue_essence : undefined} />
         </span>
       </div>
@@ -398,31 +397,24 @@ function WalletAmounts() {
 
 /**
  * The summoner icon with the level-progress ring and the level under it, measured on the
- * client: a 59px disc with a gold rim, the XP arc (teal on a dark teal track) between two
- * gold lines, and the level on a small hexagonal plate over the bottom edge.
+ * client: the XP arc fills clockwise from the bottom, the icon in it, and over both the client's own
+ * gold ring with the plate for the level.
  */
 function LevelIcon({ me }: { me: CurrentSummoner }) {
   const news = useIdentityNews();
   const pct = Math.max(0, Math.min(100, me.percentCompleteForNextLevel ?? 0));
   return (
-    <div className="relative h-[59px] w-[59px] shrink-0">
-      <div className="absolute inset-0 rounded-full bg-[rgb(var(--gold-ring))]" />
+    <div className="relative h-[70px] w-[70px] shrink-0">
       <div
-        className="absolute inset-[1.5px] rounded-full transition-[background] duration-500"
+        className="absolute inset-[7px] rounded-full transition-[background] duration-500"
         style={{ background: `conic-gradient(from 180deg, rgb(var(--teal-3)) ${pct * 3.6}deg, rgb(var(--teal-5)) 0)` }}
       />
-      <div className="absolute inset-[4.7px] rounded-full bg-[rgb(var(--gold-ring))]" />
-      <div className="absolute inset-[6.2px] rounded-full bg-hex-black p-[2.4px]">
-        <GameImage src={profileIconUrl(me.profileIconId)} alt="" className="h-full w-full rounded-full" />
-      </div>
-      <span className="absolute -bottom-[7px] left-1/2 flex h-[18px] w-[34px] -translate-x-1/2 items-center justify-center">
-        <svg width="34" height="18" viewBox="0 0 34 18" className="absolute inset-0" aria-hidden>
-          <path d="M5.5.75h23l4.6 8.25-4.6 8.25h-23L.9 9z" fill="#1e2328" stroke="rgb(var(--gold-ring))" strokeWidth="1.5" />
-        </svg>
-        <span className="relative font-display text-[12px] font-bold leading-none tracking-[0.05em] text-grey-1">{me.summonerLevel}</span>
-      </span>
+      <div className="absolute inset-[11px] rounded-full bg-hex-black" />
+      <GameImage src={profileIconUrl(me.profileIconId)} alt="" className="absolute left-[14px] top-[14px] h-[44px] w-[44px] rounded-full" />
+      <span aria-hidden className="absolute inset-0 bg-[length:76px_76px] bg-center bg-no-repeat" style={{ backgroundImage: "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/social_panel_level_ring.png)" }} />
+      <span className="absolute left-[20px] top-[52px] w-[32px] text-center font-display text-[11px] font-bold leading-[18px] tracking-[0.075em] text-grey-1">{me.summonerLevel}</span>
       {/* The client's light: something new in Customize Your Identity. */}
-      {news && <Pip className="left-[62px] top-[2px]" />}
+      {news && <Pip className="left-[69px] top-[9px]" />}
     </div>
   );
 }
@@ -443,7 +435,7 @@ function HonorBadge() {
   if (level < 1 || level > 5) return null;
   const label = t("Honor level {n}", { n: level });
   return (
-    <HoverTip side="left" tip={<div className="px-[10px] py-[8px]">{t("Honor")}</div>} className="absolute bottom-[21px] right-[34px] z-10 h-[18px] w-[18px]">
+    <HoverTip side="left" tip={<div className="px-[10px] py-[8px]">{t("Honor")}</div>} className="absolute right-[34px] top-[43.5px] z-10 h-[18px] w-[18px]">
       <button type="button" onClick={openHonorPanel} aria-label={label} className="block h-[18px] w-[18px] transition-[filter] duration-150 hover:brightness-[1.15]">
         <img src={`https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/badge-honor-${level}.svg`} alt="" draggable={false} className="h-[18px] w-[18px]" />
       </button>
@@ -481,8 +473,8 @@ function StatusLine({ chat, presence, away }: { chat: ChatMe | undefined; presen
   const text = busy ? activity.text : chat?.statusMessage || t(PRESENCE_TEXT[presence]);
   return (
     <div ref={box} className="relative">
-      <button type="button" data-sound="statusMenu" onClick={() => setOpen((o) => !o)} className={`group block h-[16px] w-full overflow-hidden text-left text-[12px] ${SLIDE} ${away ? AWAY : "left-0"}`} aria-label={t("Change status")}>
-        <span className={`presence-${presence} absolute inset-0 flex items-center gap-1`}>
+      <button type="button" data-sound="statusMenu" onClick={() => setOpen((o) => !o)} className={`group block h-[16px] w-full overflow-hidden text-left text-[12px] tracking-[0.025em] ${SLIDE} ${away ? AWAY : "left-0"}`} aria-label={t("Change status")}>
+        <span className={`presence-${presence} absolute inset-0 flex items-center gap-[5px]`}>
           <span className="presence-dot shrink-0" />
           <span className="truncate">{text}</span>
           <ChevronDown size={12} className={`shrink-0 text-gold-soft transition-all duration-150 ${open ? "rotate-180 opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
@@ -579,7 +571,7 @@ function PlayerCard() {
         <WindowControls />
       </div>
       <div className={`transition-opacity duration-[225ms] ${onIcon && ready ? "pointer-events-none opacity-0" : ""}`}>
-        <div className="absolute bottom-[18px] right-[6px] z-10">
+        <div className="absolute right-[4px] top-[41.5px] z-10">
           <NotificationCenter />
         </div>
         {ready && <HonorBadge />}
@@ -592,7 +584,7 @@ function PlayerCard() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: DURATION.fade, ease: EASE }}
-            className="flex min-w-0 flex-1 items-center gap-[12px] pl-[11px] pt-[2px] text-left"
+            className="flex min-w-0 flex-1 items-start gap-[5px] pl-[4px] pt-[5px] text-left"
           >
             {/* The icon and the name open the profile; the status line below has its own menu. */}
             <button
@@ -605,7 +597,7 @@ function PlayerCard() {
               <LevelIcon me={me} />
             </button>
             {/* The two stand beside each other and move as one; clipped here, clear of the icon. */}
-            <div className={`relative min-w-0 flex-1 ${onIcon ? "[overflow-x:clip]" : ""}`}>
+            <div className={`relative mt-[20px] min-w-0 flex-1 ${onIcon ? "[overflow-x:clip]" : ""}`}>
             <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[135px] overflow-hidden">
               <div className={`flex h-full items-center gap-[5px] whitespace-nowrap text-[12px] leading-[16px] text-gold-soft ${SLIDE} ${onIcon ? "left-0" : "left-[-135px] opacity-0"}`}>
                 <span className="h-[11px] w-[11px] shrink-0 bg-current" style={{ mask: PROFILE_MARK, WebkitMask: PROFILE_MARK }} />
@@ -618,11 +610,11 @@ function PlayerCard() {
                 onClick={openMine}
                 onMouseEnter={() => hoverTo(true)}
                 onMouseLeave={() => hoverTo(false)}
-                className={`block max-w-full truncate font-display text-[14px] font-bold text-gold-1 ${SLIDE} ${onIcon ? AWAY : "left-0"}`}
+                className={`block max-w-full truncate font-display text-[14px] font-bold leading-[18px] tracking-[0.0375em] text-gold-1 ${SLIDE} ${onIcon ? AWAY : "left-0"}`}
               >
                 {me.gameName}
               </button>
-              <div className="mt-[2px]">
+              <div className="mt-[3px]">
                 <StatusLine chat={chat} presence={presence} away={onIcon} />
               </div>
             </div>
@@ -755,7 +747,7 @@ export function TopNav() {
         <IconTab id="store" icon="nav-icon-store.svg" />
         <IconDivider />
       </div>
-      <div className="flex items-center pl-[23px] pr-[36px]">
+      <div className="pl-[23px] pr-[35px] pt-[16px]">
         <WalletAmounts />
       </div>
       </div>

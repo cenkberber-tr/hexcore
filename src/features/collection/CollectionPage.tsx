@@ -17,7 +17,7 @@ import { collectionTabOf } from "./collectionTabs";
 import { ChampionsTab } from "./ChampionsTab";
 import { ChromasTab, FinishersTab, IconsTab, SkinsTab, WardsTab } from "./CollectibleTab";
 import { EmotesTab } from "./EmotesTab";
-import { Loading } from "./parts";
+import { CollectionBackdrop, Loading } from "./parts";
 
 /** The spells the client's Spells tab lists, in its order. */
 const SPELL_ORDER = [6, 7, 11, 21, 3, 13, 32, 12, 4, 1, 14];
@@ -58,7 +58,7 @@ function SpellsTab() {
     .sort((a, b) => a.localeCompare(b, localeTag()));
   const locked = (s: Spell) => !!me && s.summonerLevel > me.summonerLevel;
   return (
-    <div className="ml-[10px] mt-[2px] select-none">
+    <div className="ml-[12px] mt-[3px] select-none">
       {/* The spell's video, 1055 x 720 from the column's top-left like the client's, under its mask. */}
       <PageBackdrop>
         <AnimatePresence initial={false}>
@@ -90,7 +90,7 @@ function SpellsTab() {
             <div className="relative h-[45px]">
               <h2 className="absolute bottom-0 font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{spell.name}</h2>
             </div>
-            <div className="h-[19px] font-display text-[14px] font-bold leading-[19px] tracking-[0.05em] text-grey-1">{t("Summoner level {n}", { n: spell.summonerLevel })}</div>
+            <div className="mt-[1px] h-[18px] font-display text-[14px] font-bold leading-[18px] tracking-[0.075em] text-grey-1">{t("Summoner level {n}##spell", { n: spell.summonerLevel })}</div>
           </div>
           <button
             type="button"
@@ -107,7 +107,7 @@ function SpellsTab() {
         </div>
         <div className="mt-[16px] w-[319px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
           <p>{spell.description}</p>
-          <p className="mt-[10px]">{t("Cooldown: {n} seconds", { n: spell.cooldown })}</p>
+          <p className="mt-[12px]">{t("Cooldown: {n} seconds", { n: spell.cooldown })}</p>
         </div>
       </motion.div>
     </div>
@@ -153,6 +153,8 @@ function Collection() {
   const [stored, setTab] = useNavState<string>("collectionTab", "champions");
   const tab = collectionTabOf(stored);
   return (
+    <>
+    <CollectionBackdrop />
     <FadeSwitch id={tab}>
       {tab === "champions" && <ChampionsTab />}
       {tab === "skins" && <SkinsTab onOpenChromas={() => setTab("chromas")} />}
@@ -163,6 +165,7 @@ function Collection() {
       {tab === "chromas" && <ChromasTab />}
       {tab === "finishers" && <FinishersTab />}
     </FadeSwitch>
+    </>
   );
 }
 

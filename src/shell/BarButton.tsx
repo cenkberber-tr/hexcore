@@ -35,6 +35,8 @@ export function BarButton({
   tall?: boolean;
   children?: ReactNode;
 }) {
+  // Ours without a picture of its own stands in the frames of the client's chat button, its mark over the bubble.
+  const art = sprite ?? (children ? "chat_button" : undefined);
   const frame = tall ? 37 : 32;
   const base = active ? frame * 3 : 0;
   return (
@@ -46,18 +48,16 @@ export function BarButton({
       title={disabled ? (disabledTitle ?? t("{page} · Needs the client", { page: label })) : label}
       aria-label={label}
       className={`group/bar relative flex ${tall ? "h-[37px] w-[44px]" : "h-[32px] w-[38px]"} items-center justify-center transition-[color,border-color,opacity] duration-150 disabled:opacity-50 ${
-        sprite
-          ? ""
-          : `border bg-grey-4 enabled:hover:border-gold-2 enabled:hover:text-gold-1 ${active ? "border-gold-2 text-gold-1" : "border-gold-4 text-gold-soft"}`
+        sprite ? "" : `enabled:hover:text-gold-1 ${active ? "text-gold-1" : "text-gold-soft enabled:active:!text-gold-4"}`
       }`}
     >
       {/* The picture alone, under the count: the theme colours it (lib/themeArt.ts). */}
-      {sprite && (
+      {art && (
         <span
           aria-hidden
           style={
             {
-              backgroundImage: `url(${sprite.startsWith("https:") ? sprite : `${SOCIAL_ART}/${sprite}.png`})`,
+              backgroundImage: `url(${art.startsWith("https:") ? art : `${SOCIAL_ART}/${art}.png`})`,
               "--y": `${-base}px`,
               "--y-hover": `${-base - frame}px`,
               "--y-down": `${-base - frame * 2}px`,
@@ -66,7 +66,13 @@ export function BarButton({
           className={`absolute inset-0 ${tall ? "bg-[length:44px_222px]" : "bg-[length:38px_auto]"} bg-no-repeat [background-position:0_var(--y)] group-enabled/bar:group-hover/bar:[background-position:0_var(--y-hover)] group-enabled/bar:group-active/bar:[background-position:0_var(--y-down)]`}
         />
       )}
-      {children}
+      {!sprite && children && (
+        <span aria-hidden className="absolute inset-[3px] bg-grey-4">
+          {/* The light of the client's frame under the pointer, rising from the bottom. */}
+          <span className="absolute inset-0 bg-gradient-to-t from-gold-2/[0.17] to-transparent opacity-0 group-enabled/bar:group-hover/bar:opacity-100 group-enabled/bar:group-active/bar:opacity-0" />
+        </span>
+      )}
+      {children && <span className="relative flex">{children}</span>}
       <Count n={count} className="absolute -top-[13px] left-1/2 -translate-x-1/2" />
     </button>
   );

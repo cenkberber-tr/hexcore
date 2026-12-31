@@ -4,9 +4,8 @@
 // finishers are put on from here: pick one, then Save. Only the rows in view are drawn, since
 // "Show unavailable" lists thousands.
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Collapse, DURATION, useReduceMotion, useTransition } from "@/components/motion";
+import { DURATION, useReduceMotion, useTransition } from "@/components/motion";
 import { HoverTip } from "@/components/HoverTip";
 import { useAllSkins } from "@/components/pickers";
 import { Checkbox, GameImage, Select, Spinner } from "@/components/ui";
@@ -32,7 +31,7 @@ import { GroupedGrid, type Jump } from "./GroupedGrid";
 import type { ChromaInfo } from "@/features/champions/ChromaViewer";
 import { CHROMA_ICON, ItemTip } from "./InfoCards";
 import { SkinViewer, type SkinState } from "./SkinViewer";
-import { CountButton, LEGACY_ICON, Loading, TotalPanel, useOwned } from "./parts";
+import { CountButton, LEGACY_ICON, Loading, SearchBox, TotalPanel, useOwned } from "./parts";
 import { useNewItems } from "./newItems";
 import { openPurchase, type PurchaseWish } from "./PurchaseHost";
 
@@ -92,11 +91,11 @@ interface TabSpec {
   lock: number;
 }
 const SPEC: Record<CollectibleTab, TabSpec> = {
-  skins: { inventory: "CHAMPION_SKIN", total: tk("total owned skins"), none: tk("No skin matches your search."), cell: [154, 224], cols: 5, head: 54, box: [10, 0, 134, 194], frame: [10, -5, 134, 226], art: 194, lock: 30 },
+  skins: { inventory: "CHAMPION_SKIN", total: tk("total owned skins"), none: tk("No skin matches your search."), cell: [154, 224], cols: 5, head: 49, box: [10, 0, 134, 194], frame: [10, -5, 134, 226], art: 194, lock: 30 },
   icons: { inventory: "SUMMONER_ICON", total: tk("TOTAL OWNED ICONS"), none: tk("No icon matches your search."), cell: [108, 108], cols: 7, head: 48, box: [1, 1, 92, 92], frame: [1, -3, 92, 100], art: 90, lock: 30 },
-  wards: { inventory: "WARD_SKIN", total: tk("TOTAL OWNED WARDS"), none: tk("No ward matches your search."), cell: [150, 160], cols: 5, head: 48, box: [12, 12, 125, 121], frame: [12, 6, 123, 137], art: 121, lock: 30 },
-  chromas: { inventory: "CHAMPION_SKIN", total: tk("TOTAL OWNED CHROMAS"), none: tk("No chroma matches your search."), cell: [190, 200], cols: 4, head: 48, box: [10, 10, 170, 164], frame: [10, 4, 170, 178], art: 164, lock: 36 },
-  finishers: { inventory: "NEXUS_FINISHER", total: tk("TOTAL OWNED FINISHERS"), none: tk("No finisher matches your search."), cell: [190, 200], cols: 4, head: 54, box: [10, 4, 160, 160], frame: [7, 0, 167, 173], art: 160, lock: 30 },
+  wards: { inventory: "WARD_SKIN", total: tk("TOTAL OWNED WARDS"), none: tk("No ward matches your search."), cell: [150, 160], cols: 5, head: 48, box: [12, 12, 125, 121], frame: [12, 8, 123, 134], art: 121, lock: 30 },
+  chromas: { inventory: "CHAMPION_SKIN", total: tk("TOTAL OWNED CHROMAS"), none: tk("No chroma matches your search."), cell: [190, 200], cols: 4, head: 48, box: [10, 10, 170, 164], frame: [10, 8, 170, 178], art: 164, lock: 36 },
+  finishers: { inventory: "NEXUS_FINISHER", total: tk("TOTAL OWNED FINISHERS"), none: tk("No finisher matches your search."), cell: [190, 200], cols: 4, head: 52, box: [10, 2, 160, 162], frame: [7, 0, 167, 169], art: 162, lock: 30 },
 };
 
 interface Collected extends GroupItem {
@@ -273,10 +272,10 @@ function GroupedTab({
   };
 
   return (
-    <div className="-mb-5 -mr-6 flex h-[calc(100vh-138px)] min-h-[500px] gap-[39px]">
-      <aside className="ml-[8px] flex w-[194px] shrink-0 flex-col gap-[14px] overflow-y-auto pb-[20px]">
+    <div className="-mb-5 -mr-6 -mt-[1px] flex h-[calc(100vh-137px)] min-h-[500px] gap-[38px]">
+      <aside className="ml-[9px] flex w-[194px] shrink-0 flex-col overflow-y-auto pb-[20px]">
         <TotalPanel value={items.filter((i) => i.owned).length} label={t(spec.total)}>
-          <div className="mt-[14px] flex flex-wrap justify-center">
+          <div className={`mt-[12px] flex flex-wrap justify-center ${tab === "finishers" ? "pb-[4px]" : ""}`}>
             {tiers.map(([r, n]) => (
               <div key={r} className="flex w-1/6 justify-center">
                 <CountButton
@@ -293,28 +292,27 @@ function GroupedTab({
             ))}
           </div>
           {tab !== "finishers" && (
-            <div className="mt-[14px] flex justify-center gap-[26px] border-t border-grey-3 pt-[12px]">
+            <div className="-mx-[3px] mt-[12px] flex justify-center gap-[14px] border-t border-[rgba(161,156,140,.5)] pt-[13px] [&>button]:gap-[5px] [&>button]:pb-0">
               <CountButton icon={LEGACY_ICON} value={items.filter((i) => i.owned && i.legacy).length} title={t("Show only: {kind}", { kind: t("Legacy") })} active={legacyOnly} onClick={() => setLegacyOnly(!legacyOnly)} />
               {extra}
             </div>
           )}
         </TotalPanel>
-        <div className="relative">
-          <Search size={12} className="absolute left-[9px] top-1/2 -translate-y-1/2 text-gold-1" />
-          <input className="lol-input h-[30px] border-gold-4 pl-[26px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="mt-[8px] shrink-0">
+          <SearchBox value={query} onChange={setQuery} />
         </div>
-        {/* One child of the column, so its gap doesn't jump when the boxes are gone. */}
         <div className="shrink-0">
-          <Collapse open={by !== "mine"}>
-            <div className="flex flex-col gap-[12px] pb-[16px] pt-[2px]">
-              <Checkbox checked={unowned} onChange={(v) => set({ unowned: v })} label={t("Show unowned")} />
+          {/* As in the client the boxes keep their place while "My collection" has no use for them. */}
+          <div className={`h-[86px] transition-opacity duration-200 ${by === "mine" ? "invisible opacity-0" : ""}`}>
+            <div className="flex flex-col gap-[12px] pt-[13px]">
+              <Checkbox small checked={unowned} onChange={(v) => set({ unowned: v })} label={t("Show unowned")} />
               {tab !== "skins" && (
                 <div className={`transition-opacity duration-150 ${unowned ? "" : "pointer-events-none opacity-40"}`}>
-                  <Checkbox checked={unowned && unavailable} onChange={(v) => unowned && set({ unavailable: v })} label={t("Show unavailable")} />
+                  <Checkbox small checked={unowned && unavailable} onChange={(v) => unowned && set({ unavailable: v })} label={t("Show unavailable")} />
                 </div>
               )}
             </div>
-          </Collapse>
+          </div>
           <Select
             size="sm"
             className="w-full"
@@ -330,13 +328,13 @@ function GroupedTab({
         </div>
         <Select
           size="sm"
-          className="w-full"
+          className="mt-[12px] w-full"
           aria-label={t("Sort")}
           value={sort}
           onChange={(v) => set({ sort: v })}
           options={(GROUP_SORTS[tab][by] ?? []).map((s) => ({ value: s, label: t(SORT_LABEL[s]) }))}
         />
-        {by === "favorites" && !starred.size && <p className="text-[12px] leading-[17px] text-grey-1">{t("Nothing starred yet. Rest on a card and click its star.")}</p>}
+        {by === "favorites" && !starred.size && <p className="mt-[12px] text-[12px] leading-[17px] text-grey-1">{t("Nothing starred yet. Rest on a card and click its star.")}</p>}
       </aside>
       <div className="relative min-h-0 min-w-0 flex-1">
         {waiting ? (
@@ -495,7 +493,7 @@ function CollectibleTile({ tab, item, fresh, on, picked, onPick }: { tab: Collec
     : item.owned
       ? `${ART}/item-element/borders/border-${tier.frame}-${picked ? "selected" : on ? "current" : "gradient"}.svg`
       : null;
-  const gem = tab === "icons" ? tier.small : finisher ? 26 : tier.large;
+  const gem = tab === "icons" ? tier.small : finisher ? 26 : tab === "chromas" ? Math.max(28, tier.large) : tier.large;
   const { glow, see } = useGlow(`${tab}:${item.id}`, fresh);
   return (
     <HoverTip side="right" delay={150} tip={tipOf(item, tier.gem)} className="block shrink-0" style={{ width: spec.cell[0], height: spec.cell[1] }}>
@@ -533,7 +531,7 @@ function CollectibleTile({ tab, item, fresh, on, picked, onPick }: { tab: Collec
           src={finisher ? `${ART}/finisher/gems/exalted.png` : tier.gem}
           alt=""
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 object-contain"
-          style={{ width: gem, height: gem, left: x + w / 2, top: fy + fh - (tab === "icons" ? 5 : 9) }}
+          style={{ width: gem, height: gem, left: x + w / 2, top: fy + fh - (tab === "icons" ? 5 : tab === "chromas" ? 14 : 9) }}
         />
       )}
       {buyable && (
@@ -770,7 +768,8 @@ export function WardsTab() {
         name: w.name,
         image: lcuAssetUrl(w.wardImagePath),
         owned: mine,
-        bought: owned.map.get(w.id) ?? 0,
+        // Its date is the account's last sign-in, not a purchase: it stands under "Others", as in the client.
+        bought: w.id === 0 ? 0 : (owned.map.get(w.id) ?? 0),
         released: s.released,
         year: yearOf(s.released),
         available: mine || s.available,

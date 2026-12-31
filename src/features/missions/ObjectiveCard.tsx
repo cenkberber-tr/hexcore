@@ -3,7 +3,7 @@
 // waits glows and is taken with a click. Hexcore's own: the time left on the card, and a gold ring
 // and edge for what is almost done.
 import { ArtBack } from "@/components/ArtBack";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { motion } from "framer-motion";
 import { Clock } from "lucide-react";
 import { HoverTip } from "@/components/HoverTip";
@@ -28,16 +28,23 @@ const LINE = "h-px flex-1 from-transparent to-grey-2";
 function Ring({ row, done, nearly }: { row: ObjectiveRow; done: boolean; nearly: boolean }) {
   const reduce = useReduceMotion();
   const full = done || row.percent >= 100;
+  const gold = useId();
   return (
-    <span className="relative m-[7px] flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full bg-hex-black">
+    <span className={`relative m-[7px] flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full ${full ? "bg-[#181c1d]" : "bg-hex-black"}`}>
       {full ? (
         <>
           <span aria-hidden className="absolute inset-[2px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${OBJ_IMG}/objectives-card-completed-ring.png)` }} />
-          <svg viewBox="0 0 150 150" className="relative h-[27px] w-[27px]" fill="none" role="img" aria-label={t("Completed")}>
+          <svg viewBox="0 0 150 150" className="relative h-[30px] w-[25px]" fill="none" role="img" aria-label={t("Completed")}>
+            <defs>
+              <linearGradient id={gold} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="rgb(var(--gold-1))" />
+                <stop offset="100%" stopColor="rgb(var(--gold-3))" stopOpacity={0.9} />
+              </linearGradient>
+            </defs>
             <motion.path
               d="M12 70 l35 48 l92 -82"
-              className="stroke-gold-1"
-              strokeWidth={18}
+              stroke={`url(#${gold})`}
+              strokeWidth={20}
               pathLength={1}
               strokeDasharray={1}
               initial={reduce ? false : { strokeDashoffset: 1 }}
@@ -48,7 +55,7 @@ function Ring({ row, done, nearly }: { row: ObjectiveRow; done: boolean; nearly:
         </>
       ) : (
         <>
-          <svg viewBox="0 0 57 57" className="absolute inset-[2.5px] h-[57px] w-[57px] -rotate-90" fill="none" aria-hidden>
+          <svg viewBox="0 0 57 57" className="absolute inset-[2.5px] h-[57px] w-[57px] rotate-90" fill="none" aria-hidden>
             <circle cx="28.5" cy="28.5" r="26.5" strokeWidth={4} className="stroke-grey-4" />
             {row.percent > 0 && (
               <motion.circle
@@ -65,7 +72,7 @@ function Ring({ row, done, nearly }: { row: ObjectiveRow; done: boolean; nearly:
               />
             )}
           </svg>
-          <span className="relative font-display text-[12px] font-bold tabular-nums tracking-client text-gold-1">{row.asPercent ? formatPercent(row.percent) : `${row.current}/${row.total}`}</span>
+          <span className="relative font-display text-[12px] font-bold tabular-nums leading-[16px] tracking-[0.075em] text-gold-1">{row.asPercent ? formatPercent(row.percent) : `${row.current}/${row.total}`}</span>
         </>
       )}
     </span>
@@ -163,12 +170,12 @@ function Reward({ m, hubType, busy, claimed }: { m: Mission; hubType: string; bu
         <GameImage
           src={picture(first)}
           alt=""
-          className={`h-[50px] w-[50px] object-contain ${amount ? "-mb-[27px] [-webkit-mask-image:linear-gradient(180deg,#000_35%,transparent)]" : waits ? "mb-[8px]" : ""}`}
+          className={`h-[50px] w-[50px] object-contain ${amount ? "-mb-[25px] [-webkit-mask-image:linear-gradient(180deg,#000_35%,transparent)]" : waits ? "mb-[8px]" : ""}`}
         />
         {amount && (
           <>
-            <span className="relative font-display text-[22px] font-bold leading-[26px] tracking-[0.05em] text-gold-1 [text-shadow:0_0_10px_rgba(0,0,0,.4),-1px_-1px_0_#131f25,1px_-1px_0_#131f25,-1px_1px_0_#131f25,1px_1px_0_#131f25]">{formatNumber(amount.amount)}</span>
-            <span className="relative max-w-[80px] truncate text-[12px] uppercase leading-[15px] text-grey-1 [text-shadow:0_0_2px_#000,0_0_2px_#000]">{amount.unit}</span>
+            <span className="relative font-display text-[24px] font-semibold leading-[28px] tracking-[0.05em] text-gold-1 [text-shadow:0_0_10px_rgba(0,0,0,.4),-1px_-1px_0_#131f25,1px_-1px_0_#131f25,-1px_1px_0_#131f25,1px_1px_0_#131f25]">{formatNumber(amount.amount)}</span>
+            <span className="relative -mt-[3px] max-w-[84px] truncate font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-grey-1 [text-shadow:0_0_2px_#000,0_0_2px_#000]">{amount.unit}</span>
           </>
         )}
       </span>
@@ -227,7 +234,7 @@ export function ObjectiveCard({ m, hubType, lit, slim = false }: { m: Mission; h
       }`}
     >
       {back && (
-        <span aria-hidden className="absolute inset-0 overflow-hidden rounded-[5px] [-webkit-mask-image:linear-gradient(90deg,transparent_40%,rgba(0,0,0,.6))]">
+        <span aria-hidden className="absolute inset-y-0 left-0 right-[88px] overflow-hidden rounded-l-[5px] [-webkit-mask-image:linear-gradient(90deg,transparent_40%,rgba(0,0,0,.6))]">
           <img src={back} alt="" className="h-full w-full object-cover" />
         </span>
       )}
@@ -245,8 +252,8 @@ export function ObjectiveCard({ m, hubType, lit, slim = false }: { m: Mission; h
             <div className="flex items-center">
               <Ring row={r} done={done && (between !== "or" || rows.length === 1)} nearly={!done && r.percent >= NEARLY * 100} />
               <div className="min-w-0 flex-1 pr-[12px] text-left">
-                {title && <div className={`mb-[2px] truncate ${slim ? "" : "pr-[110px]"} text-[12px] leading-[16px] text-gold-soft`}>{title}</div>}
-                <div className={`line-clamp-2 text-gold-1 ${slim ? "text-[12px] leading-[20px]" : "text-[14px] leading-[19px]"}`} title={r.description.length > 130 ? clean(r.description) : undefined}>
+                {title && <div className={`mb-[3px] truncate ${slim ? "" : "pr-[110px]"} text-[12px] leading-[16px] tracking-[0.025em] text-gold-soft`}>{title}</div>}
+                <div className={`line-clamp-2 text-gold-1 ${slim ? "text-[12px] leading-[20px]" : "text-[14px] leading-[20px] tracking-[0.025em]"}`} title={r.description.length > 130 ? clean(r.description) : undefined}>
                   {clean(r.description || (title ? "" : missionName(m)))}
                 </div>
               </div>

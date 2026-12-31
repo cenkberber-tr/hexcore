@@ -11,7 +11,7 @@ export function CollectionSubNav() {
   const active = activeCollectionTab(page, useNav((s) => s.view.collectionTab));
   const dots = useCollectionDots();
   return (
-    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[28px] pr-[24px]">
+    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[33px] pr-[19px]">
       {COLLECTION_TABS.map((x) => {
         const on = x.id === active;
         return (

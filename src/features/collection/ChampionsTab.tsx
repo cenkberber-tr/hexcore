@@ -3,7 +3,6 @@
 // mastery, the season, Eternals or the last game.
 import { ArtBack } from "@/components/ArtBack";
 import { useMemo } from "react";
-import { Search } from "lucide-react";
 import { HoverTip } from "@/components/HoverTip";
 import { Collapse } from "@/components/motion";
 import { Checkbox, GameImage, Select } from "@/components/ui";
@@ -23,7 +22,7 @@ import { FavoriteStar } from "@/components/FavoriteStar";
 import { localeTag, t, tk } from "@/i18n";
 import { GroupedGrid } from "./GroupedGrid";
 import { ChampionTip, MasteryRing } from "./InfoCards";
-import { Loading, PanelFrame } from "./parts";
+import { Loading, SearchBox, PanelFrame } from "./parts";
 import { openPurchase } from "./PurchaseHost";
 
 const IMAGES = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-collections/global/default/images";
@@ -165,30 +164,29 @@ export function ChampionsTab() {
   }, [cards, by, sort, query, unowned, starred]);
 
   if (!cards || !groups || !prefs || (score.data === undefined && !score.error)) return <Loading error={error} />;
-  const gold = "relative bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text font-display text-[40px] font-bold leading-[36px] text-transparent";
-  const under = "relative mx-auto font-display text-[12px] font-bold uppercase leading-[15px] tracking-[0.075em] text-grey-1";
+  const gold = "relative bg-gradient-to-b from-gold-soft via-gold-2 via-35% to-gold-4 bg-clip-text font-display text-[40px] font-bold leading-[42px] tracking-[0.05em] text-transparent";
+  const under = "relative mx-auto font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-grey-1";
   return (
-    // Measured on the client at 1280 x 720: the side column 194 wide from x 8, then cells of 154 x 250.
-    <div className="-mb-5 -mr-6 flex h-[calc(100vh-138px)] min-h-[500px] gap-[25px]">
-      <aside className="ml-[8px] flex w-[194px] shrink-0 flex-col overflow-y-auto pb-[20px]">
+    // Measured on the client at 1280 x 720: the side column 194 wide from x 9, then cells of 154 x 250.
+    <div className="-mb-5 -mr-6 -mt-[1px] flex h-[calc(100vh-137px)] min-h-[500px] gap-[34px]">
+      <aside className="ml-[9px] flex w-[194px] shrink-0 flex-col overflow-y-auto pb-[20px]">
         {/* The client's box: a double gold frame, total mastery level and Eternals milestones. */}
-        <div className="relative mt-[2px] h-[178px] shrink-0 pt-[20px] text-center">
+        <div className="relative h-[183px] shrink-0 pt-[18px] text-center">
           <PanelFrame art="square-hextech-frame" top={18} bottom={18} />
           <div className={gold}>{formatNumber(score.data ?? cards.reduce((s, c) => s + c.level, 0))}</div>
-          <div className={`mt-[3px] max-w-[150px] ${under}`}>{t("Total mastery level")}</div>
-          <div className={`mt-[14px] ${gold}`}>{formatNumber(cards.reduce((s, c) => s + c.milestones, 0))}</div>
-          <div className={`mt-[6px] max-w-[160px] ${under}`}>{t("Eternals Milestones")}</div>
+          <div className={`max-w-[174px] ${under}`}>{t("Total mastery level")}</div>
+          <div className={`mt-[15px] ${gold}`}>{formatNumber(cards.reduce((s, c) => s + c.milestones, 0))}</div>
+          <div className={`max-w-[174px] ${under}`}>{t("Eternals Milestones")}</div>
         </div>
-        <div className="relative mt-[21px]">
-          <Search size={13} strokeWidth={2.5} className="absolute left-[10px] top-1/2 -translate-y-1/2 text-gold-soft" />
-          <input className="lol-input h-[28px] border-gold-4 pl-[28px] text-[12px]" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="mt-[18px]">
+          <SearchBox value={query} onChange={setQuery} />
         </div>
         <Collapse open={!byOwnership} className="shrink-0">
-          <div className="pt-[12px]">
-            <Checkbox checked={prefs.unowned} onChange={(v) => set({ unowned: v })} label={t("Show unowned")} />
+          <div className="pt-[13px]">
+            <Checkbox small checked={prefs.unowned} onChange={(v) => set({ unowned: v })} label={t("Show unowned")} />
           </div>
         </Collapse>
-        <div className="mt-[13px] flex flex-col gap-[14px]">
+        <div className="mt-[12px] flex flex-col gap-[12px]">
           <Select size="sm" className="w-full" aria-label={t("Group by")} value={by} onChange={(v) => set({ by: v })} options={CHAMPION_GROUPS.map((g) => ({ value: g, label: t(GROUP_LABEL[g]) }))} />
           <Select size="sm" className="w-full" aria-label={t("Sort")} value={sort} onChange={(v) => set({ sort: v })} options={CHAMPION_SORTS.map((s) => ({ value: s, label: t(SORT_LABEL[s]) }))} />
           {by === "favorites" && starred.size === 0 && <p className="text-[12px] leading-[17px] text-grey-1">{t("Nothing starred yet. Rest on a card and click its star.")}</p>}
@@ -225,22 +223,22 @@ function ChampionTile({ card, seasonal, starred, onStar }: { card: ChampionCard;
   const badges = [card.loyalty || card.gamePass ? "loyalty.png" : "", card.rental ? "rental.png" : "", card.free ? "free-rotation.png" : ""].filter(Boolean);
   return (
     <HoverTip side="right" delay={150} tip={<ChampionTip c={card} />} className="group relative block h-[250px] w-[154px] shrink-0">
-      <button type="button" data-sound="gridClick" onClick={() => openChampion(card.id)} className="absolute left-[8px] top-[8px] block w-[134px]" aria-label={card.name}>
-        <span className="relative block h-[200px] border border-grey-4 bg-hex-black transition-colors duration-150 group-hover:border-gold-3">
+      <button type="button" data-sound="gridClick" onClick={() => openChampion(card.id)} className="absolute left-[8px] top-[8px] block w-[136px]" aria-label={card.name}>
+        <span className="relative block h-[202px] border border-grey-4 bg-hex-black transition-colors duration-150 group-hover:border-gold-3">
           <span className="block h-full overflow-hidden">
-            <GameImage src={card.art} alt="" className={`h-full w-full object-cover object-top transition-opacity duration-200 group-hover:opacity-100 ${has ? "opacity-80" : "opacity-60"}`} />
+            <GameImage src={card.art} alt="" className={`h-full w-full object-cover object-top transition-opacity duration-200 group-hover:opacity-100 opacity-60`} />
           </span>
           {has && (
             <>
               {/* The client's footer: the Eternals milestones on the right; the mastery banner is drawn over it. */}
-              <span className="absolute inset-x-0 bottom-0 flex h-[35px] items-center justify-center border-t border-grey-4 bg-gradient-to-t from-hex-black to-hex-black/65 pl-[52px]">
+              <span className="absolute inset-x-0 bottom-0 flex h-[36px] items-center justify-center border-t border-grey-4 bg-gradient-to-t from-hex-black to-hex-black/65 pl-[52px]">
                 <img src={`${ITEM_ART}/${card.stonesOwned > 0 ? "eternal-icon-grey.png" : "eternal-icon-dark-grey.png"}`} alt="" className="mr-[9px] h-[15px] w-[11px] object-contain" />
                 <span className={`relative top-[1px] text-[12px] ${card.stonesOwned > 0 ? "text-grey-1 group-hover:text-gold-soft" : "text-grey-3"}`}>{card.milestones}</span>
               </span>
               {seasonal && played ? (
                   <>
-                    <img src={`${ITEM_ART}/mastery-banner-${banner(card.level)}.png`} alt="" className="pointer-events-none absolute -left-[8px] top-[157px] h-[62px] max-w-none" />
-                    <span className="absolute left-[3px] top-[166px]">
+                    <img src={`${ITEM_ART}/mastery-banner-${banner(card.level)}.png`} alt="" className="pointer-events-none absolute -left-[8px] top-[159px] h-[62px] max-w-none" />
+                    <span className="absolute left-[3px] top-[168px]">
                       <MasteryRing size={37} percent={card.grades.length ? (done / card.grades.length) * 100 : 0}>
                         <b className="font-display text-[14px] tracking-[0.05em] text-gold-1">{roman(Math.min(card.milestone, BONUS_MILESTONE))}</b>
                       </MasteryRing>
@@ -251,19 +249,19 @@ function ChampionTile({ card, seasonal, starred, onStar }: { card: ChampionCard;
                 <img
                   src={`${ITEM_ART}/crest-and-banner-mastery-${seasonal ? 0 : Math.min(10, card.level)}.png`}
                   alt=""
-                  className={`pointer-events-none absolute max-w-none object-contain ${card.level > 0 && !seasonal ? "-left-[8px] top-[158px] h-[62px] w-[65px]" : "left-0 top-[163px] h-[35px] w-[46px] object-left-top"}`}
+                  className={`pointer-events-none absolute max-w-none object-contain ${card.level > 0 && !seasonal ? "-left-[8px] top-[160px] h-[62px] w-[65px]" : "left-0 top-[165px] h-[35px] w-[46px] object-left-top"}`}
                 />
               )}
             </>
           )}
         </span>
-        <span className={`mt-[15px] block truncate text-center text-[13px] ${has ? "text-gold-1" : "text-grey-2"}`}>{card.name}</span>
+        <span className={`mt-[16px] block truncate text-center text-[13px] leading-[16px] tracking-[0.025em] transition-colors duration-150 ${has ? "text-grey-1 group-hover:text-gold-1" : "text-grey-2"}`}>{card.name}</span>
       </button>
       <FavoriteStar on={starred} onToggle={onStar} className="left-[9px] top-[9px]" />
       {badges.map((b, i) => (
-        <img key={b} src={`${ITEM_ART}/${b}`} alt="" className="pointer-events-none absolute right-[4px] h-[24px] w-[24px] object-contain" style={{ top: -2 + i * 20 }} />
+        <img key={b} src={`${ITEM_ART}/${b}`} alt="" className="pointer-events-none absolute right-[1px] h-[24px] w-[24px] object-contain" style={{ top: -1 + i * 20 }} />
       ))}
-      {!has && <LockButton className="left-[63px] top-[196px]" size={24} label={t("Unlock {name}", { name: card.name })} onClick={() => openPurchase({ category: "CHAMPION", itemId: card.id, name: card.name, art: { src: skinSplashUrl(card.id * 1000), cover: true } })} />}
+      {!has && <LockButton className="left-[64px] top-[198px]" size={24} label={t("Unlock {name}", { name: card.name })} onClick={() => openPurchase({ category: "CHAMPION", itemId: card.id, name: card.name, art: { src: skinSplashUrl(card.id * 1000), cover: true } })} />}
     </HoverTip>
   );
 }

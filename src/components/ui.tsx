@@ -271,17 +271,20 @@ export function Checkbox({
   detail,
   alignTop = false,
   disabled = false,
+  small = false,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: ReactNode;
+  /** The client's own size: a 14px box with its wide-set words close to it. */
+  small?: boolean;
   detail?: string;
   alignTop?: boolean;
   disabled?: boolean;
 }) {
   return (
-    <label className={`flex select-none gap-2.5 text-left text-[12px] text-grey-muted transition-opacity duration-150 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"} ${alignTop ? "items-start" : "items-center"}`}>
-      <span className={`relative flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${alignTop ? "mt-0.5" : ""} ${checked ? "border-gold-2 bg-gold-5/80 text-gold-1" : "border-grey-3 bg-hex-black hover:border-gold-4"}`}>
+    <label className={`flex select-none ${small ? "gap-[5px]" : "gap-2.5"} text-left text-[12px] text-grey-muted transition-opacity duration-150 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"} ${alignTop ? "items-start" : "items-center"}`}>
+      <span className={`relative flex ${small ? "h-[14px] w-[14px]" : "h-4 w-4"} shrink-0 items-center justify-center border transition-colors ${alignTop ? "mt-0.5" : ""} ${checked ? "border-gold-2 bg-gold-5/80 text-gold-1" : `${small ? "border-gold-4" : "border-grey-3"} bg-hex-black hover:border-gold-4`}`}>
         <input
           type="checkbox"
           className="peer sr-only"
@@ -292,7 +295,7 @@ export function Checkbox({
         {checked && <Check size={11} strokeWidth={3} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-grey-1">{label}</span>
+        <span className={`block text-grey-1 ${small ? "leading-[16px] tracking-[0.1em]" : ""}`}>{label}</span>
         {detail && <span className="block text-[11px] text-grey-faint">{detail}</span>}
       </span>
     </label>

@@ -116,10 +116,10 @@ function GroupHeading<T>({ group, first, counts, totals, foreign }: { group: Ite
           {group.note && <p className="line-clamp-3 px-[20px] text-center text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">{group.note}</p>}
         </div>
       ) : (
-        <div className="flex items-baseline px-[8px] pt-[8px]">
+        <div className="flex items-baseline px-[8px] pt-[7px]">
           {gem && <img src={gem} alt="" className="mr-[8px] h-[20px] w-[20px] shrink-0 self-center object-contain" />}
           {group.title && (
-            <h3 lang={lang} className={`truncate pr-[32px] font-display font-bold uppercase leading-[22px] text-gold-1 ${group.major ? "text-[18px] tracking-[0.05em]" : "text-[14px] tracking-[0.075em]"}`}>
+            <h3 lang={lang} className={`truncate pr-[32px] client-caps font-display font-bold leading-[22px] text-gold-1 ${group.major ? "text-[18px] tracking-[0.05em]" : "text-[14px] tracking-[0.075em]"}`}>
               {group.title}
             </h3>
           )}

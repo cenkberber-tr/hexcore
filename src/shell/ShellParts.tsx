@@ -4,7 +4,7 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { askQuit } from "./QuitDialog";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AlertTriangle, Bell, CheckCircle2, ChevronDown, Info, LogIn, PlugZap, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Info, LogIn, PlugZap, UserRound } from "lucide-react";
 import { closeAccounts, openAccounts, useAccountsDialog } from "@/stores/accountsDialog";
 import { useAccountLogin } from "@/stores/accountLogin";
 import { AnimatePresence, motion } from "framer-motion";
@@ -134,6 +134,8 @@ function NoticeRow({ n }: { n: Notice }) {
   );
 }
 
+const BELL = "url(https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-social/global/default/notifications_button_icon.png) center / contain no-repeat";
+
 export function NotificationCenter() {
   const { items, markAllRead, clear } = useNotifications();
   const [open, setOpen] = useState(false);
@@ -160,8 +162,8 @@ export function NotificationCenter() {
         }}
         aria-label={t("Notifications")}
       >
-        {/* The client's bell: filled, in #5b5a56. */}
-        <Bell size={15} fill="currentColor" />
+        {/* The client's own bell, in #5b5a56. */}
+        <span aria-hidden className="block h-[18px] w-[18px] bg-current" style={{ mask: BELL, WebkitMask: BELL }} />
         {(unread > 0 || away) && <span className="notify-dot absolute right-1 top-0.5 h-[6px] w-[6px]" />}
       </button>
       <AnimatePresence>
@@ -207,7 +209,7 @@ const CONTROL = "flex h-[22px] w-[33px] items-center justify-center text-grey-1 
 const CONTROL_ICONS = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-navigation/global/default/images";
 
 /** The client's own control icon, drawn in the text colour so it can change on hover. */
-function ControlIcon({ name, size = 16 }: { name: "help" | "hide" | "settings" | "close"; size?: number }) {
+function ControlIcon({ name, size = 18 }: { name: "help" | "hide" | "settings" | "close"; size?: number }) {
   const mask = `url(${CONTROL_ICONS}/control-${name}.png) center / contain no-repeat`;
   return <span aria-hidden className="block bg-current" style={{ width: size, height: size, mask, WebkitMask: mask }} />;
 }
@@ -231,13 +233,13 @@ export function WindowControls() {
         aria-label={t("Accounts")}
         title={t("Accounts")}
       >
-        <UserRound size={15} strokeWidth={2.2} />
+        <UserRound size={16} strokeWidth={2.2} />
       </button>
       <button className={CONTROL} onClick={() => void w?.minimize()} aria-label={t("Minimize")} title={t("Minimize")}>
         <ControlIcon name="hide" />
       </button>
       <button className={`relative ${CONTROL} ${settingsOpen ? "text-gold-1" : ""}`} onClick={() => openSettings()} aria-label={t("Settings")} title={update ? `${t("Settings")}\n${t("A new version of Hexcore is ready.")}` : t("Settings")}>
-        <ControlIcon name="settings" size={17} />
+        <ControlIcon name="settings" />
         {update && <span aria-hidden className="absolute right-[4px] top-0 h-[7px] w-[7px] rotate-45 bg-teal-2" />}
       </button>
       {/* Inside the client this is the client's close button: Hexcore asks, then both close. */}

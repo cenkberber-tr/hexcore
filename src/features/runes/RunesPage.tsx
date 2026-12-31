@@ -1,3 +1,4 @@
+import { CollectionBackdrop } from "@/features/collection/parts";
 import { useMemo } from "react";
 import { X } from "lucide-react";
 import { RequiresClient } from "@/components/RequiresClient";
@@ -64,6 +65,7 @@ export function RunesContent() {
 export default function RunesPage() {
   return (
     <>
+      <CollectionBackdrop />
       <PageHeader title={t("Rune Pages")} />
       <RequiresClient>
         <RunesContent />

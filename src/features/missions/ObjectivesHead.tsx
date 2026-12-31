@@ -23,7 +23,7 @@ const FAME = [tk("Newbie"), tk("Recognized"), tk("Lowkey famous"), tk("Icon"), t
 
 function Level({ n }: { n: number }) {
   return (
-    <span className="relative flex h-[18px] w-[36px] shrink-0 items-center justify-center font-display text-[12px] font-bold tabular-nums text-grey-1">
+    <span className="relative flex h-[18px] w-[36px] shrink-0 items-center justify-center z-[1] font-display text-[12px] font-bold tabular-nums tracking-[0.075em] text-grey-1">
       <span aria-hidden className="absolute inset-0 bg-contain" style={{ backgroundImage: `url(${OBJ_IMG}/objectives-seasonpass-level.svg)` }} />
       <span className="relative">{n}</span>
     </span>
@@ -36,7 +36,7 @@ function XpBar({ level, xp, next, unit }: { level: number; xp: number; next: num
   return (
     <div className="flex items-center">
       <Level n={level} />
-      <div className="relative -mx-[6px] flex h-[15px] flex-1 items-center justify-center border border-grey-3 bg-hex-line">
+      <div className="relative -mx-[10px] flex h-[17px] flex-1 items-center justify-center border border-grey-3 bg-hex-line">
         <motion.div
           className="absolute inset-y-0 left-0 overflow-hidden bg-gradient-to-r from-teal-4 via-teal-3 to-[#b2d9db]"
           initial={reduce ? false : { width: 0 }}
@@ -45,7 +45,7 @@ function XpBar({ level, xp, next, unit }: { level: number; xp: number; next: num
         >
           <LootClip src={`${OBJ}/videos/progress-bar-animation.webm`} loop className="absolute right-0 top-0 h-[14px] w-[640px] max-w-none object-cover" />
         </motion.div>
-        <span className="relative text-[12px] font-semibold leading-[14px] tracking-[0.05em] text-gold-1 [text-shadow:0_1px_1px_#000]">
+        <span className="relative text-[12px] font-semibold leading-[16px] tracking-[0.05em] text-gold-1 [text-shadow:0_1px_1px_#000]">
           {formatNumber(xp)} / {formatNumber(next)} {unit}
         </span>
       </div>
@@ -54,37 +54,51 @@ function XpBar({ level, xp, next, unit }: { level: number; xp: number; next: num
   );
 }
 
-function Frame({ picture, dim = true, eventId, children }: { picture: string | null; dim?: boolean; /** Its pass, for the button that opens it. */ eventId?: string; children: ReactNode }) {
+function Frame({ picture, dim = true, centred = false, eventId, children }: { picture: string | null; dim?: boolean; /** Words alone stand in the middle of its height. */ centred?: boolean; /** Its pass, for the button that opens it. */ eventId?: string; children: ReactNode }) {
   const openable = usePasses().some((p) => p.activeEventId === eventId) && CLIENT_HOST;
+  const go = () => {
+    useObjectives.getState().hide();
+    openPass(eventId!);
+  };
+  // As in the client the whole head opens the pass: its picture lights up, and the line under the name says so (Line).
   return (
-    <div className="relative h-[124px] w-full overflow-hidden">
-      {picture && <GameImage src={picture} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+    <div
+      role={openable ? "button" : undefined}
+      tabIndex={openable ? 0 : undefined}
+      aria-label={openable ? t("View Pass") : undefined}
+      onClick={openable ? go : undefined}
+      onKeyDown={(e) => openable && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
+      className={`relative h-[124px] w-full overflow-hidden ${openable ? "group/head cursor-pointer" : ""}`}
+    >
+      {picture && <GameImage src={picture} alt="" className="absolute inset-0 h-full w-full object-cover transition-[filter] duration-200 group-hover/head:brightness-125 group-active/head:brightness-50 group-active/head:contrast-75" />}
       {dim && <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,#000),linear-gradient(90deg,#000_42%,rgba(0,0,0,.4)_80%)] opacity-60" />}
-      <div className="relative flex h-full flex-col justify-center pl-[17px] pr-[30px]">{children}</div>
-      {openable && (
-        <button
-          type="button"
-          onClick={() => {
-            useObjectives.getState().hide();
-            openPass(eventId!);
-          }}
-          className="lol-btn-ghost lol-btn-sm absolute right-[40px] top-[34px]"
-        >
-          {t("View Pass")}
-        </button>
-      )}
+      <div className={`relative h-full pl-[17px] pr-[30px] ${centred ? "flex flex-col justify-center" : "pt-[17px]"}`}>{children}</div>
     </div>
   );
 }
 
-const NAME = "truncate font-display text-[21px] font-bold leading-[26px] tracking-[0.05em] text-gold-1";
+/** The line under the name: with the pointer on the head it slides away for "View Pass". */
+function Line({ big = false, children }: { /** ARAM: Mayhem's, for its rank. */ big?: boolean; children?: ReactNode }) {
+  const slide = `${big ? "h-[22px] -translate-y-[22px]" : "h-[16px] -translate-y-[16px]"} transition-transform duration-200 ease-in-out group-hover/head:translate-y-0`;
+  return (
+    <div className={`shrink-0 overflow-hidden tracking-[0.05em] text-[#fabe0a] ${big ? "mt-[8px] h-[22px] font-display text-[18px] font-bold uppercase leading-[22px]" : "mt-[3px] h-[16px] text-[12px] leading-[16px]"}`}>
+      <div aria-hidden className={`flex ${slide}`}>
+        {t("View Pass")}
+        <span className="ml-[4px] h-[16px] w-[16px] self-center bg-cover bg-center" style={{ backgroundImage: `url(${OBJ_IMG}/view-arrow.svg)` }} />
+      </div>
+      <div className={`truncate ${slide}`}>{children}</div>
+    </div>
+  );
+}
+
+const NAME = "truncate font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1";
 
 function NextReward({ reward }: { reward: NonNullable<NonNullable<HubBanner["trackProgress"]>["nextReward"]> }) {
   const locked = reward.state === "PREMIUM";
   return (
-    <span title={[reward.name, locked ? t("The next reward needs the Battle Pass upgrade.") : ""].filter(Boolean).join(". ") || undefined} className="relative block h-[42px] w-[42px] shrink-0 border-2 border-gold-4 bg-hex-panel">
-      <GameImage src={lcuAssetUrl(reward.thumbIconPath)} alt="" className={`h-full w-full object-contain ${locked ? "opacity-40" : ""}`} />
-      {locked && <img src={`${OBJ_IMG}/lockclosed.svg`} alt="" className="absolute -bottom-[3px] -right-[5px]" />}
+    <span title={[reward.name, locked ? t("The next reward needs the Battle Pass upgrade.") : ""].filter(Boolean).join(". ") || undefined} className="relative block h-[44px] w-[44px] shrink-0 border-2 bg-black/60 [border-image:linear-gradient(rgb(var(--gold-2)),rgb(var(--gold-3))_18%,rgb(var(--gold-4)))_1]">
+      <GameImage src={lcuAssetUrl(reward.thumbIconPath)} alt="" className="h-full w-full object-contain" />
+      {locked && <img src={`${OBJ_IMG}/lockclosed.svg`} alt="" className="absolute bottom-[2px] right-px h-[16px] w-[10px]" />}
     </span>
   );
 }
@@ -95,7 +109,7 @@ function Newcomer({ picture, name }: { picture: string | null; name: string }) {
     <Frame picture={picture}>
       <div className={NAME}>{name}</div>
       {me && (
-        <div className="mt-[16px]">
+        <div className="mt-[44px]">
           <XpBar level={me.summonerLevel} xp={me.xpSinceLastLevel ?? 0} next={me.xpUntilNextLevel ?? 0} unit={t("XP")} />
         </div>
       )}
@@ -117,9 +131,9 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   if (kind === "mayhem") {
     const level = banner?.trackProgress?.currentLevel ?? 0;
     return (
-      <Frame picture={picture} dim={false} eventId={category.id}>
+      <Frame picture={picture} dim={false} centred eventId={category.id}>
         <div className="font-display text-[24px] font-bold uppercase leading-[28px] tracking-[0.05em] text-gold-1">{t("ARAM: Mayhem")}</div>
-        <div className="mt-[8px] font-display text-[18px] font-bold uppercase leading-[22px] text-gold-3">{t(FAME[level] ?? FAME[0]!)}</div>
+        <Line big>{t(FAME[level] ?? FAME[0]!)}</Line>
         {left}
       </Frame>
     );
@@ -129,7 +143,7 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
     return (
       <Frame picture={picture} eventId={category.id}>
         <div className={NAME}>{title}</div>
-        <div className="mt-[4px] text-[12px] text-gold-3">{level === 0 ? t("Not started") : level >= totalLevels ? t("Pass complete!") : t("Level {level} of {total}", { level, total: totalLevels })}</div>
+        <Line>{level === 0 ? t("Not started") : level >= totalLevels ? t("Pass complete!") : t("Level {level} of {total}", { level, total: totalLevels })}</Line>
         {left}
       </Frame>
     );
@@ -137,8 +151,9 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   const track = kind === "pass" ? banner?.trackProgress : undefined;
   if (!track)
     return (
-      <Frame picture={picture} eventId={category.id}>
-        <div className={NAME}>{title}</div>
+      <Frame picture={picture} centred eventId={category.id}>
+        <div className={`shrink-0 ${NAME}`}>{title}</div>
+        {hub && <Line />}
         {left}
       </Frame>
     );
@@ -146,21 +161,21 @@ export function ObjectivesHead({ category, name }: { category: Category; name: s
   const real = next && (next.name || next.description || next.level) ? next : null;
   return (
     <Frame picture={picture} eventId={category.id}>
-      <div className="flex items-center gap-[18px]">
+      <div className="flex items-start gap-[16px]">
         {real && <NextReward reward={real} />}
         <div className="min-w-0">
           <div className={NAME}>{title}</div>
           {real && (
-            <div className="mt-[2px] truncate text-[12px] leading-[16px] tracking-[0.05em] text-gold-3">
+            <Line>
               {real.state === "PREMIUM" ? t("Next Reward") : t("Free Reward")}
               {": "}
               <span className="font-semibold">{t("Level {n}", { n: real.level ?? "" })}</span>
               {real.name && <span className="text-grey-1"> · {real.name}</span>}
-            </div>
+            </Line>
           )}
         </div>
       </div>
-      <div className="mt-[15px]">
+      <div className={real ? "mt-[22px]" : "mt-[44px]"}>
         <XpBar level={track.currentLevel ?? 0} xp={track.currentXP ?? 0} next={track.nextLevelXP ?? 0} unit={t("BXP")} />
       </div>
       {left}
