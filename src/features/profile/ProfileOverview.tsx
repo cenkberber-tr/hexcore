@@ -304,8 +304,34 @@ function openMatches(p: PlayerData) {
   if (!p.mine) useNav.getState().setView("player", { puuid: p.summoner.puuid, riotId: `${p.summoner.gameName}#${p.summoner.tagLine}` } satisfies SearchedPlayer, false);
 }
 
+/** The wings begin this long after the crest is there (the client's rank-crest-intro). */
+const WINGS_MS = 400;
+
+/**
+ * Every time a profile is opened its ranked crest unfolds anew, as in the client: `visit` counts the
+ * openings (a page kept by the caching mode is not mounted again), `unfold` is for the crest of this one.
+ */
+function useCrestEntrance(): { visit: number; unfold: "wait" | "play" } {
+  const active = usePageActive();
+  const shown = useContext(PageShownContext);
+  const [visit, setVisit] = useState(0);
+  const [played, setPlayed] = useState(-1);
+  const here = useRef(active);
+  useEffect(() => {
+    if (here.current && !active) setVisit((v) => v + 1);
+    here.current = active;
+  }, [active]);
+  useEffect(() => {
+    if (!active || !shown) return;
+    const id = window.setTimeout(() => setPlayed(visit), WINGS_MS);
+    return () => window.clearTimeout(id);
+  }, [active, shown, visit]);
+  return { visit, unfold: played === visit ? "play" : "wait" };
+}
+
 /** The icon inside its crest: the client's ranked crest, the level frame, or a plain gold ring. */
 function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, mine, onOpen }: { iconId: number; level: number; borderLevel: number; crest?: string; tier?: string; division?: string; crystal?: string; mine: boolean; onOpen: () => void }) {
+  const { visit, unfold } = useCrestEntrance();
   return (
     <button
       type="button"
@@ -316,7 +342,7 @@ function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, min
       className="group relative mx-auto flex items-center justify-center"
       style={{ width: 100, height: 100 }}
     >
-      <CrestArt iconId={iconId} level={borderLevel > 0 ? borderLevel : level} crest={crest} tier={tier} division={division} crystal={crystal} />
+      <CrestArt key={visit} unfold={unfold} iconId={iconId} level={borderLevel > 0 ? borderLevel : level} crest={crest} tier={tier} division={division} crystal={crystal} />
     </button>
   );
 }

@@ -64,6 +64,8 @@ export const CHANGELOG: Release[] = [
       tk("In the low priority queue the client's own window says how long you still wait, and goes by itself when it is over. You can put it away and go on using Hexcore; the queue's card keeps the time."),
       tk("Active penalties show in red over the friends list, as in the client: how many games or how much time each has left."),
       tk("Ctrl+H takes Hexcore out of the client and back in; the same button stands at the bottom left of Settings, and the shortcut can be changed."),
+      tk("Profile: a ranked crest unfolds its wings each time you open a profile, yours or another player's, with the client's own sound."),
+      tk("The top bar stands as in the client: Play at the client's place, and the icons in its order and groups."),
       tk("Loot stands on the client's own sizes, pictures and words: the list, the bottom bar, the chest screen and the small card over a chest."),
       tk("Loot: \"Select\" beside the sort box lets you pick shards one click at a time and disenchant them together."),
       tk("Ctrl+J puts Hexcore aside at once, so you can go on in the client itself, and brings it back. It works even when Hexcore is stuck; choose another key in Settings."),

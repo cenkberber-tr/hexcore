@@ -193,6 +193,15 @@ export function playLootSound(name: string) {
   post({ play: ["sfx-ui", `/fe/lol-loot/assets/audio/sfx-loot-${name}.ogg`] });
 }
 
+let wingsAt = -1000;
+/** A ranked crest's wings unfolding, by tier. Of several at once only the first is heard, as in the client. */
+export function playWingsSound(tier: string) {
+  const now = performance.now();
+  if (now - wingsAt < 1000) return;
+  wingsAt = now;
+  post({ play: ["sfx-ui", `${STATIC}/challenges/sfx-mini-wings-${tier.toLowerCase()}.ogg`] });
+}
+
 /** A summoner spell chosen: each has its own sound. */
 export function playSpellSound(id: number) {
   post({ play: ["sfx-ui", `${CS}/sfx-spellchoose-${id}.ogg`] });

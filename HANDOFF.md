@@ -56,7 +56,9 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 - Not compared yet: Arena, ARAM and custom lobbies; a lobby with several players. The friends' ranking opens Profile › Ranked, where the client has a flyout.
 - **Loot › Crafting done, too**: list, bottom bar, chest screen, text card of chests. Ours stay: "Ready to open", "Select" (`pickByHand`), the X. Mythic Essence is no longer a tile (the client has none; it stands top right). Not compared: The Sanctum, Mythic Shop, cards and menus of shards (the test account has none).
 - **Ctrl+J** (`host/peek.ts` and "The way out" in the plugin): tried with the page blocked for 12 s, the key still brought the client. Sliding markers need `layoutDependency={0}` (`motion.tsx`, `railsStay.test.ts`).
-- Next: top bar (Play button about 10 px further left in the client; order pass, Clash, Collection, Loot, Your Shop, Store), then Collection, Objectives, social panel.
+- **Top bar done**: Play at x 30, icons 48 px in the client's order and groups (pass | Clash | Collection, Loot | Your Shop, Store |).
+- A profile's ranked crest unfolds on every visit (`useCrestEntrance` in `ProfileOverview.tsx`), with the tier's own sound (`playWingsSound`, heard in the lobby too).
+- Next: Collection, Objectives, social panel.
 - The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
 
 Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.

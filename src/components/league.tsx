@@ -8,6 +8,7 @@ import { useQueueNames } from "@/lib/gameData";
 import { GameImage } from "./ui";
 import { useReduceMotion } from "./motion";
 import { useEffect, useState } from "react";
+import { playWingsSound } from "@/lib/sounds";
 import { loadWingsUnfold, WingsUnfold } from "./WingsUnfold";
 
 /** Share of the crest box the icon fills in the client's crest (lol-regalia-crest). */
@@ -93,7 +94,7 @@ export function RankedCrest({
         style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.2 - h / 2, opacity: folded ? 0 : 1 }}
       />
       {folded && unfold !== "wait" && (
-        <WingsUnfold tier={tier} style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.2 - h / 2 }} onStart={() => setWings("moving")} onDone={() => setWings("there")} />
+        <WingsUnfold tier={tier} style={{ width: w, height: h, left: box / 2 - w / 2, top: box * 0.2 - h / 2 }} onStart={() => (playWingsSound(tier), setWings("moving"))} onDone={() => setWings("there")} />
       )}
       {plate && (
         <span

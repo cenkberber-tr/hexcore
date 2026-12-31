@@ -36,7 +36,7 @@ const BOX = 100;
 const ICON = 78;
 
 /** The icon inside its border: the ranked crest, a level border, or a plain gold ring. */
-export function CrestArt({ iconId, level, crest, tier, division, crystal }: { iconId: number; level: number; crest?: string; tier?: string; division?: string; crystal?: string }) {
+export function CrestArt({ iconId, level, crest, tier, division, crystal, unfold }: { iconId: number; level: number; crest?: string; tier?: string; division?: string; crystal?: string; /** A ranked crest that has just come: see RankedCrest. */ unfold?: "wait" | "play" }) {
   const ranked = crest === "ranked" && isRanked(tier);
   const frame = crest === "prestige" ? levelFrameUrl(level) : null;
   const gem = crystalUrl(crystal);
@@ -51,7 +51,7 @@ export function CrestArt({ iconId, level, crest, tier, division, crystal }: { ic
   return (
     <>
       {ranked ? (
-        <RankedCrest box={BOX} tier={tier!} division={division} crystal={crystal} crystalTop={58}>
+        <RankedCrest box={BOX} tier={tier!} division={division} crystal={crystal} crystalTop={58} unfold={unfold}>
           {icon}
         </RankedCrest>
       ) : (

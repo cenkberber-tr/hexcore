@@ -172,7 +172,7 @@ function PlayButton() {
       ? t("Party")
       : t("Play");
   return (
-    <div className="flex h-full items-center pl-[40px]">
+    <div className="flex h-full items-center pl-[30px]">
       <div
         ref={root}
         data-sound="none"
@@ -308,11 +308,11 @@ function IconTab({ id, icon, light = false }: { id: SectionId; icon: string; /**
       title={connected ? label : t("{page} · Needs the client", { page: label })}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      className={`nav-tab group relative flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
+      className={`nav-tab group relative flex h-full w-[48px] items-center justify-center transition-[color,opacity] duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"} ${connected || active ? "" : "opacity-45 hover:opacity-80"}`}
     >
       <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
       {/* As in the client, not on the page that is open. */}
-      {light && !active && <Pip className="left-[36px] top-[26px]" />}
+      {light && !active && <Pip className="left-[35px] top-[26px]" />}
     </button>
   );
 }
@@ -320,8 +320,8 @@ function IconTab({ id, icon, light = false }: { id: SectionId; icon: string; /**
 /** Collection, with the client's light when something new came to it. */
 const CollectionTab = () => <IconTab id="collection" icon="nav-icon-collections.svg" light={useCollectionAlert()} />;
 
-/** The thin divider between icon tabs, fading out at both ends. */
-const IconDivider = () => <span aria-hidden className="my-[14px] w-px bg-gradient-to-b from-transparent via-gold-5 to-transparent" />;
+/** The divider between groups of icon tabs, fading out at both ends (the client's right-nav-vertical-rule). */
+const IconDivider = () => <span aria-hidden className="mt-[13px] h-[57px] w-[2px] shrink-0 bg-gradient-to-b from-transparent via-gold-soft to-transparent" />;
 
 // ---------------------------------------------------------------------------
 // Wallet
@@ -666,10 +666,10 @@ function PassTab() {
         title={label}
         aria-label={label}
         aria-current={active ? "page" : undefined}
-        className={`nav-tab group relative flex h-full w-[50px] items-center justify-center transition-colors duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
+        className={`nav-tab group relative flex h-full w-[48px] items-center justify-center transition-colors duration-300 ${active ? "text-gold-1" : "text-gold-soft hover:text-gold-1"}`}
       >
         <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
-        {unclaimed > 0 ? <Count n={unclaimed} className="absolute left-[34px] top-[25px]" /> : passes.some((p) => p.showPip) && !active && <Pip className="left-[36px] top-[26px]" />}
+        {unclaimed > 0 ? <Count n={unclaimed} className="absolute left-[33px] top-[25px]" /> : passes.some((p) => p.showPip) && !active && <Pip className="left-[35px] top-[26px]" />}
       </button>
       <IconDivider />
     </>
@@ -677,7 +677,7 @@ function PassTab() {
 }
 
 /**
- * The client's Your Shop icon, left of Collection: lit while the client has the shop open,
+ * The client's Your Shop icon, left of the Store: lit while the client has the shop open,
  * greyed otherwise (the dev app still opens its sample page).
  */
 function YourShopTab() {
@@ -694,11 +694,11 @@ function YourShopTab() {
       aria-label={label}
       aria-disabled={!live}
       aria-current={active ? "page" : undefined}
-      className={`nav-tab group flex h-full w-[50px] items-center justify-center transition-[color,opacity] duration-300 ${
+      className={`nav-tab group flex h-full w-[48px] items-center justify-center transition-[color,opacity] duration-300 ${
         live || active ? (active ? "text-gold-1" : "text-gold-soft hover:text-gold-1") : `text-grey-2 opacity-60 ${usable ? "hover:opacity-90" : "cursor-default"}`
       }`}
     >
-      <span aria-hidden className="relative block h-[24px] w-[18px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
+      <span aria-hidden className="relative block h-[24px] w-[24px] bg-current transition-transform duration-150 group-active:scale-95" style={{ mask, WebkitMask: mask }} />
     </button>
   );
 }
@@ -748,15 +748,14 @@ export function TopNav() {
         <PassTab />
         <IconTab id="clash" icon={CLASH_ICON} />
         <IconDivider />
-        <YourShopTab />
-        <IconDivider />
         <CollectionTab />
-        <IconDivider />
         <IconTab id="loot" icon="nav-icon-loot.svg" />
         <IconDivider />
+        <YourShopTab />
         <IconTab id="store" icon="nav-icon-store.svg" />
+        <IconDivider />
       </div>
-      <div className="flex items-center pl-[24px] pr-[36px]">
+      <div className="flex items-center pl-[23px] pr-[36px]">
         <WalletAmounts />
       </div>
       </div>
