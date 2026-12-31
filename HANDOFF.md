@@ -72,6 +72,12 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **A renewed plugin reaches a client that is already open:** the plugin's file was renewed at Hexcore's start, but the client ran the old one on until its window started again. Each plugin carries its build now (`BUILD`, a hash of its text written in by `pengu.rs`)
   and tells it with `bridge-ready`; another one than this Hexcore's sets `bridge_plugin_old`, and `followClientPengu` restarts the client's window once, not in a game (`enterClient`). Plugins up to 0.3.3 tell none, so they count as old.
 
+**Interface review (2026-12-31).** Every page, settings page, panel section and sample screen was looked at in a browser with
+made-up client data (Turkish and English, two other themes). Changed: numbers go through `decimal()` and `t("{n}%")`
+(`src/lib/format.ts`), never a bare `toFixed` or `}%`; `t()` writes "1 game" in English; failed pictures are hidden
+(`src/host/brokenImages.ts`); one ellipsis (…); the Store's sub-tab row and the match list's columns. Not seen with the real
+client, its font or its art. Left alone: "Builds into" has two Turkish wordings, as the item set editor may use the client's own.
+
 ### 0.3.3 (published 2026-12-27)
 - **Honor cards flicker** (maintainer, 0.3.2 in the client at 1600x900): card 1 lacked its picture from x=497 to its edge, down to y=436, coming and going on every frame. Background, veil and frame stayed: only the
   picture was missing, and the hole's edges match nothing of the card (x=497 and y=436 were edges of the holes of 2026-12-25 too). So the hover zoom's tiles weren't it, or not all. The cards draw their picture on a

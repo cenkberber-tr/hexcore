@@ -8,7 +8,7 @@ import { useChampions } from "@/hooks/useGameData";
 import { modeHasRunes } from "@/lib/champSelectLogic";
 import { lcuAssetUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
-import { duration, errorMessage, formatRank, kda, timeAgo } from "@/lib/format";
+import { decimal, duration, errorMessage, formatRank, kda, timeAgo } from "@/lib/format";
 import { lcu, onEvent } from "@/lib/lcu";
 import { fetchSgpPage, getCachedMatchDetail, getMatchDetail, hasSgpRunes, type MatchSource } from "@/lib/matchAnalytics";
 import {
@@ -1330,8 +1330,8 @@ export function GameDetailView({
                 <span>
                   <span className="text-gold-1">{kills}</span> / <span className="text-loss">{deaths}</span> / {assists}
                 </span>
-                <span>{t("{n} gold", { n: `${(sum((p) => p.stats.goldEarned) / 1000).toFixed(1)}k` })}</span>
-                <span>{t("{n} damage", { n: `${(sum((p) => p.stats.totalDamageDealtToChampions) / 1000).toFixed(1)}k` })}</span>
+                <span>{t("{n} gold", { n: t("{n}k", { n: decimal(sum((p) => p.stats.goldEarned) / 1000, 1) }) })}</span>
+                <span>{t("{n} damage", { n: t("{n}k", { n: decimal(sum((p) => p.stats.totalDamageDealtToChampions) / 1000, 1) }) })}</span>
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -1410,11 +1410,11 @@ export function GameDetailView({
                           <span className="text-[11px] text-grey-faint">—</span>
                         )}
                       </div>
-                      <div className="text-right text-[11px] tabular-nums text-grey-muted" title={hasStats ? t("{n}/min", { n: (cs(s) / minutes).toFixed(1) }) : undefined}>
+                      <div className="text-right text-[11px] tabular-nums text-grey-muted" title={hasStats ? t("{n}/min", { n: decimal(cs(s) / minutes, 1) }) : undefined}>
                         {hasStats ? (
                           <>
                             {cs(s)}
-                            <div className="text-[10px] text-gold-3">{`${(s.goldEarned / 1000).toFixed(1)}k`}</div>
+                            <div className="text-[10px] text-gold-3">{t("{n}k", { n: decimal(s.goldEarned / 1000, 1) })}</div>
                           </>
                         ) : (
                           "—"
@@ -1720,7 +1720,7 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
               </div>
               <div className="min-w-[66px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums text-grey-1">
                 <div>{cs(s)} CS</div>
-                <div className="text-[11px] text-grey-faint">{t("{n}/min", { n: (cs(s) / Math.max(1, g.gameDuration / 60)).toFixed(1) })}</div>
+                <div className="text-[11px] text-grey-faint">{t("{n}/min", { n: decimal(cs(s) / Math.max(1, g.gameDuration / 60), 1) })}</div>
               </div>
               <div className="min-w-[58px] shrink-0 whitespace-nowrap text-[12.5px] tabular-nums">
                 {insights.killParticipation !== null ? (
@@ -1730,15 +1730,15 @@ function MatchRowContent({ g, delay, expanded, onToggle, detail, focusPuuid, que
                   </>
                 ) : (
                   <>
-                    <div className="text-grey-muted">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
+                    <div className="text-grey-muted">{t("{n}k dmg", { n: decimal(s.totalDamageDealtToChampions / 1000, 1) })}</div>
                     <div className="text-[11px] text-grey-faint">{t("{n} vision", { n: s.visionScore })}</div>
                   </>
                 )}
               </div>
               {insights.killParticipation !== null && (s.totalDamageDealtToChampions > 0 || s.goldEarned > 0) && (
                 <div className="hidden min-w-[68px] shrink-0 whitespace-nowrap text-[12px] tabular-nums 2xl:block">
-                  <div className="text-grey-1">{t("{n}k dmg", { n: (s.totalDamageDealtToChampions / 1000).toFixed(1) })}</div>
-                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: `${(s.goldEarned / 1000).toFixed(1)}k` })}</div>
+                  <div className="text-grey-1">{t("{n}k dmg", { n: decimal(s.totalDamageDealtToChampions / 1000, 1) })}</div>
+                  <div className="text-[11px] text-gold-3">{t("{n} gold", { n: t("{n}k", { n: decimal(s.goldEarned / 1000, 1) }) })}</div>
                 </div>
               )}
             </div>

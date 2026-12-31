@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Crown, Swords } from "lucide-react";
 import { ChampionIcon, SummonerIcon } from "@/components/league";
 import { InlineError, Notice, Panel, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
-import { errorMessage, formatNumber, formatRank } from "@/lib/format";
+import { decimal, errorMessage, formatNumber, formatRank } from "@/lib/format";
 import { loadGameData } from "@/lib/gameData";
 import {
   fetchApexLadder,
@@ -329,7 +329,7 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
                 {SCORE_RULES.map((r) => (
                   <li key={r}>{t(r)}</li>
                 ))}
-                {average && <li>{t("Champion average: {wr}% win rate, {kda} KDA.", { wr: Math.round(average.winRate * 100), kda: average.kda.toFixed(2) })}</li>}
+                {average && <li>{t("Champion average: {wr}% win rate, {kda} KDA.", { wr: Math.round(average.winRate * 100), kda: decimal(average.kda, 2) })}</li>}
               </ul>
             )}
           </>
@@ -355,7 +355,7 @@ function ChampionBoard({ platform: pagePlatform, onPick }: { platform: string; o
           <div className="divide-y divide-hex-line/60">
             {shownRows.map((r, i) => {
               const wr = winRate(r.wins, r.games - r.wins);
-              const kda = r.games > 0 ? ((r.kills + r.assists) / Math.max(1, r.deaths)).toFixed(2) : "—";
+              const kda = r.games > 0 ? decimal((r.kills + r.assists) / Math.max(1, r.deaths), 2) : "—";
               return (
                 <button
                   key={`${r.region}:${r.riotId}`}

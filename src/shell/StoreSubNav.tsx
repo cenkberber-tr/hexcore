@@ -26,7 +26,7 @@ const WALLET = '/lol-inventory/v1/wallet?currencyTypes=["RP","lol_blue_essence",
 export function StoreSubNav() {
   const tab = storeTabOf(useNav((s) => s.view.storeTab));
   return (
-    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[28px] pr-[24px]">
+    <nav className="relative z-10 flex h-[36px] shrink-0 items-stretch pl-[28px] pr-[16px]">
       {STORE_TABS.map((x) => {
         const active = x.id === tab;
         return (
@@ -47,7 +47,7 @@ export function StoreSubNav() {
           </button>
         );
       })}
-      <div className="ml-auto flex items-center gap-[8px]">
+      <div className="ml-auto flex items-center gap-[6px]">
         <PaymentButton page="rp" label={t("Buy RP")} />
         <PaymentButton page="codes" label={t("Redeem Codes")} />
         <CartButton />
@@ -65,7 +65,7 @@ function PaymentButton({ page, label }: { page: PaymentPage; label: string }) {
       disabled={opening !== null}
       onClick={() => void openPayments(page)}
       title={t("Opens Riot's own payment page")}
-      className="flex h-[28px] items-center gap-[7px] whitespace-nowrap border border-gold-5 px-[12px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-60"
+      className="flex h-[28px] shrink-0 items-center gap-[6px] whitespace-nowrap border border-gold-5 px-[9px] font-display text-[12px] font-bold uppercase tracking-[0.04em] text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:opacity-60"
     >
       {opening === page ? <Spinner size={13} /> : page === "rp" ? <img src={ESSENCE_ICON.rp} alt="" className="h-[13px] w-[13px]" draggable={false} /> : <Ticket size={13} />}
       {label}
@@ -98,7 +98,7 @@ function CartButton() {
         data-sound="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={`flex h-[28px] items-center gap-[7px] border-2 bg-[#1e2328] px-[14px] font-display text-[12px] font-bold uppercase tracking-[0.07em] text-gold-1 transition-colors duration-150 hover:border-gold-2 ${
+        className={`flex h-[28px] shrink-0 items-center gap-[6px] whitespace-nowrap border-2 bg-[#1e2328] px-[10px] font-display text-[12px] font-bold uppercase tracking-[0.04em] text-gold-1 transition-colors duration-150 hover:border-gold-2 ${
           open ? "border-gold-2" : "border-gold-4"
         }`}
       >

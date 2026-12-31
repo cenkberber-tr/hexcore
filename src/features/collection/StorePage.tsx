@@ -246,7 +246,7 @@ function StoreTile({
       </span>
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-hex-black via-hex-black/75 to-transparent" />
       {off > 0 && (
-        <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">-{off}%</span>
+        <span className="absolute left-[7px] top-[7px] rounded-full bg-[#c8262f] px-[7px] py-[1px] text-[11px] font-bold text-white">{t("-{n}%", { n: off })}</span>
       )}
       <span className="absolute right-[7px] top-[7px] flex items-center gap-[5px]">
         {left && !inCart && (
@@ -689,7 +689,7 @@ function Store() {
 
   const error = walletQ.error ?? champQ.error ?? skinQ.error;
   if (error && !(walletQ.data && champQ.data && skinQ.data)) return <InlineError message={error} />;
-  const loading = !walletQ.data || !champQ.data || !skinQ.data || !iconQ.data || !wardQ.data || !emoteQ.data || !stoneQ.data;
+  const loading = !walletQ.data || !champQ.data || !skinQ.data || !iconQ.data || !wardQ.data || !emoteQ.data || !stoneQ.data || (tab === "FEATURED" && !featuredQ.data && !featuredQ.error);
   const sideless = tab === "FEATURED";
 
   const tileOf = (i: StoreItem, n: number) => (
@@ -928,6 +928,9 @@ function Featured({
   }
 
   const side = [...section("whatsnew"), ...section("featured")].slice(0, 4);
+  const empty = !banners.length && !side.length && !onSale.length && !FEATURED_SECTIONS.some((s) => section(s.id).length);
+  // Still loading, or nothing in the Store right now: the grid says which.
+  if (empty) return <>{more}</>;
   return (
     <div className="flex flex-col gap-[22px]">
       {(banners.length > 0 || side.length > 0) && (

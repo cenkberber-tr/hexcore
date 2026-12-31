@@ -156,7 +156,7 @@ export function SwapPrompt({
               <span className="font-bold text-gold-1">{name}</span> · {gain}
             </>
           ) : open ? (
-            t("Waiting for {name} to respond to your swap request...", { name })
+            t("Waiting for {name} to respond to your swap request…", { name })
           ) : (
             t(outcome[s.state] ?? tk("The swap could not be completed"))
           )}

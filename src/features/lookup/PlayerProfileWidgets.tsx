@@ -15,7 +15,7 @@ import { useGameData } from "@/lib/gameData";
 import { augmentLabel, type ClientAugment } from "@/lib/augments";
 import { useApexCutoff } from "@/lib/apexCutoffs";
 import { lcuAssetUrl, rankEmblemUrl } from "@/lib/assets";
-import { duration, formatNumber, formatRank, isRanked, timeAgo } from "@/lib/format";
+import { decimal, duration, formatNumber, formatRank, isRanked, timeAgo } from "@/lib/format";
 import {
   buildSeasonLpSeries,
   displaySeasonLabel,
@@ -1212,11 +1212,11 @@ function ChampionRow({
             {name}
           </button>
           <div className="mt-0.5 whitespace-nowrap text-[11px] tabular-nums text-grey-faint">
-            <span className="text-[#7fe39a]">{c.avgKills.toFixed(1)}</span>
+            <span className="text-[#7fe39a]">{decimal(c.avgKills, 1)}</span>
             <span className="mx-[2px]">/</span>
-            <span className="text-loss">{c.avgDeaths.toFixed(1)}</span>
+            <span className="text-loss">{decimal(c.avgDeaths, 1)}</span>
             <span className="mx-[2px]">/</span>
-            <span className="text-gold-2">{c.avgAssists.toFixed(1)}</span>
+            <span className="text-gold-2">{decimal(c.avgAssists, 1)}</span>
           </div>
         </div>
       </div>
@@ -1403,15 +1403,15 @@ function BasicStatsAndRolesPanel({
             </div>
             <div className="flex items-baseline justify-between gap-2 border-t border-hex-line/70 pt-2">
               <span className={`font-display text-[18px] font-bold leading-none ${kdaTone(kdaRatio)}`}>
-                <AnimatedNumber value={kdaRatio} format={(v) => v.toFixed(2)} />
+                <AnimatedNumber value={kdaRatio} format={(v) => decimal(v, 2)} />
                 <span className="ml-1 font-sans text-[10px] font-normal uppercase tracking-client text-grey-faint">KDA</span>
               </span>
               <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums">
-                <span className="text-[#7fe39a]"><AnimatedNumber value={summary.avgKills} format={(v) => v.toFixed(1)} /></span>
+                <span className="text-[#7fe39a]"><AnimatedNumber value={summary.avgKills} format={(v) => decimal(v, 1)} /></span>
                 <span className="text-grey-3"> / </span>
-                <span className="text-loss"><AnimatedNumber value={summary.avgDeaths} format={(v) => v.toFixed(1)} /></span>
+                <span className="text-loss"><AnimatedNumber value={summary.avgDeaths} format={(v) => decimal(v, 1)} /></span>
                 <span className="text-grey-3"> / </span>
-                <span className="text-gold-2"><AnimatedNumber value={summary.avgAssists} format={(v) => v.toFixed(1)} /></span>
+                <span className="text-gold-2"><AnimatedNumber value={summary.avgAssists} format={(v) => decimal(v, 1)} /></span>
               </span>
             </div>
           </div>

@@ -564,7 +564,7 @@ function Banner({ p }: { p: PlayerData }) {
             transition={appear}
             onClick={() => openInAnalysis(me)}
             title={t("Open in Profile Analysis")}
-            className="lol-btn-ghost relative mt-[8px] !h-[20px] w-[124px] !gap-[5px] !px-0 !text-[10px]"
+            className="lol-btn-ghost relative mt-[8px] !h-[20px] min-w-[124px] whitespace-nowrap !gap-[5px] !px-[7px] !text-[10px]"
           >
             <UserSearch size={11} className="shrink-0" />
             {t("Profile Analysis")}

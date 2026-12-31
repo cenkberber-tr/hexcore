@@ -28,6 +28,9 @@ export const CHANGELOG: Release[] = [
       tk("Background picker: pictures come from the client's own files instead of the internet, and those further down load ahead, so scrolling no longer meets empty tiles."),
       tk("Game pictures, champion and profile icons come from the client's own files instead of the internet while it is open, so pages fill at once."),
       tk("Player cards that open to the right show their picture the right way round, as in the client."),
+      tk("Percentages and decimals are written the Turkish way on every page (%52 and 3,74)."),
+      tk("Pictures that can't be fetched leave their place empty instead of a broken-image frame."),
+      tk("Store: the Cart button no longer runs past the edge, and an empty Featured tab says so."),
     ],
   },
   {

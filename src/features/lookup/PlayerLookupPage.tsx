@@ -33,7 +33,7 @@ import {
 import { mergeArchivedNames, pastNameArchiveKeys, usePastNamesArchive } from "@/stores/pastNamesArchive";
 import { keepProfile, readProfile, saveProfilePart, type SavedPart } from "@/lib/profileStore";
 import { loadPlayerSeasonDetails, matchDetailToSummary, peekSeasonDetails, type PlayerIdentity, type SeasonDetailsSnapshot } from "@/lib/seasonMatchLoader";
-import { errorMessage, formatRank, isRanked } from "@/lib/format";
+import { decimal, errorMessage, formatRank, isRanked } from "@/lib/format";
 import { formatPercent } from "@/lib/statNames";
 import {
   autoSyncExternalProfile,
@@ -2330,8 +2330,8 @@ function TeamOverview({
         {cards.map((card) => {
           const kdaRatio =
             card.avgDeaths > 0
-              ? ((card.avgKills + card.avgAssists) / card.avgDeaths).toFixed(2)
-              : (card.avgKills + card.avgAssists).toFixed(1);
+              ? decimal((card.avgKills + card.avgAssists) / card.avgDeaths, 2)
+              : decimal(card.avgKills + card.avgAssists, 1);
           return (
             <button
               key={`${card.platformId}:${card.riotId}`}
@@ -2381,11 +2381,11 @@ function TeamOverview({
                     <div className="flex items-center justify-between border-t border-hex-line/70 pt-2 text-[11px] tabular-nums">
                       <span className="text-[10px] uppercase tracking-client text-grey-faint">{t("Average KDA")}</span>
                       <span>
-                        <span className="text-[#7fe39a]">{card.avgKills.toFixed(1)}</span>
+                        <span className="text-[#7fe39a]">{decimal(card.avgKills, 1)}</span>
                         {" / "}
-                        <span className="text-loss">{card.avgDeaths.toFixed(1)}</span>
+                        <span className="text-loss">{decimal(card.avgDeaths, 1)}</span>
                         {" / "}
-                        <span className="text-gold-2">{card.avgAssists.toFixed(1)}</span>
+                        <span className="text-gold-2">{decimal(card.avgAssists, 1)}</span>
                         <span className="ml-1.5 text-grey-faint">({kdaRatio})</span>
                       </span>
                     </div>

@@ -93,7 +93,7 @@ export function AllyColumn({
             <div className="relative ml-[11px] min-w-0 flex-1 leading-none">
               {acting && mine && (
                 <div className="mb-[3px] text-[12px] font-bold leading-[14px] tracking-[0.025em] text-gold-1">
-                  {acting === "ban" ? t("Banning...") : c.view.turn === "intent" ? t("Declaring intent") : t("Picking...")}
+                  {acting === "ban" ? t("Banning…") : c.view.turn === "intent" ? t("Declaring intent") : t("Picking…")}
                 </div>
               )}
               <div className={`text-[11px] uppercase leading-[14px] tracking-[0.1em] ${mine ? "font-bold text-gold-2" : "text-[#a09b8c]"}`}>{laneName(p.assignedPosition)}</div>
@@ -179,7 +179,7 @@ export function EnemyColumn({
             >
               <Portrait id={p.championId} enemy />
               <div className="mr-[11px] min-w-[88px] text-right leading-none">
-                <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{champ ?? (acting === "ban" ? t("Banning...") : acting ? t("Picking...") : "")}</div>
+                <div className="truncate font-display text-[15px] font-bold leading-[18px] tracking-[0.025em] text-gold-1">{champ ?? (acting === "ban" ? t("Banning…") : acting ? t("Picking…") : "")}</div>
                 <div className={`mt-[3px] flex items-center justify-end gap-[5px] text-[12px] leading-[14px] tracking-[0.025em] ${facing ? "text-gold-2" : "text-[#a09b8c]"}`}>
                   {facing && <Swords size={12} aria-label={t("Your lane opponent")} className="shrink-0" />}
                   {/* The client hides enemy lanes: Hexcore's guess. */}

@@ -44,7 +44,7 @@ export function UpdatePanel() {
         </div>
         {ready && (
           <button className="lol-btn lol-btn-sm shrink-0" disabled={downloading} onClick={() => setConfirm(true)}>
-            <Download size={13} /> {downloading ? (pct !== null ? `${pct}%` : t("Downloading…")) : t("Install version {version}", { version: update!.version })}
+            <Download size={13} /> {downloading ? (pct !== null ? t("{n}%", { n: pct }) : t("Downloading…")) : t("Install version {version}", { version: update!.version })}
           </button>
         )}
         <button className="lol-btn-ghost lol-btn-sm shrink-0" disabled={!isTauri() || status === "checking" || downloading} onClick={() => void checkNow()}>

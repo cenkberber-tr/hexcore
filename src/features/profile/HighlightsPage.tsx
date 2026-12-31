@@ -192,7 +192,7 @@ function Highlights() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-[13px] text-[#a09b8c]">
         <Spinner size={28} />
-        {t("Your Highlights are loading...")}
+        {t("Your Highlights are loading…")}
       </div>
     );
   if (!clip) return <Empty />;

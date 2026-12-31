@@ -7,7 +7,7 @@ import { ChampionIcon, useQueueName } from "@/components/league";
 import { Spinner } from "@/components/ui";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { MORPH_DURATION, MorphDialog, MorphDialogHeader, MorphSource, useMorph, type Morph } from "@/components/MorphDialog";
-import { duration, formatNumber } from "@/lib/format";
+import { decimal, duration, formatNumber } from "@/lib/format";
 import type { MatchGame } from "@/lib/types";
 import { localeTag, t, tk } from "@/i18n";
 
@@ -52,7 +52,7 @@ const RECORDS: RecordDef[] = [
     value: kdaRatio,
     show: (v, g) => {
       const s = g.participants[0]!.stats;
-      return `${v.toFixed(1)} (${s.kills}/${s.deaths}/${s.assists})`;
+      return `${decimal(v, 1)} (${s.kills}/${s.deaths}/${s.assists})`;
     },
   },
   { id: "multi", label: tk("Biggest multi-kill"), value: multi, show: (v) => t(MULTI_LABEL[v] ?? "") },
@@ -65,7 +65,7 @@ const RECORDS: RecordDef[] = [
   },
   { id: "gold", label: tk("Most gold"), value: (g) => g.participants[0]!.stats.goldEarned, show: (v) => formatNumber(v) },
   { id: "cs", label: tk("Most CS"), applies: isRift, value: cs, show: (v) => String(v) },
-  { id: "csm", label: tk("Best CS per minute"), applies: (g) => isRift(g) && g.gameDuration >= 15 * 60, value: (g) => cs(g) / minutes(g), show: (v) => v.toFixed(1) },
+  { id: "csm", label: tk("Best CS per minute"), applies: (g) => isRift(g) && g.gameDuration >= 15 * 60, value: (g) => cs(g) / minutes(g), show: (v) => decimal(v, 1) },
   { id: "vision", label: tk("Best vision score"), applies: isRift, value: (g) => g.participants[0]!.stats.visionScore, show: (v) => String(v) },
   { id: "turrets", label: tk("Most damage to turrets"), applies: isRift, value: (g) => g.participants[0]!.stats.damageDealtToTurrets ?? 0, show: (v) => formatNumber(v) },
   { id: "longest", label: tk("Longest match"), value: (g) => g.gameDuration, show: (v) => duration(v) },

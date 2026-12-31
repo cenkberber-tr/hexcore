@@ -25,13 +25,18 @@ export function formatRank(tier: string, division: string): string {
   return apex || division === "NA" ? name : `${name} ${division}`;
 }
 
+/** A number with exactly `digits` decimals, written the way of the language ("3.74", in Turkish "3,74"). */
+export function decimal(n: number, digits: number): string {
+  return n.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 export function winRate(wins: number, losses: number): string {
   const total = wins + losses;
-  return total === 0 ? "—" : `${Math.round((wins / total) * 100)}%`;
+  return total === 0 ? "—" : t("{n}%", { n: Math.round((wins / total) * 100) });
 }
 
 export function kda(k: number, d: number, a: number): string {
-  return d === 0 ? t("Perfect") : ((k + a) / d).toFixed(2);
+  return d === 0 ? t("Perfect") : decimal((k + a) / d, 2);
 }
 
 export function duration(seconds: number): string {

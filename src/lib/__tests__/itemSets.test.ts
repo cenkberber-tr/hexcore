@@ -1,4 +1,5 @@
 import { recommendedBlocks } from "@/lib/itemAdvice";
+import { decimal } from "@/lib/format";
 import { describe, expect, it } from "vitest";
 import {
   addBlock,
@@ -144,7 +145,7 @@ describe("recommendedBlocks", () => {
     );
     expect(blocks.map((b) => [b.type, b.items.map((i) => `${i.id}x${i.count}`).join(" ")])).toEqual([
       ["S", "1055x1 2003x2"],
-      ["C (55.0%)", "1x1 2x1 3x1"],
+      [`C (${decimal(55, 1)}%)`, "1x1 2x1 3x1"],
       ["B", "3006x1 3047x1"],
       ["O", "4x1 5x1"],
       ["L", "6x1 7x1"],

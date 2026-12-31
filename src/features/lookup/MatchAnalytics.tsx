@@ -277,7 +277,7 @@ export function FrequentTeammates({
                         {t("{n} games", { n: tm.games })} · {t("{w}W {l}L", { w: tm.wins, l: tm.games - tm.wins })}
                       </div>
                     </div>
-                    <span className={`shrink-0 text-[12px] font-semibold tabular-nums ${wr >= 50 ? "text-win" : "text-loss"}`}>{wr}%</span>
+                    <span className={`shrink-0 text-[12px] font-semibold tabular-nums ${wr >= 50 ? "text-win" : "text-loss"}`}>{t("{n}%", { n: wr })}</span>
                   </button>
                 </motion.div>
               );

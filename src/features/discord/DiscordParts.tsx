@@ -26,7 +26,8 @@ function Elapsed({ start }: { start: number }) {
 function Preview() {
   const activity = useDiscordStatus((s) => s.activity);
   const on = useSettings((s) => s.discordRpc);
-  const app = useDiscordApp(discordClientId(useSettings((s) => s.discordClientId)));
+  const found = useDiscordApp(discordClientId(useSettings((s) => s.discordClientId)));
+  const app = found === "unreachable" ? undefined : found;
   if (!on || !activity)
     return <div className="py-8 text-center text-[12px] text-grey-faint">{on ? t("Waiting for the client…") : t("Turn on the status to see a preview.")}</div>;
   const a = activity.assets ?? {};

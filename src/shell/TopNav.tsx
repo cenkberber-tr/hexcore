@@ -589,7 +589,7 @@ function PlayerCard() {
             {/* The two stand beside each other and move as one; clipped here, clear of the icon. */}
             <div className={`relative min-w-0 flex-1 ${onIcon ? "[overflow-x:clip]" : ""}`}>
             <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[135px] overflow-hidden">
-              <div className={`flex h-full items-center gap-[5px] whitespace-nowrap text-[12px] leading-[16px] text-[#cdbe91] ${SLIDE} ${onIcon ? "left-0" : "left-[-135px] opacity-0"}`}>
+              <div className={`flex h-full items-center gap-[5px] whitespace-nowrap text-[12px] leading-[16px] text-gold-soft ${SLIDE} ${onIcon ? "left-0" : "left-[-135px] opacity-0"}`}>
                 <span className="h-[11px] w-[11px] shrink-0 bg-current" style={{ mask: PROFILE_MARK, WebkitMask: PROFILE_MARK }} />
                 {t("View Profile")}
               </div>

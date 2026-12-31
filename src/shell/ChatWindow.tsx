@@ -247,7 +247,7 @@ function Messages({ id, myId }: { id: string; myId: string | undefined }) {
                 <span className="text-[11px] italic text-grey-2">{m.body}</span>
               ) : (
                 <span
-                  title={new Date(m.timestamp).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                  title={new Date(m.timestamp).toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" })}
                   className={`relative max-w-[80%] select-text whitespace-pre-wrap break-words rounded-[4px] px-[10px] py-[6px] ${isBigEmoji(m.body) ? "text-[26px] leading-[36px]" : "text-[14px] leading-[18px]"} ${
                     mine ? "bg-gold-4 text-gold-1" : "bg-[#1e2328] text-gold-1"
                   } ${first ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""}`}

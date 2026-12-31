@@ -13,7 +13,7 @@ import {
   type AttackerProfile,
   type DefenseLayer,
 } from "@/lib/durabilityScenario";
-import { formatNumber } from "@/lib/format";
+import { decimal, formatNumber } from "@/lib/format";
 import type { Item } from "@/lib/items";
 import type { Perk } from "@/lib/runes";
 import type { ScenarioResult } from "@/lib/scenario";
@@ -136,7 +136,7 @@ export function DurabilityPanel({
           <Kpi
             icon={<Timer size={13} className="shrink-0 text-[#7fe39a]" />}
             label={t("Survival time")}
-            value={t("{s} s", { s: res.survivalSec.toFixed(1) })}
+            value={t("{s} s", { s: decimal(res.survivalSec, 1) })}
             sub={t("{n} net DPS", { n: formatNumber(Math.round(res.netIncomingDps)) })}
           />
           <Kpi
@@ -179,7 +179,7 @@ export function DurabilityPanel({
                 icon={<Flame size={13} className="shrink-0 text-[#7da6ff]" />}
                 label={t("Aura / burn DPS")}
                 value={`${formatNumber(Math.round(res.reflection.burnDpsRaw))} → ${formatNumber(Math.round(res.reflection.burnDpsNet))}`}
-                sub={t("{n} attacks/s taken", { n: res.reflection.effectiveAttacksPerSec.toFixed(2) })}
+                sub={t("{n} attacks/s taken", { n: decimal(res.reflection.effectiveAttacksPerSec, 2) })}
               />
               <Kpi
                 icon={<ShieldAlert size={13} className="shrink-0 text-gold-2" />}
@@ -265,7 +265,7 @@ export function DurabilityPanel({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right font-semibold tabular-nums text-gold-1">{formatNumber(Math.round(row.effectiveHp))}</td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-[#7fe39a]">{t("{s} s", { s: row.survivalSec.toFixed(1) })}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-[#7fe39a]">{t("{s} s", { s: decimal(row.survivalSec, 1) })}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-grey-1">{Math.round(row.hitsSurvived)}</td>
                   <td className="px-4 py-2 text-right tabular-nums text-[#7da6ff]">
                     {row.totalReturnDmg > 0 ? formatNumber(Math.round(row.totalReturnDmg)) : "—"}
@@ -302,7 +302,7 @@ export function DurabilityPanel({
                     <td className="px-4 py-2 font-semibold text-gold-1">{t(a.labelKey)}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-teal-2">{formatPercent(a.mitigationPct, 1)}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums text-gold-1">{formatNumber(Math.round(a.effectiveHp))}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-[#7fe39a]">{t("{s} s", { s: a.survivalSec.toFixed(1) })}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-[#7fe39a]">{t("{s} s", { s: decimal(a.survivalSec, 1) })}</td>
                     <td className="px-4 py-2 text-right tabular-nums text-[#7da6ff]">
                       {a.totalReturnDmg > 0 ? formatNumber(Math.round(a.totalReturnDmg)) : "—"}
                     </td>

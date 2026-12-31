@@ -18,7 +18,7 @@ import { GameImage, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { championIconUrl } from "@/lib/assets";
-import { formatNumber } from "@/lib/format";
+import { decimal, formatNumber } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { formOf, historyResult, mostPlayed, type SummaryGame } from "@/lib/matchOverview";
 import { useRecentGames } from "@/lib/recentGames";
@@ -112,7 +112,8 @@ function Row({ g, index, last, onOpen, replays }: { g: Game; index: number; last
             ))}
           </span>
         </span>
-        <span className="block shrink-0 pt-[4px]">
+        {/* Wide enough for five-figure gold, so the column after it stands in one line down the list. */}
+        <span className="block min-w-[287px] shrink-0 pt-[4px]">
           <span className="flex">
             {slots.map(cell)}
             {/* The boots a role quest gives in Summoner's Rift, beside the bag as in the client. */}
@@ -180,7 +181,7 @@ function MasteryTip({ name, mastery, games }: { name: string; mastery?: Mastery;
       <div className="whitespace-nowrap">
         <div className="font-display text-[14px] font-bold leading-[18px] tracking-[0.05em] text-gold-1">{name}</div>
         {mastery && <div className="mt-[3px] tabular-nums">{until > 0 ? t("{current} / {next} pts", { current: formatNumber(since), next: formatNumber(since + until) }) : t("{n} pts", { n: formatNumber(mastery.championPoints) })}</div>}
-        <div className="mt-[3px] tabular-nums">{t("{w} W {l} L · {kda} KDA", { w: form.wins, l: form.losses, kda: form.kda.toFixed(1) })}</div>
+        <div className="mt-[3px] tabular-nums">{t("{w} W {l} L · {kda} KDA", { w: form.wins, l: form.losses, kda: decimal(form.kda, 1) })}</div>
       </div>
     </div>
   );
@@ -234,7 +235,7 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
                       style={{ top: level >= 5 && level <= 9 ? 36 : 40, width: level >= 10 ? 62 : 67, left: level >= 10 ? 2 : 0 }}
                     />
                   )}
-                  <span className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgb(var(--gold-soft)),rgb(var(--gold-2))_35%,rgb(var(--gold-4)))] bg-clip-text text-center font-display text-[16px] font-bold italic leading-[20px] tracking-[0.05em] text-transparent">{share}%</span>
+                  <span className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgb(var(--gold-soft)),rgb(var(--gold-2))_35%,rgb(var(--gold-4)))] bg-clip-text text-center font-display text-[16px] font-bold italic leading-[20px] tracking-[0.05em] text-transparent">{t("{n}%", { n: share })}</span>
                 </button>
               </HoverTip>
             );
@@ -276,8 +277,8 @@ function Summary({ games, puuid, only, onOnly }: { games: SummaryGame[]; puuid: 
       <div className="flex justify-between border-t border-[#1e2328] px-[8px] pt-[14px] text-center">
         {[
           { value: `${form.wins} - ${form.losses}`, label: t("Wins - Losses") },
-          { value: `${form.rate}%`, label: t("Win rate") },
-          { value: form.kda.toFixed(2), label: t("KDA") },
+          { value: t("{n}%", { n: form.rate }), label: t("Win rate") },
+          { value: decimal(form.kda, 2), label: t("KDA") },
         ].map((x) => (
           <span key={x.label} className="min-w-[60px]">
             <span className="block font-display text-[16px] font-bold tabular-nums leading-[20px] tracking-[0.05em] text-gold-1">{x.value}</span>
@@ -293,7 +294,7 @@ function NoGames() {
   return (
     <div className="pl-[35px] pt-[60px] text-[#a09b8c]">
       <h2 className="font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{t("We didn't find any matches for this player.")}</h2>
-      <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This might be because...")}</h3>
+      <h3 className="mb-[10px] mt-[24px] font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t("This might be because…")}</h3>
       <ul className="list-disc space-y-[6px] pl-[18px] text-[14px] leading-[20px]">
         <li>{t("This player hasn't played any ranked matches")}</li>
         <li>{t("This player isn't friends with you (and thus you can't see their matches)")}</li>

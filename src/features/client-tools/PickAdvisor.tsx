@@ -12,6 +12,7 @@ import type { ChampionRecommendation, PerformanceBucket, RecommendModeFilter, Sc
 import { LANES, type Lane } from "@/lib/laneMeta";
 import { t, tk } from "@/i18n";
 import type { PickAdvice } from "./usePickAdvice";
+import { decimal } from "@/lib/format";
 
 const LANE_KEY: Record<Lane, string> = {
   top: tk("Top"),
@@ -23,8 +24,8 @@ const LANE_KEY: Record<Lane, string> = {
 export const laneLabel = (l: Lane) => t(LANE_KEY[l]);
 
 function formatMasteryPoints(pts: number): string {
-  if (pts >= 1_000_000) return `${(pts / 1_000_000).toFixed(2)}M`;
-  if (pts >= 1_000) return `${(pts / 1_000).toFixed(1)}k`;
+  if (pts >= 1_000_000) return t("{n}M##million", { n: decimal(pts / 1_000_000, 2) });
+  if (pts >= 1_000) return t("{n}k", { n: decimal(pts / 1_000, 1) });
   return String(pts);
 }
 
@@ -111,7 +112,7 @@ function Record({ b, short = false }: { b: PerformanceBucket; short?: boolean })
     <span className="whitespace-nowrap tabular-nums">
       <strong className={wrColorClass(b.winRate, b.games)}>%{b.winRate}</strong>{" "}
       <span className="text-grey-muted">{t("{w}W {l}L", { w: b.wins, l: b.losses })}</span>
-      {!short && <span className="text-grey-faint"> · {b.kda.toFixed(1)} KDA</span>}
+      {!short && <span className="text-grey-faint"> · {decimal(b.kda, 1)} KDA</span>}
     </span>
   );
 }

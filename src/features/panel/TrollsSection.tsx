@@ -12,7 +12,8 @@ import { backwardsLines, FRIEND_TROLLS, inWords, tuned, TROLLS, TUNING, whereIs,
 import type { Friend } from "@/lib/types";
 import { useSessionState } from "@/stores/sessionState";
 import { useTrolls } from "@/stores/trolls";
-import { localeTag, t, tk } from "@/i18n";
+import { decimal } from "@/lib/format";
+import { t, tk } from "@/i18n";
 
 const MADE_UP: Target = { id: "practice", puuid: "practice", summonerId: -1, name: "" };
 const reachable = (f: Friend) => whereIs(f) !== "offline";
@@ -129,17 +130,15 @@ export function TrollsSection() {
   );
 }
 
-const secs = (v: number, digits: number) => v.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-
 const ROWS: { key: keyof Tuning; label: string; value: (v: number) => string }[] = [
   { key: "messages", label: tk("Messages at most"), value: String },
-  { key: "messageGap", label: tk("Time between messages"), value: (v) => t("{s} s", { s: secs(v, 2) }) },
+  { key: "messageGap", label: tk("Time between messages"), value: (v) => t("{s} s", { s: decimal(v, 2) }) },
   { key: "invites", label: tk("Invites at most"), value: String },
-  { key: "inviteGap", label: tk("Time between invites"), value: (v) => t("{s} s", { s: secs(v, 1) }) },
+  { key: "inviteGap", label: tk("Time between invites"), value: (v) => t("{s} s", { s: decimal(v, 1) }) },
   { key: "parrot", label: tk("The parrot listens for"), value: (v) => t("{n} min", { n: v }) },
   { key: "danceRounds", label: tk("Rounds of the bench dance"), value: String },
-  { key: "danceGap", label: tk("Time between swaps"), value: (v) => t("{s} s", { s: secs(v, 2) }) },
-  { key: "hoverGap", label: tk("Undecided changes every"), value: (v) => t("{s} s", { s: secs(v, 2) }) },
+  { key: "danceGap", label: tk("Time between swaps"), value: (v) => t("{s} s", { s: decimal(v, 2) }) },
+  { key: "hoverGap", label: tk("Undecided changes every"), value: (v) => t("{s} s", { s: decimal(v, 2) }) },
 ];
 
 /** How far the pranks go, within the bounds of lib/trolls.ts. */

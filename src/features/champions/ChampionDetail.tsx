@@ -24,7 +24,7 @@ import {
   type SpellNumbers,
 } from "@/lib/abilityData";
 import { ddImg, getChampionDetail, stripTags, type DDChampion, type DDChampionDetail, type DDContext } from "@/lib/ddragon";
-import { errorMessage } from "@/lib/format";
+import { decimal, errorMessage } from "@/lib/format";
 import type { CurrentSummoner, SkinMinimal } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
 import { useSettings } from "@/stores/settings";
@@ -314,20 +314,21 @@ function BaseStats({ detail, version }: { detail: DDChampionDetail; version: str
     return out;
   }, [detail.stats, growth]);
   const hasResource = s.mp > 0;
-  const fmt = (n: number, digits = 0) => n.toFixed(digits);
+  const fmt = (n: number, digits = 0) => decimal(n, digits);
+  const up = (n: number) => n.toLocaleString(localeTag(), { maximumFractionDigits: 3 });
   const rows: { label: string; value: string; growth: string }[] = [
-    { label: t("Health"), value: fmt(statAtLevel(s.hp, s.hpperlevel, level)), growth: `+${s.hpperlevel}` },
-    { label: t("Health regen (per 5 s)"), value: fmt(statAtLevel(s.hpregen, s.hpregenperlevel, level), 1), growth: `+${s.hpregenperlevel}` },
+    { label: t("Health"), value: fmt(statAtLevel(s.hp, s.hpperlevel, level)), growth: `+${up(s.hpperlevel)}` },
+    { label: t("Health regen (per 5 s)"), value: fmt(statAtLevel(s.hpregen, s.hpregenperlevel, level), 1), growth: `+${up(s.hpregenperlevel)}` },
     ...(hasResource
       ? [
-          { label: detail.partype || t("Resource"), value: fmt(statAtLevel(s.mp, s.mpperlevel, level)), growth: `+${s.mpperlevel}` },
-          { label: t("{resource} regen (per 5 s)", { resource: detail.partype || t("Resource") }), value: fmt(statAtLevel(s.mpregen, s.mpregenperlevel, level), 1), growth: `+${s.mpregenperlevel}` },
+          { label: detail.partype || t("Resource"), value: fmt(statAtLevel(s.mp, s.mpperlevel, level)), growth: `+${up(s.mpperlevel)}` },
+          { label: t("{resource} regen (per 5 s)", { resource: detail.partype || t("Resource") }), value: fmt(statAtLevel(s.mpregen, s.mpregenperlevel, level), 1), growth: `+${up(s.mpregenperlevel)}` },
         ]
       : []),
-    { label: t("Attack damage (AD)"), value: fmt(statAtLevel(s.attackdamage, s.attackdamageperlevel, level)), growth: `+${s.attackdamageperlevel}` },
-    { label: t("Attack speed"), value: fmt(attackSpeedAtLevel(s.attackspeed, s.attackspeedperlevel, level), 3), growth: `+${s.attackspeedperlevel}%` },
-    { label: t("Armor"), value: fmt(statAtLevel(s.armor, s.armorperlevel, level), 1), growth: `+${s.armorperlevel}` },
-    { label: t("Magic resist"), value: fmt(statAtLevel(s.spellblock, s.spellblockperlevel, level), 1), growth: `+${s.spellblockperlevel}` },
+    { label: t("Attack damage (AD)"), value: fmt(statAtLevel(s.attackdamage, s.attackdamageperlevel, level)), growth: `+${up(s.attackdamageperlevel)}` },
+    { label: t("Attack speed"), value: fmt(attackSpeedAtLevel(s.attackspeed, s.attackspeedperlevel, level), 3), growth: `+${t("{n}%", { n: up(s.attackspeedperlevel) })}` },
+    { label: t("Armor"), value: fmt(statAtLevel(s.armor, s.armorperlevel, level), 1), growth: `+${up(s.armorperlevel)}` },
+    { label: t("Magic resist"), value: fmt(statAtLevel(s.spellblock, s.spellblockperlevel, level), 1), growth: `+${up(s.spellblockperlevel)}` },
     { label: t("Movement speed"), value: String(s.movespeed), growth: "—" },
     {
       label: t("Attack range"),
@@ -338,7 +339,7 @@ function BaseStats({ detail, version }: { detail: DDChampionDetail; version: str
       growth: range.bonus
         ? t("{min}–{max} by level", { min: range.bonus[0], max: range.bonus[1] })
         : range.perLevel
-          ? `+${Math.round(range.perLevel * 100) / 100}`
+          ? `+${up(range.perLevel)}`
           : "—",
     },
   ];

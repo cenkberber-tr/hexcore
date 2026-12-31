@@ -16,7 +16,7 @@ import { RuneEditor, orderStyles, pathColor, type LeaveGuard } from "@/features/
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
-import { errorMessage, formatNumber } from "@/lib/format";
+import { decimal, errorMessage, formatNumber } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { LANES, type Lane } from "@/lib/laneMeta";
 import { APP_RUNE_PAGE, defaultPerks, deletePage, markRunesByHand, runeOptions, runesByHand, setCurrentPage, writeRunes, type Perk, type PerkStyle, type RuneInventory, type RuneOption, type RunePage, type RuneTarget } from "@/lib/runes";
@@ -590,7 +590,7 @@ function Card({ left, option, perks, nameOf, on, busy, spells, onClick }: { left
         ) : (
           option.winRate !== undefined && (
             <>
-              <span className="text-[14px] font-bold text-[#0acbe6]">{t("{n}% wins", { n: (option.winRate * 100).toFixed(1) })}</span>
+              <span className="text-[14px] font-bold text-[#0acbe6]">{t("{n}% wins", { n: decimal(option.winRate * 100, 1) })}</span>
               {t("{n} games", { n: formatNumber(option.play ?? 0) })}
             </>
           )

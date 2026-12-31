@@ -478,7 +478,7 @@ function ItemDetail({
               <div className="mb-2 text-[11px] uppercase tracking-[0.08em] text-grey-faint">{t("Builds into")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {into.map((i) => (
-                  <button key={i.id} onClick={() => onOpen(i.id)} className="hover:brightness-125">
+                  <button key={i.id} aria-label={i.name} onClick={() => onOpen(i.id)} className="hover:brightness-125">
                     <ItemIcon version={version} item={i} size={32} />
                   </button>
                 ))}

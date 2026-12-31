@@ -123,8 +123,8 @@ export function LobbyChat({ lobby, nameOf }: { lobby: Lobby; nameOf: (m: LobbyMe
           onEscape={() => input.current?.blur()}
           maxLength={MAX_LENGTH}
           disabled={!path}
-          aria-label={t("Type here...")}
-          placeholder={t("Type here...")}
+          aria-label={t("Type here…")}
+          placeholder={t("Type here…")}
           className="client-chat-box relative max-h-[96px] min-h-[32px] rounded-[1px] border border-[#3e3501] bg-hex-black text-[12px] leading-[16px] tracking-[0.025em] text-[#a09b8c]"
           pad="pl-[10px] pr-[34px] py-[6px]"
           inputClassName="client-chat-input"

@@ -10,9 +10,9 @@ export interface DiscordApp {
 
 const cache = new Map<string, DiscordApp | null>();
 
-/** The Discord application for an ID (undefined while loading, null if Discord doesn't know the ID). */
-export function useDiscordApp(clientId: string): DiscordApp | null | undefined {
-  const [app, setApp] = useState<DiscordApp | null | undefined>(() => cache.get(clientId));
+/** The Discord application for an ID (undefined while loading, null if Discord doesn't know the ID, "unreachable" if it can't be asked). */
+export function useDiscordApp(clientId: string): DiscordApp | null | "unreachable" | undefined {
+  const [app, setApp] = useState<DiscordApp | null | "unreachable" | undefined>(() => cache.get(clientId));
   useEffect(() => {
     if (!isTauri() || clientId.length < 15) {
       setApp(undefined);
@@ -33,7 +33,7 @@ export function useDiscordApp(clientId: string): DiscordApp | null | undefined {
           if (alive) setApp(found);
         })
         // Not kept: without a connection the ID may still be a good one.
-        .catch(() => alive && setApp(null));
+        .catch((e) => alive && setApp(String((e as Error)?.message ?? e).includes("DISCORD_UNKNOWN_APP") ? null : "unreachable"));
     }, 500);
     return () => {
       alive = false;
