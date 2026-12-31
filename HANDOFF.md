@@ -51,6 +51,11 @@ is changed only when the maintainer asks for that very change; and Claude does n
   and leaves its place out of what it draws anew. The plugin now marks what lies under a whole, solid Hexcore (`restClient`, `data-hexcore-under`: `visibility: hidden`) and takes the mark off at once when Hexcore steps aside.
   **Not proven:** a film under Hexcore brought nothing on in Chromium 108. The plugin's part was played through there with a stand-in client (coming in, hiding, coming back, leaving). To watch in the client: Hexcore's way in and out, skins chosen
   through the client's own list, and Rose's windows. If it still blinks, film it and record a trace (`HANDOFF`, 0.3.3).
+- **Three gaps in that fix, closed after 0.3.4** (2026-12-31, still **not proven** in the client): a part of the client that says `visibility: visible` itself (also in a shadow root) went on being drawn under Hexcore, so what lies there is `opacity: 0` too now; a screen
+  the client added was drawn for up to a second (980 ms, now 4 ms); and once the client had copied Hexcore's frame, stepping aside uncovered it up to a second late. Seen with the real plugin in a stand-in page in Chromium, old against new. Whether one of them was the cause isn't known.
+  - The log says `client screens: …` whenever what is still drawn beside Hexcore changes (`hidden`: how many are put away; `drawn`: names, places, films). Empty `drawn` while it blinks means that the client's page isn't the cause.
+  - `scripts/film-blink.ps1` films the client's window (not the game) and saves the frames before, during and after each blink with its place. Its finder was tried with made-up frames; the filming itself has not run on Windows yet.
+  - The installed app's log ended with 0.3.3 (last line 2026-12-27 10:06 UTC): 0.3.4 had never run there when this was looked at on 2026-12-31.
 - **Friend menu, "Move to folder"** (the client's "Move"): `MoveItem` in `FriendMenu.tsx`, the client's own request (the friend with another `groupId`). Not listed with one folder only. Not tried with a real friend.
 
 - **A request to a friend who changed their name didn't arrive** (maintainer, the client open meanwhile; taken for a friend request: the log has one at 07:47:36 UTC, answered 204, and no invite). The client keeps old names while it stays open (one of

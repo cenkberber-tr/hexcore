@@ -295,8 +295,6 @@ async function openFrame(url) {
   }
   frame.src = intro ? `${url}&intro=1` : url;
   document.body.appendChild(frame);
-  // At once when Hexcore steps aside: the client must be there under it.
-  new MutationObserver(restClient).observe(frame, { attributes: true, attributeFilter: ["class"] });
   layout();
 }
 
@@ -421,6 +419,7 @@ function onViewMessage(e) {
 // Their films went on being composed there, and parts of Hexcore over one place (all with their lower left
 // corner near 398, 350 at 1280x720) came and went on every frame: honor cards, the friend list, and never
 // outside the client. It spares the graphics card, too. What lies over Hexcore (Rose's windows) stays.
+// Seen through as well as hidden (the style below): a part that says "visible" itself shows inside a hidden one.
 /** The frame fades in for this long: the client shows through until then, in ms. */
 const COVERED_MS = 400;
 let coveredAt = 0;
@@ -428,8 +427,51 @@ let coveredAt = 0;
 /** Hexcore is a whole, solid layer: shown, not on its way in or out. */
 const covers = (frame) => !!frame && shown && !leaving && !["over", "hidden", "hexcore-gone"].some((c) => frame.classList.contains(c));
 
+// At once when Hexcore steps aside, as the client must be there under it, and when the client adds a screen.
+// The client copies or re-creates its page's elements: whatever stands there now is watched.
+let watcher = null;
+let watched = [];
+function watchPage(frame) {
+  const now = [frame, document.body];
+  // The plugin runs before the page has a body.
+  if (!document.body || now.every((el, i) => el === watched[i])) return;
+  watcher ??= new MutationObserver(restClient);
+  watcher.disconnect();
+  watched = now;
+  if (frame) watcher.observe(frame, { attributes: true, attributeFilter: ["class"] });
+  watcher.observe(document.body, { childList: true });
+}
+
+/** What the client still draws while Hexcore covers it, for the log: names, places and films, no texts. */
+let screensTold = "";
+let screensAt = -5000;
+function tellScreens() {
+  const now = performance.now();
+  if (now - screensAt < 5000 || document.visibilityState !== "visible") return;
+  const drawn = [];
+  for (const el of [...document.documentElement.children, ...document.body.children]) {
+    if (el === document.body || el === document.head || el.className?.includes?.("hexcore-") || el.hasAttribute("data-hexcore-under")) continue;
+    const box = el.getBoundingClientRect();
+    const films = el.querySelectorAll("video, canvas").length;
+    const style = getComputedStyle(el);
+    if (style.display === "none" || (!films && !(box.width && box.height))) continue;
+    drawn.push({
+      name: `${el.localName}${el.id ? `#${el.id}` : ""}${typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/).join(".")}` : ""}`.slice(0, 80),
+      z: style.zIndex,
+      box: [box.left, box.top, box.right, box.bottom].map(Math.round),
+      films,
+    });
+  }
+  const told = JSON.stringify({ hidden: document.querySelectorAll("[data-hexcore-under]").length, drawn: drawn.slice(0, 12) });
+  if (told === screensTold || ws?.readyState !== WebSocket.OPEN) return;
+  screensTold = told;
+  screensAt = now;
+  send({ type: "screens-log", screens: told });
+}
+
 function restClient() {
   const frame = frameEl();
+  watchPage(frame);
   if (!covers(frame)) {
     coveredAt = 0;
     for (const el of document.querySelectorAll("[data-hexcore-under]")) el.removeAttribute("data-hexcore-under");
@@ -442,6 +484,7 @@ function restClient() {
     if (el.className?.includes?.("hexcore-") || el.hasAttribute("data-hexcore-under")) continue;
     if ((Number(getComputedStyle(el).zIndex) || 0) < top) el.setAttribute("data-hexcore-under", "");
   }
+  tellScreens();
 }
 
 /** Shows the layer or the client, and the button only when the client shows. */
@@ -614,7 +657,7 @@ const CSS = `
 .hexcore-frame.over{z-index:2147483001;background:transparent;pointer-events:none}
 .hexcore-frame.over.up{pointer-events:auto}
 .hexcore-frame.hidden{opacity:0;pointer-events:none}
-[data-hexcore-under]{visibility:hidden!important}
+[data-hexcore-under]{visibility:hidden!important;opacity:0!important}
 .hexcore-gone{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;opacity:0;pointer-events:none}
 .hexcore-cover{position:fixed;inset:0;z-index:2147483000;transition:opacity .35s;
   background:radial-gradient(60% 60% at 50% 45%,#06264d 0%,#021327 45%,#010a13 100%) #010a13}

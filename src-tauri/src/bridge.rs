@@ -172,6 +172,12 @@ async fn serve(app: AppHandle, stream: TcpStream) {
                                 log::debug!("sound: {text}");
                                 continue;
                             }
+                            // What of the client is still drawn under or over Hexcore (looked at when a part blinks).
+                            Some("screens-log") => {
+                                let screens = v.get("screens").and_then(Value::as_str).unwrap_or_default();
+                                log::info!("client screens: {}", screens.chars().take(2000).collect::<String>());
+                                continue;
+                            }
                             // Hexcore's UI is up inside the client: the app's own window (the
                             // sign-in screen) steps back to the tray.
                             Some("ui-hello") if !is_ui => {
