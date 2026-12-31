@@ -8,7 +8,7 @@ import { Modal } from "@/components/Modal";
 import { Toggle } from "@/components/ui";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { currentLang, t } from "@/i18n";
-import { DESCRIPTION_MAX, factLines, issueUrl, reportText } from "@/lib/errorReport";
+import { DESCRIPTION_MAX, factLines, issueUrl, reportText, switchPrivate, type LogLine } from "@/lib/errorReport";
 import { errorMessage } from "@/lib/format";
 import { lcu } from "@/lib/lcu";
 import type { ClientBuild, CurrentSummoner } from "@/lib/types";
@@ -22,8 +22,7 @@ interface Report {
   windows: string;
   webview: string;
   error: string | null;
-  log: string[];
-  leftOut: number;
+  log: LogLine[];
 }
 
 export function ErrorReport() {
@@ -44,6 +43,8 @@ function Content() {
   const [failed, setFailed] = useState<string | null>(null);
   const [facts, setFacts] = useState("");
   const [log, setLog] = useState("");
+  /** Every line there is; `log` is what the player made of those shown. */
+  const [lines, setLines] = useState<LogLine[]>([]);
 
   useEffect(() => {
     let gone = false;
@@ -55,7 +56,7 @@ function Content() {
         on ? lcu.get<ClientBuild>("/system/v1/builds").catch(() => null) : null,
       ]);
       const names = me ? [`${me.gameName}#${me.tagLine}`, me.gameName, me.displayName].filter(Boolean) : [];
-      const r = await invoke<Report>("problem_report", { names, private: withPrivate, error });
+      const r = await invoke<Report>("problem_report", { names, error });
       if (gone) return;
       setReport(r);
       setFailed(null);
@@ -71,13 +72,22 @@ function Content() {
           ["Page", useNav.getState().page],
         ]),
       );
-      setLog([...(r.error ? [`Error: ${r.error}`, ""] : []), ...r.log].join("\n"));
+      const all = [...(r.error ? [`Error: ${r.error}`, ""].map((text) => ({ text, private: false })) : []), ...r.log];
+      setLines(all);
+      setLog(all.flatMap((l) => (l.private ? [] : [l.text])).join("\n"));
     }
     load().catch((e) => !gone && setFailed(errorMessage(e)));
     return () => {
       gone = true;
     };
-  }, [error, withPrivate]);
+  }, [error]);
+
+  function showPrivate(on: boolean) {
+    const next = switchPrivate(log, lines, on);
+    setLog(next.text);
+    setLines(next.lines);
+    setWithPrivate(on);
+  }
 
   async function toGitHub() {
     try {
@@ -103,6 +113,7 @@ function Content() {
   }
 
   const ready = !!report && !failed;
+  const leftOut = withPrivate ? 0 : lines.filter((l) => l.private).length;
   const heading = "block font-display text-[11px] font-bold uppercase tracking-[0.1em] text-[#a09b8c]";
   return (
     <>
@@ -138,9 +149,9 @@ function Content() {
       <div className="mt-3">
         <Toggle
           compact
-          label={report?.leftOut ? t("Also the lines about Rose, automation and trolls ({n} left out)", { n: report.leftOut }) : t("Also the lines about Rose, automation and trolls")}
+          label={leftOut ? t("Also the lines about Rose, automation and trolls ({n} left out)", { n: leftOut }) : t("Also the lines about Rose, automation and trolls")}
           checked={withPrivate}
-          onChange={setWithPrivate}
+          onChange={(on) => ready && showPrivate(on)}
         />
       </div>
 

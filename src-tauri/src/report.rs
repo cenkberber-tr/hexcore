@@ -17,29 +17,24 @@ pub struct Report {
     webview: String,
     /// The crash the report is about, cleaned.
     error: Option<String>,
-    log: Vec<String>,
-    /// Lines about Rose, automation and trolls that are not in `log`.
-    left_out: usize,
+    log: Vec<redact::Line>,
 }
 
-/// `names`: what the signed-in player is called. `private`: also the lines about Rose, automation
-/// and trolls.
+/// `names`: what the signed-in player is called.
 #[tauri::command]
-pub async fn problem_report(app: tauri::AppHandle, names: Vec<String>, private: bool, error: Option<String>) -> AppResult<Report> {
+pub async fn problem_report(app: tauri::AppHandle, names: Vec<String>, error: Option<String>) -> AppResult<Report> {
     tauri::async_runtime::spawn_blocking(move || {
         // No report when the names can't be read: they could then stand in it.
         let mut players = crate::accounts::known_names(&app)?;
         players.extend(names);
         let users: Vec<String> = ["USERNAME", "COMPUTERNAME"].iter().filter_map(|v| std::env::var(v).ok()).collect();
         let known = Known::new(users.iter().map(String::as_str), players.iter().map(String::as_str));
-        let (log, left_out) = redact::log(&crate::paths::log_tail(LINES), &known, private);
         Ok(Report {
             version: env!("CARGO_PKG_VERSION"),
             windows: [sysinfo::System::long_os_version(), sysinfo::System::kernel_version()].into_iter().flatten().collect::<Vec<_>>().join(", "),
             webview: tauri::webview_version().unwrap_or_else(|_| "?".into()),
             error: error.map(|e| known.clean(&e)),
-            log,
-            left_out,
+            log: redact::log(&crate::paths::log_tail(LINES), &known),
         })
     })
     .await

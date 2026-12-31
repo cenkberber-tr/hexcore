@@ -51,7 +51,7 @@ fn rules() -> &'static Rules {
     })
 }
 
-/// About Rose, automation or trolls: left out unless the player asks for it.
+/// About Rose, automation or trolls.
 pub fn is_private(line: &str) -> bool {
     rules().private.is_match(line)
 }
@@ -119,23 +119,23 @@ impl Known {
     }
 }
 
-/// The report's lines, and how many were left out as private. A line without a time belongs to the
-/// one before it.
-pub fn log(lines: &[String], known: &Known, private: bool) -> (Vec<String>, usize) {
-    let (mut kept, mut left_out, mut leaving) = (Vec::new(), 0, false);
-    for line in lines {
-        if is_private(line) {
-            leaving = true;
-        } else if line.starts_with('[') {
-            leaving = false;
-        }
-        if leaving && !private {
-            left_out += 1;
-        } else {
-            kept.push(known.clean(line));
-        }
-    }
-    (kept, left_out)
+#[derive(serde::Serialize)]
+pub struct Line {
+    pub text: String,
+    /// About Rose, automation or trolls: the page shows it only when asked to.
+    pub private: bool,
+}
+
+/// The report's lines, cleaned. A line without a time belongs to the one before it.
+pub fn log(lines: &[String], known: &Known) -> Vec<Line> {
+    let mut private = false;
+    lines
+        .iter()
+        .map(|line| {
+            private = is_private(line) || (private && !line.starts_with('['));
+            Line { text: known.clean(line), private }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -200,9 +200,8 @@ mod tests {
     #[test]
     fn private_lines() {
         let lines: Vec<String> = ["[a] rose: connected on 50000", "  more of it", "[b] the page is up", "[c] trolls: 1 new", "[d] pengu: hook taken away"].map(String::from).into();
-        let (kept, out) = log(&lines, &known(), false);
-        assert_eq!((kept.len(), out), (2, 3));
-        assert_eq!(log(&lines, &known(), true).0.len(), 5);
+        let private: Vec<bool> = log(&lines, &known()).iter().map(|l| l.private).collect();
+        assert_eq!(private, [true, true, false, true, false]);
         assert!(is_private(r"pengu: hook moved to C:\Program Files\Rose\Pengu"));
         assert!(is_private("messages from ROSE-PartyMode") && !is_private("the close button"));
     }
