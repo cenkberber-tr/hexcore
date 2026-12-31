@@ -28,7 +28,7 @@ if (CLIENT_HOST) restUnseen();
 blockBrowserKeys();
 installPeek();
 
-const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "attachKeys", "peekKeys", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "stillShopCards", "stillMayhemCards", "hideAccountInfo", "windowSize", "alwaysOnTop", "roseWithHexcore"];
+const SETTING_KEYS: (keyof Settings)[] = ["language", "notifyOnConnection", "notifyOnPhase", "reduceMotion", "backgroundVideo", "clientBackgrounds", "theme", "openingVideo", "openingSound", "closeToTray", "attachKeys", "peekKeys", "discordRpc", "discordClientId", "discordShowRank", "revealTeamNames", "autoMultiSearch", "hdSplash", "stillShopCards", "stillMayhemCards", "flatChampionGrid", "hideAccountInfo", "windowSize", "alwaysOnTop", "roseWithHexcore"];
 const pick = (s: Settings) => Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k]])) as unknown as Settings;
 
 /**

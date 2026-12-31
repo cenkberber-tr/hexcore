@@ -174,7 +174,7 @@ export function ClientTransition() {
   const arrived = () => {
     delete document.documentElement.dataset.intro;
     toPlugin("in");
-    useOpening.setState({ over: true });
+    useOpening.setState({ over: true, arrived: true });
     setScene(null);
   };
 

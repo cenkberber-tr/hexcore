@@ -55,6 +55,8 @@ export interface Settings {
   stillShopCards: boolean;
   /** ARAM: Mayhem's champion cards are simply there, without the client's dealing and turning. */
   stillMayhemCards: boolean;
+  /** Champion select's champion grid stays flat, not bent like the inside of a ball. */
+  flatChampionGrid: boolean;
   /** Window size, of Hexcore's own window (Settings › App and data); the client's three. */
   windowSize: WindowSize;
   /** Keep the window above other windows. */
@@ -152,6 +154,7 @@ const defaults: Settings = {
   hdSplash: false,
   stillShopCards: true,
   stillMayhemCards: true,
+  flatChampionGrid: false,
   windowSize: "1280x720",
   alwaysOnTop: false,
   followChampSelect: true,

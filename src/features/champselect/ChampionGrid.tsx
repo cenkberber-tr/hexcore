@@ -22,18 +22,18 @@ import { BRAVERY_ID, NO_BAN_ID } from "@/lib/champSelectLogic";
 import { useGridSort, type GridSort } from "@/stores/gridSort";
 import { notify } from "@/stores/notifications";
 import { fold } from "@/lib/searchText";
+import { useSettings } from "@/stores/settings";
 import { localeTag, t, tk } from "@/i18n";
 import { CS_ART } from "./art";
 import { ChampionCard, type Mastery } from "./ChampionCard";
 import type { GridChampions } from "./gridChampions";
-import { useFullEffects, useSphere } from "./gridSphere";
+import { COLUMNS, LOOP_FROM, useFullEffects, useSphere } from "./gridSphere";
 import { nextTile, startsSearch } from "./gridKeys";
 import "./banShowcase.css";
 import { useHeldOrder, type OrderSource } from "./heldOrder";
 import { useClockValue, type ChampSelectCalls, type DraftClock, type DraftView } from "./model";
 import { laneName } from "./TeamColumn";
 
-const COLUMNS = 6;
 /** How long the pointer rests on a champion before its card, as in the client. */
 const CARD_DELAY = 700;
 const SORTS: { value: GridSort; label: string }[] = [
@@ -166,10 +166,13 @@ export function ChampionGrid({
   // Another lane, order or search: champions glide to their new places and new ones fade in.
   const gridRef = useRef<HTMLDivElement>(null);
   const order = useMemo(() => list.map((c) => c.id).join(), [list]);
-  useTilesGlide(gridRef, order, !reduceMotion);
-  // As the inside of a ball, unless effects are turned down in the client or here.
+  // As the inside of a ball, unless effects are turned down in the client or here, or this one is off.
   const fullEffects = useFullEffects();
-  useSphere(gridRef, `${order}|${banning}|${bravery}|${!!offered}|${query}`, fullEffects && !reduceMotion);
+  const flat = useSettings((s) => s.flatChampionGrid);
+  const ball = fullEffects && !reduceMotion && !flat;
+  useSphere(gridRef, `${order}|${banning}|${bravery}|${!!offered}|${query}`, ball);
+  // After the ball: it reads the places the tiles have in it.
+  useTilesGlide(gridRef, order, !reduceMotion);
 
   async function hover(id: number) {
     if (!canAct || !action || busy || unavailable(id)) return;
@@ -323,7 +326,7 @@ export function ChampionGrid({
           const all = tiles();
           const at = all.indexOf(document.activeElement as HTMLElement);
           if (at < 0) return;
-          const to = nextTile(at, e.key, all.length, COLUMNS);
+          const to = nextTile(at, e.key, all.length, COLUMNS, ball && all.length >= LOOP_FROM);
           if (to !== null) {
             e.preventDefault();
             focusTile(to);
@@ -332,7 +335,7 @@ export function ChampionGrid({
             search.current?.focus();
           }
         }}
-        className="absolute left-[344px] top-[132px] h-[444px] w-[612px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+        className="absolute left-[344px] top-[132px] h-[444px] w-[612px] overflow-y-auto overflow-x-hidden [overflow-anchor:none] [scrollbar-gutter:stable]"
         style={{ WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 2%,#000 97%,transparent)" }}
       >
         <div ref={gridRef} className="grid grid-cols-[repeat(6,67px)] gap-x-[35px] gap-y-[13px] pb-[12px] pl-[10px] pt-[6px]">
@@ -473,9 +476,18 @@ function useTilesGlide(grid: RefObject<HTMLDivElement | null>, order: string, on
     last.current = order;
     places.current = now;
     // Where they stand after scrolling is where the next move starts.
-    const onScroll = () => (places.current = read());
+    // Read once it has stopped: every tile in every frame was the dearest part of scrolling. Meanwhile nothing glides.
+    let timer = 0;
+    const onScroll = () => {
+      if (places.current.size) places.current = new Map();
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => (places.current = read()), 120);
+    };
     box.addEventListener("scroll", onScroll, { passive: true });
-    return () => box.removeEventListener("scroll", onScroll);
+    return () => {
+      box.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+    };
   }, [grid, order, on]);
 }
 
@@ -548,7 +560,7 @@ function Tile({
 }) {
   const roundSel = selected && !banning;
   return (
-    <div data-place className="w-[67px]">
+    <div data-place className="relative w-[67px]">
     <button
       type="button"
       data-tile={id}

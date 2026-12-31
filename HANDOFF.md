@@ -1,4 +1,4 @@
-# HANDOFF — where Hexcore stands (2026-12-31)
+# HANDOFF — where Hexcore stands (2027-01-01)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "At a glance" is the
 whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work
@@ -11,10 +11,11 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 
 **Versions and git**
 - Published: **0.4.1** (2026-12-31, tag `v0.4.1`), a bug-fix release from player reports (below). Before it 0.4.0 the same day (tag `v0.4.0`).
+- In the making: **0.4.2**, two small fixes, a switch and the endless grid (below), not published.
 - All work is on `main`, and only there: no other branch or worktree.
 
 **Next**
-1. What players say about 0.4.1; it goes into a 0.4.2 or 0.5.0, at the maintainer's word. If they are content, a break.
+1. What players say about 0.4.1; it goes into 0.4.2 or 0.5.0, at the maintainer's word. If they are content, a break.
 2. 0.5.0: the Scenario Builder (below).
 
 **What 0.4.0 brought:** Clash; every screen compared with the client's own files; Profile Analysis, settings, automation, items and the champion's card laid out anew; the event pass; Arena's season journey; setting profiles, automatic replays,
@@ -43,6 +44,19 @@ is changed only when the maintainer asks for that very change; and Claude does n
 ### 0.5.0 (planned, the maintainer's word of 2026-12-27)
 Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`, `lib/championMechanics.ts`, `lib/durabilityScenario.ts`; still marked beta) completely and without faults, to the standard
 of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
+
+### 0.4.2 (begun 2027-01-01)
+- **Secondary runes:** a rune changed within its row kept the place of the old one, so the next pick could drop the newer of the two. `pickSecondary` (`lib/runes.ts`) keeps the pair oldest first; the rune editor and the
+  Scenario Builder share it. The order of the two alone doesn't make a page "changed" (`perksKey`).
+- **Notes in the middle of the opening:** dialogs stand beside `#root` and framer's own opacity beat the rule that hides them while Hexcore comes or leaves; the rule is `!important` now (`index.css`), for every dialog and
+  notice. The notes also wait for the opening's end (`onceArrived`, `shell/splash/opening.ts`), so their entrance is seen.
+- **`flatChampionGrid`** (Settings › Look, off): champion select's grid stays flat (`useSphere` in `ChampionGrid.tsx` isn't run). The maintainer tried the two fixes above in the dev app: both good.
+- **The bent grid has no end** (`gridSphere.ts`): no tile is doubled, each is moved (`left`/`top`) to the nearest of its places, one a lap; the box is three rounds tall and is put back by one, unseen. From 42 tiles on
+  (`LOOP_FROM`, seven rows, what the ball shows), so a search or a short filter keeps its ends; no scrollbar then, and the arrows go round. Checked with the sample in the browser: 20 laps down and 30 up without a hole or a jump.
+  Not seen in a real draft.
+- **The bent grid is lighter** (the maintainer's wish): the wheel's glide (`glide`) sets off softly instead of at full speed, and the tiles lean half as much while it turns. The order's glide no longer reads all 174 tiles in every
+  frame (only 120 ms after the scrolling stops). Inside the client with the processor slowed down 4 times: about 190 frames in 2.5 s, 160 with 0.4.1, and nearly half as many over 20 ms; at full speed no frame is lost either way. What is left is the
+  browser's own work for each bent tile; layers of their own (`will-change`), hiding the ones out of sight and `contain` were tried and were slower or no better.
 
 ### 0.4.1 (2026-12-31)
 - **Flicker and black boxes inside the client: found and fixed.** A player's report on 0.4.0, which the maintainer brought about on their own computer (own theme colour, a moving background, a party). The client's

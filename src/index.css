@@ -106,8 +106,9 @@
   html[data-intro] #root {
     clip-path: circle(0);
   }
+  /* Dialogs and notices stand beside #root. Important, as framer writes their opacity on the element. */
   html:is([data-intro], [data-leaving]) body > :not(#root, [data-transition]) {
-    opacity: 0;
+    opacity: 0 !important;
     transition: opacity 0.15s;
   }
   @keyframes hexcore-name {
@@ -128,6 +129,10 @@
   }
   ::selection {
     background: rgb(var(--gold-2) / 0.35);
+  }
+  /* A list without an end has no place to show. */
+  [data-loop]::-webkit-scrollbar {
+    display: none;
   }
   ::-webkit-scrollbar {
     width: 8px;

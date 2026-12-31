@@ -78,6 +78,19 @@ export function styleRows(style: PerkStyle | undefined) {
   };
 }
 
+/**
+ * The two secondary runes after `id` is picked, the older pick first: two different rows, one rune each.
+ * One in the same row makes way for it, else the older of the two does. Either way `id` is the newest.
+ */
+export function pickSecondary(rows: number[][], [older, newer]: [number, number], id: number): [number, number] {
+  if (id === older || id === newer) return [older, newer];
+  const row = rows.find((r) => r.includes(id));
+  return row?.includes(newer) ? [older, id] : [newer, id];
+}
+
+/** The runes of a page as one text. The two secondary ones count the same in either order. */
+export const perksKey = (ids: number[]) => [...ids.slice(0, 4), ...ids.slice(4, 6).sort((a, b) => a - b), ...ids.slice(6)].join();
+
 /** A complete, valid default page for a primary/secondary pair. */
 export function defaultPerks(primary: PerkStyle, secondary: PerkStyle): number[] {
   const p = styleRows(primary);

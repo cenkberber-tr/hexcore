@@ -15,6 +15,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.2",
+    notes: [
+      tk("Editing runes: a third secondary rune now always takes the place of the one you picked first, also after you changed a rune within its row."),
+      tk("After an update these notes open once Hexcore's opening animation is over, no longer in the middle of it."),
+      tk("Champion select: the curved 3D champion grid scrolls more softly and has no end any more, after the last champion comes the first again. Settings › Look can turn the 3D grid off."),
+    ],
+  },
+  {
     version: "0.4.1",
     notes: [
       tk("With a colour theme on, parts of Hexcore inside the client (your name at the top right, a strip of the friend list or the lobby) no longer flicker or go black."),

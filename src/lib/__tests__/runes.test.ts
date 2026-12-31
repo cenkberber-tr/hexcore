@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lcu } from "@/lib/lcu";
 import { myChampion } from "@/lib/champSelectLogic";
-import { chosenByHand, lastRunes, markRunesByHand, runesByHand, takenByClient, writeRunes, type RunePage } from "@/lib/runes";
+import { chosenByHand, lastRunes, markRunesByHand, perksKey, pickSecondary, runesByHand, takenByClient, writeRunes, type RunePage } from "@/lib/runes";
 import type { ChampSelectSession } from "@/lib/types";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -123,6 +123,31 @@ describe("the mark on runes chosen by hand", () => {
   it("ends by itself", () => {
     markRunesByHand(238);
     expect(runesByHand(Date.now() + 21 * 60_000)).toBeNull();
+  });
+});
+
+describe("picking the secondary runes", () => {
+  const rows = [
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9],
+  ];
+  const pick = (start: [number, number], ...ids: number[]) => ids.reduce((now, id) => pickSecondary(rows, now, id), start);
+  it("lets go of the older pick, whatever was there before and in whichever order", () => {
+    for (const start of [[4, 2], [2, 4], [2, 7], [7, 2], [4, 7], [7, 4]] as [number, number][]) expect(pick(start, 1, 6, 9), start.join()).toEqual([6, 9]);
+  });
+  it("counts a rune changed within its row as the newest", () => {
+    expect(pick([1, 4], 2)).toEqual([4, 2]);
+    expect(pick([1, 4], 2, 9)).toEqual([2, 9]);
+    expect(pick([1, 4], 5)).toEqual([1, 5]);
+  });
+  it("changes nothing for one already picked, and fills an empty page", () => {
+    expect(pick([1, 4], 1)).toEqual([1, 4]);
+    expect(pick([0, 0], 1, 6)).toEqual([1, 6]);
+  });
+  it("doesn't call a page changed for the order of the two", () => {
+    expect(perksKey([1, 2, 3, 4, 5, 6, 7, 8, 9])).toBe(perksKey([1, 2, 3, 4, 6, 5, 7, 8, 9]));
+    expect(perksKey([1, 2, 3, 4, 5, 6, 7, 8, 9])).not.toBe(perksKey([1, 2, 4, 3, 5, 6, 7, 8, 9]));
   });
 });
 

@@ -6,7 +6,7 @@ import { GameImage } from "@/components/ui";
 import { english } from "@/components/EnglishWords";
 import { ddImg, type DDChampion, type DDContext } from "@/lib/ddragon";
 import { lcuAssetUrl } from "@/lib/assets";
-import { styleRows, type Perk, type PerkStyle } from "@/lib/runes";
+import { pickSecondary as pickSecondaryRune, styleRows, type Perk, type PerkStyle } from "@/lib/runes";
 import { fold } from "@/lib/searchText";
 import { t } from "@/i18n";
 
@@ -135,18 +135,7 @@ export function RunePicker({
     onChange(p.id, s.id, next);
   };
   // Secondary: two picks, each from a different row; a third pick replaces the older one.
-  const pickSecondary = (rowIndex: number, id: number) => {
-    const rowOf = (pid: number) => sr.rows.findIndex((r) => r.includes(pid));
-    const [a, b] = [sel[4]!, sel[5]!];
-    let next: [number, number];
-    if (rowOf(a) === rowIndex) next = [id, b];
-    else if (rowOf(b) === rowIndex) next = [a, id];
-    else next = [b, id];
-    const all = [...sel];
-    all[4] = next[0];
-    all[5] = next[1];
-    onChange(p.id, s.id, all);
-  };
+  const pickSecondary = (id: number) => onChange(p.id, s.id, [...sel.slice(0, 4), ...pickSecondaryRune(sr.rows, [sel[4]!, sel[5]!], id), ...sel.slice(6)]);
   const styleTabs = (current: number, skip: number | null, onPick: (id: number) => void) => (
     <div className="flex gap-1.5">
       {main
@@ -204,7 +193,7 @@ export function RunePicker({
         {sr.rows.map((row, i) => (
           <div key={i} className="flex gap-1.5">
             {row.map((id) => (
-              <PerkButton key={id} perk={byId.get(id)} active={sel[4] === id || sel[5] === id} onClick={() => pickSecondary(i, id)} />
+              <PerkButton key={id} perk={byId.get(id)} active={sel[4] === id || sel[5] === id} onClick={() => pickSecondary(id)} />
             ))}
           </div>
         ))}

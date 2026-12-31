@@ -143,6 +143,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "openingSound", section: "look", label: tk("Opening sounds"), words: tk("splash intro animation volume mute") },
   { id: "stillShopCards", section: "look", label: tk("Turn off Your Shop's card animations"), words: tk("video smoke reveal offer") },
   { id: "stillMayhemCards", section: "look", label: tk("Turn off ARAM: Mayhem's card animations"), words: tk("video pick flip deal") },
+  { id: "flatChampionGrid", section: "look", label: tk("Turn off champion select's 3D champion grid"), words: tk("curve ball sphere flat effect") },
   { id: "hdSplash", section: "look", label: tk("4K splash art"), words: tk("skin picture quality") },
   { id: "pageBackground", section: "look", label: tk("Background behind the pages"), words: tk("own photo picture video wallpaper smoke darkness") },
   { id: "windowSize", section: "app", label: tk("Hexcore's window size"), words: tk("resolution screen"), ownWindow: true },

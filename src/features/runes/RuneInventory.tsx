@@ -18,7 +18,7 @@ import { lcuAssetUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
 import { errorMessage } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
-import { clearAutoModified, defaultPerks, deletePage, reorderPage, savePage, setCurrentPage, styleRows, type Perk, type PerkStyle, type RuneInventory as Inventory, type RunePage } from "@/lib/runes";
+import { clearAutoModified, defaultPerks, deletePage, perksKey, pickSecondary as pickSecondaryRune, reorderPage, savePage, setCurrentPage, styleRows, type Perk, type PerkStyle, type RuneInventory as Inventory, type RunePage } from "@/lib/runes";
 import { notify } from "@/stores/notifications";
 import { usePageActive } from "@/components/PageActive";
 import { fold } from "@/lib/searchText";
@@ -506,7 +506,7 @@ export function RuneEditor({
     setDraft((d) => ({ ...d, primaryStyleId: chosen.primaryStyleId, subStyleId: chosen.subStyleId, selectedPerkIds: [...chosen.selectedPerkIds] }));
   }, [chosen]);
   // The same page with other runes (automatic runes write over Hexcore's page): followed, unless something was changed here.
-  const runesOf = (x: Pick<Draft, "primaryStyleId" | "subStyleId" | "selectedPerkIds">) => [x.primaryStyleId, x.subStyleId, ...x.selectedPerkIds].join();
+  const runesOf = (x: Pick<Draft, "primaryStyleId" | "subStyleId" | "selectedPerkIds">) => [x.primaryStyleId, x.subStyleId, perksKey(x.selectedPerkIds)].join();
   const saved = page ? runesOf(page) : "";
   const lastSaved = useRef({ pageId, saved });
   useEffect(() => {
@@ -531,12 +531,8 @@ export function RuneEditor({
 
   const dirty =
     // In champion select a new page is only begun by changing something.
-    (pageId === "new" && (!inWindow || JSON.stringify(draft) !== JSON.stringify(fresh()))) ||
-    (!!page &&
-      (draft.name !== page.name ||
-        draft.primaryStyleId !== page.primaryStyleId ||
-        draft.subStyleId !== page.subStyleId ||
-        draft.selectedPerkIds.join(",") !== page.selectedPerkIds.join(",")));
+    (pageId === "new" && (!inWindow || draft.name !== fresh().name || runesOf(draft) !== runesOf(fresh()))) ||
+    (!!page && (draft.name !== page.name || runesOf(draft) !== saved));
 
   const leave = (next: { kind: "close" } | { kind: "switch"; id: number | "new" } | { kind: "go"; go: () => void }) => {
     if (dirty && !(next.kind === "switch" && next.id === pageId)) return setPending(next);
@@ -610,16 +606,9 @@ export function RuneEditor({
     setDraft({ ...draft, subStyleId: id, selectedPerkIds: [...sel.slice(0, 4), rows[0]![0]!, rows[1]![0]!, ...sel.slice(6)] });
   };
   // Secondary: two runes from two different rows; picking a third row drops the older pick.
-  const subRow = (id: number) => s.rows.findIndex((r) => r.includes(id));
   const pickSub = (id: number) => {
-    const [a, b] = [sel[4]!, sel[5]!];
-    if (id === a || id === b) return;
-    const row = subRow(id);
-    let next: [number, number];
-    if (subRow(a) === row) next = [id, b];
-    else if (subRow(b) === row) next = [a, id];
-    else next = [b, id];
-    setDraft({ ...draft, selectedPerkIds: [...sel.slice(0, 4), next[0], next[1], ...sel.slice(6)] });
+    if (id === sel[4] || id === sel[5]) return;
+    setDraft({ ...draft, selectedPerkIds: [...sel.slice(0, 4), ...pickSecondaryRune(s.rows, [sel[4]!, sel[5]!], id), ...sel.slice(6)] });
   };
 
   const pc = styleOf(draft.primaryStyleId);

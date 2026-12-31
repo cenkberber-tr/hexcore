@@ -1,6 +1,7 @@
 // The version notes dialog (shell/VersionNotes.tsx): opened from the version at the bottom of
 // the social column, and by itself on the first start after an update, on the new version.
 import { create } from "zustand";
+import { onceArrived } from "@/shell/splash/opening";
 
 interface VersionNotesStore {
   open: boolean;
@@ -22,7 +23,7 @@ export const useVersionNotes = create<VersionNotesStore>((set) => ({
 const SEEN_KEY = "hexcore.lastSeenVersion";
 
 /**
- * After an update the notes open on the new version, once. The first start of a fresh
+ * After an update the notes open on the new version, once, when the opening is over. The first start of a fresh
  * install only remembers the version.
  */
 export function showNotesAfterUpdate(current: string) {
@@ -33,5 +34,5 @@ export function showNotesAfterUpdate(current: string) {
   } catch {
     return;
   }
-  if (seen && seen !== current) useVersionNotes.getState().show(current);
+  if (seen && seen !== current) onceArrived(() => useVersionNotes.getState().show(current));
 }
