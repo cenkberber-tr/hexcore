@@ -10,19 +10,20 @@ and tells how things stood then.
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.4.1** (2026-12-31, tag `v0.4.1`), a bug-fix release from player reports (below). Before it 0.4.0 the same day (tag `v0.4.0`).
-- In the making: **0.4.2**, two small fixes, a switch and the endless grid (below), not published.
+- Published: **0.4.2** (2027-01-01, tag `v0.4.2`): two small fixes, a switch and the endless champion grid (below). Before it 0.4.1 and 0.4.0 (2026-12-31).
 - All work is on `main`, and only there: no other branch or worktree.
 
 **Next**
-1. What players say about 0.4.1; it goes into 0.4.2 or 0.5.0, at the maintainer's word. If they are content, a break.
+1. What players say about 0.4.2; it goes into 0.4.3 or 0.5.0, at the maintainer's word. If they are content, a break.
+   Asked for on 2027-01-01, for the next version: Ctrl+Up and Ctrl+Down make Hexcore larger and smaller. The maintainer thinks it was there once; no trace of it in the git history (0.1.0 on). Look at the three window sizes
+   (`window_set_size`) and at what should happen inside the client, whose window gives the size there.
 2. 0.5.0: the Scenario Builder (below).
 
 **What 0.4.0 brought:** Clash; every screen compared with the client's own files; Profile Analysis, settings, automation, items and the champion's card laid out anew; the event pass; Arena's season journey; setting profiles, automatic replays,
 friends by rank, purchase history; the client's art kept on the computer; far less work while standing still. The details stand under "0.4.0".
 
-**Last checks** (2026-12-31, for 0.4.1): type check, build and translations clean, 1031 UI tests, `cargo check`. The signed build ran inside the client under the page rules with all 43 screens clean of flicker; the published files are the
-local ones and their signature holds. Not tried: the installer itself and the update inside the app.
+**Last checks** (2027-01-01, for 0.4.2): type check, build and translations clean, 1042 UI tests, `cargo check`; the published files are the local ones and their signature holds. **The signed build was not opened inside the client and the
+flicker check was not run on it**, at the maintainer's word (the films and filters are as in 0.4.1, which was clean); run it again before the next release. Not tried: the installer itself. The update inside the app worked from 0.4.0 to 0.4.1.
 
 **Not seen for real yet** (what to ask about when something is reported)
 1. The live game panel in a real Arena and ARAM: Mayhem; "Queued together" on the right players.
@@ -45,7 +46,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`, `lib/championMechanics.ts`, `lib/durabilityScenario.ts`; still marked beta) completely and without faults, to the standard
 of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
 
-### 0.4.2 (begun 2027-01-01)
+### 0.4.2 (2027-01-01)
 - **Secondary runes:** a rune changed within its row kept the place of the old one, so the next pick could drop the newer of the two. `pickSecondary` (`lib/runes.ts`) keeps the pair oldest first; the rune editor and the
   Scenario Builder share it. The order of the two alone doesn't make a page "changed" (`perksKey`).
 - **Notes in the middle of the opening:** dialogs stand beside `#root` and framer's own opacity beat the rule that hides them while Hexcore comes or leaves; the rule is `!important` now (`index.css`), for every dialog and
