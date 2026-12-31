@@ -10,19 +10,18 @@ and tells how things stood then.
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.4.0** (2026-12-31, tag `v0.4.0`). Before it 0.3.4 (2026-12-27, tag `v0.3.4` at `6d890f6`).
-- In work: **0.4.1**, a bug-fix release from player reports (below); its number is already in the files. Published only at the maintainer's word.
+- Published: **0.4.1** (2026-12-31, tag `v0.4.1`), a bug-fix release from player reports (below). Before it 0.4.0 the same day (tag `v0.4.0`).
 - All work is on `main`, and only there: no other branch or worktree.
 
 **Next**
-1. 0.4.1: what players report about 0.4.0. If they are content after it, a break.
+1. What players say about 0.4.1; it goes into a 0.4.2 or 0.5.0, at the maintainer's word. If they are content, a break.
 2. 0.5.0: the Scenario Builder (below).
 
 **What 0.4.0 brought:** Clash; every screen compared with the client's own files; Profile Analysis, settings, automation, items and the champion's card laid out anew; the event pass; Arena's season journey; setting profiles, automatic replays,
 friends by rank, purchase history; the client's art kept on the computer; far less work while standing still. The details stand under "0.4.0".
 
-**Last checks** (2026-12-31, for 0.4.0): type check, build and translations clean, 1028 UI tests, 57 Rust tests. The signed build opened, 12 of its pages were walked through under the page rules with the client closed (nothing blocked), the
-published files are the local ones and their signature holds. Not tried: the installer itself, the update inside the app, and the release build inside the client (the dev app was).
+**Last checks** (2026-12-31, for 0.4.1): type check, build and translations clean, 1031 UI tests, `cargo check`. The signed build ran inside the client under the page rules with all 43 screens clean of flicker; the published files are the
+local ones and their signature holds. Not tried: the installer itself and the update inside the app.
 
 **Not seen for real yet** (what to ask about when something is reported)
 1. The live game panel in a real Arena and ARAM: Mayhem; "Queued together" on the right players.
@@ -45,7 +44,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`, `lib/championMechanics.ts`, `lib/durabilityScenario.ts`; still marked beta) completely and without faults, to the standard
 of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
 
-### 0.4.1 (in work since 2026-12-31)
+### 0.4.1 (2026-12-31)
 - **Flicker and black boxes inside the client: found and fixed.** A player's report on 0.4.0, which the maintainer brought about on their own computer (own theme colour, a moving background, a party). The client's
   browser can't keep up with an SVG filter (`url(#theme-art)`) over a playing film: for a frame at a time a strip went black, or a part such as the name at the top right was missing, anywhere in the window. Measured in the
   running client: a black box in 101 of 120 frames, 0 of 480 with CSS's own filters. A still background made it rare (5 of 120). Films now get one colour from `filmTint` (`lib/themeArt.ts`); pictures keep the SVG filter.
@@ -54,7 +53,7 @@ of a real scenario builder in the full sense of the word. Not started and not pl
   Measured again with 0.4.1's dev app inside the client: 0 of 600 frames, and 119 of 120 with the old filter put back.
 - **The Play button** no longer has the filter over its canvas either: `PlayHex.tsx` colours what it draws. The maintainer saw its light spill over once in a while; never caught on film, so whether this ends it isn't known.
 - **`scripts/check-flicker.mjs`** opens every page and sample screen inside the client in the hardest case and films each (hook: `src/shell/screenCheck.ts`, there only with the developer tools on). It first brings the old
-  flicker about on purpose, for a few seconds, and says so on the screen. 2026-12-31, dev app: all screens clean (the event page's slides had to be told from a flicker). **Still to run on the release build before publishing.**
+  flicker about on purpose, for a few seconds, and says so on the screen. 2026-12-31: all 43 screens clean in the dev app and in the published build (the event page's slides had to be told from a flicker).
   It sees large parts that go for up to four frames, on this one computer; a small light or another graphics card may do what it can't show. It may also be what "parts left undrawn" below was; the original theme has no filter, so not there.
 
 ### 0.4.0 (2026-12-27 to 2026-12-31)
