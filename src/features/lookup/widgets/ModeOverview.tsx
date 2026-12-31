@@ -14,7 +14,7 @@ import { t, tk } from "@/i18n";
 import { accentHex } from "@/lib/themes";
 import { useShownTheme } from "@/stores/theme";
 import { BAR_TONE, BusyMark, QUEUE_FILTER_TABS, TAG_TONE } from "@/features/lookup/widgets/shared";
-import { Nothing } from "@/features/lookup/widgets/StatsPanel";
+import { Lanes, Nothing } from "@/features/lookup/widgets/StatsPanel";
 import { RankHistoryChart } from "@/features/lookup/widgets/RankHistoryChart";
 
 /** No colour: the theme's own. */
@@ -223,13 +223,15 @@ function TagTip({ tag }: { tag: PlayerTag }) {
   );
 }
 
-/** What stands out in how they play: tags, then rates as bars. */
+const Heading = ({ children }: { children: string }) => <h3 className="mb-[8px] text-[11px] leading-[14px] text-grey-faint">{children}</h3>;
+
+/** What stands out in how they play: tags, the lanes, then rates as bars. */
 export function PlaystylePanel({ summary, busy }: { summary: PlayerProfileSummary; busy: boolean }) {
   const reduceMotion = useReduceMotion();
   const barTransition = reduceMotion ? "" : "transition-[width] duration-300 ease-out";
   const hasTags = summary.tags.length > 0;
   return (
-    <Panel title={t("Playstyle")} bodyClassName="flex flex-col justify-between gap-4 p-4">
+    <Panel title={t("Playstyle")} bodyClassName="flex flex-col gap-[14px] p-4">
       {!hasTags && summary.patterns.length === 0 && <Nothing busy={busy}>{t("Too few games to say how they play.")}</Nothing>}
       {hasTags && (
         <div className="flex flex-wrap gap-1.5">
@@ -240,8 +242,14 @@ export function PlaystylePanel({ summary, busy }: { summary: PlayerProfileSummar
           ))}
         </div>
       )}
+      {summary.roles.length > 0 && (
+        <div className={hasTags ? "border-t border-hex-line/70 pt-[12px]" : ""}>
+          <Heading>{t("Lanes and win rates")}</Heading>
+          <Lanes roles={summary.roles} />
+        </div>
+      )}
       {summary.patterns.length > 0 && (
-        <div className="flex flex-col gap-[10px]">
+        <div className="flex flex-1 flex-col justify-between gap-[8px] border-t border-hex-line/70 pt-[12px]">
           {summary.patterns.map((p) => (
             <div key={p.id} className="text-[12px] leading-[16px]">
               <div className="flex justify-between gap-2">

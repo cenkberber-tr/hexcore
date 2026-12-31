@@ -1,4 +1,4 @@
-// Floating buttons at the page's bottom right, left of the social column: back to the player looked at before, up to the
+// Floating buttons in the page's right margin, beside the scrollbar, where they cover nothing: back to the player looked at before, up to the
 // top and down to the end. Each shows only when there is a way to go.
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -49,7 +49,7 @@ export function ScrollJumpButtons({ back }: { back?: { name: string; go: () => v
   if (!main || !active) return place;
   const go = (top: number) => main.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
   const btn =
-    "flex h-9 w-9 items-center justify-center border border-gold-4/70 bg-hex-panel/95 text-gold-2 shadow-lg shadow-black/50 transition-colors hover:border-gold-2 hover:bg-hex-raised hover:text-gold-1";
+    "flex h-[34px] w-[24px] items-center justify-center border border-gold-4/70 bg-hex-panel/95 text-gold-2 shadow-lg shadow-black/50 transition-colors hover:border-gold-2 hover:bg-hex-raised hover:text-gold-1";
   const anim = {
     initial: reduceMotion ? false : { opacity: 0, y: 6 },
     animate: { opacity: 1, y: 0 },
@@ -59,7 +59,7 @@ export function ScrollJumpButtons({ back }: { back?: { name: string; go: () => v
 
   const buttons = createPortal(
     // Under the chat window (z-30), which opens in the same corner.
-    <div className="pointer-events-none fixed bottom-5 z-[25] flex flex-col gap-1.5" style={{ right: SOCIAL_W + 20 }}>
+    <div className="pointer-events-none fixed bottom-5 z-[25] flex flex-col gap-1.5" style={{ right: SOCIAL_W + 8 }}>
       <AnimatePresence initial={false}>
         {back && (
           <motion.button
@@ -72,7 +72,7 @@ export function ScrollJumpButtons({ back }: { back?: { name: string; go: () => v
             aria-label={t("Back to {name}", { name: back.name })}
             className={`pointer-events-auto ${btn}`}
           >
-            <ArrowLeft size={17} />
+            <ArrowLeft size={15} />
           </motion.button>
         )}
         {state.up && (
@@ -86,7 +86,7 @@ export function ScrollJumpButtons({ back }: { back?: { name: string; go: () => v
             aria-label={t("Back to top")}
             className={`pointer-events-auto ${btn}`}
           >
-            <ChevronsUp size={17} />
+            <ChevronsUp size={15} />
           </motion.button>
         )}
         {state.down && (
@@ -100,7 +100,7 @@ export function ScrollJumpButtons({ back }: { back?: { name: string; go: () => v
             aria-label={t("Go to the bottom")}
             className={`pointer-events-auto ${btn}`}
           >
-            <ChevronsDown size={17} />
+            <ChevronsDown size={15} />
           </motion.button>
         )}
       </AnimatePresence>

@@ -443,7 +443,7 @@ function onViewMessage(e) {
 // One key puts Hexcore's view aside at once and brings it back (src/host/peek.ts tells which). Pressed in
 // Hexcore, its page passes it on. A page that no longer answers hears no key: the keyboard is taken from it
 // then, so the same key is heard here.
-let peekKeys = "F2";
+let peekKeys = "F1";
 let askedAt = 0;
 let heardAt = 0;
 /** This long without an answer, and the page is stuck, in ms. */

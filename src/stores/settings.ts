@@ -115,8 +115,8 @@ interface SettingsStore extends Settings {
 }
 
 // Function keys the browser underneath and the client leave alone: Ctrl+H and Ctrl+J, the first choice, are its history and downloads.
-export const ATTACH_KEYS = "F9";
-export const PEEK_KEYS = "F2";
+export const ATTACH_KEYS = "F2";
+export const PEEK_KEYS = "F1";
 
 /** Shortcuts saved while they could still be the browser's own keys go back to the usual ones. */
 export function freeKeys<T extends Pick<Settings, "attachKeys" | "peekKeys">>(s: T): T {
@@ -189,6 +189,8 @@ export function migrateSettings(old: unknown, version: number): Settings {
     s.cacheMode = true;
     s.cacheLimitGb = 1;
   }
+  // Version 6: the usual shortcuts are F2 and F1 (F9 and F2 for a day, in no published version).
+  if (version < 6 && s.attachKeys === "F9" && s.peekKeys === "F2") Object.assign(s, { attachKeys: ATTACH_KEYS, peekKeys: PEEK_KEYS });
   // Version 5: the shortcuts keep off the browser's own keys.
   return freeKeys(s);
 }
@@ -202,7 +204,7 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: "hexcore.settings",
-      version: 5,
+      version: 6,
       migrate: (old, version) => migrateSettings(old, version) as unknown as SettingsStore,
     },
   ),

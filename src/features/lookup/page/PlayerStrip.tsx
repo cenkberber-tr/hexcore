@@ -11,6 +11,7 @@ import type { MatchGame, RankedQueue } from "@/lib/types";
 import { t } from "@/i18n";
 import { RankedQueueCard } from "../widgets/RankedQueueCard";
 import { bestTier } from "./lookupData";
+import { CopyNameButton } from "./CopyNameButton";
 import { PlayerSnapshot } from "./PlayerSnapshot";
 
 export function PlayerStrip({
@@ -76,6 +77,7 @@ export function PlayerStrip({
                 {gameName}
               </h2>
               <span className="shrink-0 text-[14px] text-grey-muted">#{tagLine}</span>
+              <CopyNameButton riotId={`${gameName}#${tagLine}`} />
               {beside}
             </div>
             <div className="mt-[6px] flex h-[24px] items-center gap-2 overflow-hidden">

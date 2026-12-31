@@ -207,14 +207,19 @@ export function PlayerRecords({
           {t("See all")}
         </button>
       </div>
-      <div className="flex flex-1 flex-col divide-y divide-hex-line/60">
-        {records.filter(({ def }) => FIRST.includes(def.id)).map(({ def, game, value }) => (
-          <button key={def.id} type="button" onClick={() => openOn(def.id)} title={`${queueName(game.queueId, game.gameMode, game.gameType)} · ${dateFmt.format(new Date(game.gameCreation))}`} className="flex min-h-[36px] w-full flex-1 items-center gap-3 px-4 text-left transition-colors hover:bg-hex-raised">
-            <ChampionIcon id={game.participants[0]!.championId} size={24} />
-            <span className="min-w-0 flex-1 truncate text-[12px] leading-[15px] text-grey-1">{t(def.label)}</span>
-            <span className="shrink-0 text-[14px] font-semibold tabular-nums text-gold-1">{def.id === "kda" ? formatDecimal(value, 1) : def.show(value, game)}</span>
+      <div className="grid flex-1 grid-cols-2 gap-[8px] p-4">
+        {records.filter(({ def }) => FIRST.includes(def.id)).map(({ def, game, value }) => {
+          const text = def.id === "kda" ? formatDecimal(value, 1) : def.show(value, game);
+          return (
+          <button key={def.id} type="button" onClick={() => openOn(def.id)} title={`${queueName(game.queueId, game.gameMode, game.gameType)} · ${dateFmt.format(new Date(game.gameCreation))}`} className="flex min-h-[60px] min-w-0 items-center gap-[10px] border border-transparent bg-hex-black/45 px-[10px] last:odd:col-span-2 text-left transition-colors hover:border-gold-5 hover:bg-hex-raised">
+            <ChampionIcon id={game.participants[0]!.championId} size={34} />
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate font-display font-bold leading-[20px] tabular-nums text-gold-1 ${String(text).length > 9 ? "text-[13px]" : "text-[16px]"}`}>{text}</span>
+              <span className="line-clamp-2 text-[11px] leading-[13px] text-grey-faint">{t(def.label)}</span>
+            </span>
           </button>
-        ))}
+          );
+        })}
       </div>
     </MorphSource>
     </>

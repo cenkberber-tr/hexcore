@@ -27,4 +27,5 @@ it("keeps off the browser's own keys, and moves old choices away from them", () 
   expect(freeKeys({ attachKeys: "Ctrl+E", peekKeys: "Ctrl+J" })).toEqual({ attachKeys: "Ctrl+E", peekKeys: PEEK_KEYS });
   expect(freeKeys({ attachKeys: PEEK_KEYS, peekKeys: "Ctrl+J" })).toEqual({ attachKeys: ATTACH_KEYS, peekKeys: PEEK_KEYS });
   expect(migrateSettings({ attachKeys: "Ctrl+H" }, 4).attachKeys).toBe(ATTACH_KEYS);
+  expect(migrateSettings({ attachKeys: "F9", peekKeys: "F2" }, 5)).toMatchObject({ attachKeys: ATTACH_KEYS, peekKeys: PEEK_KEYS });
 });

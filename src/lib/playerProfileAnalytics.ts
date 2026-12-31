@@ -73,6 +73,9 @@ export interface PlayerProfileSummary {
   avgDamage: number;
   avgGold: number;
   avgKillParticipation: number | null;
+  /** On Summoner's Rift; null without a game there. */
+  csPerMin: number | null;
+  visionPerMin: number | null;
   avgDurationMin: number;
   multiKills: MultiKillCounts;
   recentForm: ("W" | "L")[];
@@ -392,6 +395,8 @@ export function computePlayerSummary(games: MatchGame[]): PlayerProfileSummary {
     avgDamage: totalGames ? dmgSum / totalGames : 0,
     avgGold: totalGames ? goldSum / totalGames : 0,
     avgKillParticipation: kpCount > 0 ? Math.round(kpSum / kpCount) : null,
+    csPerMin: riftGames && csPerMinSum > 0 ? csPerMinSum / riftGames : null,
+    visionPerMin: riftGames && visionPerMinSum > 0 ? visionPerMinSum / riftGames : null,
     avgDurationMin: totalGames ? durationSecSum / totalGames / 60 : 0,
     multiKills,
     recentForm,

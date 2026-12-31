@@ -1,4 +1,4 @@
-// Win rate, KDA, averages and lanes; the augments picked most.
+// Win rate, KDA and averages; the lanes, for Playstyle; the augments picked most.
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { animate, motion } from "framer-motion";
 import { Collapse, EASE, useReduceMotion } from "@/components/motion";
@@ -121,7 +121,7 @@ export function BasicStatsPanel({ summary, averageEnemyTier, busy }: { summary: 
           : null;
   const barTransition = reduceMotion ? "" : "transition-[width] duration-500 ease-out";
   return (
-    <Panel title={t("Basic stats")} actions={<BusyMark show={busy} />} bodyClassName="flex flex-col justify-between gap-4 p-4">
+    <Panel title={t("Basic stats")} actions={<BusyMark show={busy} />} bodyClassName="flex flex-col justify-between gap-[16px] p-4">
       {hasGames ? (
         <div className="flex items-center gap-4">
           <WinRateRing winRate={summary.winRate} />
@@ -181,6 +181,16 @@ export function BasicStatsPanel({ summary, averageEnemyTier, busy }: { summary: 
               )}
             </span>
           </StatTile>
+          {summary.csPerMin !== null && (
+            <StatTile label={t("Minions a minute")} accent="#4ec990">
+              <AnimatedNumber value={summary.csPerMin} format={(v) => formatDecimal(v, 1)} />
+            </StatTile>
+          )}
+          {summary.visionPerMin !== null && (
+            <StatTile label={t("Vision score a minute")} accent="#e06c88">
+              <AnimatedNumber value={summary.visionPerMin} format={(v) => formatDecimal(v, 2)} />
+            </StatTile>
+          )}
           <StatTile label={t("Multi-kills")} accent="#c98fff">
             <AnimatedNumber value={totalMulti} format={(v) => formatNumber(Math.round(v))} />
             {highestMulti && <span className="truncate font-sans text-[10px] font-medium text-win">{highestMulti}</span>}
@@ -188,13 +198,9 @@ export function BasicStatsPanel({ summary, averageEnemyTier, busy }: { summary: 
         </div>
       </Collapse>
 
-      <Collapse open={summary.roles.length > 0}>
-        <Lanes roles={summary.roles} />
-      </Collapse>
-
       <Collapse open={!!averageEnemyTier}>
         {averageEnemyTier && (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 border-t border-hex-line/70 pt-[14px]">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden">
             <GameImage src={rankEmblemUrl(averageEnemyTier.tier)} alt={averageEnemyTier.tier} className="h-[210%] w-[210%] max-w-none object-contain" />
           </div>
@@ -215,29 +221,31 @@ export function BasicStatsPanel({ summary, averageEnemyTier, busy }: { summary: 
   );
 }
 
-/** The lanes played, as one bar and what each is worth: share of the games, and wins there. */
-function Lanes({ roles }: { roles: RoleStat[] }) {
+/** The lanes played, a column each, as tall as its share of the games; under it what was won there. */
+export function Lanes({ roles }: { roles: RoleStat[] }) {
+  const byRole = new Map<string, RoleStat>(roles.map((r) => [r.role, r]));
+  const most = Math.max(1, ...roles.map((r) => r.pct));
   return (
-    <div className="border-t border-hex-line/70 pt-3">
-      <div className="flex h-[5px] gap-[2px]">
-        {roles.map((r) => (
-          <span key={r.role} className="h-full transition-[flex-grow] duration-500 ease-out" style={{ flexGrow: Math.max(r.pct, 2), flexBasis: 0, backgroundColor: r.color }} />
-        ))}
-      </div>
-      <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(roles.length, 3)}, minmax(0, 1fr))` }}>
-        {roles.map((r) => (
-          <span key={r.role} title={`${t(r.labelKey)} · ${t("{n} games", { n: r.games })}`} className="flex min-w-0 items-center gap-[6px]">
-            <PositionIcon position={r.role} size={16} light />
-            <span className="min-w-0 text-[11px] leading-[13px] tabular-nums">
-              <span className="block font-semibold text-gold-1">{formatPercent(r.pct)}</span>
-              <span className={`block text-[10px] ${r.winRate >= 50 ? "text-win" : "text-loss"}`}>{t("{wr} wins", { wr: formatPercent(r.winRate) })}</span>
+    <div className="grid grid-cols-5 gap-[6px]">
+      {LANES.map((lane) => {
+        const r = byRole.get(lane);
+        return (
+          <span key={lane} title={r && `${t(r.labelKey)} · ${t("{n} games", { n: r.games })} · ${t("{wr} wins", { wr: formatPercent(r.winRate) })}`} className={`flex flex-col items-center tabular-nums ${r ? "" : "opacity-30"}`}>
+            <span className="flex h-[66px] w-full flex-col items-center justify-end">
+              <span className="mb-[3px] text-[11px] font-semibold leading-[13px] text-gold-1">{formatPercent(r?.pct ?? 0)}</span>
+              <span className="w-[22px] transition-[height] duration-500 ease-out" style={{ height: r ? Math.max(3, (r.pct / most) * 48) : 2, backgroundColor: r?.color ?? "rgb(var(--gold-5))" }} />
             </span>
+            <span className="mt-[6px] flex h-[16px] items-center">
+              <PositionIcon position={lane} size={16} light />
+            </span>
+            <span className={`mt-[2px] text-[10px] leading-[13px] ${!r ? "text-grey-faint" : r.winRate >= 50 ? "text-win" : "text-loss"}`}>{r ? formatPercent(r.winRate) : "—"}</span>
           </span>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
+const LANES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
 /** Where a mode has no lanes: the augments picked most. Nothing where it has none of them either. */
 export function AugmentsPanel({ games }: { games: MatchGame[] }) {
