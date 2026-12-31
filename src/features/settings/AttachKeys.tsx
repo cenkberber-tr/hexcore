@@ -10,7 +10,7 @@ import { Row } from "./parts";
 
 const SHORTCUTS = {
   attachKeys: { usual: ATTACH_KEYS, other: "peekKeys", title: tk("Shortcut"), detail: tk("Takes Hexcore out of the client and back in.") },
-  peekKeys: { usual: PEEK_KEYS, other: "attachKeys", title: tk("Show the client at once"), detail: tk("Puts Hexcore aside in a moment and brings it back, even when Hexcore is stuck.") },
+  peekKeys: { usual: PEEK_KEYS, other: "attachKeys", title: tk("Show the client at once"), detail: tk("Makes Hexcore see-through; press again to show it.") },
 } as const;
 
 export function ShortcutRow({ id }: { id: keyof typeof SHORTCUTS }) {

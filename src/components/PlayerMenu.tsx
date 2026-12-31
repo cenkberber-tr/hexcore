@@ -81,13 +81,13 @@ export function PlayerName({ gameName, tagLine, puuid, children, className }: { 
     <span
       className={`${className ?? ""} ${known ? "cursor-pointer select-none" : ""}`}
       onContextMenu={playerMenu({ gameName, tagLine, puuid })}
-      onDoubleClick={(e) => {
+      onClick={(e) => {
         if (!known) return;
         e.preventDefault();
         e.stopPropagation();
         analysePlayer({ gameName, tagLine, puuid });
       }}
-      title={known ? t("Double-click to view the profile, right-click for options") : undefined}
+      title={known ? t("Click to view the profile, right-click for options") : undefined}
     >
       {children}
     </span>

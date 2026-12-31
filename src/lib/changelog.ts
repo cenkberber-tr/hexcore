@@ -64,6 +64,7 @@ export const CHANGELOG: Release[] = [
       tk("In the low priority queue the client's own window says how long you still wait, and goes by itself when it is over. You can put it away and go on using Hexcore; the queue's card keeps the time."),
       tk("Active penalties show in red over the friends list, as in the client: how many games or how much time each has left."),
       tk("Ctrl+H takes Hexcore out of the client and back in; the same button stands at the bottom left of Settings, and the shortcut can be changed."),
+      tk("Match lists: one click on a player's name opens their profile, instead of two."),
       tk("Profile Analysis has its up and down buttons again, and Back returns to the player you looked at before."),
       tk("Lobbies stand on their map's own picture, and Arena and custom lobbies on the client's sizes: team boxes, bot rows, the invited list, ranks with their wins, the invite link and the open/closed switch."),
       tk("Arena's lobby has the season journey: your fame, the next reward, and a window with every reward and each champion's three tasks."),
