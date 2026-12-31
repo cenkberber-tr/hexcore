@@ -67,7 +67,8 @@ function OwnBackground({ media, covered, onBroken }: { media: OwnMedia; covered:
   return (
     <div className="absolute inset-0 overflow-hidden bg-hex-black" aria-hidden>
       <img src={ownStillOf(media, moving)} alt="" draggable={false} className={picture} onError={onBroken} />
-      {!withVideo && <BarBlur src={ownStillOf(media, moving)} />}
+      {/* Always the still one: a moving picture (GIF, WebP) was blurred anew for each of its frames, and the bar flickered. */}
+      {!withVideo && <BarBlur src={ownStillUrl(media)} />}
       {withVideo && (
         <video
           ref={video}

@@ -99,6 +99,7 @@ export function PartyStatusCard() {
   // Blue while closed or searching, green while open (the client's two background loops). They are part
   // of the card, as a game invite's smoke is: "The client's own backgrounds" doesn't turn them off.
   const green = open && !searching;
+  // `own-art`: the theme's filter over a film that never ends is worked out anew for each frame, and its colours mean something.
   const video = green ? `${PARTIES}/party-status-bg-loop.webm` : `${PARTIES}/social-panel-bg-loop.webm`;
 
   return (
@@ -111,7 +112,7 @@ export function PartyStatusCard() {
           onKeyDown={(e) => e.key === "Enter" && go("lobby")}
           className={`relative h-[88px] cursor-pointer overflow-hidden border-b border-grey-4 transition-colors duration-300 ${green ? "bg-[#143c14]" : "bg-[#0d2641]"}`}
         >
-          {!reduceMotion && <video key={video} src={video} autoPlay loop muted playsInline className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-90" />}
+          {!reduceMotion && <video key={video} src={video} autoPlay loop muted playsInline className="own-art pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-90" />}
           <div className="relative flex h-[30px] items-center pl-[12px] pr-[6px]">
             {searching ? (
               <>

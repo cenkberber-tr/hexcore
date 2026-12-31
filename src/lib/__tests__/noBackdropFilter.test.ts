@@ -7,3 +7,16 @@ const files = { ...import.meta.glob<string>("/src/**/*.tsx", { query: "?raw", im
 it("blurs nothing live", () => {
   expect(Object.entries(files).filter(([, s]) => /backdrop-blur|backdrop-filter:/.test(s)).map(([f]) => f)).toEqual([]);
 });
+
+// 0.4.0 gave the bar a GIF as it is: its blur was worked out for every frame.
+it("blurs only the still picture of the player's own background", () => {
+  expect(files["/src/components/layout/PageBackground.tsx"]).toContain("<BarBlur src={ownStillUrl(media)} />");
+});
+
+// The theme's filter over an endless film beside the pages is worked out for every frame as well.
+it("keeps the theme's filter off the social column's films", () => {
+  for (const f of ["PartyStatusCard", "ReceivedInvites"]) {
+    const film = files[`/src/shell/${f}.tsx`]!.match(/<video [^\n]*/)![0];
+    expect(film).toContain("own-art");
+  }
+});
