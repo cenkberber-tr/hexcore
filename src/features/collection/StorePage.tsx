@@ -2,7 +2,7 @@
 // Shop, with search, filters and a cart that buys several items in one go
 // (lib/store.ts), without opening the client's heavy store window.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Check, ChevronLeft, Clock, Eye, Search, ShoppingCart } from "lucide-react";
+import { Check, ChevronLeft, Clock, Eye, Search, ShoppingCart, Star } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { openChampion, openSkin } from "@/lib/links";
 import { RequiresClient } from "@/components/league";
@@ -42,6 +42,7 @@ import {
   type StoreItem,
 } from "@/lib/store";
 import type { CurrentSummoner } from "@/lib/types";
+import { useFavorites } from "@/stores/favorites";
 import { useNav, useNavState, usePageView } from "@/stores/navigation";
 import { cartTotals, useStoreCart, type CartEntry } from "@/stores/storeCart";
 import { CURRENCY_ICON } from "@/shell/StoreSubNav";
@@ -94,7 +95,7 @@ const BUNDLE_TAB: Partial<Record<CategoryId, BundleTab>> = { B_CHAMPION: "champi
 const CATALOG_CATEGORIES: StoreCategory[] = ["CHAMPION", "STATSTONE", "CHAMPION_SKIN", "RECOLOR", "EMOTE", "WARD_SKIN", "SUMMONER_ICON"];
 
 /** The tick boxes under the sort, per list, as in the client. */
-type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "limited" | "legendary" | "ultimate" | "sale" | "be";
+type Filter = "assassin" | "fighter" | "mage" | "marksman" | "support" | "tank" | "ownedChampion" | "ownedSkin" | "limited" | "legendary" | "ultimate" | "sale" | "be" | "starred";
 const FILTER_LABEL: Record<Filter, string> = {
   assassin: tk("Assassin"),
   fighter: tk("Fighter"),
@@ -109,13 +110,14 @@ const FILTER_LABEL: Record<Filter, string> = {
   ultimate: tk("Ultimate"),
   sale: tk("On sale"),
   be: tk("Buyable with Blue Essence"),
+  starred: tk("Favorites"),
 };
 const ROLES: Filter[] = ["assassin", "fighter", "mage", "marksman", "support", "tank"];
 const FILTERS: Partial<Record<CategoryId, Filter[]>> = {
   CHAMPION: [...ROLES, "sale", "be"],
   STATSTONE: [...ROLES, "sale"],
   B_CHAMPION: ["limited", "sale"],
-  CHAMPION_SKIN: ["ownedChampion", "limited", "legendary", "ultimate", "sale", "be"],
+  CHAMPION_SKIN: ["ownedChampion", "limited", "legendary", "ultimate", "sale", "be", "starred"],
   RECOLOR: ["ownedChampion", "ownedSkin", "sale", "be"],
   B_SKIN: ["limited", "sale"],
   LOOT: ["be"],
@@ -209,6 +211,9 @@ function StoreTile({
 }) {
   const line = useStoreCart((s) => s.lines.get(item.key));
   const busy = useStoreCart((s) => !!s.buying);
+  const skin = item.category === "CHAMPION_SKIN" && !item.owned;
+  const starred = useFavorites((s) => skin && s.skins.includes(item.itemId));
+  const star = starred ? t("Remove from favorites") : t("Add to favorites");
   const inCart = !!line;
   const count = line ? lineQuantity(line) : 0;
   const img = art.src;
@@ -306,6 +311,29 @@ function StoreTile({
           <Eye size={12} />
         </span>
       )}
+      {/* A starred skin keeps its star: Hexcore says when it goes on sale. */}
+      {skin && (
+        <span
+          role="button"
+          tabIndex={0}
+          title={star}
+          aria-label={star}
+          aria-pressed={starred}
+          onClick={(e) => {
+            e.stopPropagation();
+            useFavorites.getState().toggleSkin(item.itemId);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            e.stopPropagation();
+            useFavorites.getState().toggleSkin(item.itemId);
+          }}
+          className={`absolute left-[7px] ${off > 0 ? "top-[32px]" : "top-[7px]"} flex h-[24px] w-[24px] items-center justify-center rounded-full border border-gold-4 bg-hex-black/85 text-gold-1 transition-opacity duration-200 hover:border-gold-2 focus-visible:opacity-100 group-hover:opacity-100 ${starred ? "opacity-100" : "opacity-0"}`}
+        >
+          <Star size={12} fill={starred ? "currentColor" : "none"} />
+        </span>
+      )}
       <span className="absolute inset-x-[8px] bottom-[8px] flex flex-col items-center gap-[2px] text-center">
         <span className="line-clamp-2 text-[13px] leading-[16px] text-gold-1 [text-shadow:0_1px_2px_#000]">{name}</span>
         {item.owned ? (
@@ -373,6 +401,7 @@ function Store() {
   const shownBuy = buying ?? lastBuy.current;
   const shownUnlocked = unlocked ?? lastUnlocked.current;
   const cart = useStoreCart();
+  const starred = useFavorites((s) => s.skins);
   const { data: me } = useLcuQuery<CurrentSummoner>("/lol-summoner/v1/current-summoner");
   useEffect(() => {
     if (me?.puuid) useStoreCart.getState().ownedBy(me.puuid);
@@ -571,6 +600,7 @@ function Store() {
       .filter((i) => !filters.includes("limited") || i.tags?.includes("limited availability") || (!!i.saleEnds && !i.regular) || (i.category === "BUNDLE" && !!i.saleEnds))
       .filter((i) => !(filters.includes("legendary") || filters.includes("ultimate")) || (["legendary", "ultimate"] as const).some((x) => filters.includes(x) && i.tags?.includes(x)))
       .filter((i) => !filters.includes("be") || !!i.prices.IP)
+      .filter((i) => !filters.includes("starred") || starred.includes(i.itemId))
       .filter((i) => !filters.includes("ownedChampion") || ownedChampions.has(championOf(i) ?? -1))
       .filter((i) => !filters.includes("ownedSkin") || ownedSkins.has(skinOf(i) ?? -1))
       .filter((i) => {
@@ -606,7 +636,7 @@ function Store() {
         }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, tab, category, query, sort, showOwned, filters, champions, skinNames, ownedChampions, ownedSkins, chromaParent]);
+  }, [all, tab, category, query, sort, showOwned, filters, champions, skinNames, ownedChampions, ownedSkins, chromaParent, starred]);
 
   const wallet: Record<Currency, number> = { IP: walletQ.data?.lol_blue_essence ?? 0, RP: walletQ.data?.RP ?? 0, ME: walletQ.data?.lol_mythic_essence ?? 0 };
   const lines = [...cart.lines.values()];

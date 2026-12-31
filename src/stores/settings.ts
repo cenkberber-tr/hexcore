@@ -11,6 +11,8 @@ export interface Settings {
   language: LanguagePref;
   notifyOnConnection: boolean;
   notifyOnPhase: boolean;
+  /** Tell when a starred skin you don't own goes on sale (hooks/useSkinSales). */
+  notifyOnSkinSale: boolean;
   reduceMotion: boolean;
   backgroundVideo: boolean;
   /** The client's own backgrounds on the pages that have one; off: Hexcore's stands behind them too. */
@@ -102,6 +104,7 @@ const defaults: Settings = {
   language: "auto",
   notifyOnConnection: true,
   notifyOnPhase: false,
+  notifyOnSkinSale: true,
   // Starts as Windows' own "Show animations" choice says.
   reduceMotion: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   backgroundVideo: true,

@@ -30,6 +30,7 @@ export const CHANGELOG: Release[] = [
       tk("Background picker: pictures come from the client's own files instead of the internet, and those further down load ahead, so scrolling no longer meets empty tiles."),
       tk("Patch Summary and the most played champion as background count your last 20 games also when the client lists only a few of them."),
       tk("Game pictures, champion and profile icons come from the client's own files instead of the internet while it is open, so pages fill at once."),
+      tk("Star a skin you don't own and Hexcore tells you when it goes on sale. Skins in the Store have a star now, and the list can show only your favorites."),
       tk("Player cards that open to the right show their picture the right way round, as in the client."),
     ],
   },

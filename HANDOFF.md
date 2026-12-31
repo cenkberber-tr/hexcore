@@ -59,6 +59,8 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **"View Profile" on the player card** comes as in the client (`.social-identity-transition-container`): from the left over name and status while the pointer is on the icon, 225 ms; honor and bell fade away. `SLIDE` in `TopNav.tsx`
   moves it by `left` on a layer kept all along: with a transform the letters jumped as it ended (filmed: 0.6 px, none now).
 - **Friend requests without an icon** (-1 from the client): `useRequestPlayers` reads it from the player's record. Requests have the player menu on right-click too (`ActionsAt.request`).
+- **Starred skins on sale** (new, 2026-12-31, from the ideas under "At a glance"): `lib/skinSales.ts`, `hooks/useSkinSales.ts`, in the UI on screen, 25 s after the client is ready, then every 3 hours, not in a draft or game; each sale is told once
+  (`stores/toldSales.ts`). The client's big skin list is asked for only when a starred skin is on sale. A star on the Store's skin tiles and a "Favorites" box in its list. Not seen with a real sale.
 - **Friend requests as in the client** (pictures from the maintainer): `shell/FriendRequests.tsx`, a line under the social column's header while some wait, and its window; `useRequestAnswers` serves the Add Friend window too.
 - The new plugin runs in the maintainer's client since 2026-12-27 12:14:59 UTC (its build matched): the blinking is only being watched from there on.
 - **Add Friend as in the client** (maintainer's pictures, 600x522): three columns of `shell/PlayerCell.tsx` with the hover card, both tabs; received requests show there only over the draft. `DialogEnd` (OK on the edge, round X on the corner) ends this window and the requests one.

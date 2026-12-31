@@ -178,6 +178,8 @@ Toplam ve şampiyon başına sahip olduğun kostümler, eksikler ve son edindikl
 ### Mağaza
 İstemcinin mağazası, ağır mağaza penceresi açılmadan: İndirimde, Şampiyonlar, Kostümler, Renkler, Sihirdar simgeleri, Totem görünümleri, İfadeler, Ebediler ve İhtişamlı Mağaza (öne çıkanlar ile hesabına özel günlük, haftalık ve iki haftalık ürünler). Arama, para birimi ve sıralama (en yeni, fiyat, isim A–Z / Z–A) seçenekleri var. Birden fazla ürünü sepete ekleyip tek seferde alabilirsin; onaydan önce toplam tutar ve kalan bakiyen gösterilir. Mağaza alımları geri alınamaz.
 
+**İstek listesi:** sahip olmadığın bir kostümün üzerindeki yıldıza bas; kostüm indirime girince Hexcore bir kez haber verir (Hexcore Ayarları › Sosyal'den kapatılır). Kostümler listesindeki **Favoriler** kutusu yalnızca yıldızladıklarını gösterir.
+
 **RP Satın Al** (cüzdandaki + da açar) ve **Kodları Kullan**, istemcideki gibi Riot'un kendi ödeme sayfasını ayrı bir pencerede açar. Kart bilgilerin ve kodların yalnızca Riot'a gider, Hexcore bunları görmez.
 
 Hesaplar'da bir hesabın **İhtişamlı mağaza** sekmesindeki **Mağazada aç** düğmesi, o hesabın İhtişamlı Mağazasını açar. Hesap açık değilse önce ona giriş yapmayı önerir ve giriş bitince yönlendirir.

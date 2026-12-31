@@ -155,6 +155,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "invites", section: "social", label: tk("Incoming game invites"), words: tk("friends lobby accept decline") },
   { id: "notifyConnection", section: "social", label: tk("When the client connects or disconnects"), words: tk("notify") },
   { id: "notifyPhase", section: "social", label: tk("On lobby, queue, champion select and game start"), words: tk("notify queue") },
+  { id: "notifySkinSale", section: "social", label: tk("When a favorite skin goes on sale"), words: tk("notify store discount wish list star") },
   { id: "hideAccount", section: "social", label: tk("Hide account info"), words: tk("stream blur") },
   { id: "discord", section: "social", label: tk("Show your client status on Discord"), words: tk("presence rank") },
   { id: "attach", section: "data", label: tk("Hexcore in the client"), words: tk("attach detach show inside Pengu plugin") },

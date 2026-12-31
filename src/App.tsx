@@ -55,6 +55,7 @@ import { ClientTransition } from "@/shell/ClientTransition";
 import { ClientClosedScreen, useClientClosedScreen } from "@/shell/ClientClosedScreen";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
+import { useSkinSales } from "@/hooks/useSkinSales";
 import { startAutoUpdateChecks } from "@/stores/update";
 import { showNotesAfterUpdate } from "@/stores/versionNotes";
 import { VersionNotes } from "@/shell/VersionNotes";
@@ -259,6 +260,7 @@ export default function App() {
   useQueueTimerResults();
   const parked = useParked();
   usePreload(!parked);
+  useSkinSales(!parked);
   // Inside the client only (nothing plays in Hexcore's own window).
   useEffect(() => {
     loadSounds();

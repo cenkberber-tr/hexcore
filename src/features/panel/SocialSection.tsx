@@ -1,6 +1,6 @@
 // Hexcore Settings › Social: Discord and how it looks there, game invites, notifications, and privacy.
 import { useState } from "react";
-import { BellRing, EyeOff, Palette, Plug, Trash2 } from "lucide-react";
+import { BellRing, EyeOff, Palette, Plug, Tag, Trash2 } from "lucide-react";
 import { FadeSwitch } from "@/components/motion";
 import { ConfirmDialog } from "@/components/ui";
 import { DiscordParts } from "@/features/discord/DiscordParts";
@@ -80,6 +80,9 @@ export function SocialSection() {
           </Item>
           <Item id="notifyPhase" flush>
             <Option icon={BellRing} label={t("On lobby, queue, champion select and game start")} checked={s.notifyOnPhase} onChange={(v) => s.set("notifyOnPhase", v)} />
+          </Item>
+          <Item id="notifySkinSale" flush>
+            <Option icon={Tag} label={t("When a favorite skin goes on sale")} detail={t("For skins you starred in the Store, the Collection or Champion Info and don't own. Each sale is told once.")} checked={s.notifyOnSkinSale} onChange={(v) => s.set("notifyOnSkinSale", v)} />
           </Item>
         </Box>
       </Group>
