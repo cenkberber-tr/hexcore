@@ -2,7 +2,7 @@
 // as a page of their own. Everything that can be set is in it: Hexcore's own, the client's, the game's.
 import { create } from "zustand";
 
-export type HexcoreSection = "look" | "automation" | "champselect" | "social" | "accounts" | "rose" | "app" | "updates";
+export type HexcoreSection = "look" | "automation" | "champselect" | "social" | "accounts" | "rose" | "app" | "updates" | "report";
 
 /** Hexcore's own sections, then the client's and the game's in the client's order. */
 export type SettingsSection =

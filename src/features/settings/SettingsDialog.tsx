@@ -33,6 +33,7 @@ import { Item, useFound } from "./parts";
 import { BlockListPage, ChatPage, GeneralPage, NotificationsPage, SoundPage } from "./ClientPages";
 import { GameplayPage, GameSoundPage, HotkeysPage, InterfacePage, ReplaysPage } from "./GamePages";
 import { GameProfilesPage } from "./GameProfilesPage";
+import { ReportSection } from "./ReportSection";
 import { NAV, PLACES, searchSettings, SETTINGS, type NavGroup, type NavItem, type SettingEntry } from "./settingsIndex";
 import { UpdatesSection } from "./UpdatesSection";
 
@@ -50,6 +51,7 @@ const PAGES: Record<SettingsSection, ReactNode> = {
   rose: <RoseSection />,
   app: <AppSection />,
   updates: <UpdatesSection />,
+  report: <ReportSection />,
   general: <GeneralPage />,
   notifications: <NotificationsPage />,
   chat: <ChatPage />,
@@ -121,10 +123,11 @@ function AttachButton() {
   useEffect(() => void read(), [read]);
   return (
     <div className="shrink-0 border-t border-hex-line p-[14px]">
-      <button type="button" className="lol-btn-ghost lol-btn-sm flex w-full items-center justify-center gap-[8px]" disabled={!state || busy} onClick={() => void toggle()}>
-        <span className="truncate">{state && !isInside(state) ? t("Attach to the client") : t("Detach from the client")}</span>
-        <kbd className="shrink-0 rounded-[2px] bg-grey-3 px-[4px] font-sans text-[11px] leading-[16px] text-grey-1">{ATTACH_KEYS}</kbd>
+      <button type="button" className="lol-btn-ghost lol-btn-sm w-full justify-center whitespace-nowrap !px-[6px]" disabled={!state || busy} onClick={() => void toggle()}>
+        {state && !isInside(state) ? t("Attach to the client") : t("Detach from the client")}
       </button>
+      {/* Under it: beside the words there is no room, in English least of all. */}
+      <p className="mt-[8px] text-center text-[11px] leading-[14px] text-grey-2">{t("Shortcut: {keys}", { keys: ATTACH_KEYS })}</p>
     </div>
   );
 }

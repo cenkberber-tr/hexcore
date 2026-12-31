@@ -36,15 +36,16 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 
 ### Hexcore ayarları (Ayarlar › Hexcore)
 
-- **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, açılış sesleri ve açılışta oynayacak kendi videon.
+- **Görünüm:** hazır temalar ya da kendi rengin, sayfaların arkasındaki görsel (kendi fotoğrafın veya videon, karartmasıyla), istemcinin kendi arka planları, 4K kostüm görselleri, hareketi azaltma, açılış sesleri ve açılışta oynayacak kendi videon.
 - **Otomasyon:** otomatik seçenekler, koridora göre listeler ve zamanlayıcı. Aynı ayarlar **Araçlar › Otomasyon**'da ve şampiyon seçimindeki **Otomasyon** düğmesinde de var.
 - **Şampiyon seçimi:** seçim başlayınca sayfayı açma, ARAM'da bekleme süresi dolmadan tıkladığın kartı alma (ARAM: Şamata'da tıkladığın değiştirme isteğini gönderme de), gizli takım arkadaşları, oyun sürerken canlı oyun paneli.
 - **Sosyal:** Discord durumu, gelen davetler, bildirimler, hesap bilgisini gizleme, arkadaş satırı renkleri.
 - **Yedekleme:** Hexcore ayarlarını dosyaya kaydetme ve istediğin bölümleri geri yükleme. Hesaplar, şifreler ve sohbetler dosyaya girmez.
 - **Rose:** özel modlar ve Rose'un kendi ayarları.
 - **İstemciden ayır / İstemciye bağla:** sol altta, her sekmede durur; **Ctrl+H** de aynı işi yapar. Windows yönetici onayı isteyebilir.
-- **Uygulama ve Veri:** dil, Windows ile başlatma, tepsiye küçültme, hareketi azaltma, pencere boyutu, Hexcore'u istemciye bağlama veya ayırma, önbellek modu, saklanan veriler ve klasörler.
+- **Uygulama ve Veri:** dil, Windows ile başlatma, tepsiye küçültme, pencere boyutu, Hexcore'u istemciye bağlama veya ayırma, önbellek modu, saklanan veriler ve klasörler.
 - **Güncellemeler:** Hexcore'un güncel olup olmadığı, son ve sıradaki denetim. Hexcore açılışta ve saatte bir kendisi denetler; yeni sürüm çıkınca çarkta küçük bir işaret belirir.
+- **Hata Bildir:** bir sorunu GitHub'da bildirmek için rapor hazırlar (aşağıda **Hata bildirme**).
 
 ### Şakamatik (Araçlar › Otomasyon)
 Arkadaşlarına küçük şakalar yaparsın (aynı mesaj, papağan, davet yağmuru…). **Önce dene** hiçbir şey göndermeden şakanın nasıl görüneceğini gösterir. Bir şakada en fazla 50 mesaj veya 30 davet gider (başlangıçta 20 ve 10). **Şaka ayarları** kutusundan bu sayıları ve bekleme sürelerini değiştirebilirsin (en az: mesajlar arası 0,25, davetler arası 0,5 saniye). Şaka; sen durdurunca, sınırı dolunca veya arkadaşın çevrimdışı olunca biter. Arkadaşının yazdıkları şakayı durdurmaz. Arkadaşına sağ tıklayıp **Trolle** diyerek de bu sayfayı açabilirsin. Riot bunları spam sayabilir; sorumluluk sende.
@@ -212,7 +213,7 @@ Hazır ayarlar, favoriler, profil geçmişi, ayarlar ve kayıtlı hesaplar yaln�
 
 ## Hata bildirme
 
-**Ayarlar › Uygulama ve Veri › Hatayı bildir** (bir sayfa çökerse oradaki kutuda da var) bir rapor hazırlar: ne olduğunu yazarsın, Hexcore sürümleri ve günlüğünün son 300 satırını ekler. Klasör yolları, Windows kullanıcı adın, Riot ID'ler, kayıtlı hesaplarının adları, kimlik numaraları ve anahtarlar kendiliğinden çıkarılır; Rose, otomasyon ve trol satırları sen işaretlemedikçe girmez. Metni göndermeden önce gözden geçirip değiştirebilirsin.
+**Ayarlar › Hata Bildir** (bir sayfa çökerse oradaki kutuda da var) bir rapor hazırlar: ne olduğunu yazarsın, Hexcore sürümleri ve günlüğünün son 300 satırını ekler. Klasör yolları, Windows kullanıcı adın, Riot ID'ler, kayıtlı hesaplarının adları, kimlik numaraları ve anahtarlar kendiliğinden çıkarılır; Rose, otomasyon ve trol satırları sen işaretlemedikçe girmez. Metni göndermeden önce gözden geçirip değiştirebilirsin.
 
 **Kopyala ve GitHub'ı aç** günlüğü panoya kopyalar ve GitHub'da doldurulmuş bir form açar. Günlüğü oradaki kutuya yapıştırıp formu kendin gönderirsin; Hexcore kendisi hiçbir şey göndermez. Kayıt herkese açıktır ve GitHub hesabı ister. Hesabın yoksa raporu dosyaya kaydedebilirsin.
 

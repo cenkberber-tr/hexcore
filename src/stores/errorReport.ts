@@ -1,4 +1,4 @@
-// "Report a problem" (shell/ErrorReport.tsx): opened from Settings › App and data, and from the
+// "Report a problem" (shell/ErrorReport.tsx): opened from its own section in Settings, and from the
 // box a crashed page leaves, then with its error.
 import { create } from "zustand";
 

@@ -47,6 +47,7 @@ export const NAV: NavGroup[] = [
       { id: "rose", label: tk("Rose"), about: tk("Custom mods with Rose, the app that applies them."), noReset: true },
       { id: "app", label: tk("App and Data"), about: tk("Language, starting, window, memory and what is kept here.") },
       { id: "updates", label: tk("Updates"), noReset: true },
+      { id: "report", label: tk("Report a problem"), about: tk("Tell what went wrong, so it can be fixed."), noReset: true },
     ],
   },
   {
@@ -136,7 +137,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "language", section: "app", label: tk("Language"), words: tk("Turkish English translation") },
   { id: "autostart", section: "app", label: tk("Start with Windows"), words: tk("startup boot launch") },
   { id: "tray", section: "app", label: tk("Minimize to tray when closed"), words: tk("close button background quit") },
-  { id: "reduceMotion", section: "app", label: tk("Reduce motion"), words: tk("animations effects") },
+  { id: "reduceMotion", section: "look", label: tk("Reduce motion"), words: tk("animations effects") },
   { id: "backgroundVideo", section: "look", label: tk("Animated background"), words: tk("smoke video") },
   { id: "clientBackgrounds", section: "look", label: tk("The client's own backgrounds"), words: tk("original picture video loot smoke") },
   { id: "openingSound", section: "look", label: tk("Opening sounds"), words: tk("splash intro animation volume mute") },
@@ -169,7 +170,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "folders", section: "app", label: tk("Data folders"), words: tk("logs files") },
   { id: "updates", section: "updates", label: tk("Updates"), words: tk("new version download") },
   { id: "about", section: "updates", label: tk("Version notes"), words: tk("what's new") },
-  { id: "report", section: "app", label: tk("Report a problem"), words: tk("bug error problem log GitHub") },
+  { id: "report", section: "report", label: tk("Report a problem"), words: tk("bug error problem log GitHub") },
   { id: "licenses", section: "app", label: tk("Open-source licenses") },
 ];
 

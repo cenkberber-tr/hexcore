@@ -1,7 +1,7 @@
 // Settings › Look: the theme, what stands behind the pages, the opening, and which pictures move.
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Expand, ImageIcon, Pipette, Play, Volume2, Wind } from "lucide-react";
+import { Expand, ImageIcon, PersonStanding, Pipette, Play, Volume2, Wind } from "lucide-react";
 import { ColourField } from "@/components/ColourField";
 import { Collapse } from "@/components/motion";
 import { OwnMediaTiles, PageBackgroundPanel, Tile } from "@/features/settings/PageBackgroundPanel";
@@ -126,6 +126,9 @@ function Pictures() {
   return (
     <Group title={t("Animation and pictures")}>
       <Box>
+        <Item id="reduceMotion" flush>
+          <Option icon={PersonStanding} label={t("Reduce motion")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
+        </Item>
         <Item id="backgroundVideo" flush>
           <Option icon={Wind} label={t("Animated background")} detail={t("What moves behind the pages. The sign-in screen's videos have their own switch there. Off while Reduce motion is on.")} checked={s.backgroundVideo} onChange={(v) => s.set("backgroundVideo", v)} />
         </Item>

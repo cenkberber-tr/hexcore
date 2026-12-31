@@ -94,7 +94,7 @@ export const CHANGELOG: Release[] = [
       tk("The new season is ready for: Profile Analysis asks U.GG for the season that is played, and seasons after 2026 get their name."),
       tk("A dot marks Patch Notes when a new patch's notes are out."),
       tk("Patch Summary and the most played champion as background count your last 20 games also when the client lists only a few of them."),
-      tk("Report a problem from Settings, App and data, or from a page that stopped working: Hexcore takes names and folders out of its log, shows you the text and opens a filled-in form on GitHub. Nothing is sent by itself."),
+      tk("Report a problem from its own section in Settings, or from a page that stopped working: Hexcore takes names and folders out of its log, shows you the text and opens a filled-in form on GitHub. Nothing is sent by itself."),
       tk("Percentages and decimals are written the Turkish way on every page (%52 and 3,74)."),
       tk("Pictures that can't be fetched leave their place empty instead of a broken-image frame."),
       tk("Store: an empty Featured tab says so."),

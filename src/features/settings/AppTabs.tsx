@@ -1,4 +1,4 @@
-// Settings › App and data: language, starting, motion and Hexcore's own window, its place in the
+// Settings › App and data: language, starting and Hexcore's own window, its place in the
 // client, caching, what is kept here, and what Hexcore is made of (AboutTab.tsx). A line under a
 // setting only where its name doesn't say it all.
 import { useEffect, useState } from "react";
@@ -75,33 +75,20 @@ function StartPanels() {
   );
 }
 
-/** Motion, and Hexcore's own window. */
+/** Hexcore's own window. */
 function OwnWindowPanels() {
   const s = useSettings();
+  // Inside the client the window is the client's.
+  if (CLIENT_HOST) return null;
   return (
-    <>
-    <Rows title={t("Motion")}>
-      <Item id="reduceMotion">
-        <Toggle label={t("Reduce motion")} checked={s.reduceMotion} onChange={(v) => s.set("reduceMotion", v)} />
+    <Rows title={t("Hexcore's window")}>
+      <Item id="windowSize">
+        <WindowSizeRow />
+      </Item>
+      <Item id="alwaysOnTop">
+        <Toggle label={t("Always on top")} detail={t("A game in full screen still covers it.")} checked={s.alwaysOnTop} onChange={(v) => s.set("alwaysOnTop", v)} />
       </Item>
     </Rows>
-    {/* Inside the client the window is the client's. */}
-    {!CLIENT_HOST && (
-      <Rows title={t("Hexcore's window")}>
-        <Item id="windowSize">
-          <WindowSizeRow />
-        </Item>
-        <Item id="alwaysOnTop">
-          <Toggle
-            label={t("Always on top")}
-            detail={t("A game in full screen still covers it.")}
-            checked={s.alwaysOnTop}
-            onChange={(v) => s.set("alwaysOnTop", v)}
-          />
-        </Item>
-      </Rows>
-    )}
-    </>
   );
 }
 
