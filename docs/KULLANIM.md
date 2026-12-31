@@ -108,7 +108,7 @@ Lobi oluştur, oyuncuları ve pozisyonları gör, çevrimiçi arkadaşlarını t
 ### Şampiyon Seçimi
 Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür. **Şampiyon seçimini boz** onay ister. Bir şampiyonun üzerinde bekleyince kartı açılır; sağ tıkla koridora göre favori seçersin. Yazmaya başlayınca arama yapılır, oklarla gezilir, Enter seçer ama yasaklamaz ve kilitlemez.
 
-**Otomasyon** (Hexcore Ayarları › Otomasyon ve şampiyon seçimindeki Hexcore araçları; hepsi varsayılan kapalı): maçı kabul etme, yasaklama, seçme ve kilitleme, büyüler, rünler, eşya seti ve sohbet mesajı. Riot bu tür otomasyonu yasaklamaz ama hoş da karşılamaz; açmadan önce uyarıyı oku.
+**Otomasyon** (Hexcore Ayarları › Otomasyon ve şampiyon seçimindeki Hexcore araçları; hepsi varsayılan kapalı): maçı kabul etme, yasaklama, seçme ve kilitleme, büyüler, rünler, eşya seti, kostüm (sahip olduklarından, favorilerin ya da rastgele) ve sohbet mesajı. Riot bu tür otomasyonu yasaklamaz ama hoş da karşılamaz; açmadan önce uyarıyı oku.
 
 **Zamanlayıcılar** (Hexcore Ayarları › Otomasyon, sen başlatana kadar kapalı):
 - **Sırayı başlat:** süre dolunca içinde olduğun lobinin sırasını başlatır.

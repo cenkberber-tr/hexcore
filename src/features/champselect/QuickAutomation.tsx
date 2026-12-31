@@ -19,7 +19,7 @@ import { fold } from "@/lib/searchText";
 import { playSound } from "@/lib/sounds";
 import { useAutomation } from "@/stores/automation";
 import { localeTag, t } from "@/i18n";
-import { AUTOMATION_RISK_TEXT, useAutomationsOn } from "../client-tools/AutomationPanel";
+import { AUTOMATION_RISK_TEXT, SkinSource, useAutomationsOn } from "../client-tools/AutomationPanel";
 import { laneName } from "./TeamColumn";
 
 type Kind = "ban" | "pick";
@@ -123,6 +123,11 @@ function Switches({ lane, bans, onAll, onChoose }: { lane: Lane | null; bans: bo
       <Row label={t("Auto summoner spells")} checked={a.autoSpells} onChange={(autoSpells) => a.set({ autoSpells })} />
       <Row label={t("Auto runes")} checked={a.autoRunes} onChange={(autoRunes) => a.set({ autoRunes })} />
       <Row label={t("Auto item set")} checked={a.autoItemSet} onChange={(autoItemSet) => a.set({ autoItemSet })} />
+      <Row label={t("Auto skin")} checked={a.autoSkin} onChange={(autoSkin) => a.set({ autoSkin })}>
+        <div className="pt-[8px]">
+          <SkinSource />
+        </div>
+      </Row>
     </>
   );
 }

@@ -37,8 +37,7 @@ Older untried things are named in each section below ("not seen", "to try").
 **How 0.3.0 went out:** the built UI was tried under its own page rules (nothing blocked, the ability videos play), the draft's files compared with the local ones, then
 published. The checks above were not done before it: what players report there goes into a 0.3.1.
 
-**Ideas offered, nothing decided:** trying skins on in champion select (pictures only), a skin wish list that tells of sales, and choosing an owned
-skin by itself on lock-in (favorite or random), through the client's own skin selection.
+**Ideas offered, nothing decided:** trying skins on in champion select (pictures only). The skin wish list and the owned skin on lock-in were built on 2026-12-31 (0.3.4 below), for the maintainer to try.
 
 **Rose:** part of 0.3.0 since 2026-12-25; details under "Start here". Two agreements: Rose's working logic (`rose.rs`, `lib/rose.ts`, the skin and chroma hand-off)
 is changed only when the maintainer asks for that very change; and Claude does not work on choosing skins the account doesn't own, the maintainer's own part.
@@ -56,6 +55,8 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **A request to a friend who changed their name didn't arrive** (maintainer, the client open meanwhile; taken for a friend request: the log has one at 07:47:36 UTC, answered 204, and no invite). The client keeps old names while it stays open (one of
   12 friends had one), and the player menu sent requests by name. `lib/friendRequest.ts` sends them by puuid, looks typed names up first, and looks for the request in the client's list afterwards. Game invites go by summoner id and didn't change.
 
+- **Auto skin** (new, 2026-12-31, from the ideas under "At a glance"): `lib/ownSkin.ts` (tested), `putOnSkin` in `useAutomationEngine.ts`; owned skins only, through the client's own `my-selection`, once per champion, a hand's choice stays, also when the champion
+  comes back from the bench. Does nothing while Rose is connected, and nothing of Rose's was touched. The log says `skin: …`. Not tried in a real draft.
 - **"View Profile" on the player card** comes as in the client (`.social-identity-transition-container`): from the left over name and status while the pointer is on the icon, 225 ms; honor and bell fade away. `SLIDE` in `TopNav.tsx`
   moves it by `left` on a layer kept all along: with a transform the letters jumped as it ended (filmed: 0.6 px, none now).
 - **Friend requests without an icon** (-1 from the client): `useRequestPlayers` reads it from the player's record. Requests have the player menu on right-click too (`ActionsAt.request`).

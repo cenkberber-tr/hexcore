@@ -1,7 +1,7 @@
 // Automation: what Hexcore does by itself in the queue and in champion select. Hexcore Settings and
 // champion select's assistant window show the same switches.
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { AlertTriangle, Ban, Bell, CircleCheckBig, Crosshair, DoorOpen, Flag, MessageSquareText, Route, ShoppingBag, Sparkles, Swords, Wand2, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, Bell, CircleCheckBig, Crosshair, DoorOpen, Flag, MessageSquareText, Route, Shirt, ShoppingBag, Sparkles, Swords, Wand2, X, type LucideIcon } from "lucide-react";
 import { ChampionIcon } from "@/components/league";
 import { Collapse } from "@/components/motion";
 import { LANES, type Lane } from "@/lib/laneMeta";
@@ -11,7 +11,7 @@ import { lcuAssetUrl } from "@/lib/assets";
 import { useGameData } from "@/lib/gameData";
 import { useAutomation } from "@/stores/automation";
 import { useQueueTimer } from "@/stores/queueTimer";
-import { Box, Option } from "../panel/ui";
+import { Box, Choice, Option } from "../panel/ui";
 import { AutomationProfiles } from "./AutomationProfiles";
 import { NumberField } from "./NumberField";
 import { POSITION_LABEL, PositionIcon } from "./PlayScreen";
@@ -135,6 +135,27 @@ function ChatSettings() {
         <NumberField label={t("Typing speed (0 = instant)")} unit={t("chars/s")} value={a.chatCps} min={0} max={50} onChange={(chatCps) => a.set({ chatCps })} />
       </div>
     </div>
+  );
+}
+
+/** Which of your skins the automatic choice takes; shared with champion select's small window. */
+export function SkinSource() {
+  const from = useAutomation((a) => a.autoSkinFrom);
+  return (
+    <>
+      <Choice
+        label={t("Auto skin")}
+        value={from}
+        onChange={(autoSkinFrom) => useAutomation.getState().set({ autoSkinFrom })}
+        options={[
+          { id: "favorites", label: t("Favorites") },
+          { id: "random", label: t("Random") },
+        ]}
+      />
+      <p className="pt-[6px] text-[12px] leading-[16px] text-grey-faint">
+        {from === "favorites" ? t("One of the skins you starred. A champion without one keeps the client's choice.") : t("Any skin you own for the champion, a new one each game.")}
+      </p>
+    </>
   );
 }
 
@@ -298,6 +319,23 @@ function useAutomationParts(wide: boolean) {
         onChange={(v) => a.set({ autoItemSet: v })}
       />
     ),
+    skin: (
+      <div>
+        <Switchable
+          wide={wide}
+          icon={Shirt}
+          label={t("Auto skin")}
+          detail={t("Once a champion is yours, puts on one of the skins you own for it. One you choose yourself stays. While Rose is connected it does nothing.")}
+          checked={a.autoSkin}
+          onChange={(v) => a.set({ autoSkin: v })}
+        />
+        <Collapse open={a.autoSkin}>
+          <div className={under}>
+            <SkinSource />
+          </div>
+        </Collapse>
+      </div>
+    ),
     chat: (
       <div>
         <Switchable
@@ -319,7 +357,7 @@ function useAutomationParts(wide: boolean) {
 }
 
 /** Which of the panel's switches count as on. */
-const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoChat"] as const;
+const SWITCHES = ["autoAccept", "autoBan", "autoPick", "autoSpells", "autoRunes", "autoItemSet", "autoSkin", "autoChat"] as const;
 
 /** How many of them work now. */
 export const useAutomationsOn = () => useAutomation((a) => SWITCHES.filter((k) => a[k]).length);
@@ -345,6 +383,7 @@ export function AutomationPanel() {
           {parts.runes}
           {parts.spells}
           {parts.items}
+          {parts.skin}
         </Panel>
       </div>
     </div>
@@ -409,9 +448,10 @@ export function AutomationPage() {
           {parts.pick}
           {parts.lanes}
         </Step>
-        <Step icon={Flag} title={t("You have a champion")} on={a.autoRunes || a.autoItemSet} last>
+        <Step icon={Flag} title={t("You have a champion")} on={a.autoRunes || a.autoItemSet || a.autoSkin} last>
           {parts.runes}
           {parts.items}
+          {parts.skin}
         </Step>
       </div>
       <QueueTimers />

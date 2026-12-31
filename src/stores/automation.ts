@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "@/stores/persist";
 import { baseChampionId, isRealChampionId } from "@/lib/champions";
 import type { Lane } from "@/lib/laneMeta";
+import type { SkinFrom } from "@/lib/ownSkin";
 
 /**
  * Opt-in champion-select automation (KBotExt-style). Everything is off by
@@ -28,6 +29,10 @@ export interface AutomationSettings {
   autoRunes: boolean;
   /** After locking in, write the suggested items as the app's own item set (shown in the in-game shop). */
   autoItemSet: boolean;
+  /** Once a champion is yours, put on one of the skins you own for it (lib/ownSkin). */
+  autoSkin: boolean;
+  /** A starred one, or any. */
+  autoSkinFrom: SkinFrom;
   /** Dodge when the first champion of the pick list gets banned (KBotExt's "dodge on ban"). */
   dodgeIfPickBanned: boolean;
   /** Champion-select chat: send these lines when champion select starts. */
@@ -66,6 +71,8 @@ export const automationDefaults: AutomationSettings = {
   spell2: 14, // Ignite
   autoRunes: false,
   autoItemSet: false,
+  autoSkin: false,
+  autoSkinFrom: "favorites",
   dodgeIfPickBanned: false,
   autoChat: false,
   chatLines: "",

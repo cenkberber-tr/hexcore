@@ -46,6 +46,7 @@ Everything here is off by default and only runs after the user turns it on.
 | Auto-accept | Accepts the ready check after a chosen delay. | Through the client's own API. |
 | Auto-ban / auto-pick / lock-in | Bans and hovers or locks a champion from the user's lists; shows the pick intent in planning. | Through the client's own API. |
 | Auto spells and runes | Sets summoner spells and recommended runes. | Through the client's own API. |
+| Auto skin | Puts on one of the skins the account owns once a champion is yours; nothing while Rose is connected. | Through the client's own API. |
 | Auto chat | Sends the user's lines to the champion-select chat. | Sending many lines can get you reported for spam. |
 | Dodge | Leaves champion select with the client's quit call, or where the server refuses it by closing the client through its own API (it signs out). It isn't reopened. | Riot counts it as a dodge (LP and time penalty). |
 | Auto-dodge | Dodges when the first champion of the pick list is banned. | Same penalty as a manual dodge. |

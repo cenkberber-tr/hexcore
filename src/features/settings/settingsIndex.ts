@@ -128,7 +128,7 @@ export const SETTINGS: SettingEntry[] = [
   { id: "highlightsFolder", section: "replays", label: tk("Highlights Location"), words: tk("folder path") },
   { id: "theme", section: "look", label: tk("Theme"), words: tk("colour color accent gold") },
   { id: "openingVideo", section: "look", label: tk("Your own opening"), words: tk("splash intro animation video") },
-  { id: "automation", section: "automation", label: tk("Automation"), words: tk("accept ban pick runes spells timer profile lane") },
+  { id: "automation", section: "automation", label: tk("Automation"), words: tk("accept ban pick runes spells skin timer profile lane") },
   { id: "friendColors", section: "social", label: tk("Friend row colours"), words: tk("friends list color") },
   { id: "accountSettings", section: "accounts", label: tk("Settings for each account"), words: tk("theme automation switch") },
   { id: "backup", section: "backup", label: tk("Backup"), words: tk("export import restore file") },

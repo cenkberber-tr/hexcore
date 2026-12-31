@@ -5,9 +5,10 @@
 //   POST  /lol-matchmaking/v1/ready-check/accept
 //   GET   /lol-champ-select/v1/pickable-champion-ids, /bannable-champion-ids
 //   PATCH /lol-champ-select/v1/session/actions/{id}   { championId, completed }
-//   PATCH /lol-champ-select/v1/session/my-selection   { spell1Id, spell2Id }
+//   PATCH /lol-champ-select/v1/session/my-selection   { spell1Id, spell2Id }, { selectedSkinId }
 //   GET   /lol-chat/v1/conversations (type "championSelect"), POST …/{id}/messages
 import { useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { dodgeChampSelect } from "@/lib/dodge";
 import { notifyDodge } from "@/features/client-tools/DodgeDialog";
 import { isTauri, lcu, subscribe, type LcuEvent } from "@/lib/lcu";
@@ -26,7 +27,9 @@ import { baseChampionId } from "@/lib/champions";
 import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
 import { forLane } from "@/lib/automationRules";
+import { chooseSkin, SkinMemory, type OwnedSkin } from "@/lib/ownSkin";
 import { useAutomation } from "@/stores/automation";
+import { useFavorites } from "@/stores/favorites";
 import { useClientBridge } from "@/lib/clientBridge";
 import { useConnection } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
@@ -197,8 +200,31 @@ export function useAutomationEngine() {
       }
     }
 
+    /** One of your own skins for the champion you have. Not while Rose is there: skins are chosen with it then. */
+    const skins = new SkinMemory();
+    async function putOnSkin(championId: number, had: number | undefined) {
+      const rose = await invoke<{ connected?: boolean }>("rose_status").catch(() => null);
+      if (rose?.connected) return;
+      const from = settings().autoSkinFrom;
+      let choice = had ?? null;
+      // The carousel follows a new champion a moment later.
+      for (let i = 0; choice === null && i < 6; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 500));
+        const list = await lcu.get<OwnedSkin[]>("/lol-champ-select/v1/skin-carousel-skins").catch(() => [] as OwnedSkin[]);
+        if (!list.some((k) => Math.floor(k.id / 1000) === championId)) continue;
+        choice = chooseSkin(list, championId, from, useFavorites.getState().skins);
+        if (choice === null) return;
+      }
+      if (choice === null || !settings().autoSkin) return;
+      // Swapped away meanwhile: the next champion has its own turn.
+      const now = await lcu.get<ChampSelectSession>("/lol-champ-select/v1/session").catch(() => null);
+      if (!now || myChampion(now).id !== championId) return;
+      await lcu.patch("/lol-champ-select/v1/session/my-selection", { selectedSkinId: choice });
+      logInfo(`skin: ${choice} put on by itself (${from})`);
+    }
+
     const wantsSession = (s: ReturnType<typeof useAutomation.getState>) =>
-      s.autoBan || s.autoPick || s.autoSpells || s.autoRunes || s.autoItemSet || s.autoChat;
+      s.autoBan || s.autoPick || s.autoSpells || s.autoRunes || s.autoItemSet || s.autoSkin || s.autoChat;
 
     /**
      * Champion-select chat: each line is a message, the set is sent chatRepeat
@@ -330,6 +356,13 @@ export function useAutomationEngine() {
             itemSetDoneFor = key;
             void writeAutoItemSet(championId, normalizeLane(me?.assignedPosition), opponentId, enemies, gameKey);
           }
+        }
+
+        // One of your skins, once per champion: what you choose by hand afterwards stays.
+        if (s.autoSkin) {
+          const { id: championId, locked } = myChampion(session);
+          const wearing = session.myTeam.find((p) => p.cellId === session.localPlayerCellId)?.selectedSkinId ?? 0;
+          if (locked && skins.wants(championId, wearing)) void putOnSkin(championId, skins.take(championId)).catch((e) => logInfo(`skin: not put on: ${errorMessage(e)}`));
         }
 
         // Dodge when the first champion of the pick list was banned (by anyone),
@@ -539,6 +572,7 @@ export function useAutomationEngine() {
           lastRunes.perkIds = null;
           clearTimeout(runesTimer);
           itemSetDoneFor = null;
+          skins.clear();
           dodgedFor = null;
           intentFor = null;
         } else void onSession(e.data as ChampSelectSession);
@@ -556,6 +590,7 @@ export function useAutomationEngine() {
         markRunesByHand(null);
       }
       if (now.autoItemSet && !before.autoItemSet) itemSetDoneFor = null;
+      if (now.autoSkin && (!before.autoSkin || now.autoSkinFrom !== before.autoSkinFrom)) skins.clear();
       clearTimeout(kick);
       // Short debounce: typing in a field or picking from a list sends several changes.
       kick = setTimeout(async () => {
