@@ -55,7 +55,12 @@ export function useMemberLook(member: LobbyMember, rankQueue: string | null): Me
     highestRankedEntry?: { tier?: string; division?: string } | null;
     lastSeasonHighestRank?: string;
     summonerLevel?: number;
-  }>(human ? `/lol-regalia/v2/summoners/${member.summonerId}/regalia` : null, { retry: false, keep: true });
+  }>(human ? `/lol-regalia/v2/summoners/${member.summonerId}/regalia` : null, {
+    retry: false,
+    keep: true,
+    // Followed live: right after sign-in the client reports the default crest for a moment.
+    refetchOn: [`/lol-regalia/v2/summoners/${member.summonerId}/regalia`],
+  });
   const { data: summary } = useLcuQuery<{
     bannerId?: string;
     prestigeCrestBorderLevel?: number;

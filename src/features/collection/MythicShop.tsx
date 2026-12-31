@@ -1,13 +1,19 @@
-// The Mythic Shop, laid out like the client's (Loot → Mythic Shop): search and
-// the sections on the left, wide cards for featured items and skins, small
-// ones for the rest, each with its price and a gold timer pill. Clicking an
-// item asks to buy it, one at a time, as in the client.
+// The Mythic Shop, laid out as the client's (Loot → Mythic Shop, its shoppefront): search and the
+// sections on the left, cards of 188 px beside them, some twice as wide or tall as the shop says,
+// each with its price. Clicking an item asks to buy it, one at a time.
 import { Modal } from "@/components/Modal";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Clock, Search, X } from "lucide-react";
+import { Check } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { ClientBackground } from "@/components/layout/ClientBackground";
+import { PageBackdrop } from "@/components/PageBackdrop";
+import { ResetTimer } from "@/components/ResetTimer";
 import { GameImage, InlineError, Spinner } from "@/components/ui";
+import { FlatButton } from "@/features/client-tools/play/FlatButton";
+import { RoundButton, SANCTUM_BG, STATIC_ART } from "@/features/loot/sanctum/parts";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
+import { rotationLeft } from "@/lib/rotationLeft";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { buyItem, parseMythicShop, type MythicSection, type ShoppeStore, type StoreItem } from "@/lib/store";
@@ -16,7 +22,7 @@ import { useConnection } from "@/stores/connection";
 import { lcu } from "@/lib/lcu";
 import type { InventoryItem } from "@/lib/types";
 import { fold } from "@/lib/searchText";
-import { localeTag, t, tk } from "@/i18n";
+import { localeTag, t, tk, useLang } from "@/i18n";
 
 /** Section order and names as in the client. */
 const SECTIONS: { id: MythicSection; label: string }[] = [
@@ -137,126 +143,117 @@ function useContentIndex() {
   }, [iconData, emoteData, wardData, skinData, finisherData, companionData]);
 }
 
-/** "13g. 15sa. 34dk." like the client's timer pills (English: "13d 15h 34m"). */
-export function rotationLeft(ends: string | null | undefined): string | null {
-  if (!ends) return null;
-  const min = Math.floor((Date.parse(ends) - Date.now()) / 60000);
-  if (!Number.isFinite(min) || min < 0) return null;
-  const d = Math.floor(min / 1440);
-  const h = Math.floor((min % 1440) / 60);
-  const m = min % 60;
-  if (d > 0) return t("{d}d {h}h {m}m", { d, h, m });
-  if (h > 0) return t("{h}h {m}m", { h, m });
-  return t("{m}m", { m: Math.max(1, m) });
-}
+const SIZE = { "long-tile": "col-span-2 h-[188px] w-[392px]", "tall-tile": "row-span-2 h-[392px] w-[188px]", "large-square": "col-span-2 row-span-2 h-[392px] w-[392px]" };
+const isSplash = (item: StoreItem) => item.skinId !== undefined || item.subInventoryType === "finisher";
+const artOf = (item: StoreItem) => (item.skinId !== undefined ? skinSplashUrl(item.skinId) : lcuAssetUrl(item.image));
 
-function MythicCard({ item, mythicIcon, wide, showTimer, onClick }: { item: StoreItem; mythicIcon: string | null; wide: boolean; showTimer: boolean; onClick: () => void }) {
-  const splash = item.skinId !== undefined;
-  const img = splash ? skinSplashUrl(item.skinId!) : lcuAssetUrl(item.image);
+function MythicCard({ item, mythicIcon, plain, showTimer, onClick }: { item: StoreItem; mythicIcon: string | null; /** Every card small, as while searching. */ plain: boolean; showTimer: boolean; onClick: () => void }) {
   const left = showTimer ? rotationLeft(item.mythic?.endsAt) : null;
+  const size = !plain && item.mythic?.tile ? SIZE[item.mythic.tile] : "h-[188px] w-[188px]";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={item.owned}
-      className={`group relative h-[235px] overflow-hidden border border-grey-4 bg-hex-black text-center transition-colors hover:border-gold-4 ${wide ? "col-span-2" : ""} ${item.owned ? "cursor-default" : ""}`}
+      className={`group relative block overflow-hidden border border-solid border-grey-4 text-center enabled:hover:[border-image:linear-gradient(rgb(var(--gold-2)),rgb(var(--gold-3)))_1] ${size} ${item.owned ? "cursor-default" : ""}`}
     >
       <GameImage
-        src={img}
+        src={artOf(item)}
         alt={item.name}
-        className={splash || item.subInventoryType === "finisher" ? "absolute inset-0 h-full w-full object-cover object-[center_20%]" : `absolute inset-x-0 top-4 mx-auto w-[85%] object-contain ${item.name.length > 28 ? "h-[126px]" : "h-[150px]"}`}
+        className={
+          isSplash(item)
+            ? "absolute inset-0 h-full w-full object-cover object-[50%_20%]"
+            : item.subInventoryType === "icon"
+              ? "absolute left-1/2 top-[19px] h-[93px] w-[93px] -translate-x-1/2 object-contain"
+              : "absolute left-1/2 top-0 h-[188px] w-[188px] -translate-x-1/2 object-contain"
+        }
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-hex-black via-hex-black/50 to-transparent" />
+      <span aria-hidden className={`absolute inset-0 ${item.owned ? "bg-black/70" : "bg-[linear-gradient(transparent,75%,rgba(0,0,0,.7))]"}`} />
+      {/* The client's open lock, over a card that can be bought. */}
+      {!item.owned && <img src={`${STATIC_ART}/images/shoppefront/assets/default/unlock.svg`} alt="" draggable={false} className="absolute left-[calc(50%-27px)] top-[calc(50%-27px)] h-[55px] w-[55px] opacity-0 transition-opacity duration-300 ease-in group-hover:opacity-70" />}
       {left && (
-        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-gold-3 px-2 py-0.5 text-[12px] font-bold text-hex-black">
-          <Clock size={12} strokeWidth={2.5} /> {left}
+        <span className="absolute right-[4px] top-[5px]">
+          <ResetTimer text={left} look="gold" />
         </span>
       )}
-      <div className="absolute inset-x-3 bottom-3 flex flex-col items-center gap-1">
-        <div className="text-[15px] font-semibold leading-tight text-gold-1">{item.name}</div>
-        {item.owned ? (
-          <div className="flex items-center gap-1 text-[13px] font-semibold text-teal-soft">
-            <Check size={13} strokeWidth={3} /> {t("Owned")}
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-[14px] font-semibold text-grey-1">
-            {mythicIcon && <GameImage src={mythicIcon} alt="" className="h-4 w-4 object-contain" />}
-            {formatNumber(item.prices.ME ?? 0)}
-          </div>
-        )}
-      </div>
+      <span className="absolute inset-x-0 bottom-[11px] block">
+        {item.subInventoryType === "chroma" && <img src={`${STATIC_ART}/images/icons/chroma-icon.png`} alt="" draggable={false} className="mx-auto mb-[4px] h-[16px] w-[16px]" />}
+        <span className="block px-[12px] text-[14px] leading-[20px] tracking-[0.025em] text-gold-1 line-clamp-2 group-hover:line-clamp-none">{item.name}</span>
+        <span className="mt-[4px] flex items-center justify-center text-[12px] leading-[16px] tracking-[0.025em] text-gold-2">
+          {item.owned ? (
+            <>
+              <Check size={14} strokeWidth={3} className="mr-[4px]" /> {t("Owned")}
+            </>
+          ) : (
+            <>
+              {mythicIcon && <img src={mythicIcon} alt="" draggable={false} className="mr-[4px] h-[13px] w-[13px] object-contain" />}
+              {formatNumber(item.prices.ME ?? 0)}
+            </>
+          )}
+        </span>
+      </span>
     </button>
   );
 }
 
+const TERMS = { en: "https://www.riotgames.com/legal/terms-of-service#:~:text=4.1.", tr: "https://www.riotgames.com/tr/terms-of-service-TR#:~:text=4.1." };
+
 /**
- * The client's purchase window: the item's art, its name, the licence line,
- * then one price button with the balance after buying (or "Not enough
- * balance" in red, the button disabled).
+ * The client's purchase window: the item's art, its name, the licence line, then one price button
+ * with the balance after buying (or "Not enough balance" in red, the button disabled).
  */
-function PurchaseWindow({
-  item,
-  balance,
-  mythicIcon,
-  busy,
-  onClose,
-  onBuy,
-}: {
-  item: StoreItem;
-  balance: number;
-  mythicIcon: string | null;
-  busy: boolean;
-  onClose: () => void;
-  onBuy: () => void;
-}) {
+function PurchaseWindow({ item, balance, mythicIcon, busy, onClose, onBuy }: { item: StoreItem; balance: number; mythicIcon: string | null; busy: boolean; onClose: () => void; onBuy: () => void }) {
+  const lang = useLang();
   const price = item.prices.ME ?? 0;
   const enough = price <= balance;
   const canBuy = enough && !item.owned;
-  const splash = item.skinId !== undefined;
-  const img = splash ? skinSplashUrl(item.skinId!) : lcuAssetUrl(item.image);
+  const splash = isSplash(item);
+  const name = <h3 className="font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{item.name}</h3>;
   return (
-    <Modal open onClose={onClose} label={item.name} className="relative w-[700px] max-w-[92vw]">
-        <button
-          className="absolute -right-4 -top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 border-gold-4 bg-grey-4 text-gold-soft hover:border-gold-2 hover:text-gold-1"
-          onClick={onClose}
-          aria-label={t("Close")}
-        >
-          <X size={16} strokeWidth={2.5} />
-        </button>
-        {splash || item.subInventoryType === "finisher" ? (
-          <div className="relative h-[320px] overflow-hidden">
-            <GameImage src={img} alt={item.name} className="h-full w-full object-cover object-[center_20%]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-hex-black via-transparent to-transparent" />
-          </div>
-        ) : (
-          <div className="flex justify-center pt-8">
-            <GameImage src={img} alt={item.name} className="h-[250px] w-[250px] object-contain" />
-          </div>
-        )}
-        <div className="flex flex-col items-center gap-3 px-8 pb-7 pt-4 text-center">
-          <h3 className="text-[20px] font-bold text-gold-1">{item.name}</h3>
-          <p className="text-[14px] text-grey-1">{t("This purchase gives you a licence to this digital content.")}</p>
-          {item.owned ? (
-            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-teal-soft">
-              <Check size={14} strokeWidth={3} /> {t("You already own this.")}
-            </p>
-          ) : (
-            !enough && <p className="text-[14px] text-loss">{t("Not enough balance.")}</p>
-          )}
-          <button
-            disabled={!canBuy || busy}
-            onClick={onBuy}
-            className="mt-1 flex min-w-[110px] items-center justify-center gap-2 border-2 border-gold-4 bg-grey-4 px-5 py-1.5 text-[16px] font-bold text-gold-1 transition-colors enabled:hover:border-gold-2 enabled:hover:bg-[#2a2f36] disabled:border-grey-3 disabled:text-grey-2"
-          >
-            {busy ? <Spinner size={14} /> : mythicIcon && <GameImage src={mythicIcon} alt="" className="h-4 w-4 object-contain" />}
-            {formatNumber(price)}
-          </button>
-          {canBuy && (
-            <p className="flex items-center gap-1.5 text-[12px] uppercase tracking-wider text-grey-1">
-              {t("New balance:")} {mythicIcon && <GameImage src={mythicIcon} alt="" className="h-3.5 w-3.5 object-contain" />} {formatNumber(balance - price)}
-            </p>
-          )}
+    <Modal open onClose={onClose} label={item.name} className="relative w-[562px] max-w-[92vw]">
+      <RoundButton className="absolute -right-[15px] -top-[15px] z-10" onClick={onClose} aria-label={t("Close")} title={t("Close")}>
+        <svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M1 1l10 10M11 1L1 11" />
+        </svg>
+      </RoundButton>
+      {splash ? (
+        <div className="relative h-[333px]">
+          <GameImage src={item.skinId !== undefined ? skinSplashUrl(item.skinId).replace("/centered/", "/") : artOf(item)} alt={item.name} className="h-[329px] w-full object-cover" />
+          <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-hex-black to-transparent to-45%" />
+          <div className="absolute inset-x-[18px] bottom-[26px] text-center">{name}</div>
         </div>
+      ) : (
+        <div className="px-[18px] pt-[20px] text-center">
+          <GameImage src={artOf(item)} alt={item.name} className="mx-auto h-[200px] w-[200px] object-contain" />
+          <div className="mb-[10px] mt-[24px]">{name}</div>
+        </div>
+      )}
+      <div className="flex flex-col items-center px-[18px] pb-[22px] text-center text-[14px] leading-[20px] tracking-[0.025em]">
+        <p className="font-medium text-grey-1">
+          {t("This purchase gives you a licence to this digital content.")}{" "}
+          <button type="button" className="font-medium tracking-[0.05em] text-teal-3 transition-colors hover:text-gold-1" onClick={() => void openUrl(TERMS[lang])}>
+            {t("Learn more##licence")} ↗
+          </button>
+        </p>
+        {item.owned ? (
+          <p className="mt-[16px] flex items-center gap-[6px] text-gold-2">
+            <Check size={14} strokeWidth={3} /> {t("You already own this.")}
+          </p>
+        ) : (
+          !enough && <p className="mt-[16px] text-loss">{t("Not enough balance.")}</p>
+        )}
+        <FlatButton primary disabled={!canBuy || busy} onClick={onBuy} className={`!w-auto min-w-[70px] px-[12px] ${canBuy ? "mt-[28px]" : "mt-[12px]"}`}>
+          <span className="flex items-center gap-[4px]">
+            {busy ? <Spinner size={14} /> : mythicIcon && <img src={mythicIcon} alt="" className="h-[16px] w-[16px] object-contain" />}
+            {formatNumber(price)}
+          </span>
+        </FlatButton>
+        {canBuy && (
+          <p className="mt-[13px] flex items-center gap-[4px] text-[12px] uppercase leading-[16px] text-grey-1">
+            {t("New balance:")} {mythicIcon && <img src={mythicIcon} alt="" className="h-[12px] w-[10px] object-contain" />} {formatNumber(balance - price)}
+          </p>
+        )}
+      </div>
     </Modal>
   );
 }
@@ -290,13 +287,13 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
           subInventoryType: c?.kind ?? "",
           category: "MYTHIC" as const,
           // The client calls chromas "<skin> (<colour>) Chroma" ("… Rengi").
-          name: c ? (c.kind === "chroma" ? t("{name} Chroma", { name: c.name }) : c.name) : e.name,
+          name: c ? (c.kind === "chroma" ? t("{name} Chroma", { name: c.name }) : e.withBorder ? t("{name} with Border and Icon", { name: c.name }) : c.name) : e.name,
           owned,
           image: c?.image,
           skinId: c?.skinId,
           releaseDate: 0,
           prices: { ME: e.price },
-          mythic: { storeId: e.storeId, entryId: e.entryId, paymentKey: e.paymentKey, section: e.section, endsAt: e.endsAt, contentId: e.contentId },
+          mythic: { storeId: e.storeId, entryId: e.entryId, paymentKey: e.paymentKey, section: e.section, endsAt: e.endsAt, contentId: e.contentId, tile: e.tile },
         };
       }),
     // boughtTick: re-read boughtKeys() after a purchase.
@@ -379,23 +376,28 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
   if (shoppeQ.error && !shoppeQ.data) return <InlineError message={shoppeQ.error} />;
 
   return (
-    <div className="flex h-full gap-6">
-      <aside className="flex w-[250px] shrink-0 flex-col gap-4">
-        <div className="relative">
-          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gold-1" />
-          <input className="lol-input h-10 border-gold-5 pl-8" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+    <div className="relative flex h-full">
+      <PageBackdrop>
+        <ClientBackground>
+          <img src={SANCTUM_BG} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
+        </ClientBackground>
+      </PageBackdrop>
+      <aside className="relative mt-[12px] w-[216px] shrink-0 bg-[linear-gradient(88deg,rgb(var(--hex-black)/.8)_6%,rgb(var(--hex-black)/.17)_75%)]">
+        <div className="relative mb-[10px] ml-[16px]">
+          <img src={`${STATIC_ART}/images/uikit/magnifying-glass-icon.png`} alt="" draggable={false} className="absolute left-[6px] top-[7px] h-[16px] w-[16px]" />
+          <input className="lol-input h-[30px] border-gold-4 !bg-hex-black/70 pl-[24px] text-[12px] tracking-[0.025em] placeholder:!text-grey-1" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <nav className="flex flex-col">
           {SECTIONS.map((s) => {
             const has = groups.some((g) => g.id === s.id);
+            const on = active === s.id && has;
             return (
               <button
                 key={s.id}
+                type="button"
                 disabled={!has}
                 onClick={() => jump(s.id)}
-                className={`border-l-2 px-4 py-2.5 text-left text-[16px] font-bold transition-colors ${
-                  active === s.id && has ? "border-gold-3 bg-grey-4 text-gold-1" : has ? "border-transparent text-grey-1 hover:text-gold-1" : "border-transparent text-grey-3"
-                }`}
+                className={`h-[36px] border-solid pl-[30px] text-left font-display text-[15px] font-bold leading-[16px] tracking-[0.06em] text-gold-1 transition-colors duration-300 enabled:hover:bg-gold-1/10 disabled:text-grey-2 ${on ? "border-l-[3px] border-gold-3 bg-gold-1/10" : ""}`}
               >
                 {t(s.label)}
               </button>
@@ -404,53 +406,42 @@ export function MythicShop({ balance: lootBalance, mythicIcon, onBought }: { bal
         </nav>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* The balance is in the sub-tab row (LootWallet), as on the other Loot pages. */}
-        <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto pr-2">
-          {!shoppeQ.data ? (
-            <div className="flex h-60 items-center justify-center">
-              <Spinner size={26} />
-            </div>
-          ) : groups.length === 0 ? (
-            <div className="p-6 text-[12px] text-grey-faint">{t("Nothing to show.")}</div>
-          ) : (
-            groups.map((g) => {
-              // The most common end time in the section goes in its header; cards ending at another time keep their own pill.
-              const ends = new Map<string, number>();
-              for (const i of g.list) if (i.mythic?.endsAt) ends.set(i.mythic.endsAt, (ends.get(i.mythic.endsAt) ?? 0) + 1);
-              const sectionEnd = [...ends.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-              const left = rotationLeft(sectionEnd);
-              return (
-                <section key={g.id} ref={(el) => (sectionRefs.current[g.id] = el)} className="mb-6">
-                  <div className="mb-3 flex items-center gap-3 border-b border-gold-5/70 pb-2">
-                    <h3 className="text-[16px] font-bold text-gold-1">{t(g.label)}</h3>
-                    {left && (
-                      <span className="flex items-center gap-1 rounded-full bg-gold-3 px-2 py-0.5 text-[12px] font-bold text-hex-black" title={t("Changes {when}", { when: new Date(sectionEnd!).toLocaleString(localeTag(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) })}>
-                        <Clock size={12} strokeWidth={2.5} /> {left}
-                      </span>
-                    )}
-                    <span className="ml-auto text-[12px] text-grey-2">{t("{n} items", { n: g.list.length })}</span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-5">
-                    {g.list.map((i) => (
-                      <MythicCard
-                        key={i.key}
-                        item={i}
-                        mythicIcon={mythicIcon}
-                        wide={i.subInventoryType === "skin" || i.subInventoryType === "finisher"}
-                        showTimer={!!i.mythic?.endsAt && i.mythic.endsAt !== sectionEnd}
-                        onClick={() => !busy && setConfirm(i)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              );
-            })
-          )}
-          <p className="pb-2 text-[11px] text-grey-2">{t("The daily, weekly and two-weekly items are this account's own rotation, as in the client.")}</p>
-          {/* Room under the last section, so even "Daily" can scroll to the top (and be selected). */}
-          <div aria-hidden className="h-[calc(100vh-420px)]" />
-        </div>
+      {/* The balance is in the sub-tab row (LootWallet), as on the other Loot pages. */}
+      <div ref={scroller} onScroll={onScroll} className="ml-[16px] mt-[2px] min-h-0 flex-1 overflow-y-auto pr-[8px] [scrollbar-gutter:stable]">
+        {!shoppeQ.data ? (
+          <div className="flex h-60 items-center justify-center">
+            <Spinner size={26} />
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="flex h-60 items-center justify-center text-[14px] text-grey-1">{q ? t("No items matched your search results") : t("Nothing to show.")}</div>
+        ) : (
+          groups.map((g) => {
+            // One end time for the section goes after its name; where they differ, each card has its own.
+            const ends = [...new Set(g.list.map((i) => i.mythic?.endsAt).filter((e): e is string => !!e))];
+            const left = ends.length === 1 ? rotationLeft(ends[0]) : null;
+            return (
+              <section key={g.id} ref={(el) => (sectionRefs.current[g.id] = el)} className="w-[800px]">
+                <div className="flex h-[65px] items-center pt-[4px]">
+                  <h3 className="font-display text-[18px] font-bold leading-[22px] tracking-[0.05em] text-gold-1">{t(g.label)}</h3>
+                  {left && (
+                    <span className="ml-[16px] flex">
+                      <ResetTimer look="plain" text={t("Section refreshes in {time}", { time: left })} title={t("Changes {when}", { when: new Date(ends[0]!).toLocaleString(localeTag(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) })} />
+                    </span>
+                  )}
+                  <span className="ml-auto text-[12px] text-grey-2">{t("{n} items", { n: g.list.length })}</span>
+                </div>
+                <div className="grid grid-cols-[repeat(4,188px)] gap-[16px]">
+                  {g.list.map((i) => (
+                    <MythicCard key={i.key} item={i} mythicIcon={mythicIcon} plain={!!q} showTimer={ends.length > 1 && !!i.mythic?.endsAt} onClick={() => !busy && setConfirm(i)} />
+                  ))}
+                </div>
+              </section>
+            );
+          })
+        )}
+        <p className="pb-2 pt-[16px] text-[11px] text-grey-2">{t("The daily, weekly and two-weekly items are this account's own rotation, as in the client.")}</p>
+        {/* Room under the last section, so even "Daily" can scroll to the top (and be selected). */}
+        <div aria-hidden className="h-[calc(100vh-420px)]" />
       </div>
 
       {confirm && <PurchaseWindow item={confirm} balance={balance} mythicIcon={mythicIcon} busy={busy} onClose={() => !busy && setConfirm(null)} onBuy={() => void buy(confirm)} />}

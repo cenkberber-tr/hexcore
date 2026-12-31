@@ -2,6 +2,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { ClientBackground } from "@/components/layout/ClientBackground";
+import { PageCover } from "@/components/PageCover";
 import { DURATION, useTransition } from "@/components/motion";
 import { lcuAssetUrl } from "@/lib/assets";
 import type { SanctumReward } from "@/lib/sanctum";
@@ -41,29 +42,34 @@ export function RoundButton({ className = "", children, ...rest }: ButtonHTMLAtt
     <button
       type="button"
       {...rest}
-      className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 hover:border-gold-2 hover:text-gold-1 disabled:cursor-default disabled:opacity-50 ${className}`}
+      className={`${/\babsolute\b/.test(className) ? "" : "relative"} flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[linear-gradient(to_top,rgb(var(--gold-5))_4%,rgb(var(--gold-4))_23%,rgb(var(--gold-3))_90%,rgb(var(--gold-2)))] text-gold-soft transition-colors duration-150 hover:text-gold-1 hover:brightness-125 disabled:cursor-default disabled:opacity-50 ${className}`}
     >
-      {children}
+      <span aria-hidden className="absolute inset-[2px] rounded-full bg-grey-4" />
+      <span className="relative flex">{children}</span>
     </button>
   );
 }
 
-/** A view that covers the page (drop rates, the skin's preview), closed by its × or Escape. */
+/** A view over the page and its sub-tabs (drop rates, the skin's preview), closed by the × on its edge or Escape. */
 export function PageLayer({ label, onClose, children, className = "", art }: { label: string; onClose: () => void; children: ReactNode; className?: string; art?: string }) {
   const fade = useTransition(DURATION.fade);
   return (
-    <motion.div role="dialog" aria-label={label} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className={`absolute inset-0 z-20 overflow-hidden bg-hex-black ${className}`}>
-      {art && (
-        <ClientBackground covering>
-          <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
-        </ClientBackground>
-      )}
-      {children}
-      <RoundButton aria-label={t("Close")} title={t("Close")} onClick={onClose} className="absolute right-[16px] top-[14px] z-10">
-        <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-          <path d="M1 1l10 10M11 1L1 11" />
-        </svg>
-      </RoundButton>
-    </motion.div>
+    <PageCover>
+      <motion.div role="dialog" aria-label={label} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="pointer-events-auto absolute inset-0 bg-hex-black">
+        <div className={`absolute inset-0 overflow-hidden ${className}`}>
+          {art && (
+            <ClientBackground covering>
+              <img src={art} alt="" className="absolute left-0 top-0 min-h-full w-[1280px] max-w-none object-cover" draggable={false} />
+            </ClientBackground>
+          )}
+          {children}
+        </div>
+        <RoundButton aria-label={t("Close")} title={t("Close")} onClick={onClose} className="absolute right-[19px] top-[-17px] z-10">
+          <svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M1 1l10 10M11 1L1 11" />
+          </svg>
+        </RoundButton>
+      </motion.div>
+    </PageCover>
   );
 }

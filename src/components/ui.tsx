@@ -421,6 +421,8 @@ export interface SelectOption {
   label: string;
   disabled?: boolean;
   group?: string;
+  /** A small picture before the label. */
+  icon?: ReactNode;
 }
 
 export type SelectSize = "xs" | "sm" | "md" | "lg";
@@ -436,6 +438,8 @@ export interface SelectProps {
   variant?: SelectVariant;
   placeholder?: string;
   disabled?: boolean;
+  /** The closed box shows the choice's picture alone, with the label as its hint. */
+  iconOnly?: boolean;
   "aria-label"?: string;
 }
 
@@ -471,6 +475,7 @@ export function Select({
   variant = "default",
   placeholder,
   disabled,
+  iconOnly = false,
   "aria-label": ariaLabel,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
@@ -793,7 +798,13 @@ export function Select({
         onKeyDown={handleKeyDown}
         className={`flex w-full items-center justify-between gap-2 whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses} ${buttonClassName}`}
       >
-        <span className={`min-w-0 truncate text-left ${isPlaceholder ? "text-grey-faint" : ""}`}>{triggerText}</span>
+        {iconOnly && current?.icon ? (
+          <span title={triggerText} className="flex shrink-0 items-center">
+            {current.icon}
+          </span>
+        ) : (
+          <span className={`min-w-0 truncate text-left ${isPlaceholder ? "text-grey-faint" : ""}`}>{triggerText}</span>
+        )}
         {framed ? (
           <img src={SELECT_ARROWS} alt="" draggable={false} className={size === "xs" ? "h-[14px] w-[10px] shrink-0" : "h-[18px] w-[13px] shrink-0"} />
         ) : (
@@ -869,7 +880,10 @@ export function Select({
                           : "text-gold-soft"
                     }`}
                   >
-                    <span className="truncate">{opt.label}</span>
+                    <span className="flex min-w-0 items-center gap-[8px]">
+                      {opt.icon}
+                      <span className="truncate">{opt.label}</span>
+                    </span>
                     {active && <Check size={12} className="shrink-0 text-gold-2" />}
                   </button>
                 </div>

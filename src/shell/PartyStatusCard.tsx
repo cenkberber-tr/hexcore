@@ -65,6 +65,8 @@ export function PartyStatusCard() {
     refetchOn: ["/lol-lobby/v2/lobby"],
   });
   const queueNames = useQueueNames();
+  // The client's own short name of the queue ("SR Custom Draft").
+  const { data: queue } = useLcuQuery<{ name?: string }>(lobby ? `/lol-game-queues/v1/queues/${lobby.gameConfig.queueId}` : null, { retry: false, keep: true });
   const go = useNav((s) => s.go);
   const reduceMotion = useReduceMotion();
   const searching = search?.searchState === "Searching";
@@ -87,11 +89,13 @@ export function PartyStatusCard() {
     }
   }
 
-  const total = lobby ? Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length) : 0;
+  // A custom lobby's size counts its spectators too; the client writes the players' places.
+  const playerPlaces = lobby?.gameConfig.isCustom && lobby.gameConfig.maxTeamSize ? lobby.gameConfig.maxTeamSize * 2 : lobby?.gameConfig.maxLobbySize;
+  const total = lobby ? Math.max(playerPlaces ?? 0, lobby.members.length) : 0;
   // More places than fit as figures (custom games, Arena): one figure and the count.
   const crowd = total > 8;
   const places = crowd ? 1 : total;
-  const queueName = lobby ? (queueNames?.get(lobby.gameConfig.queueId)?.description ?? "") : "";
+  const queueName = lobby ? (queue?.name || queueNames?.get(lobby.gameConfig.queueId)?.description || "") : "";
   // Blue while closed or searching, green while open (the client's two background loops). They are part
   // of the card, as a game invite's smoke is: "The client's own backgrounds" doesn't turn them off.
   const green = open && !searching;

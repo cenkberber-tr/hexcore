@@ -208,6 +208,7 @@ export interface Lobby {
     maxLobbySpectatorCount?: number;
     customLobbyName?: string;
     customLobbyPassword?: string;
+    customRewardsDisabledReasons?: string[];
     customSpectatorPolicy?: string;
     customMutatorName?: string;
     spectatorDelayEnabled?: boolean;

@@ -100,7 +100,7 @@ export interface StoreItem {
   /** What must be owned first (a chroma's skin and champion). */
   requires?: { inventoryType: string; itemId: number }[];
   /** Mythic shop entries: where and how to buy it. */
-  mythic?: { storeId: string; entryId: string; paymentKey: string; section: MythicSection; endsAt: string | null; contentId: string };
+  mythic?: { storeId: string; entryId: string; paymentKey: string; section: MythicSection; endsAt: string | null; contentId: string; tile?: MythicTile };
 }
 
 /** Which catalog list a category comes from. */
@@ -181,14 +181,25 @@ export const MAX_QUANTITY = 50;
 
 const MYTHIC_ESSENCE_ID = "8ce03930-7079-5e3f-a49b-d4721b00dbb3";
 
+/** The client's card sizes: twice as wide, twice as tall, or both. */
+const TILES = ["long-tile", "tall-tile", "large-square"] as const;
+export type MythicTile = (typeof TILES)[number];
+type RowMetadata = Record<string, { overrideTileSize?: string }>;
+
 export interface ShoppeStore {
   id: string;
   type: string;
   name: string;
+  displayMetadata?: {
+    shoppefront?: { storeOrder?: number; overrideTileSize?: string };
+    rowMetadata?: RowMetadata | null;
+    slotMetadata?: Record<string, { rowMetadata?: RowMetadata }> | null;
+  } | null;
   rotatingStoreMetadata?: { rotationCadence: string; nextRotationStartTime: string; slots: { catalogEntryIds: string[] }[] };
   catalogEntries: {
     id: string;
     endTime?: string;
+    displayMetadata?: { shoppefront?: { bundleType?: string } } | null;
     purchaseUnits: {
       fulfillment: { itemId: string; name: string; ownedQuantity: number; maxQuantity: number };
       paymentOptions: { key: string; payments: { currencyId: string; finalDelta?: number; delta: number; name: string }[] }[];
@@ -207,7 +218,19 @@ export interface MythicEntry {
   contentId: string;
   name: string;
   owned: boolean;
+  /** The size the shop gives the card, where it gives one. */
+  tile?: MythicTile;
+  /** A skin sold together with its border and icon. */
+  withBorder?: boolean;
 }
+
+/** The shops in the client's order: by their own number, those without one after them by id. */
+const byStoreOrder = (a: ShoppeStore, b: ShoppeStore) => {
+  const x = a.displayMetadata?.shoppefront?.storeOrder;
+  const y = b.displayMetadata?.shoppefront?.storeOrder;
+  if (x === undefined && y === undefined) return a.id.localeCompare(b.id);
+  return x === undefined ? 1 : y === undefined ? -1 : x - y;
+};
 
 const SECTION: Record<string, MythicSection> = { PT24H: "daily", PT168H: "weekly", PT336H: "biweekly" };
 
@@ -215,18 +238,21 @@ const SECTION: Record<string, MythicSection> = { PT24H: "daily", PT168H: "weekly
 export function parseMythicShop(res: { data?: ShoppeStore[] }): MythicEntry[] {
   const now = Date.now();
   const out: MythicEntry[] = [];
-  for (const store of res.data ?? []) {
-    if (!store.name.startsWith("MYTHIC_SHOPPE")) continue;
+  for (const store of [...(res.data ?? [])].filter((s) => s.name.startsWith("MYTHIC_SHOPPE")).sort(byStoreOrder)) {
+    const look = store.displayMetadata;
     const rotating = store.type === "PERSONALIZED_ROTATING";
     const meta = store.rotatingStoreMetadata;
     const live = rotating ? new Set(meta?.slots.flatMap((s) => s.catalogEntryIds) ?? []) : null;
-    for (const e of store.catalogEntries) {
+    for (const [n, e] of store.catalogEntries.entries()) {
       if (live ? !live.has(e.id) : e.endTime && Date.parse(e.endTime) < now) continue;
       const unit = e.purchaseUnits[0];
       const option = unit?.paymentOptions.find((o) => o.payments.some((p) => p.currencyId === MYTHIC_ESSENCE_ID || p.name === "lol_mythic_essence"));
       const pay = option?.payments[0];
       if (!unit || !option || !pay) continue;
+      const size = (look?.slotMetadata?.[n]?.rowMetadata ?? look?.rowMetadata)?.[e.id]?.overrideTileSize || look?.shoppefront?.overrideTileSize;
       out.push({
+        tile: TILES.find((x) => x === size),
+        withBorder: e.displayMetadata?.shoppefront?.bundleType === "SKIN_WITH_BORDER_ICON",
         storeId: store.id,
         entryId: e.id,
         paymentKey: option.key,

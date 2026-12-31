@@ -97,6 +97,8 @@ export function useActivity(p: CardPlayer): { text: string; inGame: boolean; sin
     const text = [queue ?? t("In Game"), champ].filter(Boolean).join(" - ");
     return { text, inGame: true, since: lol?.timeStamp ? Number(lol.timeStamp) : undefined };
   }
+  // The client names a custom lobby without its places.
+  if (status === "hosting_Custom") return { text: t("Creating Custom Game"), inGame: false };
   const party = partyOf(lol);
   if (party) {
     const queue = lobbyQueue(party.queueId);

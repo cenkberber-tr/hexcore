@@ -190,6 +190,7 @@ Mavi, turuncu ve ihtişamlı öz bakiyen, koleksiyon sayıların ve ganimetin ka
 - **Üretim:** birden fazla malzeme isteyen tariflerde her malzemeden kaç tane olduğu görünür; adedi seçip hepsini tek seferde üretebilirsin.
 - **Toplu ayrıştırma:** kategoriye göre neyi ayrıştırabileceğini önerir, kazanacağın özü toplar ve başlamadan önce sorar. Ayrıştırma geri alınamaz.
 - **Ganimet aşamaları:** bazı sandıklar açtıkça ödül verir; ilerlemen, sıradaki ödüller ve kalan süre sandığın altında durur.
+- **İhtişamlı Mağaza:** istemcideki bölümler ve kartlar; bölümün ne zaman yenileneceği başlığının yanında yazar. Bir karta tıklayınca satın alma penceresi açılır.
 - **Sunak:** afişler, tüm ödüller ve ihtimalleri, garanti ödüle kalan çağırma sayısı, 1 ya da 10 çağırma. Yeterli Kadim Kıvılcımın yoksa satın alma penceresi açılır; bu gerçek RP harcar.
 - **Yeniden döndürme:** **Seç** moduna geç, tam olarak 3 kostüm parçası ya da 3 şampiyon parçası seç ve **Yeniden döndür**'e bas.
 

@@ -11,14 +11,14 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { english } from "@/components/EnglishWords";
-import { ArrowDownUp, Bookmark, Crown, Eye, Plus, UserMinus, UserPlus, Users } from "lucide-react";
+import { Bookmark, Crown, Eye, Plus, UserMinus, UserPlus, Users } from "lucide-react";
 import { SummonerIcon } from "@/components/league";
 import { ConfirmDialog, GameImage, Spinner, useEscape } from "@/components/ui";
 import { XButton } from "@/components/XButton";
 import { useSummoners } from "@/hooks/useGameData";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { centredOrder } from "@/lib/partyOrder";
-import { profileIconUrl, rankEmblemUrl } from "@/lib/assets";
+import { rankEmblemUrl } from "@/lib/assets";
 import { errorMessage, formatRank, isRanked } from "@/lib/format";
 import { useQueueNames } from "@/lib/gameData";
 import { pickLane } from "@/lib/lanePicks";
@@ -33,7 +33,7 @@ import { createPracticeTool, CustomGameForm, LOBBY_WAIT_MS, SavedLobbiesPanel, u
 import { QuickPlayPicker } from "./SwiftplayPicker";
 import { TournamentButton, JoinCustomList, useJoinCustom } from "./JoinCustom";
 import { autofillNote, canStartQueue, canWatch, isFull, lockReason, longestPenalty, hidesSecond, missingPositions, partyWarnings, penaltyClock, penaltyText, whyNotStart, type AutofillData } from "@/lib/lobbyRules";
-import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
+import { LobbyNotes, ModeRewards, useCountdown, useEligibility, useMemberMenu, type LobbyNote } from "./lobbyParts";
 import { LobbyChat } from "./LobbyChat";
 import { ModeTutorial, type Tutorial } from "./ModeTutorial";
 import { ArrowFooter } from "@/components/ArrowFooter";
@@ -45,7 +45,9 @@ import { EASE, FadeSwitch, Pop, useReduceMotion } from "@/components/motion";
 import { FIVES_QUEUE, InfoMark, queueOrder, type MapInfo, PARTIES, PriorityMark, POSITIONS, POSITION_LABEL, PositionIcon, type QueueInfo, isTft } from "@/features/client-tools/play/queueInfo";
 import { GameTypeCards, TRAINING_EXTRAS } from "@/features/client-tools/play/GameTypeCards";
 import { AdvancedQueuePanel } from "@/features/client-tools/play/AdvancedQueues";
-import { EmptyBanner, LobbyBanner, useMemberLook } from "@/features/client-tools/play/LobbyBanner";
+import { EmptyBanner, LobbyBanner } from "@/features/client-tools/play/LobbyBanner";
+import { ArenaTeams } from "@/features/client-tools/play/ArenaTeams";
+import { PartyBackdrop } from "@/features/client-tools/play/PartyBackdrop";
 import { CopyLinkButton, FriendRanksButton, PartySwitch } from "@/features/client-tools/play/PartyButtons";
 import { AutoAcceptToggle, FindMatchButton } from "@/features/client-tools/play/FindMatchButton";
 
@@ -800,7 +802,7 @@ const PARTIES_BACK = `${PARTIES}/button-back-arrow`;
 let lastParty = "";
 /**
  * The client's party lobby (rcp-fe-lol-parties), measured at 1280x720 on the page area: the
- * hextech smoke behind (no map picture for now); top left Back (choose another mode, leader only), the map icon and
+ * the map's own picture behind (PartyBackdrop); top left Back (choose another mode, leader only), the map icon and
  * the queue's name; top right save and the open/closed party switch; the members' banners in a
  * row, the local player's in the middle, empty places a "+" (while searching, empty banners);
  * at the bottom the round X, Find Match and the position picks, and the invite panel bottom
@@ -811,6 +813,7 @@ export function PartyLobby({
   title,
   heading,
   mapArt,
+  picture,
   nameOf,
   search,
   busy,
@@ -825,6 +828,8 @@ export function PartyLobby({
   title: string;
   heading?: LobbyHeading;
   mapArt: string | null;
+  /** The map's picture behind the lobby. */
+  picture?: string;
   nameOf: (m: LobbyMember) => string | undefined;
   search: SearchState | undefined;
   busy: boolean;
@@ -962,6 +967,7 @@ export function PartyLobby({
     // Its own scroll box, for Swiftplay's picks under the stage; the stage itself fills the page.
     // What the stage's videos spill past its edge is clipped, so no scrollbar comes and goes.
     <div className="h-full [overflow-y:clip]">
+      <PartyBackdrop picture={picture} />
       <div className="relative h-full min-h-[600px] shrink-0">
         {/* Top left: back to the game select, the map icon and the queue. */}
         <span aria-hidden className="pointer-events-none absolute inset-x-0 top-[2px] h-[64px] bg-[linear-gradient(rgb(var(--hex-black)/.8)_29%,transparent)] opacity-80" />
@@ -1008,7 +1014,7 @@ export function PartyLobby({
             </button>
           )}
           {heading?.rewards && (
-            <span className="ml-[12px] flex">
+            <span className="ml-[8px] flex">
               <ModeRewards queueId={lobby.gameConfig.queueId} rewards={heading.rewards} />
             </span>
           )}
@@ -1139,114 +1145,5 @@ export function PartyLobby({
       <PenaltyDialog penalty={penalty} left={penaltyLeft} nameOf={nameById} me={lobby.localMember.summonerId} />
       {menu.node}
     </div>
-  );
-}
-/** Arena: players per team and teams per lobby (3x6 is 18 players in threes, the duo Arena 16 in twos). */
-function arenaShape(lobby: Lobby) {
-  const total = Math.max(lobby.gameConfig.maxLobbySize, lobby.members.length);
-  const perTeam = total % 3 === 0 ? 3 : 2;
-  return { perTeam, teams: Math.ceil(total / perTeam) };
-}
-/**
- * The client's Arena lobby: a box per team (three columns, scrolling past two rows), a row per
- * place. A filled place shows the player (icon, the leader's crown, name, title); an open one
- * the "+" to invite and, on the right, the swap that moves you there (subteamData).
- */
-function ArenaTeams({ lobby, nameOf, searching, onInvite, menu }: { lobby: Lobby; nameOf: (m: LobbyMember) => string | undefined; searching: boolean; onInvite: () => void; menu: MemberMenu }) {
-  const { perTeam, teams } = arenaShape(lobby);
-  const [moving, setMoving] = useState<string | null>(null);
-  const at = (team: number, place: number) => lobby.members.find((m) => m.subteamIndex === team && m.intraSubteamPosition === place);
-  async function moveTo(team: number, place: number) {
-    const key = `${team}:${place}`;
-    setMoving(key);
-    try {
-      await lcu.put("/lol-lobby/v2/lobby/subteamData", { subteamIndex: team, intraSubteamPosition: place });
-    } catch (e) {
-      notify.error(t("Could not change your team"), errorMessage(e));
-    } finally {
-      setMoving(null);
-    }
-  }
-  return (
-    // Its own scroll box between the header and the footer; the boxes rise in one by one.
-    <div className="absolute inset-x-0 bottom-[96px] top-[58px] overflow-y-auto px-[30px] [overflow-x:clip] [scrollbar-gutter:stable]">
-      <div className="grid grid-cols-3 gap-[22px] pb-[8px]">
-        {Array.from({ length: teams }, (_, i) => i + 1).map((team, i) => (
-          <motion.div
-            key={team}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3, ease: EASE, delay: i * 0.04 }}
-            className="border border-gold-4 bg-hex-black/70"
-          >
-            {Array.from({ length: perTeam }, (_, j) => j + 1).map((place) => {
-              const m = at(team, place);
-              const local = m?.summonerId === lobby.localMember.summonerId;
-              return (
-                <div key={place} className="relative flex h-[64px] items-center border-b border-grey-4 px-[14px] last:border-b-0">
-                  {m ? (
-                    <ArenaMember member={m} name={nameOf(m)} local={local} menu={menu} />
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={onInvite}
-                        disabled={searching || !lobby.localMember.allowedInviteOthers}
-                        title={t("Invite friends")}
-                        aria-label={t("Invite friends")}
-                        className="mx-auto flex h-[38px] w-[38px] items-center justify-center rounded-full border-2 border-gold-4 bg-hex-black/60 text-gold-1 transition-colors hover:border-gold-2 disabled:pointer-events-none disabled:opacity-40"
-                      >
-                        <Plus size={20} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void moveTo(team, place)}
-                        disabled={searching || moving !== null}
-                        title={t("Move here")}
-                        aria-label={t("Move here")}
-                        className="absolute right-[14px] flex h-[28px] w-[28px] items-center justify-center rounded-full border-2 border-gold-4 bg-hex-black/60 text-gold-1 transition-colors hover:border-gold-2 disabled:pointer-events-none disabled:opacity-40"
-                      >
-                        {moving === `${team}:${place}` ? <Spinner size={11} /> : <ArrowDownUp size={13} />}
-                      </button>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </motion.div>
-        ))}
-      </div>
-    </div>
-  );
-}
-/** A filled Arena place: icon, the leader's crown, the name (gold for you), the title under it. */
-function ArenaMember({ member, name, local, menu }: { member: LobbyMember; name?: string; local: boolean; menu: MemberMenu }) {
-  const box = useRef<HTMLDivElement>(null);
-  const hover = useMemberHover(member, box);
-  const look = useMemberLook(member, null);
-  const reduceMotion = useReduceMotion();
-  return (
-    // Moving to another place slides the row there.
-    <motion.div
-      ref={box}
-      onMouseEnter={hover.onMouseEnter}
-      onMouseLeave={hover.onMouseLeave}
-      onContextMenu={(e) => {
-        hover.close();
-        menu.open(e, member);
-      }}
-      layoutId={reduceMotion ? undefined : `arena-member-${member.summonerId}`}
-      transition={{ duration: 0.35, ease: EASE }}
-      className={`-mx-[14px] flex h-full w-[calc(100%+28px)] items-center gap-[12px] px-[14px] transition-opacity duration-300 ${member.showGhostedBanner ? "opacity-50" : ""} ${local ? "bg-gradient-to-r from-teal-2/15 to-transparent" : ""}`}
-    >
-      <GameImage src={profileIconUrl(member.summonerIconId)} alt="" className="h-[40px] w-[40px] shrink-0 rounded-full border-2 border-gold-4 bg-hex-black" />
-      <div className="min-w-0">
-        <div className="flex items-center gap-[6px]">
-          {member.isLeader && <Crown size={13} className="shrink-0 fill-current text-gold-2" aria-label={t("Party leader")} />}
-          <span className={`truncate font-display text-[14px] font-bold tracking-[0.025em] ${local ? "text-gold-1" : "text-gold-1"}`}>{member.isBot ? t("Bot player") : (name ?? "…")}</span>
-        </div>
-        {look.title && <div className="truncate text-[12px] text-grey-1">{look.title}</div>}
-      </div>
-    </motion.div>
   );
 }

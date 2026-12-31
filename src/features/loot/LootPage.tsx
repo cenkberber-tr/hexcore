@@ -925,7 +925,7 @@ function MythicShopView() {
   const { data, refetch } = useLcuQuery<LootItem[]>("/lol-loot/v1/player-loot", { refetchOn: ["/lol-loot/v1/player-loot"] });
   const mythic = data?.find((i) => i.lootId === "CURRENCY_mythic");
   return (
-    <div className="-mb-5 h-[calc(100vh-138px)] min-h-[520px]">
+    <div className="relative -mx-6 -my-5 h-[calc(100vh-118px)] min-h-[600px]">
       <MythicShop balance={mythic?.count ?? 0} mythicIcon={ESSENCE_ICON.mythic} onBought={() => void refetch()} />
     </div>
   );

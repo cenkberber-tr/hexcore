@@ -53,8 +53,8 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 
 **Screens compared with the client, one by one (2026-12-31).** Done: game select (all five tabs) and the party lobby (draft, ranked, Swiftplay), side by side at 1280x720.
 - Lobby parts: `play/PartyButtons.tsx` (invite link, friends' ranking, open/closed switch), `RankedProgress.tsx`, `ModeTutorial.tsx`. The invite link itself was not clicked (it makes a code and writes to the clipboard).
-- Not compared yet: Arena, ARAM and custom lobbies; a lobby with several players. The friends' ranking opens Profile › Ranked, where the client has a flyout.
-- **Loot › Crafting done, too**: list, bottom bar, chest screen, text card of chests. Ours stay: "Ready to open", "Select" (`pickByHand`), the X. Mythic Essence is no longer a tile (the client has none; it stands top right). Not compared: The Sanctum, Mythic Shop, cards and menus of shards (the test account has none).
+- Not compared yet: a lobby with several players. The friends' ranking opens Profile › Ranked, where the client has a flyout.
+- **Loot › Crafting done, too**: list, bottom bar, chest screen, text card of chests. Ours stay: "Ready to open", "Select" (`pickByHand`), the X. Mythic Essence is no longer a tile (the client has none; it stands top right). Not compared: cards and menus of shards (the test account has none).
 - **Ctrl+J** (`host/peek.ts` and "The way out" in the plugin): tried with the page blocked for 12 s, the key still brought the client. Sliding markers need `layoutDependency={0}` (`motion.tsx`, `railsStay.test.ts`).
 - **Top bar done**: Play at x 30, icons 48 px in the client's order and groups (pass | Clash | Collection, Loot | Your Shop, Store |).
 - A profile's ranked crest unfolds on every visit (`useCrestEntrance` in `ProfileOverview.tsx`), with the tier's own sound (`playWingsSound`, heard in the lobby too).
@@ -62,7 +62,11 @@ of a real scenario builder in the full sense of the word. Not started and not pl
 - Wallet and player card done, too. A `BarButton` without a sprite (Discord) stands in the chat button's frames, so it glows and follows the theme.
 - **Objectives done**: the client's tab for Classic is left out; our summary, the times left and "New missions" stay. The head itself opens the pass (`Line` in `ObjectivesHead.tsx`).
 - **Social column done** on XLR8 (friends in game and offline, one request): counts, order, words, options menu. Not seen there: open lobbies, away, mobile, several folders, the requests window. The client's right-click menu didn't open through the test connection.
-- Next: what is left above (Arena, ARAM and custom lobbies; The Sanctum, Mythic Shop).
+- **ARAM, Arena and custom lobbies done**: the map's `parties-background` behind every lobby (`PartyBackdrop.tsx`), `ArenaTeams.tsx`, `FlatButton.tsx`, bots' rows as the client's. Spectators show only where the lobby allows them.
+- **Arena's season journey** (`ArenaJourney.tsx`, `lib/arenaJourney.ts`): the client keeps the champions' mission ids in its own code, so `data/arenaSeries.json` holds this season's (from `rcp-fe-lol-parties.js`, `ChampionIdToSeriesUuidMapping`, under the track's id).
+  **A new Arena season needs a new list**; without one the store's ids are used, as the client does, and the tasks may be missing. Seen at level 0 only.
+- **The Sanctum and Mythic Shop done**: sizes, order (`storeOrder`) and card sizes come with the shop's own data (`parseMythicShop`). The pictures of the shop's guide aren't on CommunityDragon: `MythicHelp.tsx` uses near ones. Nothing was bought or rolled.
+- Next: nothing left on the list; what stays is above, and what only the maintainer can try.
 - The top bar's live blur left a rectangle behind in the client's browser: `BarBlur.tsx` blurs a still copy instead, `noBackdropFilter.test.ts` keeps `backdrop-filter` out. A video background has no blur in the bar.
 
 Order agreed: rough edges first, then Claude's proposals (done in one go at the maintainer's word), then the maintainer checks them one by one, then new features.

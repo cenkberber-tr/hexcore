@@ -14,7 +14,7 @@ import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
 
 /** Pages drawn edge to edge at the area's height (their own background art; nothing to scroll). */
-export const FULL_BLEED = new Set<PageId>(["lobby", "champselect", "home-event", "profile", "profile-challenges", "profile-ranked", "profile-matches", "loot", "sanctum", "clash", "pass"]);
+export const FULL_BLEED = new Set<PageId>(["lobby", "champselect", "home-event", "profile", "profile-challenges", "profile-ranked", "profile-matches", "loot", "sanctum", "mythic-shop", "clash", "pass"]);
 
 const NEVER_KEPT = new Set<PageId>(["lobby", "champselect", "pass"]);
 /** How often memory is checked, and how soon again while it's over the limit. */

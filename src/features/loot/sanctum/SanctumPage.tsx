@@ -2,7 +2,9 @@
 // reward is, and the two roll buttons. Laid out as the client's page at 1280×720.
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleHelp, List, Play, Wand2 } from "lucide-react";
+import { Eye, List, Play } from "lucide-react";
+import { PageBackdrop } from "@/components/PageBackdrop";
+import { ResetTimer } from "@/components/ResetTimer";
 import { ClientBackground } from "@/components/layout/ClientBackground";
 import { RequiresClient } from "@/components/RequiresClient";
 import { DURATION, FadeSwitch, useReduceMotion, useTransition } from "@/components/motion";
@@ -16,7 +18,7 @@ import { useSessionState } from "@/stores/sessionState";
 import { notify } from "@/stores/notifications";
 import { localeTag, t } from "@/i18n";
 import { LootClip } from "../clips";
-import { timeLeft } from "../Milestones";
+import { rotationLeft } from "@/lib/rotationLeft";
 import { clientText } from "../names";
 import { useClientTexts } from "../useClientTexts";
 import { AboutDialog } from "./AboutDialog";
@@ -77,11 +79,11 @@ function RollButton({ count, busy, disabled, onClick }: { count: number; busy: b
       onClick={onClick}
       className="group relative flex h-[32px] rounded-full bg-[linear-gradient(rgb(var(--gold-2)),rgb(var(--gold-5)))] p-px font-display text-[12px] font-bold uppercase leading-[16px] tracking-[2px] text-gold-soft transition-[filter] duration-200 enabled:hover:text-gold-1 enabled:hover:brightness-125 enabled:active:brightness-75 disabled:cursor-default"
     >
-      <span className="flex h-[30px] items-center gap-[4px] rounded-l-full bg-[linear-gradient(rgb(var(--pill-1)),rgb(var(--pill-2)))] pl-[11px] pr-[8px] text-[14px] tracking-[1px]">
+      <span className="flex h-[30px] items-center gap-[3px] rounded-l-full bg-[linear-gradient(rgb(var(--pill-1)),rgb(var(--pill-2)))] px-[6px] text-[14px] tracking-[1px]">
         <img src={SPARK_ICON} alt="" className="h-[14px] w-[14px]" />
         {count}
       </span>
-      <span className="flex h-[30px] items-center rounded-r-full bg-[linear-gradient(rgb(var(--pill-3)),rgb(var(--pill-4)))] pl-[8px] pr-[13px]">
+      <span className="flex h-[30px] items-center rounded-r-full bg-[linear-gradient(rgb(var(--pill-3)),rgb(var(--pill-4)))] px-[6px]">
         <span className={busy ? "opacity-0" : ""}>
           {clientText("sanctum_summon_purchase") || `${t("Summon")} x`}
           {count}
@@ -98,7 +100,7 @@ function RollButton({ count, busy, disabled, onClick }: { count: number; busy: b
 
 /** The gold line with the client's curled ends, over and under the banner. */
 const Line = ({ at }: { at: string }) => (
-  <span aria-hidden className={`absolute inset-x-[10px] h-px bg-gold-5 ${at}`}>
+  <span aria-hidden className={`absolute inset-x-0 h-px bg-gold-5 ${at}`}>
     <img src={`${STATIC_ART}/border-accent-left.svg`} alt="" className="absolute -left-[15px] -top-[15px] h-[31px] w-[21px]" />
     <img src={`${STATIC_ART}/border-accent-right.svg`} alt="" className="absolute -right-[15px] -top-[15px] h-[31px] w-[21px]" />
   </span>
@@ -195,10 +197,8 @@ function Sanctum() {
   const groups = ["kExalted", "kMythic"].map((r) => list.filter((b) => b.bannerSkin.rarity === r)).concat([list.filter((b) => !["kExalted", "kMythic"].includes(b.bannerSkin.rarity))]).filter((g) => g.length > 0);
   return (
     <>
-      <ClientBackground>
-        <img src={SANCTUM_BG} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
-      </ClientBackground>
-      <nav className="absolute left-0 top-[43px] w-[95px]" aria-label={t("The Sanctum")}>
+      <SanctumBackdrop />
+      <nav className="absolute left-[-6px] top-[44px] w-[100px]" aria-label={t("The Sanctum")}>
         {groups.map((g, k) => (
           <div key={g[0]!.id}>
             {k > 0 && <span aria-hidden className="mb-[18px] mt-[12px] block h-px w-full bg-[linear-gradient(90deg,rgb(var(--line-2)),transparent)]" />}
@@ -221,26 +221,28 @@ function Sanctum() {
                 className="group relative my-[5px] block h-[60px] w-full"
               >
                 <span aria-hidden className={`absolute inset-0 transition-opacity duration-200 ${b.id === banner.id ? "bg-[linear-gradient(90deg,rgba(255,231,183,.25)_49%,transparent_95%)]" : "bg-[linear-gradient(transparent,hsla(45,37%,69%,.37))] opacity-0 group-hover:opacity-100"}`} />
-                <GameImage src={lcuAssetUrl(skins[b.bannerSkin.id]?.tilePath)} alt="" className="absolute left-[8px] top-[6px] h-[48px] w-[75px] object-cover" />
-                <img src={FRAME} alt="" className="absolute left-[2px] top-[5px] h-[50px] w-[83px]" />
+                <span className={`absolute inset-0 transition-transform duration-200 ${b.id === banner.id ? "translate-x-[4px] translate-y-[3px]" : ""}`}>
+                  <GameImage src={lcuAssetUrl(skins[b.bannerSkin.id]?.tilePath)} alt="" className="absolute left-0 top-0 h-[53px] w-[81px] border-2 border-gold-5 object-cover" />
+                  <img src={FRAME} alt="" className="absolute left-[-4px] top-px h-[50px] w-[83px] max-w-none" />
+                </span>
               </button>
             ))}
           </div>
         ))}
       </nav>
 
-      <section className="absolute left-[95px] top-[43px] h-[524px] w-[930px] border border-gold-5 shadow-[2px_4px_4px_rgba(0,0,0,.25)]" onMouseMove={follow} onMouseLeave={() => setShift({ x: 0, y: 0 })}>
+      <section className="absolute left-[94px] top-[44px] h-[526px] w-[932px] border border-gold-5 shadow-[2px_4px_4px_rgba(0,0,0,.25)]" onMouseMove={follow} onMouseLeave={() => setShift({ x: 0, y: 0 })}>
         <FadeSwitch id={banner.id} className="absolute inset-0 overflow-hidden">
           <Backdrop banner={banner} shift={shift} />
         </FadeSwitch>
-        <Line at="top-[15px]" />
-        <Line at="bottom-[15px]" />
+        <Line at="top-[14px]" />
+        <Line at="bottom-[18px]" />
 
-        <div className="absolute left-[35px] top-[31px]">
+        <div className="absolute left-[25px] top-[29px]">
           <div className="flex h-[28px] items-center gap-[8px]">
             {features.length > 0 && (
               <RoundButton aria-label={clientText("banner_preview_skin_btn_tooltip")} title={clientText("banner_preview_skin_btn_tooltip")} onClick={() => setLayer("preview")}>
-                <Wand2 size={14} />
+                <Eye size={15} />
               </RoundButton>
             )}
             {introClip && (
@@ -249,12 +251,10 @@ function Sanctum() {
               </RoundButton>
             )}
             {banner.endDate > 0 && (
-              <span className="rounded-full bg-hex-black/55 px-[10px] py-[3px] text-[12px] text-gold-1" title={new Date(banner.endDate * 1000).toLocaleString(localeTag())}>
-                {clientText("banner_reset_timer", { remainingTime: timeLeft(Math.max(0, banner.endDate * 1000 - Date.now())) })}
-              </span>
+              <ResetTimer title={new Date(banner.endDate * 1000).toLocaleString(localeTag())} text={clientText("banner_reset_timer", { remainingTime: rotationLeft(Math.max(banner.endDate * 1000, Date.now())) ?? "" })} />
             )}
           </div>
-          <h1 className="my-[10px] w-[275px] font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-gold-1 [text-shadow:0_1px_6px_rgb(var(--hex-black)/.8)]">{name}</h1>
+          <h1 className="my-[10px] w-[275px] client-caps font-display text-[30px] font-bold leading-[32px] tracking-[0.05em] text-gold-1 [text-shadow:0_1px_6px_rgb(var(--hex-black)/.8)]">{name}</h1>
           {owned && !result && (
             <span className="-ml-[25px] flex h-[18px] w-[247px] items-center gap-[4px] bg-[linear-gradient(90deg,rgb(var(--gold-3))_40%,transparent)] pl-[25px] font-display text-[12px] font-bold uppercase tracking-[2px] text-teal-5">
               <img src={`${STATIC_ART}/images/checkmark.svg`} alt="" className="h-[14px] w-[18px]" />
@@ -263,13 +263,13 @@ function Sanctum() {
           )}
         </div>
 
-        <div className="absolute inset-x-0 bottom-[30px] flex flex-col items-center">
+        <div className="absolute left-0 top-[424px] flex w-[896px] flex-col items-center">
           <div className="flex gap-[10px]">
             {[1, 10].map((n) => (
               <RollButton key={n} count={n} busy={busy === n} disabled={busy > 0 || !odds || !ready || sparks === undefined} onClick={() => press(n)} />
             ))}
           </div>
-          <p className="mt-[13px] flex h-[20px] gap-[4px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">
+          <p className="mt-[15px] flex h-[20px] gap-[4px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1">
             {left !== null && odds && (
               <>
                 <b style={{ color: rarity.colour }}>{goal}</b>
@@ -280,13 +280,18 @@ function Sanctum() {
           </p>
         </div>
 
-        <div className="absolute bottom-[30px] left-[35px] flex flex-col gap-[8px]">
-          {([["banner_drop_rates", <List key="i" size={14} />, () => setLayer("table")], ["banner_about", <CircleHelp key="i" size={15} />, () => setAbout(true)]] as const).map(([key, icon, run]) => (
-            <button key={key} type="button" onClick={run} className="group flex items-center gap-[8px] text-[14px] leading-[20px] tracking-[0.025em] text-grey-1 transition-colors duration-150 hover:text-gold-1">
-              <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors duration-150 group-hover:border-gold-2 group-hover:text-gold-1">{icon}</span>
-              {clientText(key)}
-            </button>
-          ))}
+        <div className="absolute left-[25px] top-[422px] text-[14px] tracking-[0.025em] text-grey-1">
+          <button type="button" onClick={() => setLayer("table")} className="group flex h-[30px] items-center gap-[5px] transition-colors duration-150 hover:text-gold-1">
+            <span className="relative flex h-[28px] w-[28px] items-center justify-center rounded-full bg-[linear-gradient(to_top,rgb(var(--gold-5))_4%,rgb(var(--gold-4))_23%,rgb(var(--gold-3))_90%,rgb(var(--gold-2)))] text-gold-soft group-hover:text-gold-1">
+              <span aria-hidden className="absolute inset-[2px] rounded-full bg-grey-4" />
+              <List size={15} className="relative" />
+            </span>
+            {clientText("banner_drop_rates")}
+          </button>
+          <button type="button" onClick={() => setAbout(true)} className="group mt-[9px] flex h-[26px] items-center gap-[8px] pl-[2px] transition-colors duration-150 hover:text-gold-1">
+            <span aria-hidden className="flex h-[24px] w-[24px] items-center justify-center rounded-full bg-gold-3 font-display text-[17px] font-bold leading-none text-hex-black transition-colors duration-150 group-hover:bg-gold-1">?</span>
+            {clientText("banner_about")}
+          </button>
         </div>
 
         <AnimatePresence>
@@ -312,12 +317,21 @@ function Sanctum() {
   );
 }
 
+/** The page's picture, behind the sub-tabs too: as wide as the window, cut off at the social panel. */
+const SanctumBackdrop = () => (
+  <PageBackdrop>
+    <ClientBackground>
+      <img src={SANCTUM_BG} alt="" className="absolute left-0 top-0 min-h-full w-[1280px] max-w-none object-cover" draggable={false} />
+    </ClientBackground>
+  </PageBackdrop>
+);
+
 /** Rolls until the guaranteed reward, over the banners that share the count. */
 function Counter({ banner }: { banner: SanctumBanner }) {
   const amount = usePity(banner.chasePityCounter?.id) ?? banner.pityCounter?.amount;
   const { colour, gem } = rarityOf(banner.bannerSkin.rarity);
   return (
-    <p title={clientText("sanctum_sidenav_pity_counter_tooltip")} className="mb-[4px] flex h-[24px] items-center justify-center gap-[7px] font-display text-[14px] font-bold tabular-nums tracking-[1px]" style={{ color: colour }}>
+    <p title={clientText("sanctum_sidenav_pity_counter_tooltip")} className="mb-[5px] ml-[17px] flex h-[24px] w-[60px] items-center justify-center gap-[8px] font-display text-[14px] font-bold tabular-nums tracking-[1px]" style={{ color: colour }}>
       <img src={gem} alt="" className="h-[16px] w-[16px] object-contain" />
       {amount === undefined ? "–" : pityLeft(banner.chasePityThreshold, amount)}
     </p>
@@ -326,9 +340,7 @@ function Counter({ banner }: { banner: SanctumBanner }) {
 
 const Empty = ({ children }: { children: ReactNode }) => (
   <>
-    <ClientBackground>
-      <img src={SANCTUM_BG} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
-    </ClientBackground>
+    <SanctumBackdrop />
     <div className="relative flex h-full flex-col items-center justify-center text-center text-[14px] leading-[20px] text-grey-1">
       <img src={`${STATIC_ART}/images/empty_states/sleeping-poro.svg`} alt="" className="mb-[14px] w-[140px]" />
       {children}

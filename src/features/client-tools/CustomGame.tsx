@@ -10,14 +10,14 @@
 //  - switching teams or becoming a spectator: POST /lol-lobby/v2/lobby/team/{TEAM1|TEAM2|SPECTATOR}
 //    (patch 16.24; "100" and "200" are refused with 400).
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bookmark, Bot, Check, Compass, Crown, Lock, SlidersHorizontal, Trash2, TriangleAlert, UserMinus, UserPlus, Users } from "lucide-react";
-import { ChampionIcon, queueName } from "@/components/league";
+import { Bookmark, Bot, Check, Compass, Crown, Lock, SlidersHorizontal, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { ChampionIcon, queueName, RoundChampionIcon } from "@/components/league";
 import { motion } from "framer-motion";
 import { EASE, useReduceMotion } from "@/components/motion";
 import { Modal } from "@/components/Modal";
 import { ArrowFooter } from "@/components/ArrowFooter";
 import { LobbyChat } from "./LobbyChat";
-import { LobbyNotes, useInvited, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
+import { LobbyNotes, ModeRewards, useInvited, useMemberHover, useMemberMenu, type LobbyNote, type MemberMenu } from "./lobbyParts";
 import { profileIconUrl } from "@/lib/assets";
 import { Checkbox, ConfirmDialog, EmptyState, GameImage, Select, Spinner } from "@/components/ui";
 import { useChampions } from "@/hooks/useGameData";
@@ -37,6 +37,9 @@ import { PARTIES, POSITION_LABEL, PositionIcon } from "@/features/client-tools/p
 import { GameTypeCard } from "@/features/client-tools/play/GameTypeCards";
 import { PICK_NAME, asset } from "./play/queueInfo";
 import { Field, FieldName, INPUT, Radio } from "./play/clientFields";
+import { FlatButton } from "./play/FlatButton";
+import { CopyLinkButton, PartySwitch } from "./play/PartyButtons";
+import { PartyBackdrop } from "./play/PartyBackdrop";
 
 // The client's spectator options, in its order.
 const SPECTATORS: Record<string, string> = {
@@ -58,6 +61,9 @@ const DIFFICULTY: Record<string, string> = {
 
 const BOT_POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 const MY_CUSTOM_POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "FILL"];
+const positionOption = (p: string) => ({ value: p, label: POSITION_LABEL[p] ? t(POSITION_LABEL[p]!) : p, icon: p === "FILL" ? <PositionIcon position={p} size={15} /> : <img src={`${PARTIES}/icon-position-button-${p.toLowerCase()}.png`} alt="" width={15} height={15} /> });
+/** The leader's crown, cut from the client's picture and coloured with the row. */
+const LEADER_MARK = `url(${PARTIES}/captain-icon-crown.png) center / 18px no-repeat`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -650,9 +656,9 @@ function TeamColumn({
 
   const mine = members.some((m) => !m.isBot && m.summonerId === localSummonerId);
   return (
-    // The client's team column: "TEAM 1" over a row per place, each 52px with a line under it.
+    // The client's team column: "TEAM 1" over a row per place, each 48px with a line under it.
     <div className="flex min-w-0 flex-col">
-      <div className="mb-[6px] flex h-[24px] items-center pl-[22px] font-display text-[16px] font-bold uppercase tracking-[0.1em] text-grey-1">
+      <div className="mb-[3px] h-[18px] pl-[17px] font-display text-[14px] font-bold uppercase leading-[18px] tracking-[0.075em] text-grey-1">
         {team === "100" ? t("Team 1") : t("Team 2")}
       </div>
       {members.map((m) => {
@@ -672,37 +678,55 @@ function TeamColumn({
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25, ease: EASE, layout: { duration: 0.3, ease: EASE } }}
             onContextMenu={(e) => menu.open(e, m)}
-            className="group relative flex h-[52px] shrink-0 items-center gap-[10px] border-b border-grey-3/80 px-[22px]"
+            className={`group relative flex h-[48px] shrink-0 items-center gap-[10px] border-b border-gold-1/25 pl-[18px] tracking-[0.025em] ${isLocalHuman ? "text-gold-3" : `text-grey-1 ${m.isBot ? "" : "bg-gradient-to-r from-transparent to-transparent transition-colors hover:from-gold-1/20 hover:text-gold-1"}`}`}
           >
             {m.isBot ? (
-              <ChampionIcon id={m.botChampionId ?? 0} size={36} />
+              <>
+                {isLeader && (
+                  <button type="button" className="-ml-[4px] -mr-[6px] flex h-[24px] w-[20px] shrink-0 items-center justify-center text-gold-soft transition-colors hover:text-gold-1" disabled={busyKey !== null} onClick={() => void remove(m)} aria-label={t("Remove bot")} title={t("Remove bot")}>
+                    {busyKey === m.botUuid ? <Spinner size={12} /> : <X size={14} strokeWidth={2.5} />}
+                  </button>
+                )}
+                <RoundChampionIcon id={m.botChampionId ?? 0} size={30} />
+              </>
             ) : (
               <>
                 <MemberTarget member={m} />
-                <span className="w-[24px] shrink-0 text-right text-[16px] tabular-nums text-grey-1">{m.summonerLevel}</span>
-                <GameImage src={profileIconUrl(m.summonerIconId)} alt="" className="h-[36px] w-[36px] shrink-0 rounded-full border border-gold-4 bg-hex-black" />
+                <span className="-mr-[7px] shrink-0 text-[14px] leading-[20px]">{m.summonerLevel}</span>
+                <span className="relative h-[32px] w-[32px] shrink-0">
+                  <GameImage src={profileIconUrl(m.summonerIconId)} alt="" className="absolute left-[2px] top-[2px] h-[28px] w-[28px] rounded-full bg-hex-black" />
+                  <span aria-hidden className="absolute inset-0 rounded-full border-2 border-gold-4" />
+                </span>
               </>
             )}
             {m.isBot && isLeader ? (
               <>
                 {champOptions.length > 0 ? (
-                  <Select size="xs" className="min-w-[110px] flex-1" disabled={busyKey !== null} value={String(m.botChampionId ?? "")} onChange={(v) => void updateBot(m, { championId: Number(v) })} aria-label={t("Champion")} options={champOptions} />
+                  <Select size="sm" className="w-[135px] shrink-0" buttonClassName="!h-[31px]" disabled={busyKey !== null} value={String(m.botChampionId ?? "")} onChange={(v) => void updateBot(m, { championId: Number(v) })} aria-label={t("Champion")} options={champOptions} />
                 ) : (
                   <span className="min-w-0 flex-1 truncate text-[14px] text-gold-1">{champions?.get(m.botChampionId ?? 0)?.name ?? t("Bot player")}</span>
                 )}
+                <span className="ml-auto flex h-6 w-5 shrink-0 items-center justify-center">
+                  {m.botUuid && offRole.has(m.botUuid) && (
+                    <img src={`${PARTIES}/custom-team-position-warning.png`} alt={t("Not a recommended position for this champion")} title={t("Not a recommended position for this champion")} draggable={false} className="h-[20px] w-[20px]" />
+                  )}
+                </span>
                 <Select
-                  size="xs"
-                  className="w-[92px] shrink-0"
+                  size="sm"
+                  iconOnly
+                  className="-mr-[2px] w-[44px] shrink-0"
+                  buttonClassName="!h-[31px] !gap-[4px] !px-[5px]"
                   disabled={busyKey !== null}
                   value={m.botPosition && BOT_POSITIONS.includes(m.botPosition) ? m.botPosition : "MIDDLE"}
                   onChange={(v) => void updateBot(m, { position: v })}
                   aria-label={t("Position")}
-                  options={BOT_POSITIONS.map((p) => ({ value: p, label: POSITION_LABEL[p] ? t(POSITION_LABEL[p]!) : p }))}
+                  options={BOT_POSITIONS.map(positionOption)}
                 />
                 {botDiffs.length > 1 && (
                   <Select
-                    size="xs"
-                    className="w-[104px] shrink-0"
+                    size="sm"
+                    className="w-[140px] shrink-0"
+                    buttonClassName="!h-[31px]"
                     disabled={busyKey !== null}
                     value={botDiffs.includes(activeDiff) ? activeDiff : botDiffs[botDiffs.length - 1]!}
                     onChange={(v) => void updateBot(m, { difficulty: v })}
@@ -710,24 +734,13 @@ function TeamColumn({
                     options={botDiffs.map((d) => ({ value: d, label: DIFFICULTY[d] ? t(DIFFICULTY[d]!) : d }))}
                   />
                 )}
-                {/* The mark's place is kept on every row, so the boxes line up. */}
-                <span className="flex h-6 w-4 shrink-0 items-center justify-center text-gold-3">
-                  {m.botUuid && offRole.has(m.botUuid) && (
-                    <span role="img" aria-label={t("Not a recommended position for this champion")} title={t("Not a recommended position for this champion")}>
-                      <TriangleAlert size={14} />
-                    </span>
-                  )}
-                </span>
-                <button type="button" className="flex h-6 w-6 shrink-0 items-center justify-center text-grey-2 transition-colors hover:text-loss" disabled={busyKey !== null} onClick={() => void remove(m)} aria-label={t("Remove bot")} title={t("Remove bot")}>
-                  {busyKey === m.botUuid ? <Spinner size={12} /> : <Trash2 size={14} />}
-                </button>
               </>
             ) : (
               <>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-[6px]">
-                    {m.isLeader && <Crown size={14} className="shrink-0 fill-current text-gold-2" aria-label={t("Party leader")} />}
-                    <span className={`truncate text-[16px] ${isLocalHuman ? "text-gold-1" : "text-gold-1"}`}>
+                  <div className="flex items-center gap-[10px]">
+                    {m.isLeader && <span role="img" aria-label={t("Party leader")} className="h-[18px] w-[18px] shrink-0 bg-grey-1" style={{ WebkitMask: LEADER_MARK, mask: LEADER_MARK }} />}
+                    <span className="truncate text-[14px] leading-[20px]">
                       {m.isBot ? (champions?.get(m.botChampionId ?? 0)?.name ?? t("Bot player")) : (names(m) ?? "…")}
                     </span>
                   </div>
@@ -739,14 +752,15 @@ function TeamColumn({
                 </div>
                 {isLocalHuman && showPositionSelector && (
                   <Select
-                    size="xs"
-                    className="w-[112px] shrink-0"
+                    size="sm"
+                    iconOnly
+                    className="w-[44px] shrink-0"
+                    buttonClassName="!h-[31px] !gap-[4px] !px-[5px]"
                     disabled={busyKey !== null}
-                    value={firstPos}
-                    placeholder={t("Choose a position")}
+                    value={firstPos || "UNSELECTED"}
                     onChange={(p) => void setMyPosition(m, p)}
                     aria-label={t("Position")}
-                    options={MY_CUSTOM_POSITIONS.map((p) => ({ value: p, label: POSITION_LABEL[p] ? t(POSITION_LABEL[p]!) : p }))}
+                    options={[...(firstPos ? [] : [{ value: "UNSELECTED", label: t("Choose a position"), disabled: true, icon: <PositionIcon position="UNSELECTED" size={15} /> }]), ...MY_CUSTOM_POSITIONS.map(positionOption)]}
                   />
                 )}
                 {!m.isBot && !isLocalHuman && isLeader && (
@@ -762,7 +776,7 @@ function TeamColumn({
                     </button>
                   </div>
                 )}
-                {!m.isBot && <MemberRankText summonerId={m.summonerId} />}
+                {!m.isBot && <MemberRankText puuid={m.puuid} />}
               </>
             )}
           </motion.div>
@@ -775,19 +789,19 @@ function TeamColumn({
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.25, ease: EASE, layout: { duration: 0.3, ease: EASE } }}
-          className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-grey-3/80 px-[22px]"
+          className="flex h-[48px] shrink-0 items-center gap-[10px] border-b border-gold-1/25 pl-[18px]"
         >
-          <span className="min-w-0 flex-1 text-[16px] text-grey-2">{t("Empty")}</span>
+          <span className="min-w-0 flex-1 text-[14px] leading-[20px] tracking-[0.025em] text-grey-2">{t("Empty")}</span>
           {/* The first open place offers Join (the other team) and Add Bot, as in the client. */}
           {i === 0 && !mine && (
-            <button type="button" disabled={joining !== null} onClick={onJoin} className="lol-btn-ghost h-[32px] w-[150px] shrink-0 justify-center text-[13px]">
+            <FlatButton disabled={joining !== null} onClick={onJoin}>
               {joining === team ? <Spinner size={12} /> : t("Join")}
-            </button>
+            </FlatButton>
           )}
           {i === 0 && isLeader && availableBots.length > 0 && (
-            <button type="button" disabled={busyKey !== null} onClick={() => void addBot()} className="lol-btn-ghost h-[32px] w-[150px] shrink-0 justify-center text-[13px]">
+            <FlatButton disabled={busyKey !== null} onClick={() => void addBot()}>
               {busyKey === "add" ? <Spinner size={12} /> : t("Add bot")}
-            </button>
+            </FlatButton>
           )}
         </motion.div>
       ))}
@@ -802,12 +816,17 @@ function MemberTarget({ member }: { member: LobbyMember }) {
   return <span ref={box} aria-hidden onMouseEnter={hover.onMouseEnter} onMouseLeave={hover.onMouseLeave} onContextMenu={hover.close} className="absolute inset-y-0 left-0 w-[260px]" />;
 }
 
-/** A player's best rank, right-aligned on their row (as the client shows it). */
-function MemberRankText({ summonerId }: { summonerId: number }) {
-  const { data } = useLcuQuery<{ highestRankedEntry?: { tier?: string; division?: string } | null }>(`/lol-regalia/v2/summoners/${summonerId}/regalia`, { retry: false });
+/** A player's best rank and its wins, right-aligned on their row (as the client shows it). */
+function MemberRankText({ puuid }: { puuid?: string }) {
+  const { data } = useLcuQuery<{ highestRankedEntry?: { tier?: string; division?: string; wins?: number } | null }>(puuid ? `/lol-ranked/v1/ranked-stats/${puuid}` : null, { retry: false, keep: true });
   const e = data?.highestRankedEntry;
   if (!e?.tier || !isRanked(e.tier)) return null;
-  return <span className="shrink-0 text-right text-[14px] text-gold-2">{formatRank(e.tier, e.division ?? "")}</span>;
+  return (
+    <span className="ml-[8px] shrink-0 pr-[10px] text-right text-[14px] leading-[20px] tracking-[0.025em]">
+      <span className="block">{formatRank(e.tier, e.division ?? "")}</span>
+      <span className="block">{t("W: {n} (RANKED)", { n: e.wins ?? 0 })}</span>
+    </span>
+  );
 }
 /** The custom lobby page as the client lays it out (see the return below), with Hexcore's bot tools and settings. */
 export function CustomLobbyTeams({
@@ -816,6 +835,8 @@ export function CustomLobbyTeams({
   title,
   subtitle,
   mapArt,
+  picture,
+  rewards,
   onLeave,
   onRefresh,
   onInvite,
@@ -827,12 +848,28 @@ export function CustomLobbyTeams({
   /** "Summoner's Rift · 5v5 · Draft Pick". */
   subtitle?: ReactNode;
   mapArt: string | null;
+  /** The map's picture behind the lobby. */
+  picture?: string;
+  /** What a game here gives. */
+  rewards?: { isXpEnabled?: boolean; isChampionPointsEnabled?: boolean };
   onLeave: () => void;
   onRefresh?: () => Promise<void>;
   onInvite: () => void;
   onChooseMode: () => void;
 }) {
   const [starting, setStarting] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const isOpen = (lobby.partyType ?? "").toLowerCase() === "open";
+  async function toggleParty() {
+    setSwitching(true);
+    try {
+      await lcu.put("/lol-lobby/v2/lobby/partyType", isOpen ? "closed" : "open");
+    } catch (e) {
+      notify.error(t("Could not update lobby settings"), errorMessage(e));
+    } finally {
+      setSwitching(false);
+    }
+  }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [clearingBots, setClearingBots] = useState(false);
@@ -1117,8 +1154,8 @@ export function CustomLobbyTeams({
     }
   }
 
-  // The lobby's own owner shows up as an accepted invitation; the client leaves them out.
-  const pending = lobby.invitations.filter((i) => (i.state === "Pending" || i.state === "Accepted") && i.toSummonerId !== lobby.localMember.summonerId);
+  // The lobby's own owner shows up as an accepted invitation, in the client's list too.
+  const pending = lobby.invitations.filter((i) => i.state === "Pending" || i.state === "Accepted");
   const invitee = useInvited(pending).nameOf;
   const spectators = lobby.gameConfig.customSpectators ?? [];
   const maxSpectators = lobby.gameConfig.maxLobbySpectatorCount ?? 4;
@@ -1127,9 +1164,7 @@ export function CustomLobbyTeams({
   // The client's reasons for a Spectate button that can't be pressed.
   const cantWatch = watching
     ? t("You are spectating")
-    : lobby.gameConfig.customSpectatorPolicy === "NotAllowed"
-      ? t("Spectating is off for this game")
-      : spectators.length >= maxSpectators
+    : spectators.length >= maxSpectators
         ? t("All spectator places are taken")
         : !othersPlay
           ? t("You can't spectate a custom game without players")
@@ -1147,28 +1182,32 @@ export function CustomLobbyTeams({
     // The client's custom lobby, full page: title top left, Invite top right, the two teams,
     // then the invited list and the spectators, the chat bottom left and Start Game in the footer.
     <div className="relative h-full min-h-[600px]">
-      <div className="absolute left-0 top-[14px] flex items-start">
+      <PartyBackdrop picture={picture} custom />
+      <div className="absolute left-0 top-0">
         <button
           type="button"
           onClick={onChooseMode}
           disabled={!isLeader || starting}
           title={t("Choose another mode")}
           aria-label={t("Choose another mode")}
-          className="group relative mt-[6px] flex h-[50px] w-[60px] items-center justify-center disabled:pointer-events-none disabled:opacity-35"
+          className="group absolute left-0 top-[24px] h-[50px] w-[88px] disabled:pointer-events-none disabled:opacity-35"
         >
-          <span aria-hidden className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/button-back-arrow.png)` }} />
-          <span aria-hidden className="absolute h-[32px] w-[32px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url(${PARTIES}/button-back-arrow-over.png)` }} />
+          <span aria-hidden className="absolute left-[40px] top-[7px] h-[36px] w-[36px] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/button-back-arrow.png)` }} />
+          <span aria-hidden className="absolute left-[40px] top-[7px] h-[36px] w-[36px] bg-contain bg-center bg-no-repeat opacity-0 transition-opacity duration-150 group-hover:opacity-100" style={{ backgroundImage: `url(${PARTIES}/button-back-arrow-over.png)` }} />
         </button>
-        <span className="mt-[16px] h-[30px] border-l border-gold-5/60" />
-        {mapArt && <img src={mapArt} alt="" draggable={false} className="ml-[20px] mt-[10px] h-[40px] w-[40px] object-contain" />}
-        <div className="ml-[12px] min-w-0">
-          <div className="truncate font-display text-[26px] font-bold leading-[34px] tracking-[0.025em] text-gold-1">{title}</div>
-          {subtitle && <div className="mt-[2px] flex items-center gap-[8px] text-[13px] tracking-[0.05em] text-grey-1">{subtitle}</div>}
+        <span className="absolute left-[91px] top-[33px] h-[32px] w-px bg-white/25" />
+        {mapArt && <img src={mapArt} alt="" draggable={false} className="absolute left-[107px] top-[22px] h-[38px] w-[38px] max-w-none object-contain" />}
+        <div className="absolute left-[156px] top-[24px] w-[440px]">
+          <div className="truncate font-display text-[24px] font-bold leading-[28px] tracking-[0.05em] text-gold-1">{title}</div>
+          {subtitle && <div className="mt-[6px] flex items-center text-[12px] leading-[16px] tracking-[0.1em] text-grey-1">{subtitle}</div>}
+        </div>
+        <div className="absolute left-[86px] top-[79px] flex">
+          <ModeRewards large queueId={lobby.gameConfig.queueId} rewards={rewards} />
         </div>
       </div>
 
-      {/* Top right: Invite, then Hexcore's tools as round buttons, and the save. */}
-      <div className="absolute right-[36px] top-[22px] flex items-center gap-[10px]">
+      {/* Top right: Hexcore's tools and the save as round buttons, then the client's Invite, link and open/closed switch. */}
+      <div className="absolute right-[34px] top-[22px] flex h-[34px] items-center gap-[10px]">
         {isLeader && availableBots.length > 0 && emptySlots > 0 && (
           <>
             <button type="button" disabled={fillingMode !== null || clearingBots} onClick={() => void fillWithBots("random")} className={roundBtn} title={t("Fill with bots ({n})", { n: emptySlots })} aria-label={t("Fill with bots ({n})", { n: emptySlots })}>
@@ -1192,49 +1231,58 @@ export function CustomLobbyTeams({
         <button type="button" onClick={() => setSaveDialogOpen(true)} className={roundBtn} title={t("Save this lobby configuration, position, and bots as a reusable preset")} aria-label={t("Save lobby")}>
           <Bookmark size={14} />
         </button>
-        <button type="button" onClick={onInvite} disabled={!lobby.localMember.allowedInviteOthers} className="lol-btn ml-[6px] h-[38px] w-[180px] justify-center text-[14px]">
+        <FlatButton primary onClick={onInvite} disabled={!lobby.localMember.allowedInviteOthers} className="ml-[6px]">
           {t("Invite")}
-        </button>
+        </FlatButton>
+        <span className="ml-[2px] flex items-center gap-[7px]">
+          <CopyLinkButton leader={isLeader} />
+          {lobby.partyType !== undefined && <PartySwitch open={isOpen} leader={isLeader} disabled={starting || switching} onToggle={() => void toggleParty()} />}
+        </span>
       </div>
 
       <SaveActiveLobbyDialog open={saveDialogOpen} lobby={lobby} queues={queues} queueNames={queueNames} fallbackCustom={custom} onClose={() => setSaveDialogOpen(false)} />
 
       {/* The two teams side by side. */}
-      <div className="absolute inset-x-[36px] top-[86px] grid grid-cols-2 gap-[20px]">
+      <div className="absolute left-[36px] top-[115px] grid w-[992px] grid-cols-2 gap-[16px]">
         <TeamColumn team="100" members={team100} size={size} names={names} isLeader={isLeader} localSummonerId={lobby.localMember.summonerId} showPositionSelector={showPositionSelector} availableBots={availableBots} lobbyBotChampions={lobbyBotChampions} offRole={botNotes["100"].offRole} menu={menu} joining={joining} onJoin={() => void join("100")} />
         <TeamColumn team="200" members={team200} size={size} names={names} isLeader={isLeader} localSummonerId={lobby.localMember.summonerId} showPositionSelector={showPositionSelector} availableBots={availableBots} lobbyBotChampions={lobbyBotChampions} offRole={botNotes["200"].offRole} menu={menu} joining={joining} onJoin={() => void join("200")} />
       </div>
       {menu.node}
 
       {/* Under the teams: who was invited (middle) and the spectators (right). */}
-      <div className="absolute bottom-[84px] left-[366px] flex w-[318px] flex-col border border-grey-4 bg-hex-black/75" style={{ height: 136 }}>
-        <div className="flex h-[32px] shrink-0 items-center justify-center border-b border-grey-4 text-[13px] font-bold text-gold-1">{t("Invited ({n})", { n: pending.length })}</div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="absolute left-[366px] top-[419px] flex h-[155px] w-[319px] flex-col rounded-[2px] bg-hex-black/90">
+        <div className="flex h-[33px] shrink-0 items-center justify-center border-b border-grey-3 text-[12px] font-medium tracking-[0.05em] text-gold-soft">{t("Invited ({n})", { n: pending.length })}</div>
+        <div className="flex min-h-0 flex-1 flex-wrap content-start overflow-y-auto border-b border-grey-3">
           {pending.map((i) => (
-            <div key={i.invitationId ?? i.toSummonerId} className="flex h-[30px] items-center gap-[10px] px-[14px] text-[14px] text-gold-1">
-              {i.state === "Accepted" ? <Check size={15} className="shrink-0" /> : <Spinner size={12} />}
+            <div key={i.invitationId ?? i.toSummonerId} className="flex h-[24px] w-1/2 min-w-0 items-center gap-[17px] pl-[8px] pr-[4px] text-[14px] tracking-[0.025em] text-grey-1">
+              {i.state === "Accepted" ? <Check size={15} strokeWidth={3} className="shrink-0 text-gold-1" /> : <Spinner size={12} />}
               <span className="truncate">{invitee(i)}</span>
             </div>
           ))}
         </div>
       </div>
-      <div className="absolute bottom-[84px] right-[36px] w-[318px]" style={{ height: 136 }}>
-        <div className="flex h-[32px] items-center justify-between">
-          <span className="font-display text-[14px] font-bold uppercase tracking-[0.1em] text-grey-1">{t("Spectators ({n}/{max})", { n: spectators.length, max: maxSpectators })}</span>
-          <span title={cantWatch || undefined}>
-            <button type="button" disabled={!!cantWatch || joining !== null} onClick={() => void join("spectator")} className="lol-btn-ghost h-[30px] w-[120px] justify-center text-[13px] disabled:pointer-events-none disabled:opacity-45">
-              {joining === "spectator" ? <Spinner size={12} /> : t("Spectate")}
-            </button>
-          </span>
+      {/* Only where the lobby lets anyone watch, as in the client. */}
+      {lobby.gameConfig.customSpectatorPolicy !== "NotAllowed" && (
+        <div className="absolute right-[35px] top-[419px] flex h-[155px] w-[319px] flex-col">
+          <div className="flex h-[32px] items-center justify-between">
+            <span className="font-display text-[14px] font-bold uppercase tracking-[0.075em] text-grey-1">{t("Spectators ({n}/{max})", { n: spectators.length, max: maxSpectators })}</span>
+            <span title={cantWatch || undefined}>
+              <FlatButton disabled={!!cantWatch || joining !== null} onClick={() => void join("spectator")}>
+                {joining === "spectator" ? <Spinner size={12} /> : t("Spectate")}
+              </FlatButton>
+            </span>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-wrap content-start overflow-y-auto pt-[10px] text-[14px] leading-[28px] tracking-[0.025em] text-grey-1">
+            {spectators.length === 0
+              ? t("No spectators")
+              : spectators.map((s) => (
+                  <div key={s.summonerId} onContextMenu={(e) => menu.open(e, s)} className="w-1/2 truncate pr-[8px] hover:text-gold-1">
+                    {names(s) ?? "…"}
+                  </div>
+                ))}
+          </div>
         </div>
-        <div className="mt-[8px] h-[96px] overflow-y-auto text-[14px] text-grey-1">
-          {spectators.length === 0 ? t("No spectators") : spectators.map((s) => (
-                <div key={s.summonerId} onContextMenu={(e) => menu.open(e, s)} className="truncate leading-[22px]">
-                  {names(s) ?? "…"}
-                </div>
-              ))}
-        </div>
-      </div>
+      )}
 
       <LobbyChat lobby={lobby} nameOf={names} />
 
@@ -1244,7 +1292,7 @@ export function CustomLobbyTeams({
       </div>
 
       {/* The client's arrow footer: X leaves, Start Game starts champion select (leader). */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[18px] flex h-[44px] justify-center [&_button]:pointer-events-auto">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[8px] flex h-[44px] justify-center [&_button]:pointer-events-auto">
         <ArrowFooter
           label={t("Start game")}
           disabled={!isLeader || !lobby.canStartActivity}

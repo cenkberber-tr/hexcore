@@ -58,6 +58,25 @@ describe("Mythic Shop", () => {
     expect(r.find((e) => e.entryId === "f1")).toMatchObject({ section: "featured", price: 150, contentId: "skin-a" });
     expect(r.find((e) => e.entryId === "f3")!.owned).toBe(true);
   });
+
+  it("keeps the client's order and card sizes", () => {
+    const shop = (id: string, look: ShoppeStore["displayMetadata"], entries: string[]): ShoppeStore => ({
+      id,
+      type: "STANDARD",
+      name: "MYTHIC_SHOPPE_FEATURED_X",
+      displayMetadata: look,
+      catalogEntries: entries.map((e) => ({ id: e, purchaseUnits: [unit(e, 5)], displayMetadata: e === "set" ? { shoppefront: { bundleType: "SKIN_WITH_BORDER_ICON" } } : {} })),
+    });
+    const r = parseMythicShop({
+      data: [
+        shop("z", {}, ["last"]),
+        shop("b", { shoppefront: { storeOrder: 6, overrideTileSize: "default" }, rowMetadata: { set: { overrideTileSize: "large-square" } } }, ["set", "plain"]),
+        shop("a", { shoppefront: { storeOrder: 4, overrideTileSize: "tall-tile" }, slotMetadata: { "0": { rowMetadata: { first: { overrideTileSize: "long-tile" } } } } }, ["first", "second"]),
+      ],
+    });
+    expect(r.map((e) => [e.entryId, e.tile])).toEqual([["first", "long-tile"], ["second", "tall-tile"], ["set", "large-square"], ["plain", undefined], ["last", undefined]]);
+    expect(r.find((e) => e.entryId === "set")!.withBorder).toBe(true);
+  });
 });
 
 describe("catalog items", () => {

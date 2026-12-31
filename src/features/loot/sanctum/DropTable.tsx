@@ -10,43 +10,44 @@ import { clientText } from "../names";
 import { askContent } from "./data";
 import { PageLayer, percentText, rarityOf, rewardArt, rewardName, SANCTUM_BG, STATIC_ART } from "./parts";
 
-function Item({ item, gem }: { item: SanctumReward; gem: string | null }) {
-  // Pictures of things that aren't a scene stand in the upper part, whole.
-  const scene = item.kind === "skin";
+/** `joined`: the S tier's things come together, so they stand side by side and only the skin names the odds. */
+function Item({ item, gem, joined }: { item: SanctumReward; gem: string | null; joined: boolean }) {
+  const small = item.kind === "currency" || item.kind === "title";
   const art = rewardArt(item);
   return (
     <div
       title={rewardName(item)}
-      className={`relative h-[180px] w-[180px] overflow-hidden border bg-hex-black/50 ${item.owned ? "border-gold-2 shadow-[0_0_4px_rgb(var(--gold-2))]" : "border-gold-5"}`}
+      className={`relative h-[182px] w-[182px] shrink-0 overflow-hidden border bg-hex-black/50 ${joined ? "ml-[-1px]" : ""} ${item.owned ? "border-gold-2 shadow-[0_0_4px_rgb(var(--gold-2))]" : "border-gold-5"}`}
     >
-      {sanctumPath(art) && <GameImage src={art} alt="" className={scene ? "h-full w-full object-cover" : "absolute inset-x-0 top-[8px] mx-auto h-[118px] w-[143px] object-contain"} />}
-      <div className="absolute inset-x-0 bottom-0 flex h-[90px] flex-col items-center justify-end bg-[linear-gradient(transparent,rgba(0,0,0,.8)_47%,rgba(0,0,0,.9))] px-[6px] pb-[8px] text-center text-[13px] leading-[17px] text-gold-1">
+      {sanctumPath(art) && <GameImage src={art} alt="" className={small ? "absolute inset-x-0 top-0 mx-auto h-[133px] w-[143px] object-contain" : "h-full w-full object-contain"} />}
+      <div className="absolute inset-x-0 bottom-0 flex h-[90px] flex-col items-center justify-end bg-[linear-gradient(transparent,rgba(0,0,0,.8)_47%,rgba(0,0,0,.9))] px-[5px] pb-[8px] text-center text-[14px] leading-[20px] tracking-[0.025em] text-gold-1">
         <span className="line-clamp-2">{rewardName(item)}</span>
       </div>
-      <span
-        className={`absolute left-[5px] top-[5px] flex h-[17px] min-w-[17px] items-center justify-center rounded-[2px] px-[4px] text-[12px] font-semibold tabular-nums text-hex-black ${item.owned ? "bg-gold-3" : "bg-grey-1"}`}
+      {(!joined || item.kind === "skin" || item.kind === "currency" || item.owned) && <span
+        className={`absolute left-[5px] top-[5px] flex h-[16px] min-w-[16px] items-center justify-center rounded-[2px] border border-hex-black/50 px-[4px] text-[12px] font-medium tracking-[0.05em] text-hex-black ${item.owned ? "bg-gold-3" : "bg-grey-1"}`}
         title={item.owned ? t("Owned") : undefined}
       >
         {item.owned ? <Check size={12} strokeWidth={3} /> : percentText(item.odds)}
-      </span>
+      </span>}
       {item.chase && item.kind === "skin" && gem && <img src={gem} alt="" className="absolute right-[4px] top-[4px] h-[22px] w-[22px]" />}
       {item.kind === "chroma" && <img src={`${STATIC_ART}/images/icons/chroma-icon.png`} alt="" className="absolute right-[4px] top-[4px] h-[20px] w-[20px]" />}
     </div>
   );
 }
 
-function Tier({ title, odds, colour, notes, high, owned, children }: { title?: string; odds?: number; colour?: string; notes: string[]; high?: string; owned?: [number, number]; children: ReactNode }) {
+function Tier({ title, odds, colour, notes, lead, high, owned, children }: { /** Stands over the highlighted line. */ lead?: string; title?: string; odds?: number; colour?: string; notes: string[]; high?: string; owned?: [number, number]; children: ReactNode }) {
   return (
     <section className="flex">
-      <div className="min-h-[215px] w-[235px] shrink-0 border-r-2 border-t-2 border-gold-5 pb-[10px] pt-[25px]">
+      <div className="min-h-[217px] w-[237px] shrink-0 border-r-2 border-t-2 border-gold-5 pt-[25px]">
         {title && (
-          <h3 className="px-[25px] pb-[5px] font-display text-[18px] font-bold uppercase leading-[22px] tracking-[0.05em]" style={{ color: colour }}>
+          <h3 className="px-[25px] pb-[5px] font-display text-[18px] client-caps font-bold leading-[22px] tracking-[0.05em]" style={{ color: colour }}>
             {title} <span className="whitespace-nowrap">({percentText(odds ?? 0)})</span>
           </h3>
         )}
-        {high && <p className="px-[25px] pb-[8px] pt-[4px] font-display text-[12px] font-bold leading-[16px] text-[#c49b67]">{high}</p>}
+        {lead && <p className="px-[25px] pb-[16px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">{lead}</p>}
+        {high && <p className="px-[25px] py-[4px] font-display text-[12px] font-bold leading-[16px] tracking-[0.025em] text-[#c49b67]">{high}</p>}
         {notes.filter(Boolean).map((n) => (
-          <p key={n} className="px-[25px] pb-[14px] text-[12px] leading-[16px] text-grey-1">
+          <p key={n} className="px-[25px] pb-[16px] text-[12px] leading-[16px] tracking-[0.025em] text-grey-1">
             {n}
           </p>
         ))}
@@ -57,10 +58,10 @@ function Tier({ title, odds, colour, notes, high, owned, children }: { title?: s
   );
 }
 
-const Grid = ({ items, gem }: { items: SanctumReward[]; gem: string | null }) => (
-  <div className="flex flex-wrap gap-[10px] p-[10px]">
+const Grid = ({ items, gem, joined = false }: { items: SanctumReward[]; gem: string | null; joined?: boolean }) => (
+  <div className={`flex w-[800px] flex-wrap gap-y-[20px] py-[10px] ${joined ? "pl-[11px]" : "gap-x-[15px] pl-[10px]"}`}>
     {items.map((i) => (
-      <Item key={i.key} item={i} gem={gem} />
+      <Item key={i.key} item={i} gem={gem} joined={joined} />
     ))}
   </div>
 );
@@ -94,7 +95,7 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
   return (
     <PageLayer label={text("banner_drop_rates")} onClose={onClose} art={SANCTUM_BG}>
       <div className="relative flex h-full flex-col">
-        <h2 className="shrink-0 pb-[14px] pt-[22px] text-center font-display text-[30px] font-bold uppercase leading-[32px] tracking-[0.05em] text-gold-1">{text("banner_drop_rates")}</h2>
+        <h2 className="client-caps h-[110px] shrink-0 pt-[20px] text-center font-display text-[30px] font-bold leading-[65px] tracking-[0.05em] text-gold-1">{text("banner_drop_rates")}</h2>
         {!table ? (
           <div className="flex flex-1 items-center justify-center">
             <Spinner size={32} />
@@ -106,9 +107,10 @@ export function DropTable({ banner, name, odds, look, owns, onClose }: { banner:
               odds={table.s.odds}
               colour="#c49b67"
               high={text("banner_drop_rates_tier_s_pity_guarantee", { threshold: banner.chasePityThreshold })}
-              notes={[text("banner_drop_rates_tier_s_bundle", { name }), text("banner_drop_rates_tier_s_desc", { odds: percentText(table.s.odds), threshold: banner.chasePityThreshold })]}
+              lead={text("banner_drop_rates_tier_s_bundle", { name })}
+              notes={[text("banner_drop_rates_tier_s_desc", { odds: percentText(table.s.odds), threshold: banner.chasePityThreshold })]}
             >
-              <Grid items={table.s.main} gem={gem} />
+              <Grid items={table.s.main} gem={gem} joined />
             </Tier>
             {table.s.rest.length > 0 && (
               <Tier notes={[text("banner_drop_rates_tier_s_fallback_desc", { name })]}>

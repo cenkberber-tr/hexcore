@@ -52,6 +52,8 @@ const SOUNDS = {
   confirmHover: ["sfx-ui", `${PARTIES}/sfx-gameselect-button-confirm-hover.ogg`],
   confirm: ["sfx-ui", `${PARTIES}/sfx-gameselect-button-confirm-click.ogg`],
   mapClick: ["sfx-ui", `${PARTIES}/sfx-gameselect-button-map-click.ogg`],
+  arenaHover: ["sfx-ui", `${STATIC}/sfx-uikit-arena-modal-hover.ogg`],
+  arenaClick: ["sfx-ui", `${STATIC}/sfx-uikit-arena-modal-click.ogg`],
   gridHover: ["sfx-ui", `${CS}/sfx-uikit-grid-hover.ogg`],
   gridClick: ["sfx-ui", `${CS}/sfx-uikit-grid-click.ogg`],
   // Item sets: an item taken up and put down.

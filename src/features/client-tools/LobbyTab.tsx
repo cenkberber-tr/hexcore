@@ -528,11 +528,17 @@ function customSubtitle(map: LobbyMap | undefined, lobby: Lobby, queue: { pickMo
   const pickKey = lobby.gameConfig.customMutatorName || queue?.pickMode;
   const parts = [map?.name, `${size}v${size}`, pickKey && PICK_NAME[pickKey] ? t(PICK_NAME[pickKey]!) : undefined].filter(Boolean) as string[];
   return parts.map((p, i) => (
-    <span key={i} className="flex items-center gap-[8px]">
-      {i > 0 && <span aria-hidden className="h-[5px] w-[5px] rotate-45 bg-gold-4" />}
+    <span key={i} className="flex items-center">
+      {i > 0 && <span aria-hidden className="ml-[10px] mr-[11px] h-[4px] w-[4px] rotate-45 bg-grey-2" />}
       {p}
     </span>
   ));
+}
+
+/** A custom game gives experience and mastery points unless the client names a reason against it. */
+function customRewards(lobby: Lobby): LobbyHeading["rewards"] {
+  const on = !lobby.gameConfig.customRewardsDisabledReasons?.length;
+  return { isXpEnabled: on, isChampionPointsEnabled: on };
 }
 
 /** "SV · <queue> · DRAFT" and the mode's description, as the lobby's header shows them. */
@@ -750,6 +756,7 @@ export function LobbyTab() {
           title={title}
           heading={heading}
           mapArt={mapArt}
+          picture={mapEntry?.assets?.["parties-background"]}
           nameOf={nameOf}
           search={search}
           busy={busy}
@@ -768,6 +775,8 @@ export function LobbyTab() {
           title={customTitle(lobby.gameConfig.customLobbyName, title)}
           subtitle={customSubtitle(mapEntry, lobby, queueInfo)}
           mapArt={mapArt}
+          picture={mapEntry?.assets?.["parties-background"]}
+          rewards={customRewards(lobby)}
           onLeave={leave}
           onRefresh={refetchLobby}
           onInvite={() => setInviteModalOpen(true)}
