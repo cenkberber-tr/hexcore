@@ -73,7 +73,7 @@ export function BarButton({
         </span>
       )}
       {children && <span className="relative flex">{children}</span>}
-      <Count n={count} className="absolute -top-[13px] left-1/2 -translate-x-1/2" />
+      <Count n={count} className="absolute -top-[8px] left-[25px] z-10" />
     </button>
   );
 }
@@ -90,7 +90,7 @@ export function Count({ n, className = "" }: { n: number; className?: string }) 
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.6 }}
           transition={pop}
-          className={`flex h-[16px] min-w-[20px] items-center justify-center rounded-[2px] bg-[rgb(var(--badge))] px-[4px] text-[11px] font-bold leading-none text-grey-4 ${className}`}
+          className={`flex h-[16px] min-w-[20px] items-center justify-center rounded-[3px] bg-gold-3 px-[5px] text-[12px] font-bold leading-none tracking-[0.05em] text-hex-black shadow-[0_0_2px_rgba(1,10,19,.5)] ${className}`}
         >
           {n > 99 ? "99+" : n}
         </motion.span>

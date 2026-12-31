@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type Transition } from "framer-motion";
-import { BellRing, MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
+import { BellRing, Check, MessageSquare, Search, TriangleAlert, Users, X } from "lucide-react";
 import { ConfirmDialog, GameImage } from "@/components/ui";
 import { Collapse, DURATION, useTransition } from "@/components/motion";
 import { folderName, moveFriend, RemoveAllFriendsDialog, statusText } from "./friends";
@@ -78,7 +78,7 @@ interface Folder {
   friends: Friend[];
   online: number;
   /** In place of "online/total". */
-  count?: number;
+  count?: number | string;
 }
 
 /** The folder of offline friends in the list over champion select. */
@@ -94,14 +94,19 @@ function useFolders(filter: string, draft = false): { folders: Folder[] | undefi
     const q = fold(filter.trim());
     const shown = q ? friends.filter((f) => fold(`${f.gameName}#${f.gameTag} ${f.note ?? ""}`).includes(q)) : friends;
     const openFirst = (f: Friend) => (partyOf(f.lol)?.open ? 0 : 1);
-    const byName = (a: Friend, b: Friend) => a.gameName.localeCompare(b.gameName);
+    // The client compares the names' plain characters: "sw…" before "sı…".
+    const plain = (f: Friend) => `${f.gameName}#${f.gameTag}`.toLowerCase();
+    const byName = (a: Friend, b: Friend) => (plain(a) < plain(b) ? -1 : 1);
     const sorted = [...shown].sort(alphabetical ? byName : (a, b) => PRESENCE_ORDER[presenceOf(a)] - PRESENCE_ORDER[presenceOf(b)] || openFirst(a) - openFirst(b) || byName(a, b));
     const folderOf = (f: Friend) => f.displayGroupId ?? f.groupId;
     const folders: Folder[] = [...(groups ?? [])]
       .sort((a, b) => b.priority - a.priority)
       .map((g) => {
         const members = sorted.filter((f) => folderOf(f) === g.id);
-        return { id: g.id, name: folderName(g), group: g, friends: members, online: members.filter((f) => presenceOf(f) !== "offline").length };
+        const online = members.filter((f) => presenceOf(f) !== "offline").length;
+        // As the client counts: a folder's whole number has its offline friends too, wherever they are shown, and theirs has only one number.
+        const count = g.isMetaGroup ? (g.name === "OFFLINE" ? members.length : undefined) : `${online}/${shown.filter((f) => f.groupId === g.id).length}`;
+        return { id: g.id, name: folderName(g), group: g, friends: members, online, count };
       });
     // Friends whose folder isn't listed yet still show up.
     const known = new Set(folders.map((f) => f.id));
@@ -217,7 +222,7 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       data-friend-row
       onMouseEnter={hover.onMouseEnter}
       onMouseLeave={hover.onMouseLeave}
-      className={`group relative isolate flex h-[48px] w-full items-center gap-[7px] pl-[7px] pr-[8px] text-left transition-colors duration-300 ${
+      className={`group relative isolate flex h-[48px] w-full items-center gap-[8px] pl-[5px] pr-[8px] text-left transition-colors duration-300 ${
         unread ? "bg-[#2c3a44] hover:bg-[#33434e]" : hover.active ? "bg-grey-4" : "hover:bg-grey-4/70"
       }`}
     >
@@ -225,10 +230,9 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       <span aria-hidden className="absolute inset-0 -z-10 transition-colors duration-300" style={{ backgroundColor: color ? rowTint(color, offline) : "transparent" }} />
       {/* An open lobby the friend can be joined in: the client's green edge. */}
       <span className={`absolute inset-y-[5%] left-0 w-[4px] bg-[#1e825a] transition-opacity duration-300 ${party?.open ? "opacity-100" : "opacity-0"}`} />
-      <div className="relative shrink-0">
-        {/* Offline friends keep their icon's colours, dimmed, as in the client. */}
-        {/* Offline: the client dims icon and ring alike and keeps their colours. */}
-        <span className={`relative block h-[32px] w-[32px] transition-opacity duration-300 ${offline ? "opacity-60" : ""}`}>
+      {/* Offline: the client dims icon, ring and dot alike and keeps their colours. */}
+      <div className={`relative shrink-0 transition-opacity duration-300 ${offline ? "opacity-50" : ""}`}>
+        <span className="relative block h-[32px] w-[32px]">
           <GameImage src={profileIconUrl(f.icon)} alt="" className="absolute inset-[2px] h-[28px] w-[28px] rounded-full bg-hex-black" />
           {/* The client's ring (playerobject_s_sprite: 32px frames, the second one on hover). */}
           <span
@@ -255,8 +259,8 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
       </div>
       <div className="min-w-0 flex-1">
         {/* The client's colours: online names light, the status in the presence colour (away lines grey), offline ones in #5b5a56. */}
-        <div className={`truncate text-[14px] leading-[18px] tracking-[0.025em] transition-colors duration-300 ${
-            offline ? (color ? "text-[#8a877e]" : "text-grey-2") : color ? "text-gold-1" : "text-grey-1 group-hover:text-gold-1"
+        <div className={`truncate text-[14px] leading-[20px] tracking-[0.025em] transition-colors duration-300 ${
+            offline ? (color ? "text-[#8a877e]" : "text-grey-2 group-hover:text-grey-1") : color ? "text-gold-1" : "text-grey-1 group-hover:text-gold-1"
           }`}
         >
           {f.gameName}
@@ -342,10 +346,10 @@ function FolderView({
           playSound("social");
           onFolderMenu(folder.group!, e.clientX, e.clientY);
         }}
-        className="mb-[5px] flex h-[26px] w-full items-center gap-[7px] pl-[10px] font-display text-[12px] font-bold uppercase tracking-[0.06em] text-grey-1 transition-colors duration-150 hover:text-gold-1"
+        className="mb-[4px] flex h-[24px] w-full items-center gap-[9px] pl-[9px] pt-[1px] font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-grey-1 transition-colors duration-150 hover:text-gold-1"
       >
-        <svg viewBox="0 0 10 10" className={`h-[9px] w-[9px] shrink-0 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} aria-hidden>
-          <path d="M1 2.5h8L5 8z" fill="currentColor" />
+        <svg viewBox="0 0 10 10" className={`mt-[1px] h-[8px] w-[8px] shrink-0 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} aria-hidden>
+          <path d="M0 2.5h10L5 7.5z" fill="currentColor" />
         </svg>
         <span className="truncate">
           {folder.name} ({folder.count ?? `${folder.online}/${folder.friends.length}`})
@@ -394,7 +398,7 @@ function BottomBar() {
   const toggleChat = () => useChat.getState().toggle();
   const shownPatch = patchLabel(patch);
   return (
-    <div className="flex h-[42px] shrink-0 items-center gap-[4px] px-[2px] pb-[3px] pt-[7px]">
+    <div className="-ml-px flex h-[34px] shrink-0 items-start gap-[4px] border-t border-hex-line pr-[2px]">
       <BarButton label={t("Chat")} sound="none" active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
       <BarButton label={t("Objectives##window")} sound="none" active={objectivesOpen} disabled={!connected} onClick={() => useObjectives.getState().show()} count={fresh} sprite="mission_tracker_button" />
       <VoiceButton />
@@ -523,15 +527,17 @@ function FolderMenu({ at, onRename, onDelete, onClose }: { at: { x: number; y: n
 // render, so every mark was remounted (and its state lost) on each change.
 function MenuDiamond({ on, pop }: { on: boolean; pop: Transition }) {
   return (
-    <span className="mt-[3px] flex h-[11px] w-[11px] shrink-0 rotate-45 items-center justify-center border border-gold-2">
+    <span className="flex h-[11px] w-[11px] shrink-0 rotate-45 items-center justify-center border border-gold-2">
       <motion.span className="h-[5px] w-[5px] bg-gold-1" initial={false} animate={{ scale: on ? 1 : 0 }} transition={pop} />
     </span>
   );
 }
 function MenuBox({ on, pop }: { on: boolean; pop: Transition }) {
   return (
-    <span className="mt-[3px] flex h-[12px] w-[12px] shrink-0 items-center justify-center border border-gold-2 bg-hex-black">
-      <motion.span className="h-[6px] w-[6px] bg-gold-2" initial={false} animate={{ scale: on ? 1 : 0 }} transition={pop} />
+    <span className="flex h-[14px] w-[14px] shrink-0 items-center justify-center border border-gold-4 bg-hex-black">
+      <motion.span className="flex text-gold-2" initial={false} animate={{ opacity: on ? 1 : 0 }} transition={pop}>
+        <Check size={12} strokeWidth={3} />
+      </motion.span>
     </span>
   );
 }
@@ -586,7 +592,10 @@ function SortMenu({ open, anchor, onClose, onRemoveAll }: { open: boolean; ancho
   };
   const r = anchor.current?.getBoundingClientRect();
   const sortBy = s.sortBy === "alphabetical" ? "alphabetical" : "availability";
-  const row = "flex w-full items-start gap-[10px] px-[14px] py-[7px] text-left text-[13px] transition-colors duration-150 hover:text-gold-1";
+  // The client's own menu (social-options-menu): as wide as the column, its words set wide.
+  const row = "flex w-full items-center text-left text-[12px] leading-[16px] tracking-[0.1em] transition-colors duration-150 hover:text-gold-1";
+  const radio = `${row} h-[36px] gap-[11px] pl-[13px] pr-[10px] hover:bg-grey-4`;
+  const box14 = `${row} min-h-[33px] gap-[5px] pl-[10px] pr-[10px] text-gold-soft`;
   return createPortal(
     <AnimatePresence>
       {open && r && (
@@ -596,33 +605,33 @@ function SortMenu({ open, anchor, onClose, onRemoveAll }: { open: boolean; ancho
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={pop}
-          style={{ right: Math.max(4, window.innerWidth - r.right - 34), top: r.bottom + 4 }}
-          className="fixed z-[150] w-[206px] border border-gold-4 bg-hex-black py-[6px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+          style={{ right: Math.max(1, window.innerWidth - r.right - 34), top: wholePixel(r.bottom - 4) }}
+          className="fixed z-[150] w-[222px] border border-gold-4 bg-hex-black pb-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
         >
           {(["alphabetical", "availability"] as const).map((v) => (
-            <button key={v} type="button" className={`${row} ${sortBy === v ? "font-bold text-gold-1" : "text-gold-soft"}`} onClick={() => void save({ sortBy: v })}>
+            <button key={v} type="button" className={`${radio} ${sortBy === v ? "text-gold-1" : "text-gold-soft"}`} onClick={() => void save({ sortBy: v })}>
               <MenuDiamond pop={pop} on={sortBy === v} />
               {v === "alphabetical" ? t("Sort alphabetically") : t("Sort by status")}
             </button>
           ))}
-          <span className="mx-[14px] my-[5px] block h-px bg-grey-3" />
-          <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGBG: !s.chatGBG })}>
+          <span className="mx-[11px] mb-[9px] mt-[3px] block h-px bg-grey-3" />
+          <button type="button" className={`${box14} mb-[9px]`} onClick={() => void save({ chatGBG: !s.chatGBG })}>
             <MenuBox pop={pop} on={!!s.chatGBG} />
             <span>
               {t("Group games and servers")}
-              <span className="block text-[12px] text-grey-1">{t("Turns folders off")}</span>
+              <span className="block text-grey-2">{t("Turns folders off")}</span>
             </span>
           </button>
-          <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGroupMobile: !s.chatGroupMobile })}>
+          <button type="button" className={box14} onClick={() => void save({ chatGroupMobile: !s.chatGroupMobile })}>
             <MenuBox pop={pop} on={!!s.chatGroupMobile} />
             {t("Group Riot Mobile")}
           </button>
-          <button type="button" className={`${row} text-gold-soft`} onClick={() => void save({ chatGroupOffline: !s.chatGroupOffline })}>
+          <button type="button" className={box14} onClick={() => void save({ chatGroupOffline: !s.chatGroupOffline })}>
             <MenuBox pop={pop} on={!!s.chatGroupOffline} />
             {t("Group offline friends")}
           </button>
           {/* Not in the client's menu: every friend at once, behind a typed confirmation. */}
-          <span className="mx-[14px] my-[5px] block h-px bg-grey-3" />
+          <span className="mx-[11px] my-[5px] block h-px bg-grey-3" />
           <div className="px-[10px] pb-[4px] pt-[2px]">
             <button
               type="button"
@@ -716,7 +725,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
       {!draft && <PenaltyBanner />}
       <ReceivedInvites />
       <ClashInvites />
-      <div className="relative flex h-[32px] shrink-0 items-center justify-between pl-[12px] pr-[4px]">
+      <div className="relative flex h-[34px] shrink-0 items-center justify-between pb-[3px] pl-[11px] pr-px">
         <AnimatePresence mode="wait" initial={false}>
           {searching && !draft ? (
             <motion.div key="search" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={swap} className="flex flex-1 items-center gap-1">
@@ -734,7 +743,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
             </motion.div>
           ) : (
             <motion.div key="title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap} className="flex flex-1 items-center justify-between">
-              <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-grey-1">{draft ? t("Friends") : t("Social")}</span>
+              <span className="font-display text-[12px] font-bold uppercase leading-[16px] tracking-[0.075em] text-grey-1">{draft ? t("Friends") : t("Social")}</span>
               <div className="flex">
                 <PartyModeButton className={btn} />
                 <button type="button" className={`${btn} relative`} onClick={() => setAdding(true)} title={t("Add friend")} aria-label={t("Add friend")} disabled={!connected}>
@@ -777,7 +786,7 @@ export function SocialPanel({ draft = false }: { draft?: boolean }) {
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Search friends")} aria-label={t("Search friends")} className="min-w-0 flex-1 bg-transparent text-[12px] text-gold-1 outline-none placeholder:text-[#7c776b]" />
         </label>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-1">
+      <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-1 ${draft ? "" : "pt-[4px]"}`}>
         <AnimatePresence mode="wait" initial={false}>
           {!connected ? (
             // The empty column, laid out like a page's empty state rather than one loose line.

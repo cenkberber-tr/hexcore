@@ -94,7 +94,7 @@ export function useActivity(p: CardPlayer): { text: string; inGame: boolean; sin
   if (status === "inGame") {
     const champ = lol?.championId ? champs?.get(Number(lol.championId))?.name : undefined;
     const queue = queueName(Number(lol?.queueId ?? -1)) ?? (lol?.gameQueueType ? undefined : t("Custom game"));
-    const text = [queue ?? t("In game"), champ].filter(Boolean).join(" - ");
+    const text = [queue ?? t("In Game"), champ].filter(Boolean).join(" - ");
     return { text, inGame: true, since: lol?.timeStamp ? Number(lol.timeStamp) : undefined };
   }
   const party = partyOf(lol);
@@ -102,8 +102,8 @@ export function useActivity(p: CardPlayer): { text: string; inGame: boolean; sin
     const queue = lobbyQueue(party.queueId);
     return { text: queue ? `${party.size}/${party.max} ${queue}` : t("In lobby"), inGame: false };
   }
-  if (status === "championSelect") return { text: t("In champion select"), inGame: false };
-  if (status === "inQueue") return { text: t("In queue"), inGame: false };
+  if (status === "championSelect") return { text: t("Champ Select"), inGame: false };
+  if (status === "inQueue") return { text: t("In Queue"), inGame: false };
   return { text: p.statusMessage || t(PRESENCE_TEXT[presenceOf(p)]), inGame: false };
 }
 

@@ -64,6 +64,7 @@ export const CHANGELOG: Release[] = [
       tk("In the low priority queue the client's own window says how long you still wait, and goes by itself when it is over. You can put it away and go on using Hexcore; the queue's card keeps the time."),
       tk("Active penalties show in red over the friends list, as in the client: how many games or how much time each has left."),
       tk("Ctrl+H takes Hexcore out of the client and back in; the same button stands at the bottom left of Settings, and the shortcut can be changed."),
+      tk("The social column counts, sorts and words as the client's: a folder's number has its offline friends too, and its options menu looks the same."),
       tk("Objectives look as in the client: its sizes, rings and golden ticks; with the pointer on the head it opens the pass."),
       tk("Collection: every tab stands on the client's own sizes, pictures and words, with the client's background behind it when you use the client's own backgrounds."),
       tk("The wallet and your player card in the top bar look as in the client, and the Discord button lights up and takes your theme's colour like its neighbours."),

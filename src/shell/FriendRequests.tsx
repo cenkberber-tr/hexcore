@@ -129,9 +129,9 @@ export function FriendRequestsRow({ count, onOpen }: { count: number; onOpen: ()
   if (count > 0 && shown !== count) setShown(count);
   return (
     <Collapse open={count > 0}>
-      <button type="button" data-sound="social" onClick={onOpen} className="group flex h-[44px] w-full items-center justify-between pl-[10px] pr-[11px] text-left">
-        <span className="min-w-0 truncate text-[14px] leading-[18px] tracking-[0.025em] text-gold-2 transition-colors duration-150 group-hover:text-gold-1">{t("Friend Requests")}</span>
-        <span className="flex h-[16px] min-w-[19px] shrink-0 items-center justify-center rounded-[2px] bg-gold-2 px-[5px] text-[12px] font-bold leading-none tabular-nums text-hex-black">{shown}</span>
+      <button type="button" data-sound="social" onClick={onOpen} className="group flex h-[44px] w-full items-center justify-between pl-[9px] pr-[10px] text-left transition-colors duration-150 hover:bg-gold-1/10">
+        <span className="min-w-0 truncate text-[14px] leading-[20px] tracking-[0.025em] text-gold-3 transition-colors duration-150 group-hover:text-[#fabe0a] group-active:text-gold-4">{t("Friend Requests")}</span>
+        <span className="flex h-[16px] min-w-[18px] shrink-0 items-center justify-center rounded-[3px] bg-gold-3 px-[5px] transition-colors duration-150 group-hover:bg-[#fabe0a] group-active:bg-gold-4 text-[12px] font-bold leading-none tabular-nums text-hex-black">{shown}</span>
       </button>
     </Collapse>
   );

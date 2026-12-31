@@ -41,12 +41,12 @@ export function statusText(f: Friend): string {
     return t("Playing {game}", { game: f.productName });
   }
   const s = f.lol?.gameStatus ?? "";
-  if (s === "inGame") return t("In game");
-  if (s === "championSelect") return t("In champion select");
-  if (s === "inQueue") return t("In queue");
+  if (s === "inGame") return t("In Game");
+  if (s === "championSelect") return t("Champ Select");
+  if (s === "inQueue") return t("In Queue");
   if (s.startsWith("hosting_")) return t("In lobby");
   if (f.availability === "away") return t("Away");
-  if (f.availability === "dnd") return t("Busy");
+  if (f.availability === "dnd") return t("In Game");
   return t("Online");
 }
 
