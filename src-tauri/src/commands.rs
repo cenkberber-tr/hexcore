@@ -767,6 +767,13 @@ fn opgg_http_client() -> AppResult<reqwest::Client> {
         .build()?)
 }
 
+/// Riot IDs alike but for their case and spaces, as `sameName` in externalProfile.ts: letters such as
+/// Ç and Ü have a case too, and "ı" and "i" count as one.
+fn same_name(a: &str, b: &str) -> bool {
+    let plain = |x: &str| x.split_whitespace().collect::<String>().to_uppercase();
+    plain(a) == plain(b)
+}
+
 /// Look up a player on OP.GG's v3 summoner JSON API and return their summary object
 /// (includes puuid, live profile_image_url, level, updated_at, renewable_at, league_stats, previous_seasons).
 #[tauri::command]
@@ -796,7 +803,7 @@ pub async fn opgg_v3_profile(region: String, game_name: String, tag_line: String
         .find(|item| {
             let gn = item.get("game_name").and_then(Value::as_str).unwrap_or_default();
             let tl = item.get("tagline").and_then(Value::as_str).unwrap_or_default();
-            gn.eq_ignore_ascii_case(&game_name) && tl.eq_ignore_ascii_case(&tag_line)
+            same_name(gn, &game_name) && same_name(tl, &tag_line)
         })
         .or_else(|| list.first())
         .cloned()
@@ -950,6 +957,13 @@ pub async fn opgg_live_game(region: String, puuid: String) -> AppResult<Value> {
 #[cfg(test)]
 mod live_game_tests {
     use super::*;
+
+    #[test]
+    fn names_with_letters_beyond_ascii() {
+        assert!(super::same_name("Çılgın Gül", "çılgıngül"));
+        assert!(super::same_name("IŞIK", "ışık"));
+        assert!(!super::same_name("Gül", "Gul"));
+    }
 
     #[test]
     fn keeps_what_the_panel_reads_and_no_real_names() {

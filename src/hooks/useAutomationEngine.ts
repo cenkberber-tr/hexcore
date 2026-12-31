@@ -25,7 +25,7 @@ import { normalizeLane } from "@/lib/laneMeta";
 import { baseChampionId } from "@/lib/champions";
 import { actionsToHandle, allyChampions, chooseBan, chooseIntent, choosePick, modeHasRunes, myChampion, myIntent, myOpenPick, shouldDodge } from "@/lib/champSelectLogic";
 import type { ChampSelectSession, GameflowSession } from "@/lib/types";
-import { forLane } from "@/lib/automationRules";
+import { forLane, mayJoin } from "@/lib/automationRules";
 import { useAutomation } from "@/stores/automation";
 import { useClientBridge } from "@/lib/clientBridge";
 import { useConnection } from "@/stores/connection";
@@ -467,9 +467,11 @@ export function useAutomationEngine() {
       if (!pending.length) return;
       if (action === "accept") {
         const phase = await lcu.get<string>("/lol-gameflow/v1/gameflow-phase").catch(() => null);
-        if (phase && !["None", "Lobby", "EndOfGame", "WaitingForStats", "PreEndOfGame"].includes(phase)) return;
+        if (!mayJoin(phase)) return;
       }
       for (const inv of pending) {
+        // The client tells of one invite more than once: answered while the phase was asked for.
+        if (answeredInvites.has(inv.invitationId)) continue;
         answeredInvites.add(inv.invitationId);
         const who = inv.fromGameName || inv.fromSummonerName || "";
         try {

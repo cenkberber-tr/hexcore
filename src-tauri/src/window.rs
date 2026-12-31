@@ -66,6 +66,9 @@ fn saved_mode() -> WindowMode {
     saved_setting("windowSize").and_then(|m| m.as_str().and_then(WindowMode::parse)).unwrap_or(WindowMode::Medium)
 }
 
+/// The mode the window is in: a smaller one than the setting's where that didn't fit.
+static APPLIED: std::sync::Mutex<Option<WindowMode>> = std::sync::Mutex::new(None);
+
 /// The monitor's work area (taskbar excluded) in logical pixels.
 fn work_area(w: &tauri::WebviewWindow) -> Option<(f64, f64)> {
     let m = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten())?;
@@ -97,6 +100,7 @@ fn apply_mode(w: &tauri::WebviewWindow, wanted: WindowMode) -> AppResult<WindowM
     if !on_screen(w) {
         center_in_work_area(w);
     }
+    *APPLIED.lock().unwrap() = Some(mode);
     apply_zoom(w, mode);
     log::info!("window size {}", mode.name());
     Ok(mode)
@@ -429,7 +433,8 @@ pub fn track(window: &tauri::Window, event: &tauri::WindowEvent) {
         // Moving to a monitor with another scale changes the size in pixels: keep the zoom right.
         tauri::WindowEvent::ScaleFactorChanged { .. } => {
             if let Some(w) = window.app_handle().get_webview_window("main") {
-                apply_zoom(&w, saved_mode());
+                let mode = *APPLIED.lock().unwrap();
+                apply_zoom(&w, mode.unwrap_or_else(saved_mode));
             }
         }
         tauri::WindowEvent::CloseRequested { .. } => persist(window.app_handle()),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { untilAnswered } from "@/host/clientHost";
+import { keptAfterLoss, untilAnswered } from "@/host/clientHost";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -19,5 +19,13 @@ describe("untilAnswered", () => {
     const failed = expect(answer).rejects.toThrow("no answer");
     await vi.advanceTimersByTimeAsync(8000);
     await failed;
+  });
+});
+
+describe("keptAfterLoss", () => {
+  it("drops the calls already reported as failed, and keeps listening", () => {
+    const buy = JSON.stringify({ type: "invoke", id: "a-1", cmd: "lcu_request", args: { method: "POST" } });
+    const listen = JSON.stringify({ type: "invoke", id: "a-2", cmd: "plugin:event|listen", args: {} });
+    expect(keptAfterLoss([buy, listen, JSON.stringify({ type: "client-action", action: "minimize" })])).toEqual([listen]);
   });
 });

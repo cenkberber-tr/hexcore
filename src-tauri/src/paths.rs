@@ -49,6 +49,12 @@ fn portable_dir() -> Option<PathBuf> {
     writable(&dir).then_some(dir)
 }
 
+/// Where the app's files go when the install folder can't be written to (what Tauri calls the
+/// app's local data folder).
+fn fallback_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("app.hexcore.desktop")).unwrap_or_else(|| std::env::temp_dir().join("Hexcore"))
+}
+
 /// Pick the data folder. Must run before anything reads or writes app files.
 pub fn init(app: &tauri::AppHandle) -> PathBuf {
     ROOT.get_or_init(|| match portable_dir() {
@@ -63,9 +69,10 @@ pub fn init(app: &tauri::AppHandle) -> PathBuf {
     .clone()
 }
 
-/// The data folder. Falls back to the portable location if `init` hasn't run (it always has).
+/// The data folder. The setup window's calls (`pengu::run_setup`) come before `init` and must get
+/// the same one: the client then loads Pengu from there at every start.
 pub fn root() -> PathBuf {
-    ROOT.get().map(|r| r.dir.clone()).unwrap_or_else(|| portable_dir().unwrap_or_else(|| std::env::temp_dir().join("Hexcore")))
+    ROOT.get().map(|r| r.dir.clone()).unwrap_or_else(|| portable_dir().unwrap_or_else(fallback_dir))
 }
 
 /// A subfolder of the data folder, created on first use.
@@ -77,11 +84,7 @@ pub fn sub(name: &str) -> std::io::Result<PathBuf> {
 
 /// The log folder, without needing `init` (the log plugin is set up before the app exists).
 pub fn log_dir() -> PathBuf {
-    portable_dir().map(|d| d.join("logs")).unwrap_or_else(|| {
-        std::env::var_os("LOCALAPPDATA")
-            .map(|p| PathBuf::from(p).join("app.hexcore.desktop").join("logs"))
-            .unwrap_or_else(|| std::env::temp_dir().join("Hexcore").join("logs"))
-    })
+    portable_dir().unwrap_or_else(fallback_dir).join("logs")
 }
 
 #[derive(Serialize)]

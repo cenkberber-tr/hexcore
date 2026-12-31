@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forLane, modeKind, STANDARD, wantedProfile, listInUse, putInList } from "@/lib/automationRules";
+import { forLane, mayJoin, modeKind, STANDARD, wantedProfile, listInUse, putInList } from "@/lib/automationRules";
 import { automationDefaults, useAutomation } from "@/stores/automation";
 import { useAutomationProfiles } from "@/stores/automationProfiles";
 
@@ -22,6 +22,13 @@ describe("automation", () => {
     expect(modeKind({ id: 1700, gameMode: "CHERRY" })).toBe("arena");
     expect(modeKind({ id: -1, gameMode: "PRACTICETOOL" })).toBe("custom");
     expect(modeKind(undefined)).toBeNull();
+  });
+});
+
+describe("accepting invites", () => {
+  it("only while idle, and not when the client doesn't say", () => {
+    for (const phase of ["None", "Lobby", "EndOfGame"]) expect(mayJoin(phase)).toBe(true);
+    for (const phase of ["Matchmaking", "ChampSelect", "InProgress", "", null, undefined]) expect(mayJoin(phase)).toBe(false);
   });
 });
 

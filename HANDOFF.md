@@ -51,6 +51,11 @@ is changed only when the maintainer asks for that very change; and Claude does n
   and leaves its place out of what it draws anew. The plugin now marks what lies under a whole, solid Hexcore (`restClient`, `data-hexcore-under`: `visibility: hidden`) and takes the mark off at once when Hexcore steps aside.
   **Not proven:** a film under Hexcore brought nothing on in Chromium 108. The plugin's part was played through there with a stand-in client (coming in, hiding, coming back, leaving). To watch in the client: Hexcore's way in and out, skins chosen
   through the client's own list, and Rose's windows. If it still blinks, film it and record a trace (`HANDOFF`, 0.3.3).
+- **Bug and stability scan of the whole code** (2026-12-31, found by reading; not tried on Windows): the client's event stream gives up on a connection that hangs and tries again (`websocket.rs`),
+  the Riot Client isn't started again when Hexcore closed it itself (`CLOSED` in `accounts.rs`), setup uses the app's own fallback folder instead of TEMP when the install folder is read-only (`paths.rs`),
+  Hexcore's window stays away while a game runs with the client's windows closed (`bridge.rs`, end of `serve`), the UI scale follows the mode the window is really in (`APPLIED` in `window.rs`), OP.GG names compare with
+  Turkish letters, invites wait while the phase is unknown (`mayJoin`), calls that failed with the bridge aren't sent later (`keptAfterLoss`). Left: Discord's pipe reads have no time limit, and importing accounts can
+  lose a change made in the same moment.
 - **Friend menu, "Move to folder"** (the client's "Move"): `MoveItem` in `FriendMenu.tsx`, the client's own request (the friend with another `groupId`). Not listed with one folder only. Not tried with a real friend.
 
 - **A request to a friend who changed their name didn't arrive** (maintainer, the client open meanwhile; taken for a friend request: the log has one at 07:47:36 UTC, answered 204, and no invite). The client keeps old names while it stays open (one of

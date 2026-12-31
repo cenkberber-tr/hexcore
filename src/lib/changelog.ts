@@ -18,6 +18,8 @@ export const CHANGELOG: Release[] = [
     version: "0.3.4",
     notes: [
       tk("While Hexcore covers the client, the client's own screens are no longer drawn under it. Parts of Hexcore, such as an honor card or the friend list, should no longer blink, and the graphics card has less to do."),
+      tk("With the client's setting that closes it during a game, Hexcore's window no longer comes up over the game 45 seconds after it starts."),
+      tk("Signing out or switching accounts right after a sign-in no longer brings the Riot Client back by itself, invites are never accepted by themselves while the client can't say where you are, and a click made while Hexcore was unreachable no longer takes effect later."),
       tk("Friend menu: \"Move to folder\" puts a friend in another of your folders."),
       tk("Friend requests go to the player's account, not to a name: they arrive even when a friend has changed their name while your client was open, and Hexcore says when one may not have gone out."),
       tk("Your player card: with the pointer on your icon, View Profile slides in from the left over your name and status, as in the client."),

@@ -3,6 +3,8 @@
 //! We subscribe to `OnJsonApiEvent` and forward only events whose URI matches
 //! a subscribed prefix, so the webview isn't flooded with client chatter.
 
+use std::time::Duration;
+
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,6 +20,9 @@ use crate::error::{AppError, AppResult};
 
 const SUBSCRIBE: &str = r#"[5,"OnJsonApiEvent"]"#;
 const WAMP_EVENT: u64 = 8;
+/// The client's server leaves a connection hanging when it has too many: given up after this and
+/// tried again, or no event would come until the client closes.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,10 +60,12 @@ pub async fn run(client: &LcuClient, manager: &LcuManager, app: &AppHandle) -> A
         .build()
         .map_err(ws_err)?;
 
-    let (mut stream, _) = connect_async_tls_with_config(req, None, false, Some(Connector::NativeTls(tls)))
-        .await
-        .map_err(ws_err)?;
-    stream.send(Message::Text(SUBSCRIBE.into())).await.map_err(ws_err)?;
+    let open = async {
+        let (mut stream, _) = connect_async_tls_with_config(req, None, false, Some(Connector::NativeTls(tls))).await?;
+        stream.send(Message::Text(SUBSCRIBE.into())).await?;
+        Ok::<_, tokio_tungstenite::tungstenite::Error>(stream)
+    };
+    let mut stream = tokio::time::timeout(CONNECT_TIMEOUT, open).await.map_err(|_| ws_err("the client didn't answer"))?.map_err(ws_err)?;
     manager.set_websocket(true, app);
     log::info!("LCU websocket connected");
 

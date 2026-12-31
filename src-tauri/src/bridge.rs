@@ -87,7 +87,11 @@ pub async fn run(app: AppHandle) {
     };
     log::info!("client bridge listening on 127.0.0.1:{PORT}");
     loop {
-        let Ok((stream, peer)) = listener.accept().await else { continue };
+        let Ok((stream, peer)) = listener.accept().await else {
+            // Out of handles, say: not asked again at full speed.
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            continue;
+        };
         if !peer.ip().is_loopback() {
             continue;
         }
@@ -211,12 +215,19 @@ async fn serve(app: AppHandle, stream: TcpStream) {
         // (or the plugin no longer loading) does not: then the window returns, with the sign-in
         // screen when the client is gone.
         let manager = app.state::<std::sync::Arc<crate::lcu::manager::LcuManager>>().inner().clone();
-        for _ in 0..45 {
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            if UI_FRAMES.load(Ordering::SeqCst) > 0 {
-                return;
+        // The client can also close its windows while a game runs (its own setting): nothing comes up
+        // over the game then, and the UI is back with the client after it.
+        'wait: loop {
+            for _ in 0..45 {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                if UI_FRAMES.load(Ordering::SeqCst) > 0 {
+                    return;
+                }
+                if manager.status().state == crate::lcu::manager::ConnState::Disconnected {
+                    break 'wait;
+                }
             }
-            if manager.status().state == crate::lcu::manager::ConnState::Disconnected {
+            if !tauri::async_runtime::spawn_blocking(crate::accounts::game_running).await.unwrap_or(false) {
                 break;
             }
         }
@@ -336,7 +347,11 @@ pub async fn run_ui(app: AppHandle) {
         }
     };
     loop {
-        let Ok((stream, peer)) = listener.accept().await else { continue };
+        let Ok((stream, peer)) = listener.accept().await else {
+            // Out of handles, say: not asked again at full speed.
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            continue;
+        };
         if !peer.ip().is_loopback() {
             continue;
         }

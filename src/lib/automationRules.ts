@@ -30,6 +30,9 @@ export function putInList(s: AutomationSettings, kind: "pick" | "ban", lane: Lan
   return kind === "pick" ? { pickChampions: list } : { banChampions: list };
 }
 
+/** Whether an invite may be accepted by itself: never out of a queue, champion select or a game, nor when the client doesn't say where you are. */
+export const mayJoin = (phase: string | null | undefined): boolean => !!phase && ["None", "Lobby", "EndOfGame", "WaitingForStats", "PreEndOfGame"].includes(phase);
+
 /* ---- Profiles ---- */
 
 /** The kinds of game a profile can be for. */

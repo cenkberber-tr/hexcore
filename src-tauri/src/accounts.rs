@@ -12,6 +12,7 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -162,10 +163,18 @@ fn kill_processes(names: &[&str]) {
     }
 }
 
+/// How often Hexcore closed the Riot Client: one it closed itself is not started again.
+static CLOSED: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn game_running() -> bool {
+    running(&[GAME_PROCESS])
+}
+
 pub(crate) fn close_riot() -> AppResult<()> {
-    if running(&[GAME_PROCESS]) {
+    if game_running() {
         return Err(err("GAME_RUNNING"));
     }
+    CLOSED.fetch_add(1, Ordering::SeqCst);
     if !running(RIOT_PROCESSES) {
         return Ok(()); // nothing to close, nothing to wait for
     }
@@ -194,6 +203,7 @@ pub(crate) fn launch_riot(league: bool) -> AppResult<()> {
         }
         cmd.spawn()
     };
+    let closed = CLOSED.load(Ordering::SeqCst);
     let mut child = spawn().map_err(|e| err(format!("could not start the Riot Client: {e}")))?;
     // Watch the first minute: if it exits after updating itself without
     // coming back (see riot_exited_early), start it once more.
@@ -202,6 +212,10 @@ pub(crate) fn launch_riot(league: bool) -> AppResult<()> {
         while start.elapsed() < Duration::from_secs(60) {
             std::thread::sleep(Duration::from_millis(500));
             if riot_exited_early(&mut child) {
+                // Signed out, or on to another account, meanwhile.
+                if CLOSED.load(Ordering::SeqCst) != closed {
+                    return;
+                }
                 log::info!("Riot Client exited while starting (self-update); starting it again");
                 let _ = spawn();
                 return;
