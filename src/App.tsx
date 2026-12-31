@@ -216,7 +216,6 @@ function Engine() {
   useFriendAlertWatcher();
   useTrayShortcuts();
   useFirstAttach();
-  useEffect(() => startAutoUpdateChecks(), []);
   // Experimental: the Hexcore plugin inside the client (Pengu Loader).
   useEffect(() => startClientBridge(), []);
   // Another app's Pengu (Rose) took over: Hexcore follows it back into the client.
@@ -289,7 +288,7 @@ export default function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Quiet update checks at startup and every few hours (installing always asks first) run in Engine.
+  // Quiet update checks at startup and every few hours (installing always asks first) run below.
   // The running version, for the notes dialog; after an update the notes open on it once.
   const [installed, setInstalled] = useState("dev");
   useEffect(() => {
@@ -299,6 +298,9 @@ export default function App() {
       showNotesAfterUpdate(v);
     });
   }, []);
+
+  // Inside the client too: Hexcore's own window, which asks, is hidden then (stores/update).
+  useEffect(() => startAutoUpdateChecks(), []);
 
   useEffect(() => {
     // F5, the only key shortcut (the rest are in the dev app's Debug window): window back to its

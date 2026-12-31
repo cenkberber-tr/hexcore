@@ -66,6 +66,9 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **Game pictures from the client**: `GameImage` (and `ClientImg` for a plain img) asks the client's copy first (`clientCopyUrl` in `assets.ts`) while it is connected, then the picture's own address. Left out at the maintainer's word: splashes. Not done: the JSON lists (only in the client's language), backgrounds set in CSS. The client hasn't the `/fe/lol-…` interface art (404).
 - **Tried on the maintainer's account 2026-12-27** (own window, dev): loot, collection, background picker, Add Friend, requests, and a practice champion select with runes, spells and automation: pictures all there.
 - **Hexcore's plugin was gone from Rose's Pengu since 15:21 local that day** (most likely detached by hand to show the client's own windows), attached again at 14:44 UTC with the new plugin. Filmed there: closing Hexcore (1.5 s of hexagons, the client's own screen ready under it, never black) and starting it again (back inside about 3 s after its effect began, before that some 4 s of plain blue where its window stands, dev app). The blinking counts from then on; it and Rose's skins need a real game.
+- **Gaps closed on 2026-12-31** (tests and a browser only, nothing seen in the client): **the 2027 season** (`ugg_profile` had U.GG's season 26 written in, so a player's rank would have stayed 2026's; it takes the year from `lib/season.ts` now. The names of
+  later seasons are a rule, not seen: U.GG 27 and OP.GG 35 = 2027; check both once the season runs). **Short match list**: `useMyPlay` and `autoBackground` fill it in too (`recentChampions`). **Dots**: `patchSeen` was never told the newest patch, `HomeRail` does it now;
+  update checks ran in Hexcore's own window only, whose dialog can't be seen while it hides behind the client, so the UI in the client checks too and marks the version at the bottom right (a press opens Settings). `KULLANIM.md` has today's page names.
 - **Seen once:** the player card said "The client is closed" while connected, gone after F5; every request had answered, it followed hot reloads with the window minimised, and eight ways of flipping the connection didn't bring it back.
 - **The dev app started from an agent's shell writes to a private AppData** (found 2026-12-27): `pnpm tauri dev` run by Claude put the plugin into a private copy of Rose's folder, the real one kept that of 2026-12-25. So the plugin's change for the blinking
   most likely never ran in the maintainer's client, and "os error 4395" on Detach most likely came from there too. Start the dev app from a real terminal (the app's Terminal panel) whenever the plugin or Rose's folder matters; `BUILD` in the log tells.
@@ -90,7 +93,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
   the Riot Client before, which quits together with the client and stood at its own sign-in page. `league_relaunch_after_quit` is gone. Not tried in a real queue yet.
 
 - **Match History without a scrollbar** (maintainer, 2026-12-27): the client listed only the 5 games since that morning for the player signed in, for every range asked; another player's list had more. `lib/recentGames.ts`
-  finds the missing ones with SGP and reads each from the client (`/lol-match-history/v1/games/{id}`). `useMyPlay` and `autoBackground` still read the short list.
+  finds the missing ones with SGP and reads each from the client (`/lol-match-history/v1/games/{id}`). `useMyPlay` and `autoBackground` do the same since 0.3.4.
 - **Live game panel: both ranks** (the maintainer's wish): `ranks` beside `rank` (`rank` is still the one that counts in the queue and makes the team's average). The cards are 294 px high, two rows of them fill the 600 px box.
 - **Honor's Continue button** is the plain ring (`RoundButton plain`); the match list's replay button keeps the client's frame with points.
 - **Rose's party mode** (the maintainer's request with pictures of Rose's own window, 2026-12-27): button before "Add friend" while Hexcore is connected to Rose, window in `shell/PartyMode.tsx`, state and requests in `lib/roseParty.ts`
@@ -163,7 +166,7 @@ is changed only when the maintainer asks for that very change; and Claude does n
 - **A left champion select went on ticking** (log of 2026-12-26 07:42 to 07:47, the Mayhem sample): its closing fade never ended, so it stayed mounted unseen. `ScreenPresence` (components/motion.tsx)
   takes the covering screens down after 0.9 s anyway; use it for new ones. Why that fade stalled in the client isn't known.
 - **Play/Party button waiting:** the lobby opened late while Profile Analysis was loading (the page's work and the button's canvas share one thread) or the client answered slowly (the page gate). `PlayHex.tsx` draws at the videos' 30 fps, `LOBBY_LIMIT` in `PageCache.tsx` is 300 ms. A lookup left behind is not redrawn (`WhileShown`).
-- **"This season" in January:** it was counted from 1 January everywhere, so it would have been empty until the new season began. `lib/season.ts` keeps last year's until the end the client tells (6 January 2027), else until 8 January. The ids OP.GG gives the 2027 season (`externalProfile.ts`, `S2026` is 33) are to be added once it runs.
+- **"This season" in January:** it was counted from 1 January everywhere, so it would have been empty until the new season began. `lib/season.ts` keeps last year's until the end the client tells (6 January 2027), else until 8 January. The ids OP.GG gives the 2027 season (`externalProfile.ts`, `S2026` is 33) follow by rule since 0.3.4, to be checked once it runs.
 - **Loot, picking several** (asked for again): Ctrl/Shift + click and "Select all" beside each kind open Multi-Disenchant with only what was picked; its bolt still opens it with the proposal. What the client's
   mass call doesn't take, or everything while it is switched off, goes through each shard's own recipe (`splitMass`). Not tried on a real account.
 - **Masks written inline** need `WebkitMaskImage` too (Chromium 108): four had only the plain one.
@@ -1008,10 +1011,10 @@ two (honor sound, lobby members) they have not reported on yet.
    `scripts/release.mjs` looks for it.
 4. **Riot**: before a public release, add a "not endorsed by Riot Games" notice and check Riot's
    current rules on the name and assets.
-5. Old badges (Live in champion select, unread patch, update available, Scenario "Beta") are not
-   shown anywhere yet.
+5. Old badges: unread patch and update available are dots since 0.3.4; Live in champion select and
+   Scenario "Beta" are not shown.
 6. The profile hover card could not be checked with simulated mouse moves; check it by hand.
-7. `docs/SECURITY.md` and `docs/KULLANIM.md` still describe the old layout.
+7. `docs/SECURITY.md` is up to date service by service, but its last full review was 1.6.2's.
 
 ## Maintainer's list (2026-12-12)
 

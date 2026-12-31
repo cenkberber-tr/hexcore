@@ -5,6 +5,7 @@ import { seasonStartMs } from "@/lib/season";
 import { useDDragonChampions } from "@/hooks/useDDragon";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { readSeason } from "@/lib/matchStore";
+import { useRecentGames } from "@/lib/recentGames";
 import { myPlay, topChampions } from "@/lib/patchSummary";
 import type { CurrentSummoner, MatchDetail, MatchHistory } from "@/lib/types";
 import { useFavorites } from "@/stores/favorites";
@@ -31,13 +32,14 @@ export function useMyPlay() {
   }, [puuid]);
 
   const own = saved && saved.puuid === puuid ? saved : null;
-  const games = recent.data?.games?.games;
-  const play = useMemo(() => myPlay(puuid ?? "", own?.details ?? [], games ?? []), [puuid, own, games]);
+  // The client's list can be short; what it leaves out is filled in.
+  const { games, filling } = useRecentGames(recent.data?.games?.games, null);
+  const play = useMemo(() => myPlay(puuid ?? "", own?.details ?? [], games), [puuid, own, games]);
   const points = mastery.data ?? NO_MASTERY;
   const top = useMemo(
     () => topChampions(play, points, (champions ?? []).filter((c) => favorites.includes(c.id)).map((c) => Number(c.key))),
     [play, points, champions, favorites],
   );
   const answered = (q: { data: unknown; error: string | null }) => q.data !== undefined || !!q.error;
-  return { play, top, ready: !!own && answered(recent) && answered(mastery) };
+  return { play, top, ready: !!own && answered(recent) && !filling && answered(mastery) };
 }

@@ -1,9 +1,9 @@
-// A player's last 20 games for Profile › Match History. The client's own list can be short: after a
+// A player's last 20 games: Profile › Match History, what you play, the most played champion's background. The client's own list can be short: after a
 // new start it held only the games of that day (2026-12-27), whatever range was asked for. What it
 // leaves out is found in Riot's match history service, and each of those games is then read from the
 // client, so results, items and details are the client's for all of them.
 import { useEffect, useMemo, useState } from "react";
-import { fetchSgpPage } from "./matchAnalytics";
+import { fetchSgpPage, fetchSgpRows } from "./matchAnalytics";
 import { isTauri, lcu } from "./lcu";
 import type { CurrentSummoner, MatchDetail, MatchGame } from "./types";
 
@@ -20,6 +20,20 @@ export function onlyPlayer(detail: MatchDetail | null, puuid: string): MatchGame
   const id = detail?.participantIdentities?.find((x) => x.player?.puuid === puuid)?.participantId;
   const p = id === undefined ? undefined : detail!.participants.find((x) => x.participantId === id);
   return p ? ({ ...detail, participants: [p] } as unknown as MatchGame) : null;
+}
+
+/**
+ * The champions of your last games, newest first; a short list of the client's is filled in from the
+ * match history service (only the champions are read, not the games).
+ */
+export async function recentChampions(client: MatchGame[], puuid: string, more = (id: string) => fetchSgpRows(id, 0, RECENT)): Promise<{ championId: number }[]> {
+  const own = client.map((g) => ({ gameId: g.gameId, gameCreation: g.gameCreation, championId: g.participants[0]?.championId ?? 0 }));
+  if (own.length >= RECENT) return joinRecent(own, []);
+  const rows = await more(puuid)
+    .then((r) => r.rows)
+    // The client's own list stands then.
+    .catch(() => []);
+  return joinRecent(own, rows.map((r) => ({ gameId: r.id, gameCreation: r.at, championId: r.championId })));
 }
 
 /** Games read before; they never change. */

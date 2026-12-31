@@ -36,7 +36,7 @@ Hexcore, istemcinin düzenini birebir izler; menüler istemcide nerede ise orada
 - Sağ sütunda arkadaşlar ve sohbet; altta görevler (istemcinin Hedefler penceresi), sesli sohbet, Discord ve sürüm.
 - Sağ üstteki hesap düğmesi **Hesaplar** penceresini, çark **Ayarlar**'ı açar.
 
-Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adlarını taşır (Profil Stüdyosu artık Profil › Özelleştir, Ganimet Yöneticisi Ganimet › Üretim, Maç Geçmişi Profil › Maç Geçmişi; Profil Analizi Araçlar altında).
+Aşağıdaki bölümler özellikleri anlatır.
 
 ### Hexcore Ayarları (Araçlar)
 
@@ -64,7 +64,7 @@ En çok oynadığın ve favorilediğin şampiyonlarla kullandığın eşyalara b
 Profil arka planın, simgen, seviyen ve dereceli derecelerin. Arama kutusunun yanındaki dişli arka plan seçiciyi açar; oradaki **Hep en çok oynadığım şampiyon** açıkken arka plan son 20 oyununa göre kendiliğinden değişir (elle bir arka plan seçince kapanır). Derecenin üstündeki soru işareti **Dereceli nedir?** penceresini açar.
 - Adının yanındaki kalemle Riot ID'ni değiştirebilirsin. Değişiklikten sonra Riot ID **90 gün** boyunca tekrar değiştirilemez; uygulama bunu söyleyip onayını ister.
 
-- **Kimliğini Kişiselleştir**: sancağındaki simgeye, unvana, sembollere veya sancağın kendisine tıklayınca istemcideki pencere açılır. Simgeler, Çerçeveler, Semboller, Unvanlar ve Sancaklar sekmelerinde seçtiklerin soldaki sancakta hemen görünür, pencereyi kapatınca kaydedilir. **Değişiklikleri geri al** seçimleri siler; bir sembolü yuvasından çıkarmak için yuvaya sağ tıkla. Sahip olmadığın simgeler ve diğer seçenekler Profil Stüdyosu'nda.
+- **Kimliğini Kişiselleştir**: sancağındaki simgeye, unvana, sembollere veya sancağın kendisine tıklayınca istemcideki pencere açılır. Simgeler, Çerçeveler, Semboller, Unvanlar ve Sancaklar sekmelerinde seçtiklerin soldaki sancakta hemen görünür, pencereyi kapatınca kaydedilir. **Değişiklikleri geri al** seçimleri siler; bir sembolü yuvasından çıkarmak için yuvaya sağ tıkla. Sahip olmadığın simgeler ve diğer seçenekler Profil › Özelleştir'de.
 - Arka plan seçicide kostümleri aşama, set veya şampiyona göre başlıklar altında dizebilirsin.
 
 ### Profil › Dereceli
@@ -73,7 +73,7 @@ Kendi liginle açılır: kümeler, ligdeki yerin ve kümendeki oyuncular (Riot y
 ### Profil › Önemli Anlar
 Oyun tekrarlarından kaydettiğin klipler: izle, yeniden adlandır, klasöründe göster veya sil. Silmek dosyayı da siler.
 
-### Profil Stüdyosu
+### Profil › Özelleştir
 Soldaki **profil kartı** yaptığın her seçimi canlı gösterir: simge, çerçeve (dereceli kanatları veya seviye halkası), arka plan, durum mesajı, iddialar ve unvan.
 - Oyundaki **tüm** simgeler (5.000+) ve **tüm** kostümler arasından seç, **canlı önizlemede** gör, sonra **İstemciye uygula**. **Sahip olunan** filtresi yalnızca kendi koleksiyonunu gösterir; sahip olmadıkların kilit işaretiyle görünür.
 - Simgeleri ad, açıklama veya ID ile ara (ör. "pentakill", "ARAM").
@@ -93,9 +93,9 @@ Soldaki **profil kartı** yaptığın her seçimi canlı gösterir: simge, çer�
 - **Özel Profil:** soldaki kartı hazır ayar olarak kaydet (simge, arka plan, çerçeve, iddialar, unvan ve isteğe bağlı durum mesajı). Bir ayara tıklayınca karta yüklenir; **İstemciye uygula** ile uygularsın. **Dışa aktar** hepsini panoya JSON olarak kopyalar; **İçe aktar** ile geri yüklersin.
 - Arka planları renge göre sıralayıp süzebilir, yalnızca hareketli kostümleri gösterebilirsin.
 - Bir simge veya arka planın üzerine gelip yıldıza tıklarsan favorilerine eklenir. Listenin altındaki **{n} tane daha göster** bir sayfa ekler, **Tümünü göster** kalanların hepsini açar.
-- Alttaki **Sıfırla**, Profil Stüdyosu'ndaki her şeyi (simge, arka plan, durum, iddialar, unvan, çerçeve ve sancak taslakları) mevcut profiline döndürür.
+- Alttaki **Sıfırla**, Profil › Özelleştir'deki her şeyi (simge, arka plan, durum, iddialar, unvan, çerçeve ve sancak taslakları) mevcut profiline döndürür.
 
-### Lobi Kur
+### Oyna › Lobi Kur
 Lobi oluştur, oyuncuları ve pozisyonları gör, çevrimiçi arkadaşlarını tek tek veya **Hepsini davet et** ile davet et, sıraya gir veya sıradan çık.
 - **Neden sıraya giremiyorum:** düğmenin üstündeki satır nedeni ve ilgili oyuncuyu yazar; ceza varsa düğmede geri sayar. Diğer uyarılar yanındaki simgelerdedir.
 - **Gruptaki oyuncular:** üzerine gelince kartı, sağ tıklayınca menüsü açılır (profil, grup sahipliği, davet yetkisi, atma, engelleme).
@@ -116,7 +116,7 @@ Seçimler, ön seçimler, yasaklar ve sayaç canlı görünür. **Şampiyon seç
 - Aynı anda biri çalışır. Geri sayım her sayfada arkadaş listesinin üstünde görünür; çarpıyla iptal edilir.
 - Şampiyon seçimi ya da oyun başlarsa, istemci veya Hexcore kapanırsa ya da bilgisayar uykudayken süre geçerse zamanlayıcı iptal olur.
 
-### Rün Sayfaları
+### Rün Sayfaları (Koleksiyon › Rünler)
 Rün sayfalarını gör, düzenle, yeni sayfa oluştur, sil ve etkin sayfayı değiştir. Bir rünün ne yaptığını görmek için üzerine gel. Yeni sayfa yalnızca boş rün sayfası yuvan varsa oluşturulabilir.
 
 **Otomatik rünler** (Hexcore Ayarları › Otomasyon, varsayılan kapalı): şampiyonuna, koridor rakibine ve iki takımın seçimlerine en uygun rünleri, bulunamazsa istemcinin önerdiklerini boş yuva gerektirmeyen geçici "Hexcore" sayfasına yazar. Kendi sayfalarının üzerine asla yazmaz. Yeni şampiyonlar göründükçe rünler güncellenir; kendin bir sayfa seçersen ona dokunmaz. Rün penceresindeki "Bu seçim için" sekmesi en fazla üç sayfa gösterir (meta, rakibine karşı, iki takıma göre) ve nedenini yazar.
@@ -135,7 +135,7 @@ Gruplar, arama, filtreler (çevrimiçi, oynuyor, tümü, çevrimdışı), derece
 
 > Silinen bir arkadaşı geri eklemek için yeni bir arkadaşlık isteği göndermen gerekir.
 
-### Maç Geçmişi
+### Profil › Maç Geçmişi
 Profil › Maç Geçmişi istemcideki gibi son 20 oyununu gösterir. Bir maça tıklayınca ayrıntıları açılır: altın grafiği, dakika dakika görevler ve katletmeler, harita, skor tablosu, istatistikler, grafikler ve rünler. Sağdaki bir şampiyona tıklarsan yalnızca onunla oynadıkların listelenir.
 
 Profil › İddialar istemcideki gibi kategorileri, mihenk taşlarını ve grupları gösterir. Seviye simgelerinden birine tıklayınca iddialar aşamaya göre sıralanır. Sol alttaki beş iddia seviye atlamaya en yakın olanlardır. Sağ üstteki harita simgeleri yalnızca o haritanın iddialarını bırakır. Şampiyon, kostüm veya eşya toplatan bir iddiaya tıklayınca neyin eksik olduğu açılır.
@@ -147,22 +147,22 @@ Oyundayken istemciye döndüğünde (alt-tab) oyun ekranında iki takım açık 
 
 Başka birinin maçını görmek için onu Profil Analizi'nde aç ve **Canlı oyun**'a bas. Oyuncu maçtaysa düğme "Şu an oyunda" yazar.
 
-### Profil Analizi
+### Profil Analizi (Araçlar)
 Profil kartındaki **Karşılaştır** bir oyuncuyu ikinci biriyle bu sezonun sayılarında yan yana koyar, **Bu hafta** son yedi günü önceki haftayla karşılaştırır.
 
 Riot ID (`Ad#ETİKET`) ile oyuncu ara: derece, son maçlar ve şampiyon istatistikleri. Başka sunuculardaki oyuncular ve istemci kapalıyken yapılan aramalar OP.GG ve U.GG üzerinden gelir. Son açtığın 10 profil bu bilgisayarda saklanır: hemen açılır, yenileyince yalnızca yeni maçlar indirilir. Sayıyı **Ayarlar → İstemci ve veriler → Saklanan profiller**'den değiştirebilirsin.
 
-### Şampiyonlar
+### Şampiyon Bilgileri (Araçlar)
 Data Dragon'dan tüm şampiyonlar: rol ve zorluk filtresi, tüm kostümler ve ID'leri. İstemci bağlıysa sahip olduğun kostümler işaretlenir. İstemci kapalıyken de çalışır.
 - **Yetenekler:** her yeteneğin açıklaması, güncel bekleme süresi, bedeli ve menzili (oyun verisinden), seviye başına hasar/iyileştirme/kalkan değerleri ve oranları (Meraki Analytics; bazı ifadeler İngilizce kalabilir).
 - **Temel istatistikler:** can, mana, saldırı gücü, saldırı hızı, zırh, büyü direnci, hareket hızı ve menzil. Kaydırıcıyla 1–18. seviyedeki değerleri görebilirsin.
 - **Hikaye özeti.**
 - Üstteki çubuklar Riot'un 0–10 arası puanlarıdır: Fiziksel hasar (AD), Büyü hasarı (AP), Dayanıklılık ve Zorluk.
 
-### Gelişmiş
+### Gelişmiş (Araçlar)
 İstemci sürümü, bölge, dil, bağlantı durumu; API testi; istemci arayüzünü yeniden başlatma ve istemciyi kapatma (onay ister). **API Konsolu** geliştiriciler içindir: GET istekleri salt okunurdur, diğer istekler her seferinde onay ister.
 
-### Ganimet Yöneticisi
+### Ganimet › Zanaatkârlık
 Mavi, turuncu ve ihtişamlı öz bakiyen, koleksiyon sayıların ve ganimetin kategorilere göre. **Tümü** görünümünde her kategori (sandıklar ve anahtarlar, şampiyonlar, kostümler…) kendi başlığı altında listelenir. Bir eşya seçince neye dönüştürülebileceği, maliyeti ve kazancı görünür.
 
 - **Sandık açma:** sandığa tıkla, kendi sahnesi açılır: **Aç** ya da **10 Tane Aç**. Başlığın yanındaki soru işareti içindekileri ve çıkma ihtimallerini gösterir. Çıkan ödülü ganimetine ekleyebilir ya da kalıcı olarak açabilirsin.
@@ -172,7 +172,7 @@ Mavi, turuncu ve ihtişamlı öz bakiyen, koleksiyon sayıların ve ganimetin ka
 - **Sunak:** afişler, tüm ödüller ve ihtimalleri, garanti ödüle kalan çağırma sayısı, 1 ya da 10 çağırma. Yeterli Kadim Kıvılcımın yoksa satın alma penceresi açılır; bu gerçek RP harcar.
 - **Yeniden döndürme:** **Seç** moduna geç, tam olarak 3 kostüm parçası ya da 3 şampiyon parçası seç ve **Yeniden döndür**'e bas.
 
-### Kostüm Koleksiyonu (Ganimet Yöneticisi → Kostümler)
+### Koleksiyon › Kostümler
 Toplam ve şampiyon başına sahip olduğun kostümler, eksikler ve son edindiklerin (tarihleriyle). Şampiyona tıklayınca tüm kostümleri açılır; sahip olmadıkların soluk görünür.
 
 ### Mağaza

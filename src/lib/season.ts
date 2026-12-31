@@ -33,5 +33,8 @@ export function seasonYear(now: number, end: number): number {
   return d.getDate() < FIRST_DAY ? year - 1 : year;
 }
 
+/** The year whose season is played now. */
+export const currentSeasonYear = (now = Date.now()): number => seasonYear(now, told());
+
 /** The first moment that counts as this season (epoch ms). */
 export const seasonStartMs = (now = Date.now()): number => Date.UTC(seasonYear(now, told()), 0, 1);

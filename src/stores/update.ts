@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { CLIENT_HOST } from "@/host/clientHost";
 import { errorMessage } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { notify } from "./notifications";
@@ -51,8 +52,9 @@ export const useUpdate = create<UpdateStore>((set, get) => ({
       const update = await check({ timeout: 30_000 });
       set({ update, status: update ? "available" : "none", checkedAt: Date.now() });
       // An automatic check asks with a dialog in the middle of the screen, once per version per run.
+      // Inside the client only the mark on the version tells: the dialog comes with Hexcore's own window.
       // (A manual check happens on the Updates panel, which already shows the version.)
-      if (update && opts?.silent && promptedVersion !== update.version) {
+      if (update && opts?.silent && !CLIENT_HOST && promptedVersion !== update.version) {
         promptedVersion = update.version;
         set({ prompt: true });
       }

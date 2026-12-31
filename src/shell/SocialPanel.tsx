@@ -50,6 +50,8 @@ import { ReceivedInvites } from "./ReceivedInvites";
 import { PartyLockContext, partyLock, usePartyLock } from "./partyLock";
 import { useGameflow } from "@/hooks/useGameflow";
 import { FRIEND_DRAG_TYPE, type DraggedFriend } from "@/lib/friendDrag";
+import { openSettings } from "@/stores/settingsDialog";
+import { useUpdate } from "@/stores/update";
 import { useVersionNotes } from "@/stores/versionNotes";
 import { openPatchNotes } from "@/lib/links";
 import { fold } from "@/lib/searchText";
@@ -437,6 +439,7 @@ function BottomBar() {
   useEffect(() => {
     if (isTauri()) void getVersion().then(setVersion);
   }, []);
+  const update = useUpdate((s) => (s.status === "available" ? (s.update?.version ?? null) : null));
   const page = useNav((s) => s.page);
   const panelSection = usePanel((s) => s.section);
   const connected = useConnection((s) => s.status.state === "connected");
@@ -473,12 +476,14 @@ function BottomBar() {
         )}
         <button
           type="button"
-          onClick={() => useVersionNotes.getState().show()}
-          title={t("Hexcore notes")}
-          aria-label={t("Hexcore version")}
-          className="px-[4px] font-display text-[11px] font-bold text-grey-2 transition-colors duration-150 hover:text-gold-1"
+          // A version put off with "Later" is installed from Settings.
+          onClick={() => (update ? openSettings("data") : useVersionNotes.getState().show())}
+          title={update ? t("Version {version} is available.", { version: update }) : t("Hexcore notes")}
+          aria-label={update ? t("Version {version} is available.", { version: update }) : t("Hexcore version")}
+          className="relative px-[4px] font-display text-[11px] font-bold text-grey-2 transition-colors duration-150 hover:text-gold-1"
         >
           {version}
+          {update && <span className="notify-dot absolute right-[-6px] top-[1px] h-[5px] w-[5px]" />}
         </button>
       </div>
     </div>

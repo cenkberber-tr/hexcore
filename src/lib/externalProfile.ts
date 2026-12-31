@@ -18,7 +18,7 @@ import {
   type PastNameSource,
 } from "./matchAnalytics";
 import type { ChampRowStat } from "./playerProfileAnalytics";
-import { seasonStartMs } from "./season";
+import { currentSeasonYear, seasonStartMs } from "./season";
 import { findSeenPuuid } from "./seenPlayers";
 import type { MatchDetail, MatchGame, RankedQueue } from "./types";
 
@@ -1252,11 +1252,14 @@ function hadAccountBeforeRiotIds(seasons: { seasonId: number }[]): boolean {
 }
 
 function opggSeasonLabel(seasonId: number): string {
-  return OPGG_SEASON_LABELS[seasonId] ?? `S${seasonId}`;
+  // From 2025 on a year is one season and OP.GG's ids go up by two: 35 should be 2027 (not seen yet).
+  const later = seasonId > 33 && seasonId % 2 === 1 ? `S${2026 + (seasonId - 33) / 2}` : undefined;
+  return OPGG_SEASON_LABELS[seasonId] ?? later ?? `S${seasonId}`;
 }
 
 function uggSeasonLabel(season: number): string {
-  return UGG_SEASON_LABELS[season] ?? `S${season}`;
+  // From 2025 on U.GG counts by the year (25, 26…).
+  return UGG_SEASON_LABELS[season] ?? (season > 26 ? `S${2000 + season}` : `S${season}`);
 }
 
 function normalizeTierName(tier: unknown): string {
@@ -1758,7 +1761,8 @@ export function normalizeUggProfile(
     const label = uggSeasonLabel(hr.season);
     const canonical = CANONICAL_SEASON_BY_LABEL[normalizeSeasonLabel(label)];
     const badge: PreviousSeasonBadge = {
-      seasonId: canonical ? canonical.seasonId : hr.season,
+      // OP.GG's ids, so a season both know is one: later ones by the same rule as in opggSeasonLabel.
+      seasonId: canonical ? canonical.seasonId : hr.season > 26 ? 33 + (hr.season - 26) * 2 : hr.season,
       label,
       tier,
       division: normalizeDivision(hr.rank, tier),
@@ -2874,7 +2878,7 @@ export async function fetchExternalProfile(
     invoke<unknown>("ugg_profile", {
       regionId: uggRegion,
       gameName: targetName,
-      tagLine: targetTag,
+      tagLine: targetTag,      seasonYear: currentSeasonYear(),
     }).then((raw) => normalizeUggProfile(raw, { gameName: targetName, tagLine: targetTag, platformId })),
   ]);
 
@@ -3573,7 +3577,7 @@ export async function fetchProfileEnrichment(
     invoke<unknown>("ugg_profile", {
       regionId: uggRegion,
       gameName,
-      tagLine,
+      tagLine,      seasonYear: currentSeasonYear(),
     }).then((raw) => normalizeUggProfile(raw, { gameName, tagLine, platformId })),
     invoke<string>("opgg_mcp_call", {
       tool: "lol_list_summoner_matches",

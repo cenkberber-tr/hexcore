@@ -283,7 +283,7 @@ function useAutomationParts(wide: boolean) {
         wide={wide}
         icon={Sparkles}
         label={t("Auto runes")}
-        detail={t("Puts on the runes that suit your champion, your lane opponent and both teams best, and follows the picks as they show. Your own pages are never changed. While it is on, runes can't be edited in champion select.")}
+        detail={t("Puts on the runes that suit your champion, your lane opponent and both teams best, and follows the picks as they show. Your own pages are never changed. Runes you choose or edit yourself stay.")}
         checked={a.autoRunes}
         onChange={(v) => a.set({ autoRunes: v })}
       />

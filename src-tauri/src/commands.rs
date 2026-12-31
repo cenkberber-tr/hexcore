@@ -530,9 +530,15 @@ async fn ugg_graphql(query: &str, variables: Value) -> AppResult<Value> {
     Ok(Value::Null)
 }
 
+/// U.GG's number of a year's season: 25 was 2025, 26 is 2026. A year that makes no sense counts as 2026.
+fn ugg_season(year: u32) -> u32 {
+    if (2025..2100).contains(&year) { year - 2000 } else { 26 }
+}
+
 /// Query public player profile, current ranks, and historic season ranks from U.GG GraphQL.
+/// `season_year`: the year whose season is played now (`src/lib/season.ts`).
 #[tauri::command]
-pub async fn ugg_profile(region_id: String, game_name: String, tag_line: String) -> AppResult<Value> {
+pub async fn ugg_profile(region_id: String, game_name: String, tag_line: String, season_year: u32) -> AppResult<Value> {
     let region_id = region_id.trim().to_ascii_lowercase();
     if !is_valid_ugg_region(&region_id) {
         return Err(AppError::InvalidRequest(format!("unsupported U.GG region: {region_id}")));
@@ -548,16 +554,18 @@ query ProfileLookup($regionId: String!, $riotUserName: String!, $riotTagLine: St
   getHistoricRanks(regionId: $regionId, riotUserName: $riotUserName, riotTagLine: $riotTagLine) {
     season queueId tier rank lp
   }
-  ranksCurrent: fetchProfileRanks(regionId: $regionId, riotUserName: $riotUserName, riotTagLine: $riotTagLine, seasonId: 26) {
+  ranksCurrent: fetchProfileRanks(regionId: $regionId, riotUserName: $riotUserName, riotTagLine: $riotTagLine, seasonId: CURRENT_SEASON) {
     rankScores { queueType tier rank lp wins losses }
   }
-  ranksPrev: fetchProfileRanks(regionId: $regionId, riotUserName: $riotUserName, riotTagLine: $riotTagLine, seasonId: 25) {
+  ranksPrev: fetchProfileRanks(regionId: $regionId, riotUserName: $riotUserName, riotTagLine: $riotTagLine, seasonId: PREVIOUS_SEASON) {
     rankScores { queueType tier rank lp wins losses }
   }
 }
 "#;
+    let season = ugg_season(season_year);
+    let query = QUERY.replace("CURRENT_SEASON", &season.to_string()).replace("PREVIOUS_SEASON", &(season - 1).to_string());
     ugg_graphql(
-        QUERY,
+        &query,
         serde_json::json!({
             "regionId": region_id,
             "riotUserName": game_name,
@@ -1369,5 +1377,15 @@ mod news_tests {
         assert!(is_valid_iso_timestamp("2026-11-16T04:00:52+09:00"));
         assert!(!is_valid_iso_timestamp(""));
         assert!(!is_valid_iso_timestamp("2026-11-16?foo=bar"));
+    }
+}
+
+#[cfg(test)]
+mod ugg_season_tests {
+    use super::ugg_season;
+
+    #[test]
+    fn follows_the_year() {
+        assert_eq!([2025, 2026, 2027, 0, 9999].map(ugg_season), [25, 26, 27, 26, 26]);
     }
 }
