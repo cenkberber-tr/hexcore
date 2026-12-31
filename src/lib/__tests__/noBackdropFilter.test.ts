@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import themeArt from "@/lib/themeArt.ts?raw";
 
 const files = { ...import.meta.glob<string>("/src/**/*.tsx", { query: "?raw", import: "default", eager: true }), ...import.meta.glob<string>("/src/**/*.css", { query: "?raw", import: "default", eager: true }) };
 
@@ -8,15 +9,14 @@ it("blurs nothing live", () => {
   expect(Object.entries(files).filter(([, s]) => /backdrop-blur|backdrop-filter:/.test(s)).map(([f]) => f)).toEqual([]);
 });
 
-// 0.4.0 gave the bar a GIF as it is: its blur was worked out for every frame.
+// 0.4.0 gave the bar a GIF as it is: its blur was worked out anew for every frame.
 it("blurs only the still picture of the player's own background", () => {
   expect(files["/src/components/layout/PageBackground.tsx"]).toContain("<BarBlur src={ownStillUrl(media)} />");
 });
 
-// The theme's filter over an endless film beside the pages is worked out for every frame as well.
-it("keeps the theme's filter off the social column's films", () => {
-  for (const f of ["PartyStatusCard", "ReceivedInvites"]) {
-    const film = files[`/src/shell/${f}.tsx`]!.match(/<video [^\n]*/)![0];
-    expect(film).toContain("own-art");
-  }
+// An SVG filter over a playing film made parts of the client's window go black, again and again (0.4.0).
+it("puts no SVG filter on films", () => {
+  const rules = themeArt.split("\n").filter((l) => l.includes("filter: url("));
+  expect(rules).toHaveLength(1);
+  expect(rules[0]).not.toMatch(/img, video|\$\{films\}/);
 });

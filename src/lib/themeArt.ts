@@ -3,6 +3,8 @@
 // over them turns their gold into the theme's accent and their blue-green into its second colour.
 // Greys, reds and greens stay.
 //
+// Films get CSS's own filters instead (`filmTint`), one colour each: the SVG filter over them made the client flicker.
+//
 // It lies on every picture of the client's interface plugins ("rcp-fe-lol-…") that stands alone: an
 // <img>, a <video>, or an empty box with one behind it; and on the game modes' icons. A new one follows by itself. By hand: the
 // class `theme-art` for a picture this doesn't find (from elsewhere, or behind other things), and
@@ -64,11 +66,49 @@ const OWN_COLOURS = [
   "position-assignment-intro/", "lol-loot/global/default/assets/videos", "reroll_crafter/",
 ];
 
+/** The matrix of one of CSS's own filters, as the browser works it out (Filter Effects, sRGB). */
+const SEPIA: Matrix = [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]];
+const LUMA: Rgb = [0.213, 0.715, 0.072];
+function turned(degrees: number): Matrix {
+  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  const turn: Matrix = [[-0.213, -0.715, 0.928], [0.143, 0.14, -0.283], [-0.787, 0.715, 0.072]];
+  return [0, 1, 2].map((y) => LUMA.map((l, x) => l + c * ((x === y ? 1 : 0) - l) + s * turn[y]![x]!)) as Matrix;
+}
+const saturated = (k: number): Matrix => [0, 1, 2].map((y) => LUMA.map((l, x) => l + k * ((x === y ? 1 : 0) - l))) as Matrix;
+const through = (m: Matrix, c: Rgb) => m.map((row) => Math.max(0, Math.min(1, row.reduce((sum, v, i) => sum + v * c[i]!, 0)))) as Rgb;
+
+/** What a grey becomes under `filmTint`'s filter. */
+export const tinted = (grey: number, hue: number, strength: number): Rgb => through(saturated(strength), through(turned(hue), through(SEPIA, [grey, grey, grey])));
+
+/**
+ * One colour for a film's light, of CSS's own filters alone: the client's browser (Chromium 108) can't keep up with an
+ * SVG filter over a playing film. Parts of the window went black or missing for a frame, again and again, wherever they
+ * were (a player's report on 0.4.0, measured in the client on 2026-12-31: 109 of 120 frames, none with these).
+ */
+export function filmTint(to: Rgb): string {
+  const goal = to.map((v) => v / 255) as Rgb;
+  const light = (c: Rgb) => c.reduce((sum, v, i) => sum + v * LUMA[i]!, 0);
+  let best = { off: Infinity, hue: 0, strength: 1 };
+  for (let hue = 0; hue < 360; hue += 4) {
+    for (let strength = 0; strength <= 5; strength += 0.25) {
+      const got = tinted(0.35, hue, strength);
+      // Compared at the same brightness: only the colour is chosen here.
+      const scale = light(goal) / Math.max(0.01, light(got));
+      const off = got.reduce((sum, v, i) => sum + (v * scale - goal[i]!) ** 2, 0);
+      if (off < best.off) best = { off, hue, strength };
+    }
+  }
+  return `grayscale(1) sepia(1) hue-rotate(${best.hue}deg) saturate(${best.strength})`;
+}
+
 /** Where the filter lies; Tailwind's own filters (brightness, grey…) go on working on top of it. */
 function artRule(): string {
   const not = (attr: string) => `:not(.own-art, ${OWN_COLOURS.map((part) => `[${attr}*="${part}" i]`).join(", ")})`;
   const ours = ["blur", "brightness", "contrast", "grayscale", "hue-rotate", "invert", "saturate", "sepia", "drop-shadow"].map((f) => `var(--tw-${f})`).join(" ");
-  return `.theme-art, .nav-tab::before, :is(img, video):is([src*="game-select-icon"], [src*="/icon-empty"]), :is(img, video)[src*="/rcp-fe-lol-"]${not("src")}, :empty[style*="/rcp-fe-lol-"]:not([style*="mask"])${not("style")} { filter: url(#theme-art) ${ours}; }`;
+  const films = `video:is([src*="game-select-icon"], [src*="/icon-empty"]), video[src*="/rcp-fe-lol-"]${not("src")}`;
+  return `.theme-art, .nav-tab::before, img:is([src*="game-select-icon"], [src*="/icon-empty"]), img[src*="/rcp-fe-lol-"]${not("src")}, :empty[style*="/rcp-fe-lol-"]:not([style*="mask"], video)${not("style")} { filter: url(#theme-art) ${ours}; }
+${films} { filter: var(--film-tint) ${ours}; }
+video[src*="/navigation_magic_"] { --film-tint: var(--film-tint-gold); }`;
 }
 
 /** The rule's stylesheet. Made in script: a `<style>` put on the page is blocked by the release build's CSP. */
@@ -90,6 +130,10 @@ export function applyArtFilter(choice: string) {
     box.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
     document.body.append(box);
   }
+  const { gold, teal } = movedTones(choice);
+  // The client's films are blue light; its menu's are gold.
+  document.documentElement.style.setProperty("--film-tint", filmTint(teal.to));
+  document.documentElement.style.setProperty("--film-tint-gold", filmTint(gold.to));
   box.innerHTML = `<svg width="0" height="0"><filter id="theme-art" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">${inside}</filter></svg>`;
   if (!sheet) {
     sheet = new CSSStyleSheet();

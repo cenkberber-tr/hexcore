@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.1",
+    notes: [
+      tk("With a colour theme on, parts of Hexcore inside the client (your name at the top right, a strip of the friend list or the lobby) no longer flicker or go black."),
+    ],
+  },
+  {
     version: "0.4.0",
     notes: [
       tk("Clash is in Hexcore: the hub, your team, finding a team, the bracket, winners and awards."),

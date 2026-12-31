@@ -126,7 +126,7 @@ export function ReceivedInvites() {
           {/* The client's blue smoke behind the invites, over its still picture. It is part of the card,
               not a page's background: it plays whatever "The client's own backgrounds" says. */}
           <div aria-hidden className="absolute inset-x-0 top-1/2 -mt-[101px] h-[202px] bg-no-repeat" style={{ backgroundImage: `url(${PARTIES}/static_game_panel_bg.png)` }}>
-            {!reduceMotion && <video src={`${PARTIES}/social-panel-bg-loop.webm`} autoPlay loop muted playsInline className="own-art h-full max-w-none" />}
+            {!reduceMotion && <video src={`${PARTIES}/social-panel-bg-loop.webm`} autoPlay loop muted playsInline className="h-full max-w-none" />}
           </div>
           <div className="relative flex max-h-[202px] flex-col">
             <div className="mt-px flex h-[32px] shrink-0 items-center pl-[9px] pr-[5px] text-grey-1">

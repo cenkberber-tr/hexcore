@@ -5022,6 +5022,7 @@
   "Wins clearly more on the red side than on the blue.": "Kırmızı tarafta, mavi tarafa göre belirgin şekilde daha çok kazanıyor.",
   "Wins in games under 25 min": "25 dk altı kazanma oranı",
   "Wins most with {name}": "En çok {name} ile kazanıyor",
+  "With a colour theme on, parts of Hexcore inside the client (your name at the top right, a strip of the friend list or the lobby) no longer flicker or go black.": "Renk teması açıkken Hexcore'un istemci içindeki bazı yerleri (sağ üstteki adın, arkadaş listesinden ya da lobiden bir şerit) artık titremiyor ve kararmıyor.",
   "With a file password": "Dosya şifresiyle",
   "With a teammate": "Takım arkadaşıyla",
   "With account info hidden, refreshing all accounts no longer shows their names.": "Hesap bilgileri gizliyken bütün hesapları yenilemek artık adlarını göstermiyor.",

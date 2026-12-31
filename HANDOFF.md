@@ -11,10 +11,11 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 
 **Versions and git**
 - Published: **0.4.0** (2026-12-31, tag `v0.4.0`). Before it 0.3.4 (2026-12-27, tag `v0.3.4` at `6d890f6`).
+- In work: **0.4.1**, a bug-fix release from player reports (below); its number is already in the files. Published only at the maintainer's word.
 - All work is on `main`, and only there: no other branch or worktree.
 
 **Next**
-1. What players say about 0.4.0 comes first; it goes into a 0.4.1 or 0.5.0, at the maintainer's word. If they are content, a break.
+1. 0.4.1: what players report about 0.4.0. If they are content after it, a break.
 2. 0.5.0: the Scenario Builder (below).
 
 **What 0.4.0 brought:** Clash; every screen compared with the client's own files; Profile Analysis, settings, automation, items and the champion's card laid out anew; the event pass; Arena's season journey; setting profiles, automatic replays,
@@ -43,6 +44,13 @@ is changed only when the maintainer asks for that very change; and Claude does n
 ### 0.5.0 (planned, the maintainer's word of 2026-12-27)
 Main goal: finish the Scenario Builder (`features/scenario/`, `lib/scenario.ts`, `lib/championMechanics.ts`, `lib/durabilityScenario.ts`; still marked beta) completely and without faults, to the standard
 of a real scenario builder in the full sense of the word. Not started and not planned in detail: go through what it covers and where its numbers are off first, then agree on the plan with the maintainer.
+
+### 0.4.1 (in work since 2026-12-31)
+- **Flicker and black boxes inside the client: found and fixed.** A player's report on 0.4.0, which the maintainer brought about on their own computer (own theme colour, a moving background, a party). The client's
+  browser can't keep up with an SVG filter (`url(#theme-art)`) over a playing film: for a frame at a time a strip went black, or a part such as the name at the top right was missing, anywhere in the window. Measured in the
+  running client: a black box in 101 of 120 frames, 0 of 480 with CSS's own filters. A still background made it rare (5 of 120). Films now get one colour from `filmTint` (`lib/themeArt.ts`); pictures keep the SVG filter.
+  The green film of an open party keeps its colour. The top bar's blurred copy is always the still picture (`PageBackground.tsx`): less work, not the cause.
+  Measured again with 0.4.1's dev app inside the client: 0 of 600 frames, and 119 of 120 with the old filter put back. Not yet with a release build. It may also be what "parts left undrawn" below was; the original theme has no filter, so not there.
 
 ### 0.4.0 (2026-12-27 to 2026-12-31)
 
