@@ -72,6 +72,7 @@ Windows, PowerShell 5.1: no `&&` / `||`; chain with `;` and check `$LASTEXITCODE
 | Bundle | `pnpm build` |
 | Rust check | `cargo check --no-default-features` in `src-tauri/` |
 | Signed release | `pnpm release` (see `scripts/release.mjs`) |
+| Try a release build | `pnpm tauri build --no-bundle`, then `src-tauri/target/release/hexcore.exe`, own window and inside the client. **Before every release:** the page rules (CSP) hold only there, the dev app has none |
 
 Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm build` (plus
 `cargo check` after Rust changes), and report what each run actually returned.
@@ -156,7 +157,7 @@ What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx
    button, e.g. ARAM: Mayhem), the client is closed gracefully with `/process-control/v1/process/quit`
    (it signs out, which ends champion select) and stays closed: Hexcore's window comes back with the sign-in screen. Never kill the processes for it: without
    the sign-out the game starts and the player joins late or AFK.
-9. **Heavy pages**: long lists draw a row when it comes near (`useNear`); a clock redraws only what
+9. **Heavy pages**: nothing that stays on screen may animate without an end by painting (box-shadow, filter, background): a 6 px dot cost most of a core. long lists draw a row when it comes near (`useNear`); a clock redraws only what
    shows it, never a whole screen; pages kept behind the open one must not redraw. SGP pages are trimmed in Rust to the fields the app reads; season progress is
    throttled; the match list is memoized and needs stable props (`useStableCallback`,
    `useStableList` in `PlayerLookupPage.tsx`).

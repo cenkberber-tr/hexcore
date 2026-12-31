@@ -547,8 +547,8 @@
 }
 
 /*
- * The client's notification light: a small gold lamp that breathes, its glow swelling and
- * fading. Size it with width/height. With Reduce motion it stays lit (the resting style below).
+ * The client's notification light: a small gold lamp that breathes a few times, its glow swelling
+ * and fading, and then stays lit. Size it with width/height. With Reduce motion it stays lit (the resting style below).
  */
 /* In the components layer, so a caller's utilities (absolute, positions) win over its defaults. */
 @layer components {
@@ -558,7 +558,9 @@
     border-radius: 9999px;
     background: radial-gradient(circle at 50% 45%, rgb(var(--lamp-1)) 0%, rgb(var(--lamp-2)) 35%, rgb(var(--lamp-3)) 75%, rgb(var(--lamp-4)) 100%);
     box-shadow: 0 0 4px 1px rgb(var(--lamp-light) / 0.75);
-    animation: notify-breathe 1.6s ease-in-out infinite;
+    /* A few times when it comes, then a steady light: without an end this dot had the whole window drawn
+       anew on every frame, most of a processor core, for as long as something was unread. */
+    animation: notify-breathe 1.6s ease-in-out 4;
   }
   .notify-dot::after {
     content: "";
@@ -567,7 +569,7 @@
     border-radius: inherit;
     background: radial-gradient(circle, rgb(var(--lamp-light) / 0.6) 0%, rgb(var(--lamp-light) / 0) 70%);
     opacity: 0.6;
-    animation: notify-halo 1.6s ease-in-out infinite;
+    animation: notify-halo 1.6s ease-in-out 4;
   }
 }
 @keyframes notify-breathe {
@@ -577,6 +579,12 @@
 @keyframes notify-halo {
   0%, 100% { opacity: 0; transform: scale(0.6); }
   50% { opacity: 1; transform: scale(1.35); }
+}
+
+/* A mark kept in its place but out of sight still had the page drawn on every frame. */
+[aria-hidden="true"] .animate-spin-slow,
+[aria-hidden="true"].animate-spin-slow {
+  animation-play-state: paused;
 }
 
 /* A loading mark that shows only when the wait gets noticeable (PageCache.tsx). */

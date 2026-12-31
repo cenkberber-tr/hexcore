@@ -495,11 +495,41 @@ function tellScreens() {
   send({ type: "screens-log", screens: told });
 }
 
+// Unseen, the client's looping films (the lights behind its menu, thirteen of them) and endless animations still cost
+// about half a processor core and kept the graphics card drawing. They stand while Hexcore covers them and go on after.
+// What ends by itself is left alone: the client waits for the end of some to go on. So is a film with sound.
+const stilled = new Set();
+const isLoop = (el) => el.loop && !el.paused && (el.muted || !el.webkitAudioDecodedByteCount);
+function stillClient() {
+  for (const film of document.querySelectorAll("[data-hexcore-under] video")) {
+    if (!isLoop(film)) continue;
+    film.pause();
+    stilled.add(film);
+  }
+  for (const a of document.getAnimations()) {
+    if (a.playState !== "running" || a.effect?.getTiming().iterations !== Infinity || !a.effect.target?.closest?.("[data-hexcore-under]")) continue;
+    a.pause();
+    stilled.add(a);
+  }
+}
+function wakeClient() {
+  for (const it of stilled) {
+    try {
+      if (it instanceof Animation) it.play();
+      else if (it.isConnected) it.play().catch(() => undefined);
+    } catch {
+      // Its element is gone.
+    }
+  }
+  stilled.clear();
+}
+
 function restClient() {
   const frame = frameEl();
   watchPage(frame);
   if (!covers(frame)) {
     coveredAt = 0;
+    wakeClient();
     for (const el of document.querySelectorAll("[data-hexcore-under]")) el.removeAttribute("data-hexcore-under");
     return;
   }
@@ -510,6 +540,7 @@ function restClient() {
     if (el.className?.includes?.("hexcore-") || el.hasAttribute("data-hexcore-under")) continue;
     if ((Number(getComputedStyle(el).zIndex) || 0) < top) el.setAttribute("data-hexcore-under", "");
   }
+  stillClient();
   tellScreens();
 }
 

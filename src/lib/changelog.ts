@@ -63,6 +63,8 @@ export const CHANGELOG: Release[] = [
       tk("Swiftplay: the window for your two picks looks and works as in the client, with positions, spells, runes and the ward in it. Runes open in the recommended pages or in the editor, where your rune pages can be changed, added and deleted."),
       tk("In the low priority queue the client's own window says how long you still wait, and goes by itself when it is over. You can put it away and go on using Hexcore; the queue's card keeps the time."),
       tk("Active penalties show in red over the friends list, as in the client: how many games or how much time each has left."),
+      tk("Hexcore is much lighter while it stands open: a small notification light had the whole window drawn anew all the time, and the client's films went on playing unseen under Hexcore. Both rest now."),
+      tk("Counting seasons in the live game panel and Profile Analysis asks the client far fewer questions."),
       tk("The client's frames, buttons and icons are downloaded once into Hexcore's data folder and used from there (about 110 MB); other pictures and films are kept there once they were seen. They no longer go missing when the server they come from doesn't answer."),
       tk("Match Found shows its ring, map and buttons at once: they are fetched while you are in the lobby. Before, a slow connection could leave only the text."),
       tk("Live game panel: every player's card tells how many games they played in the last 30 days and this season, with Solo/Duo and Flex apart."),

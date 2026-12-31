@@ -275,6 +275,37 @@ fn is_valid_puuid(s: &str) -> bool {
     t.len() >= 10 && t.len() <= 128 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// What a page of match history is asked with: the region's address and the client's own token.
+pub struct HistoryDoor {
+    base: &'static str,
+    token: String,
+    since: std::time::Instant,
+}
+/// A live game's ten seasons are hundreds of pages in a row: the client isn't asked for both before each.
+const DOOR_KEPT: std::time::Duration = std::time::Duration::from_secs(60);
+
+async fn history_door(lcu: &crate::lcu::client::LcuClient, anew: bool) -> AppResult<std::sync::Arc<HistoryDoor>> {
+    // One asks, the others wait for its answer. Kept with the connection: another sign-in has another one.
+    let mut kept = lcu.history.lock().await;
+    if let Some(door) = kept.as_ref().filter(|d| !anew && d.since.elapsed() < DOOR_KEPT) {
+        return Ok(door.clone());
+    }
+    // It wants the entitlements' accessToken, not the league session's.
+    let (ent, reg) = tokio::try_join!(lcu.request("GET", "/entitlements/v1/token", None), lcu.request("GET", "/riotclient/region-locale", None))?;
+    let token = ent.body.get("accessToken").and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or_else(|| AppError::InvalidRequest("missing entitlements access token".into()))?.to_string();
+    let region = reg.body.get("region").and_then(Value::as_str).unwrap_or_default();
+    let base = sgp_match_history_host(region).ok_or_else(|| AppError::InvalidRequest(format!("unsupported SGP region: {region}")))?;
+    let door = std::sync::Arc::new(HistoryDoor { base, token, since: std::time::Instant::now() });
+    *kept = Some(door.clone());
+    Ok(door)
+}
+
+/// One for all pages, so they share a connection.
+fn history_http() -> &'static reqwest::Client {
+    static HTTP: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    HTTP.get_or_init(|| reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build().unwrap_or_default())
+}
+
 /// Query Riot's regional SGP match history summary for a player, returning up
 /// to 100 games per page across all modes (including ARAM: Mayhem, Arena, etc.)
 /// beyond the LCU's 20-game cap. Uses the running client's own entitlements
@@ -288,38 +319,23 @@ pub async fn sgp_match_history(manager: Manager<'_>, puuid: String, start_index:
     let count = count.clamp(1, 100);
     let lcu = manager.client().ok_or(AppError::NotConnected)?;
 
-    // SGP match-history-query requires the LCU entitlements accessToken (not league-session-token).
-    let ent_res = lcu.request("GET", "/entitlements/v1/token", None).await?;
-    let token = ent_res
-        .body
-        .get("accessToken")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| AppError::InvalidRequest("missing entitlements access token".into()))?
-        .to_string();
-
-    // Determine region from the connected League client to pick the right regional SGP cluster.
-    let reg_res = lcu.request("GET", "/riotclient/region-locale", None).await?;
-    let region = reg_res
-        .body
-        .get("region")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let base = sgp_match_history_host(region)
-        .ok_or_else(|| AppError::InvalidRequest(format!("unsupported SGP region: {region}")))?;
-
-    let web = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build()?;
-    let url = format!("{base}/match-history-query/v1/products/lol/player/{puuid}/SUMMARY");
+    let path = format!("/match-history-query/v1/products/lol/player/{puuid}/SUMMARY");
     let began = std::time::Instant::now();
-    let answer = web
-        .get(url)
-        .bearer_auth(&token)
-        // 100 games are some 12 MB as they are.
-        .header(reqwest::header::ACCEPT_ENCODING, "gzip")
-        .query(&[("startIndex", start_index.to_string()), ("count", count.to_string())])
-        .send()
-        .await?
-        .error_for_status()?;
+    let ask = |door: std::sync::Arc<HistoryDoor>| {
+        let request = history_http()
+            .get(format!("{}{path}", door.base))
+            .bearer_auth(&door.token)
+            // 100 games are some 12 MB as they are.
+            .header(reqwest::header::ACCEPT_ENCODING, "gzip")
+            .query(&[("startIndex", start_index.to_string()), ("count", count.to_string())]);
+        request.send()
+    };
+    let mut answer = ask(history_door(&lcu, false).await?).await?;
+    if matches!(answer.status().as_u16(), 401 | 403) {
+        // The kept token ran out meanwhile.
+        answer = ask(history_door(&lcu, true).await?).await?;
+    }
+    let answer = answer.error_for_status()?;
     let packed = answer.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"));
     let bytes = answer.bytes().await?;
     // Unpacking and reading megabytes: not on the threads that answer everything else.

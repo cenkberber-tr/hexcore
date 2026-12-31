@@ -33,6 +33,8 @@ pub struct LcuClient {
     turns: Arc<Semaphore>,
     /// The same for pictures, which take a turn too: some turns are always left for the rest.
     pictures: Arc<Semaphore>,
+    /// How Riot's match history is asked (commands.rs), shared by the clones.
+    pub history: Arc<tokio::sync::Mutex<Option<Arc<crate::commands::HistoryDoor>>>>,
     pub creds: Credentials,
 }
 
@@ -55,7 +57,7 @@ impl LcuClient {
             .pool_idle_timeout(Duration::from_secs(30))
             .no_proxy()
             .build()?;
-        Ok(Self { http, base: creds.base_url(), turns: Arc::new(Semaphore::new(MAX_CONNECTIONS)), pictures: Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)), creds })
+        Ok(Self { http, base: creds.base_url(), turns: Arc::new(Semaphore::new(MAX_CONNECTIONS)), pictures: Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)), history: Arc::default(), creds })
     }
 
     pub async fn request(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<LcuResponse> {
