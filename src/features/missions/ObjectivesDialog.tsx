@@ -17,6 +17,7 @@ import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { lcuAssetUrl } from "@/lib/assets";
 import { errorMessage, formatNumber, timeLeft } from "@/lib/format";
 import { isClaimable, missionName, newMissions, type Mission } from "@/lib/missions";
+import { playSound } from "@/lib/sounds";
 import { buildCategories, expiresSoon, hasEnd, isDone, REST, rewardTotals, upcoming, type Category, type Group, type RawObjectives } from "@/lib/objectives";
 import { lcu } from "@/lib/lcu";
 import type { GameflowPhase } from "@/lib/types";
@@ -80,6 +81,8 @@ function CategoryTab({ icon, name, active, isNew, onClick }: { icon: React.React
     <button
       type="button"
       aria-current={active || undefined}
+      data-sound={active ? "none" : "gridClick"}
+      onMouseEnter={() => active || playSound("gridHover")}
       onClick={onClick}
       className={`mx-[13px] my-[9px] flex w-[calc(100%-26px)] items-center gap-[6px] border-b-2 border-grey-3 pb-[3px] text-left transition-[filter] duration-150 ${active ? "cursor-default brightness-[1.4]" : "hover:brightness-[1.3] active:brightness-[0.6]"}`}
     >
@@ -96,6 +99,8 @@ function GroupTab({ group, active, now, onClick }: { group: Group; active: boole
     <button
       type="button"
       aria-current={active || undefined}
+      data-sound={active ? "none" : "gridClick"}
+      onMouseEnter={() => active || playSound("gridHover")}
       onClick={onClick}
       className={`group relative mr-[13px] flex min-h-[42px] w-[calc(100%-13px)] items-center justify-between gap-[6px] py-[8px] pl-[16px] text-left transition-colors duration-150 ${
         active ? "bg-gradient-to-r from-gold-3/30 to-transparent" : "hover:bg-gold-1/5"

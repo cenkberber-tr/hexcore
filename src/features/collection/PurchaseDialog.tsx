@@ -134,6 +134,7 @@ export function PurchaseDialog({
             <button
               key={c}
               type="button"
+              data-sound="purchase"
               disabled={!ok || !!busy || !offer}
               onMouseEnter={() => setHover(c)}
               onMouseLeave={() => setHover(null)}

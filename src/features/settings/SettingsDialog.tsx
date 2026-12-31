@@ -20,7 +20,7 @@ import { CLIENT_HOST } from "@/host/clientHost";
 import { useLcuQuery } from "@/hooks/useLcuQuery";
 import { isTauri, subscribe } from "@/lib/lcu";
 import type { CurrentSummoner } from "@/lib/types";
-import { ATTACH_KEY, isInside, useAttachment } from "@/stores/attachment";
+import { ATTACH_KEYS, isInside, useAttachment } from "@/stores/attachment";
 import { useIsConnected } from "@/stores/connection";
 import { notify } from "@/stores/notifications";
 import { useSettings, type WindowSize } from "@/stores/settings";
@@ -123,7 +123,7 @@ function AttachButton() {
     <div className="shrink-0 border-t border-hex-line p-[14px]">
       <button type="button" className="lol-btn-ghost lol-btn-sm flex w-full items-center justify-center gap-[8px]" disabled={!state || busy} onClick={() => void toggle()}>
         <span className="truncate">{state && !isInside(state) ? t("Attach to the client") : t("Detach from the client")}</span>
-        <kbd className="shrink-0 rounded-[2px] bg-grey-3 px-[4px] font-sans text-[11px] leading-[16px] text-grey-1">{ATTACH_KEY}</kbd>
+        <kbd className="shrink-0 rounded-[2px] bg-grey-3 px-[4px] font-sans text-[11px] leading-[16px] text-grey-1">{ATTACH_KEYS}</kbd>
       </button>
     </div>
   );

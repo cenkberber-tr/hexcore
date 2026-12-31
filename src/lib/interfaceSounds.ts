@@ -7,11 +7,12 @@
 import { t } from "@/i18n";
 import { playSound, type SoundName } from "@/lib/sounds";
 import { useChat } from "@/stores/chat";
+import { useObjectives } from "@/stores/objectives";
 
 const INTERACTIVE = 'button, a[href], summary, input, [role="button"], [role="option"], [role="menuitem"], [role="tab"], [role="switch"], [role="combobox"]';
 const GOLD_BUTTON = ".lol-btn, .lol-btn-play, .lol-btn-ghost, .lol-btn-danger, .home-cta";
 /** What a pointer over a control with this press sound plays; the others are silent, as in the client. */
-const HOVER: Partial<Record<SoundName, SoundName>> = { tab: "buttonHover", textClick: "buttonHover", button: "buttonHover", close: "closeHover", identitySelect: "identityHover" };
+const HOVER: Partial<Record<SoundName, SoundName>> = { tab: "buttonHover", textClick: "buttonHover", button: "buttonHover", close: "closeHover", identitySelect: "identityHover", shopBuy: "shopBuyHover", runePick: "runeHover", rolesOpen: "buttonHover", roleSelect: "roleHover", reroll: "rerollHover", purchase: "purchaseHover", rewardPick: "rewardHover", slide: "slideHover", clashLockIn: "clashLockInHover" };
 
 /** The control under an event's target, when it can be pressed. */
 function controlAt(target: EventTarget | null): Element | null {
@@ -81,11 +82,16 @@ export function installInterfaceSounds(play: (name: SoundName) => void = playSou
   const offChat = useChat.subscribe((s, p) => {
     if (s.open !== p.open) play(s.open ? "chatOpen" : "chatClose");
   });
+  // Objectives: the chat's sound as it opens, its X's however it closes (pressed, the X's own comes first and is the only one).
+  const offObjectives = useObjectives.subscribe((s, p) => {
+    if (s.open !== p.open) play(s.open ? "chatOpen" : "close");
+  });
   return () => {
     document.removeEventListener("click", onClick, true);
     document.removeEventListener("pointerover", onOver, true);
     document.removeEventListener("pointermove", onMove, true);
     document.removeEventListener("pointerdown", onDown, true);
     offChat();
+    offObjectives();
   };
 }

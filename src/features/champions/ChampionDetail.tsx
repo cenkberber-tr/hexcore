@@ -504,6 +504,7 @@ export function ChampionDetail({
                 <button
                   key={i}
                   type="button"
+                  data-sound={i ? "arrowForward" : "arrowBack"}
                   disabled={!c}
                   onClick={() => c && onGo(c)}
                   title={c ? label : undefined}

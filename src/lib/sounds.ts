@@ -11,6 +11,7 @@ const CS = "/fe/lol-champ-select/sounds";
 const UIKIT = "/fe/lol-uikit";
 const PERKS = "/fe/lol-collections/perks/audio";
 const SOCIAL = "/fe/lol-social/sounds";
+const VOICE = "/fe/lol-premade-voice";
 const HONOR = `${STATIC}/honor`;
 const GAME_DATA = "/lol-game-data/assets/v1";
 
@@ -81,7 +82,6 @@ const SOUNDS = {
   // The rune editor.
   runeHover: ["sfx-ui", `${PERKS}/sfx-uikit-grid-hover.ogg`],
   runePick: ["sfx-ui", `${PERKS}/sfx-perks-grid-select-default.ogg`],
-  runePath: ["sfx-ui", `${PERKS}/sfx-perks-lightsaber.ogg`],
   // For the sample draft: in a real one the client plays these itself.
   bansLocked: ["sfx-notifications", `${CS}/sfx-cs-draft-10ban-team-bans-locked.ogg`],
   enemyBan: ["sfx-notifications", `${CS}/sfx-cs-draft-10ban-enemy-ban.ogg`],
@@ -98,11 +98,59 @@ const SOUNDS = {
   honorVote: ["sfx-ui", `${HONOR}/sfx-honor-vote-cast.ogg`],
   /** With Reduce motion, as in the client's low spec mode. */
   honorVoteShort: ["sfx-ui", `${HONOR}/sfx-honor-vote-cast-low-spec.ogg`],
+  // Your Shop: over a card, a card turned over (the press and its reveal), the offer's Buy button, bought.
+  shopCardHover: ["sfx-ui", `${STATIC}/po-sfx-uikit-button-gold-hover.ogg`],
+  shopReveal: ["sfx-ui", `${STATIC}/sfx-yourshop-reveal-click.ogg`],
+  shopRevealIntro: ["sfx-ui", `${STATIC}/po-sfx-card-activate.ogg`],
+  shopBuyHover: ["sfx-ui", `${STATIC}/sfx-yourshop-store-purchase-modal-button-hover.ogg`],
+  shopBuy: ["sfx-ui", `${STATIC}/sfx-yourshop-uikit-button-gold-click.ogg`],
+  shopBought: ["sfx-ui", `${STATIC}/sfx-yourshop-stinger.ogg`],
+  // The lobby's position picks: the menu, its positions, and the one that lands in its slot.
+  rolesOpen: ["sfx-ui", `${PARTIES}/sfx-radialmenu-open.ogg`],
+  roleHover: ["sfx-ui", `${PARTIES}/sfx-radialmenu-role-hover.ogg`],
+  roleSelect: ["sfx-ui", `${PARTIES}/sfx-radialmenu-role-select.ogg`],
+  rolePrimary: ["sfx-ui", `${PARTIES}/sfx-radialmenu-role-primary.ogg`],
+  roleSecondary: ["sfx-ui", `${PARTIES}/sfx-radialmenu-role-secondary.ogg`],
+  // Champion select: the reroll die and a swap asked for.
+  rerollHover: ["sfx-ui", `${CS}/sfx-cs-button-reroll-hover.ogg`],
+  reroll: ["sfx-ui", `${CS}/sfx-cs-button-reroll-click.ogg`],
+  swapAsk: ["sfx-ui", `${CS}/sfx-cs-button-swap-click.ogg`],
+  // A price that buys.
+  purchaseHover: ["sfx-ui", `${UIKIT}/sfx-purchase-button-hover.ogg`],
+  purchase: ["sfx-ui", `${UIKIT}/sfx-purchase-button-click.ogg`],
+  // Objectives: one of several rewards.
+  rewardHover: ["sfx-ui", "/fe/lol-navigation/sfx-uikit-button-generic-hover.ogg"],
+  rewardPick: ["sfx-ui", "/fe/lol-navigation/sfx-missions-receive-key.ogg"],
+  // The skin viewer: to the sides, its panels, only the picture. The champion card's arrows.
+  browseLeft: ["sfx-ui", "/fe/lol-collections/audio/sfx-collection-browse-left-click.ogg"],
+  browseRight: ["sfx-ui", "/fe/lol-collections/audio/sfx-collection-browse-right-click.ogg"],
+  flyoutOpen: ["sfx-ui", "/fe/lol-collections/audio/sfx-uikit-button-flyout-open-click.ogg"],
+  flyoutClose: ["sfx-ui", "/fe/lol-collections/audio/sfx-uikit-button-flyout-close-click.ogg"],
+  enlarge: ["sfx-ui", "/fe/lol-collections/audio/sfx-collection-browse-enlarge-click.ogg"],
+  arrowBack: ["sfx-ui", "/fe/lol-champion-details/audio/sfx-champselect-button-arrowback-click.ogg"],
+  arrowForward: ["sfx-ui", "/fe/lol-champion-details/audio/sfx-champselect-button-arrowfwd-click.ogg"],
+  // The profile: its crest pressed, the flash over what was chosen for it, "What is Ranked?" turned.
+  crest: ["sfx-ui", `${STATIC}/sfx-profile-summoner-big-click.ogg`],
+  identityFlash: ["sfx-ui", `${STATIC}/challenges/sfx-identity-customizer-preview-selection.ogg`],
+  slideHover: ["sfx-ui", `${UIKIT}/sfx-uikit-arrow-button-hover.ogg`],
+  slide: ["sfx-ui", `${UIKIT}/sfx-uikit-click-and-slide.ogg`],
+  clashLockInHover: ["sfx-ui", "/fe/lol-clash/assets/audio/sfx-clash-action-button-forward-hover.ogg"],
+  clashLockIn: ["sfx-ui", "/fe/lol-clash/assets/audio/sfx-clash-player-lockin.ogg"],
+  // Voice chat: your microphone, and in or out of the channel.
+  voiceMute: ["sfx-ui", `${VOICE}/sfx-vc-mute-button-click.ogg`],
+  voiceUnmute: ["sfx-ui", `${VOICE}/sfx-vc-unmute-button-click.ogg`],
+  voiceOn: ["sfx-ui", `${VOICE}/sfx-vc-channel-toggle-on-click.ogg`],
+  voiceOff: ["sfx-ui", `${VOICE}/sfx-vc-channel-toggle-off-click.ogg`],
+  // A friend taken up and put into a folder, a folder's new name saved.
+  friendDrag: ["sfx-ui", `${SOCIAL}/sfx-soc-ui-drag.ogg`],
+  friendDrop: ["sfx-ui", `${SOCIAL}/sfx-soc-ui-drop.ogg`],
+  socialSaved: ["sfx-ui", `${SOCIAL}/sfx-soc-notif-success.ogg`],
   // For the sample vote: in a real one the client plays it as its own screen opens.
   honorIntro: ["sfx-ui", `${HONOR}/sfx-honor-voting-intro.ogg`],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type SoundName = keyof typeof SOUNDS;
+export const SOUND_NAMES: ReadonlySet<string> = new Set(Object.keys(SOUNDS));
 
 /** Sounds the client plays itself at an event; only loaded ahead, so they start at once. */
 const EVENT_SOUNDS = [
@@ -148,6 +196,34 @@ export function playLootSound(name: string) {
 /** A summoner spell chosen: each has its own sound. */
 export function playSpellSound(id: number) {
   post({ play: ["sfx-ui", `${CS}/sfx-spellchoose-${id}.ogg`] });
+}
+
+/** The runes with a sound of their own (rcp-fe-lol-collections, its perks' audio); the rest share one. */
+const RUNES: Record<number, string> = {
+  8005: "prec-keystone-pta", 8008: "prec-keystone-lt", 8010: "prec-keystone-con", 8021: "prec-keystone-ff",
+  8112: "dom-keystone-elec", 8124: "dom-keystone-pred", 8128: "dom-keystone-dh", 9923: "dom-keystone-hob",
+  8214: "sorc-keystone-sk", 8229: "sorc-keystone-ac", 8230: "sorc-keystone-pr", 8992: "lockin-keystone-8992",
+  8437: "res-keystone-gotu", 8439: "res-keystone-a", 8465: "res-keystone-g",
+  8351: "insp-keystone-ga", 8360: "insp-keystone-ss", 8369: "insp-keystone-vp",
+  8120: "runes-gp", 8136: "runes-zw", 8224: "runes-No", 8306: "runes-cb", 8313: "runes-pt", 8316: "runes-ma", 8321: "runes-sc", 8345: "runes-bd", 8446: "runes-d", 8473: "runes-Bp",
+};
+const PATHS: Record<number, string> = { 8000: "prec", 8100: "dom", 8200: "sorc", 8300: "insp", 8400: "res" };
+export const runeSound = (id: number) => `${PERKS}/sfx-perks-${RUNES[id] ?? "runes-default"}.ogg`;
+export const pathSound = (id: number, primary: boolean) => `${PERKS}/sfx-perks-${PATHS[id] ?? "default"}-${primary ? "primary" : "secondary"}-intro.ogg`;
+
+/** A rune chosen in the editor. */
+export function playRuneSound(id: number) {
+  post({ play: ["sfx-ui", runeSound(id)] });
+}
+
+/** A path chosen there, as the first or the second one. */
+export function playPathSound(id: number, primary: boolean) {
+  post({ play: ["sfx-ui", pathSound(id, primary)] });
+}
+
+/** As the rune editor opens: its own sounds, too many to keep from the start. */
+export function loadRuneSounds() {
+  post({ load: [...Object.keys(RUNES), 0].map((id) => runeSound(Number(id))).concat(Object.keys(PATHS).flatMap((id) => [pathSound(Number(id), true), pathSound(Number(id), false)])) });
 }
 
 /** One of the client's shared sounds, by its file name ("sfx-exalted-hub-summon-x1-click"). */

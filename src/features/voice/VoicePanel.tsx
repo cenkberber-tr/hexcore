@@ -133,9 +133,9 @@ function Panel() {
           {t(STATES[state])}
         </FadeSwitch>
         {state === "connected" ? (
-          <ArtButton name="disconnect" label={t("Disconnect from voice chat")} onClick={() => void voice.disconnect()} />
+          <ArtButton name="disconnect" sound="voiceOff" label={t("Disconnect from voice chat")} onClick={() => void voice.disconnect()} />
         ) : (
-          <ArtButton name="reconnect" label={t("Connect to voice chat")} disabled={state === "connecting" || message !== "connect"} onClick={() => void voice.connect()} />
+          <ArtButton name="reconnect" sound="voiceOn" label={t("Connect to voice chat")} disabled={state === "connecting" || message !== "connect"} onClick={() => void voice.connect()} />
         )}
       </div>
       <Me voice={voice} />
@@ -173,6 +173,7 @@ function Me({ voice }: { voice: Voice }) {
           disabled={off || ptt}
           label={ptt ? t("Disabled while you use push to talk.") : muted ? t("Unmute yourself") : t("Mute yourself")}
           pressed={muted}
+          sound={muted ? "voiceUnmute" : "voiceMute"}
           onClick={() => void voice.muteSelf()}
         />
       </Row>

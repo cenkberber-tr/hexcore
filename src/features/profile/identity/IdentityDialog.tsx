@@ -23,6 +23,7 @@ import { errorMessage } from "@/lib/format";
 import { useChallengeTexts } from "@/lib/gameData";
 import { inventoryDate, placeToken, saveIdentity, toSlots, type BannerEntry, type IdentityDraft, type IdentityTitle, type Tokens } from "@/lib/identity";
 import { effectiveCrest } from "@/lib/regalia";
+import { playSound } from "@/lib/sounds";
 import type { ChallengeSummary, ChatMe, CurrentSummoner, InventoryItem, Regalia, SummonerProfile } from "@/lib/types";
 import { applyProfile, describeFields, PartialApplyError } from "@/lib/profileActions";
 import { applyLayout, type ProfileLayout } from "@/lib/profileLayout";
@@ -197,7 +198,9 @@ function Body({ first, onClose, saver }: { first: IdentityTab; onClose: () => vo
 
   const choose = (change: IdentityDraft, file: string, x: number, y: number) => {
     setDraft((d) => ({ ...d, ...change }));
-    if (!still) setFlash((f) => ({ key: (f?.key ?? 0) + 1, file, x, y }));
+    if (still) return;
+    playSound("identityFlash");
+    setFlash((f) => ({ key: (f?.key ?? 0) + 1, file, x, y }));
   };
   const setTokens = (tokens: Tokens) => setDraft((d) => ({ ...d, tokens }));
   const worn = titleKey ? (borrowed ? Object.values(allTitles ?? {}) : titles)?.find((x) => x.contentId === titleKey) : undefined;

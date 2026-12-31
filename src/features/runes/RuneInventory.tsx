@@ -13,7 +13,7 @@ import { usePointerDrag } from "@/hooks/usePointerDrag";
 import { createPortal } from "react-dom";
 import { moveTo } from "@/lib/order";
 import { lcu } from "@/lib/lcu";
-import { playSound } from "@/lib/sounds";
+import { loadRuneSounds, playPathSound, playRuneSound, playSound } from "@/lib/sounds";
 import { lcuAssetUrl } from "@/lib/assets";
 import { stripTags } from "@/lib/ddragon";
 import { errorMessage } from "@/lib/format";
@@ -340,7 +340,7 @@ function PageCard({ page, perks, styles, onOpen }: { page: RunePage; perks: Map<
   const card = lcuAssetUrl(art?.[`${base}${page.selectedPerkIds[0] || 0}`] ?? art?.[`${base}0`]) ?? (p.key ? `${ART}/${p.key}/inventory_card.jpg` : null);
   const names = (ids: number[]) => ids.map((id) => perks.get(id)?.name).filter(Boolean) as string[];
   return (
-    <button type="button" onClick={onOpen} className="group relative block h-[277px] w-[170px] overflow-hidden bg-black text-left">
+    <button type="button" data-sound="runePick" onClick={onOpen} className="group relative block h-[277px] w-[170px] overflow-hidden bg-black text-left">
       <span
         aria-hidden
         className={`absolute inset-0 scale-[1.02] bg-cover bg-center transition-[opacity,transform,clip-path] duration-200 [clip-path:polygon(1%_1%,99%_1%,99%_99%,1%_99%)] group-hover:scale-100 group-hover:opacity-20 group-hover:[clip-path:polygon(0_0,100%_0,100%_100%,0_100%)] ${page.isValid === false ? "opacity-80 grayscale" : ""}`}
@@ -511,6 +511,7 @@ export function RuneEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, saved]);
   const cup = useId();
+  useEffect(loadRuneSounds, []);
   const locked = inWindow?.locked ?? false;
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -637,7 +638,7 @@ export function RuneEditor({
         aria-disabled={locked}
         onClick={() => {
           if (locked || on) return;
-          playSound("runePick");
+          playRuneSound(id);
           onPick();
         }}
         onMouseEnter={() => locked || playSound("runeHover")}
@@ -711,7 +712,7 @@ export function RuneEditor({
       </span>
     );
   };
-  const picker = (ids: number[], xs: number[], current: number, onPick: (id: number) => void) =>
+  const picker = (ids: number[], xs: number[], current: number, first: boolean, onPick: (id: number) => void) =>
     ids.map((id, i) => {
       const on = id === current;
       const name = byId.get(id)?.name;
@@ -723,7 +724,7 @@ export function RuneEditor({
           aria-disabled={locked}
           onClick={() => {
             if (locked || on) return;
-            playSound("runePath");
+            playPathSound(id, first);
             onPick(id);
           }}
           onMouseEnter={() => locked || playSound("runeHover")}
@@ -878,7 +879,7 @@ export function RuneEditor({
         {/* Primary path */}
         {line(P_X, RING_Y + 32, ROW_Y[2]!, pc)}
         {ring(draft.primaryStyleId, P_X)}
-        {picker(ORDER.filter((id) => byId.has(id)), [132, 172, 211, 250, 290], draft.primaryStyleId, pickPrimary)}
+        {picker(ORDER.filter((id) => byId.has(id)), [132, 172, 211, 250, 290], draft.primaryStyleId, true, pickPrimary)}
         <span className="absolute left-[113px] top-[184px] font-display text-[10px] font-bold uppercase tracking-[0.15em] transition-colors duration-300" style={{ color: pc.dark }}>{t("Keystones")}</span>
         {bracket(199, false)}
         {bracket(306, true)}
@@ -894,7 +895,7 @@ export function RuneEditor({
         {line(S_X, RING_Y + 32, 354, sc)}
         {line(S_X, SHARD_Y[0]!, SHARD_Y[2]!, SHARD)}
         {ring(draft.subStyleId, S_X)}
-        {picker(subIds, [462, 510, 559, 608], draft.subStyleId, pickSecondary)}
+        {picker(subIds, [462, 510, 559, 608], draft.subStyleId, false, pickSecondary)}
         {divider(434, 635, 268)}
         {divider(434, 635, 346)}
         {divider(434, 635, 418)}

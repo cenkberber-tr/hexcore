@@ -60,7 +60,7 @@ import { useShownTheme } from "@/stores/theme";
 import { PageCache } from "@/shell/PageCache";
 import { ClientTransition } from "@/shell/ClientTransition";
 import { ClientClosedScreen, useClientClosedScreen } from "@/shell/ClientClosedScreen";
-import { ATTACH_KEY, useAttachment } from "@/stores/attachment";
+import { isAttachKey, useAttachment } from "@/stores/attachment";
 import { useNav, type PageId } from "@/stores/navigation";
 import { useSettings } from "@/stores/settings";
 import { startAutoUpdateChecks } from "@/stores/update";
@@ -322,7 +322,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Two key shortcuts (the rest are in the dev app's Debug window). F8: out of the client and back in; a
+    // Two key shortcuts (the rest are in the dev app's Debug window). Ctrl+H: out of the client and back in; a
     // key held down counts once. F5: window back to its
     // default size and centered, then the UI is reloaded. Inside the client only the UI there
     // reloads: Hexcore's own window stays in the tray. Ctrl+R does nothing (the webview's own
@@ -332,7 +332,7 @@ export default function App() {
         e.preventDefault();
         return;
       }
-      if (e.key === ATTACH_KEY && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      if (isAttachKey(e)) {
         e.preventDefault();
         if (!e.repeat) void useAttachment.getState().toggle();
         return;
@@ -365,7 +365,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Back: the mouse's back button (no key: F5 and F8 are the only ones).
+    // Back: the mouse's back button (no key: F5 and Ctrl+H are the only ones).
     const onMouse = (e: MouseEvent) => {
       if (e.button === 3) {
         e.preventDefault();

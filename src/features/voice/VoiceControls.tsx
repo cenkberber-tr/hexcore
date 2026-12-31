@@ -59,9 +59,12 @@ export function ArtButton({
   disabled,
   disabledArt,
   pressed,
+  sound,
   onClick,
 }: {
   name: string;
+  /** Its press sound, when not the social column's (lib/interfaceSounds). */
+  sound?: string;
   label: string;
   disabled?: boolean;
   /** Its own picture when off; without one it is dimmed. */
@@ -75,6 +78,7 @@ export function ArtButton({
     <span title={label} className="block h-[18px] w-[18px] shrink-0">
       <button
         type="button"
+        data-sound={sound}
         onClick={onClick}
         disabled={disabled}
         aria-label={label}

@@ -55,7 +55,7 @@ export function RewardChoice({ m, open, busy, onClose, onChoose }: { m: Mission;
         {groups.map((g) => {
           const on = chosen.includes(g.id);
           return (
-            <button key={g.id} type="button" className="lol-card relative flex flex-col items-center gap-2 px-2 py-3 text-center" data-selected={on} aria-pressed={on} disabled={busy} onClick={() => toggle(g.id)}>
+            <button key={g.id} type="button" data-sound={on ? "none" : "rewardPick"} className="lol-card relative flex flex-col items-center gap-2 px-2 py-3 text-center" data-selected={on} aria-pressed={on} disabled={busy} onClick={() => toggle(g.id)}>
               <span className="flex h-[56px] items-center justify-center gap-1">
                 {g.rewards.slice(0, 3).map((r, i) => r.iconUrl && <GameImage key={i} src={lcuAssetUrl(r.iconUrl)} alt="" className="h-[52px] w-[52px] object-contain" />)}
               </span>

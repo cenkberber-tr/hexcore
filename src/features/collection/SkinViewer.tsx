@@ -69,6 +69,11 @@ export function SkinViewer({
   const reduce = useReduceMotion();
   const active = usePageActive();
   const [panel, setPanel] = useState<Panel>(null);
+  const lastPanel = useRef(panel);
+  useEffect(() => {
+    if (panel !== lastPanel.current) playSound(panel ? "flyoutOpen" : "flyoutClose");
+    lastPanel.current = panel;
+  }, [panel]);
   const [bare, setBare] = useState(false);
   // The champion's card opened from here lies over the viewer: keys and the round X are the card's then.
   const covered = useNav((n) => !!n.view[CHAMPION_CARD]);
@@ -108,8 +113,11 @@ export function SkinViewer({
     const onKey = (e: KeyboardEvent) => {
       // A window over the viewer (a purchase) answers first.
       if (document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement | null)?.closest?.("input,textarea")) return;
-      if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "ArrowRight") go(1);
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const d = e.key === "ArrowLeft" ? -1 : 1;
+        playSound(d < 0 ? "browseLeft" : "browseRight");
+        go(d);
+      }
       else if (e.key === "Escape") {
         if (bare) setBare(false);
         else if (panel) setPanel(null);
@@ -205,9 +213,9 @@ export function SkinViewer({
             </button>
             <Carousel skins={siblings} at={at} onGo={go} stateOf={stateOf} nameOf={nameOf} />
             <div className="absolute bottom-[42px] right-[27px] flex h-[32px] items-center gap-[14px]" onClick={(e) => e.stopPropagation()}>
-              {forms.length > 0 && <Tool icon={`${ICONS}/icon-three-masks-default.svg`} label={t("Forms")} on={panel === "forms"} onClick={() => setPanel(panel === "forms" ? null : "forms")} />}
-              {chromas.length > 0 && <Tool icon={`${ICONS}/icon-chroma-default.png`} round label={t("Chromas")} on={panel === "chromas"} onClick={() => setPanel(panel === "chromas" ? null : "chromas")} />}
-              {line && <Tool icon={`${ICONS}/icon-themes-default.svg`} label={line.name} on={panel === "set"} onClick={() => setPanel(panel === "set" ? null : "set")} />}
+              {forms.length > 0 && <Tool icon={`${ICONS}/icon-three-masks-default.svg`} label={t("Forms")} sound="none" on={panel === "forms"} onClick={() => setPanel(panel === "forms" ? null : "forms")} />}
+              {chromas.length > 0 && <Tool icon={`${ICONS}/icon-chroma-default.png`} round label={t("Chromas")} sound="none" on={panel === "chromas"} onClick={() => setPanel(panel === "chromas" ? null : "chromas")} />}
+              {line && <Tool icon={`${ICONS}/icon-themes-default.svg`} label={line.name} sound="none" on={panel === "set"} onClick={() => setPanel(panel === "set" ? null : "set")} />}
               <Tool label={t("Champion card")} onClick={() => openSkin(id)}>
                 <BookOpen size={17} />
               </Tool>
@@ -219,6 +227,7 @@ export function SkinViewer({
               <Tool
                 icon={`${ICONS}/magnifier.svg`}
                 label={t("Only the picture")}
+                sound="enlarge"
                 onClick={() => {
                   setPanel(null);
                   setBare(true);
@@ -308,13 +317,14 @@ function Mark({ icon, children }: { icon: string; children: ReactNode }) {
 }
 
 /** One of the round buttons at the right end. */
-function Tool({ icon, round, label, on, onClick, children }: { icon?: string; round?: boolean; label: string; on?: boolean; onClick: () => void; children?: ReactNode }) {
+function Tool({ icon, round, label, on, sound, onClick, children }: { /** Its press sound, when not the usual one (lib/interfaceSounds). */ sound?: string; icon?: string; round?: boolean; label: string; on?: boolean; onClick: () => void; children?: ReactNode }) {
   return (
     <button
       type="button"
       title={label}
       aria-label={label}
       aria-pressed={on}
+      data-sound={sound}
       onClick={onClick}
       className={`flex h-[32px] items-center justify-center text-gold-soft transition-[filter,border-color,color] duration-150 hover:text-gold-1 hover:brightness-125 ${round ? "w-[28px]" : `w-[40px] border bg-grey-4 ${on ? "border-gold-1" : "border-gold-4 hover:border-gold-2"}`}`}
     >
@@ -384,6 +394,11 @@ function Carousel({ skins, at, onGo, stateOf, nameOf }: { skins: SkinRow[]; at: 
     playSound("gridClick");
     onGo(d);
   };
+  /** To the side: the arrows and the wheel. */
+  const turnBy = (d: number) => {
+    playSound(d < 0 ? "browseLeft" : "browseRight");
+    onGo(d);
+  };
   if (n < 2) return null;
   const width = carouselBox(n);
   return (
@@ -391,9 +406,9 @@ function Carousel({ skins, at, onGo, stateOf, nameOf }: { skins: SkinRow[]; at: 
         // A touchpad sends many of these for one stroke.
         if (Math.abs(e.deltaY) < 4 || e.timeStamp - wheeled.current < 140) return;
         wheeled.current = e.timeStamp;
-        onGo(e.deltaY > 0 ? 1 : -1);
+        turnBy(e.deltaY > 0 ? 1 : -1);
       }}>
-      {long && <Arrow back onClick={() => step(-1)} />}
+      {long && <Arrow back onClick={() => turnBy(-1)} />}
       <div className="relative overflow-hidden" style={{ width, height: TRACK_H + 10 }}>
         {carouselSlots(n, turn).map(({ index, key, x, big }) => {
           const s = skins[index]!;
@@ -421,7 +436,7 @@ function Carousel({ skins, at, onGo, stateOf, nameOf }: { skins: SkinRow[]; at: 
           );
         })}
       </div>
-      {long && <Arrow onClick={() => step(1)} />}
+      {long && <Arrow onClick={() => turnBy(1)} />}
     </div>
   );
 }

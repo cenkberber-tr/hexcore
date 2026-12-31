@@ -70,6 +70,7 @@ export function SwapButton({ options, name, busy, closed, later, onRequest }: { 
         transition={{ duration: 0.2, ease: EASE }}
         aria-disabled={(later ? !later.early : unavailable) || undefined}
         aria-pressed={later ? queued : undefined}
+        data-sound={!later && single ? "swapAsk" : undefined}
         disabled={busy || sending}
         onClick={() => (later ? later.early && later.onToggle() : unavailable ? undefined : single ? void send(single.type, single.id) : setOpen((o) => !o))}
         title={label}
@@ -97,6 +98,7 @@ export function SwapButton({ options, name, busy, closed, later, onRequest }: { 
               <button
                 key={o.type}
                 type="button"
+                data-sound="swapAsk"
                 onClick={() => void send(o.type, o.id)}
                 className="block w-full px-[12px] py-[6px] text-left text-[12px] text-grey-1 transition-colors hover:bg-grey-4 hover:text-gold-1"
               >

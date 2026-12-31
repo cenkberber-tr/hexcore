@@ -130,6 +130,7 @@ function Arrow({ side, shown, onClick }: { side: "left" | "right"; shown: boolea
       <button
         type="button"
         disabled={!shown}
+        data-sound="slide"
         aria-label={side === "left" ? t("Previous") : t("Next")}
         onClick={onClick}
         className={`group/arrow absolute top-[117px] h-[96px] w-[96px] ${side === "left" ? "left-[-8px]" : "right-[-8px] -scale-x-100"}`}

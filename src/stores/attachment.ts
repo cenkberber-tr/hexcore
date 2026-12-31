@@ -4,8 +4,10 @@ import { create } from "zustand";
 import { attachToClient, detachFromClient, isAttached, readClientIntegration, type ClientIntegration } from "@/lib/clientIntegration";
 import { isTauri } from "@/lib/lcu";
 
-/** The key that takes Hexcore out of the client and back in. The client, Pengu and Hexcore use it for nothing else. */
-export const ATTACH_KEY = "F8";
+/** The keys that take Hexcore out of the client and back in, as the button shows them (the maintainer's choice). */
+export const ATTACH_KEYS = "Ctrl+H";
+/** Not with Alt: AltGr, for the third signs of a Turkish keyboard, comes as Ctrl+Alt. */
+export const isAttachKey = (e: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey">) => e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "h";
 /** No second change this soon after one. */
 export const REST_MS = 3000;
 /** Kept in the saved stores, which the view in the client and Hexcore's own window share: a press in one counts in the other. */

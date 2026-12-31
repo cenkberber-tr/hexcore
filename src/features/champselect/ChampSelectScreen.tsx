@@ -517,6 +517,7 @@ function Bench({ session, clock, calls, champs, dealt, dance }: { clock: DraftCl
         <button
           type="button"
           disabled={!canReroll || busy !== null || rolling || session.timer?.phase === "GAME_STARTING"}
+          data-sound="reroll"
           onClick={() => void reroll()}
           aria-label={t("Get a new random champion")}
           className="relative flex h-[36px] w-[36px] items-center justify-center rounded-full border border-gold-4 bg-grey-4 text-gold-soft transition-colors hover:text-gold-1 disabled:opacity-40"

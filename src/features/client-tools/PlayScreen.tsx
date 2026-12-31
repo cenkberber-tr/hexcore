@@ -325,11 +325,14 @@ function PositionPicker({
   value,
   onPick,
   other,
+  slot,
   small = false,
   disabled = false,
   needed = false,
   scarce,
 }: {
+  /** Which of the two picks this is. */
+  slot: "first" | "second";
   value: string;
   onPick: (p: string) => void;
   /** Lanes few players choose: marked, as they protect from autofill. */
@@ -400,6 +403,7 @@ function PositionPicker({
         type="button"
         aria-expanded={open}
         disabled={disabled}
+        data-sound={open ? "none" : "rolesOpen"}
         className={`relative flex items-center justify-center rounded-full border bg-hex-black/70 transition-colors hover:border-gold-2 disabled:opacity-50 ${needed ? "border-gold-2" : "border-gold-4"} ${small ? "h-[32px] w-[32px]" : "h-10 w-10"}`}
         onClick={() => setOpen((o) => !o)}
         title={POSITION_LABEL[value] ? t(POSITION_LABEL[value]!) : t("Choose a position")}
@@ -420,8 +424,10 @@ function PositionPicker({
                   <button
                     key={p}
                     type="button"
+                    data-sound="roleSelect"
                     className={`relative flex h-9 w-9 items-center justify-center rounded-full border ${p === value ? "border-gold-2 bg-gold-6/40" : p === other ? "border-gold-6 hover:border-gold-4" : "border-transparent hover:border-gold-4"}`}
                     onClick={() => {
+                      playSound(slot === "first" ? "rolePrimary" : "roleSecondary");
                       onPick(p);
                       setOpen(false);
                     }}
@@ -710,12 +716,12 @@ function MemberCard({
           {local ? (
             <>
               <div className="flex flex-col items-center gap-1">
-                <PositionPicker scarce={scarce} value={first || "UNSELECTED"} other={second} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
+                <PositionPicker slot="first" scarce={scarce} value={first || "UNSELECTED"} other={second} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
                 {!compact && <span className="text-[10px] text-grey-muted">{posLabel(first || "UNSELECTED")}</span>}
               </div>
               {!oneRole && (
                 <div className="flex flex-col items-center gap-1">
-                  <PositionPicker scarce={scarce} value={second || "UNSELECTED"} other={first} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />
+                  <PositionPicker slot="second" scarce={scarce} value={second || "UNSELECTED"} other={first} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />
                   {!compact && <span className="text-[10px] text-grey-muted">{posLabel(second || "UNSELECTED")}</span>}
                 </div>
               )}
@@ -1105,8 +1111,8 @@ export function PartyLobby({
             <div className="flex w-[150px] items-center gap-[8px] pl-[15px]">
               {showPositions && (
                 <>
-                  <PositionPicker small needed={lacks(missing.first)} scarce={scarce} value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
-                  {!hidesSecond(lobby, first) && <PositionPicker small needed={lacks(missing.second)} scarce={scarce} value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
+                  <PositionPicker slot="first" small needed={lacks(missing.first)} scarce={scarce} value={first} other={second} disabled={searching} onPick={(p) => void setPositions(...pickLane("first", p, first, second))} />
+                  {!hidesSecond(lobby, first) && <PositionPicker slot="second" small needed={lacks(missing.second)} scarce={scarce} value={second} other={first} disabled={searching} onPick={(p) => void setPositions(...pickLane("second", p, first, second))} />}
                 </>
               )}
             </div>

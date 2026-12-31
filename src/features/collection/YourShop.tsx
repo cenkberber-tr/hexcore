@@ -20,6 +20,7 @@ import { ESSENCE_ICON, lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
 import { errorMessage, formatNumber } from "@/lib/format";
 import { useGameData } from "@/lib/gameData";
 import { lcu } from "@/lib/lcu";
+import { playSound } from "@/lib/sounds";
 import { notify } from "@/stores/notifications";
 import { localeTag, t } from "@/i18n";
 import { SAMPLE_END, YOUR_SHOP_ICON, useYourShop } from "@/lib/yourShop";
@@ -221,6 +222,8 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
     if (state !== "hidden") return;
     pending.current = { video: reduce, result: null };
     setState("intro");
+    playSound("shopReveal");
+    playSound("shopRevealIntro");
     const ok = await onReveal();
     pending.current.result = ok;
     settle();
@@ -233,6 +236,9 @@ function OfferCard({ offer, index, name, art, gem, legacy, onReveal, onOpen }: {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.07, ease: [0.22, 1, 0.36, 1] }}
+      // As in the client: every card sounds under the pointer, and pressing one only when it turns over.
+      onMouseEnter={() => playSound("shopCardHover")}
+      data-sound="none"
       className="mx-[23px] flex flex-col items-center"
     >
       <button
@@ -351,6 +357,7 @@ function OfferDetails({
     setBusy(true);
     try {
       await lcu.post(`${OFFERS}/${encodeURIComponent(shown.id)}/purchase`);
+      playSound("shopBought");
       notify.success(t("Item unlocked!"), name);
       onBought();
     } catch (e) {
@@ -385,7 +392,7 @@ function OfferDetails({
             </div>
             <div className="flex flex-col items-center gap-[6px] px-[20px] pb-[22px] pt-[18px]">
               <span className="text-[13px] text-grey-2 line-through">{formatNumber(shown.originalPrice)} RP</span>
-              <button type="button" className="lol-btn h-[34px] min-w-[180px]" disabled={busy || short || sample || shown.owned} onClick={() => setConfirm(true)}>
+              <button type="button" data-sound="shopBuy" className="lol-btn h-[34px] min-w-[180px]" disabled={busy || short || sample || shown.owned} onClick={() => setConfirm(true)}>
                 {busy ? <Spinner size={14} /> : <img src={ESSENCE_ICON.rp} alt="" className="h-[14px] w-[14px]" draggable={false} />}
                 {formatNumber(shown.discountPrice)}
               </button>

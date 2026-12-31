@@ -235,7 +235,7 @@ function Actions({ clash, roster, x }: { clash: ClashNow; roster: Roster; x: Tou
             <button type="button" className="lol-btn-ghost" disabled={!!busy || roster.isRegistered} onClick={() => void run("unlock", failed, `${base}/unlockin`)}>{roster.isRegistered ? t("Team locked in") : t("Undo Lock In")}</button>
           ) : (
             <span>
-              <button type="button" className="lol-btn" disabled={!!busy || missing.length > 0} onClick={() => void run("lock", failed, `${base}/lockin`)}>{busy === "lock" ? <Spinner size={14} /> : t("Lock In##clash")}</button>
+              <button type="button" data-sound="clashLockIn" className="lol-btn" disabled={!!busy || missing.length > 0} onClick={() => void run("lock", failed, `${base}/lockin`)}>{busy === "lock" ? <Spinner size={14} /> : t("Lock In##clash")}</button>
             </span>
           )}
         </>

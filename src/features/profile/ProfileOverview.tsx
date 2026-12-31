@@ -310,6 +310,7 @@ function Crest({ iconId, level, borderLevel, crest, tier, division, crystal, min
     <button
       type="button"
       disabled={!mine}
+      data-sound="crest"
       onClick={onOpen}
       title={mine ? t("Change icon") : undefined}
       className="group relative mx-auto flex items-center justify-center"

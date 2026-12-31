@@ -188,6 +188,7 @@ function FriendRow({ f, unread, onMenu }: { f: Friend; unread: number; onMenu: (
     el.draggable = true;
     const start = (e: DragEvent) => {
       leave();
+      playSound("friendDrag");
       if (!e.dataTransfer) return;
       e.dataTransfer.effectAllowed = "copyMove";
       e.dataTransfer.setData(FRIEND_MOVE_TYPE, f.id);
@@ -327,6 +328,7 @@ function FolderView({
         setOver(false);
         if (!takes(e)) return;
         e.preventDefault();
+        playSound("friendDrop");
         onDropFriend!(e.dataTransfer.getData(FRIEND_MOVE_TYPE));
       }}
     >
@@ -394,7 +396,7 @@ function BottomBar() {
   return (
     <div className="flex h-[42px] shrink-0 items-center gap-[4px] px-[2px] pb-[3px] pt-[7px]">
       <BarButton label={t("Chat")} sound="none" active={chatOpen} disabled={!connected} onClick={toggleChat} count={unread} sprite="chat_button" />
-      <BarButton label={t("Objectives##window")} active={objectivesOpen} disabled={!connected} onClick={() => useObjectives.getState().show()} count={fresh} sprite="mission_tracker_button" />
+      <BarButton label={t("Objectives##window")} sound="none" active={objectivesOpen} disabled={!connected} onClick={() => useObjectives.getState().show()} count={fresh} sprite="mission_tracker_button" />
       <VoiceButton />
       <BarButton label={t("Discord Presence")} active={discordOpen} onClick={() => openSettings("social", "discord")} count={0}>
         <DiscordMark />
@@ -441,6 +443,7 @@ function FolderDialog({ open, group, onClose, onDone }: { open: boolean; group?:
     try {
       if (group) await lcu.put(`/lol-chat/v1/friend-groups/${group.id}`, { ...group, name: n });
       else await lcu.post("/lol-chat/v1/friend-groups", { name: n, collapsed: false });
+      if (group) playSound("socialSaved");
       notify.success(t(group ? "Folder renamed" : "Folder created"), n);
       onDone();
       onClose();
