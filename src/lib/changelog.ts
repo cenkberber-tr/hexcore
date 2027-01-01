@@ -15,6 +15,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.3",
+    notes: [
+      tk("Champion pictures and augment icons no longer stay empty when the server they come from doesn't answer, as in champion select and on the scoreboard: Hexcore then takes them from the client's own files."),
+      tk("Ctrl+Up and Ctrl+Down make Hexcore one size larger or smaller, inside the client too."),
+    ],
+  },
+  {
     version: "0.4.2",
     notes: [
       tk("Editing runes: a third secondary rune now always takes the place of the one you picked first, also after you changed a rune within its row."),
