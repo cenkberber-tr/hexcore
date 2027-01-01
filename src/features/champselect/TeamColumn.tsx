@@ -8,8 +8,9 @@ import { ContextMenu, type MenuAt } from "@/components/ContextMenu";
 import { RoundChampionIcon } from "@/components/league";
 import { GameImage } from "@/components/ui";
 import { EASE } from "@/components/motion";
-import { championIconUrl, lcuAssetUrl } from "@/lib/assets";
+import { championIconUrl, lcuAssetUrl, skinSplashUrl } from "@/lib/assets";
 import { recordTone } from "@/lib/enemyIntel";
+import { useChromaParents } from "@/lib/gameData";
 import { formatPercent } from "@/lib/statNames";
 import { HoverTip } from "@/components/HoverTip";
 import { Swords } from "lucide-react";
@@ -21,6 +22,7 @@ import { CS_ART } from "./art";
 import { clockRow, useClockValue, type DraftClock, type DraftView } from "./model";
 import type { Mutes } from "./mutes";
 import { reportLabel, type Reports } from "./reports";
+import { showcasePlace, showcaseSkin } from "./skinShowcase";
 import { SpellTip, type SpellInfo } from "./SpellTip";
 import { EnemyCard, TONE, type EnemyIntel } from "./EnemyCard";
 
@@ -60,6 +62,7 @@ export function AllyColumn({
 }) {
   const clockAt = clockRow(players.map((p) => p.cellId), local, c.view);
   const [menu, setMenu] = useState<MenuAt | null>(null);
+  const parents = useChromaParents();
   return (
     <div className="absolute left-0 w-[304px]" style={{ top: ROW_TOP }}>
       {players.map((p, i) => {
@@ -74,7 +77,7 @@ export function AllyColumn({
         const shownName = name || champ || laneName(p.assignedPosition) || t("Teammate");
         const lookup = p.gameName && p.tagLine ? () => useNav.getState().go("player-lookup", { lookupRiotId: `${p.gameName}#${p.tagLine}`, lookupPuuid: p.puuid }) : undefined;
         return (
-          <Row key={p.cellId} index={i} acting={!!acting} side="left">
+          <Row key={p.cellId} index={i} acting={!!acting} side="left" back={<SkinShowcase row={i} skinId={showcaseSkin(p, acting === "pick", parents)} />}>
             {/* Your ban turn: as in the client, the champion you are about to ban stands in the spells' place. */}
             {mine && acting === "ban" ? (
               <BanChoice id={c.view.myBan?.championId ?? 0} />
@@ -91,7 +94,8 @@ export function AllyColumn({
             </div>
             )}
             <Portrait id={champId} faded={intentOnly} muted={muted} className="ml-[12px]" />
-            <div className="relative ml-[11px] min-w-0 flex-1 leading-none" onContextMenu={playerMenu({ gameName: p.gameName, tagLine: p.tagLine, puuid: p.puuid })}>
+            {/* The shadow keeps the names readable on a bright splash. */}
+            <div className="relative ml-[11px] min-w-0 flex-1 leading-none [text-shadow:0_0_3px_rgb(var(--hex-black)),0_0_6px_rgb(var(--hex-black)/.9),0_1px_2px_rgb(var(--hex-black))]" onContextMenu={playerMenu({ gameName: p.gameName, tagLine: p.tagLine, puuid: p.puuid })}>
               {acting && mine && (
                 <div className="mb-[3px] text-[12px] font-bold leading-[14px] tracking-[0.025em] text-gold-1">
                   {acting === "ban" ? t("Banning…") : c.view.turn === "intent" ? t("Declaring intent") : t("Picking…")}
@@ -108,10 +112,10 @@ export function AllyColumn({
                 {champ ?? shortNameOf(p)}
               </button>
               {/* The player under their champion; a stand-in where the client hides teammates' names. */}
-              {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-gold-2" : "text-grey-1"}`}>{name}</div>}
+              {champ && name && <div className={`mt-[3px] truncate text-[11px] leading-[13px] tracking-[0.05em] ${mine ? "font-bold text-gold-2" : p.championId > 0 ? "text-gold-1/80" : "text-grey-1"}`}>{name}</div>}
               {(mutes.can(p) || reports.can(p)) && (
                 // The client's mute and report buttons: over the row's end while the pointer is on the row, or on focus.
-                <span className="pointer-events-none absolute inset-y-[-6px] right-0 flex items-center gap-[4px] bg-gradient-to-l from-hex-black from-55% to-transparent pl-[28px] pr-[8px] opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/row:opacity-100">
+                <span className="pointer-events-none absolute right-[-12px] top-1/2 flex h-[78px] -translate-y-1/2 items-center gap-[4px] bg-[linear-gradient(90deg,transparent,rgb(var(--hex-black)/.85)_35%,rgb(var(--hex-black)/.85)_75%,transparent)] pl-[32px] pr-[20px] opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/row:opacity-100">
                   {mutes.can(p) && <MuteButton muted={muted} onClick={() => void mutes.toggle(p, shownName)} />}
                   {reports.can(p) && (
                     <ReportButton
@@ -212,7 +216,7 @@ export function EnemyColumn({
 }
 
 /** One row with the client's linework under it and the gold light of the player acting. */
-function Row({ index, acting, side, children }: { index: number; acting: boolean; side: "left" | "right"; children: React.ReactNode }) {
+function Row({ index, acting, side, back, children }: { index: number; acting: boolean; side: "left" | "right"; back?: React.ReactNode; children: React.ReactNode }) {
   const left = side === "left";
   return (
     <motion.div
@@ -222,6 +226,7 @@ function Row({ index, acting, side, children }: { index: number; acting: boolean
       className={`group/row relative flex items-center ${left ? "pl-[20px]" : "flex-row-reverse pr-[20px]"}`}
       style={{ height: ROW_H }}
     >
+      {back}
       <motion.span
         aria-hidden
         initial={false}
@@ -243,6 +248,36 @@ function Row({ index, acting, side, children }: { index: number; acting: boolean
       />
       <div className={`relative flex min-w-0 flex-1 items-center ${left ? "" : "flex-row-reverse"}`}>{children}</div>
     </motion.div>
+  );
+}
+
+/**
+ * The splash of a teammate's skin behind their row, as in the client: faded at both ends and cut along the
+ * ring in the middle. The ring's mask is laid out for the whole window, so each row shows its own piece of it.
+ */
+function SkinShowcase({ row, skinId }: { row: number; skinId: number }) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute left-[-12px] top-[-1px] h-[79px] w-[480px] overflow-hidden opacity-70"
+      style={{
+        WebkitMaskImage: `url(${CS_ART.skinShowcaseMask}), url(${CS_ART.splashRingMask})`,
+        WebkitMaskRepeat: "no-repeat",
+        WebkitMaskSize: "100% 100%, auto",
+        WebkitMaskPosition: `0 0, -1px ${-ROW_TOP - row * ROW_H}px`,
+        WebkitMaskComposite: "source-out",
+      }}
+    >
+      <AnimatePresence initial={false}>
+        {skinId > 0 && (
+          <motion.div key={skinId} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }} className="absolute inset-0">
+            <div className="absolute h-[270px] w-[480px]" style={showcasePlace(skinId)}>
+              <GameImage eager src={skinSplashUrl(skinId)} alt="" className="h-full w-full !bg-transparent object-cover" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 

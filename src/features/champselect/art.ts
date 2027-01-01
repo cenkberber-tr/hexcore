@@ -27,6 +27,8 @@ export const CS_ART = {
   chromaGround: `${SRU}/champ-select-flyout-background.jpg`,
   emotes: (state: "normal" | "hover" | "disabled") => `${CS}/images/emotes/edit-emotes-${state}-off.png`,
   linework: `${CS}/images/summoner-object/linework-horiz.png`,
+  skinShowcaseMask: `${CS}/images/summoner-object/skin-showcase-mask.png`,
+  splashRingMask: `${CS}/images/summoner-object/splash-ring-mask.png`,
   banGlow: `${CS}/images/team-bans/cs_banbg.png`,
   splashMask: `${CS}/images/background/center-splash-mask.png`,
   splashDarken: `${CS}/images/background/skin-splash-darken.png`,

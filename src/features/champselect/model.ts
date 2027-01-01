@@ -240,6 +240,8 @@ const SAMPLE_ALLIES = [
   { pos: "bottom", champ: 0 },
   { pos: "utility", champ: 0 },
 ];
+/** What your teammates wear in the samples: a skin, or the champion's own look (0). */
+const SAMPLE_SKINS: Record<number, number> = { 64: 64011, 51: 51013, 55: 55012, 99: 99007, 236: 236008 };
 const SAMPLE_ENEMIES = [24, 11, 61, 222, 412];
 const SAMPLE_ALLY_PICKS = [266, 64, 0, 51, 117];
 const SAMPLE_ENEMY_BANS = [157, 238, 777, 350, 141];
@@ -259,7 +261,7 @@ function sampleSession(stage: Stage, mine: { intent: number; ban: number; banDon
     assignedPosition: a.pos,
     spell1Id: i === local ? mine.spells[0] : 4,
     spell2Id: i === local ? mine.spells[1] : i === 1 ? 11 : 14,
-    selectedSkinId: i === local ? mine.skin : 0,
+    selectedSkinId: i === local ? mine.skin : (SAMPLE_SKINS[SAMPLE_ALLY_PICKS[i]!] ?? 0),
     gameName: i === local ? "Hexcore" : "",
     tagLine: i === local ? "DEV" : "",
     team: 1,
@@ -368,7 +370,7 @@ export function useSampleMayhem(): { session: ChampSelectSession; calls: ChampSe
       assignedPosition: "",
       spell1Id: i === local ? mine.spells[0] : 32,
       spell2Id: i === local ? mine.spells[1] : 4,
-      selectedSkinId: i === local ? mine.skin : 0,
+      selectedSkinId: i === local ? mine.skin : (SAMPLE_SKINS[c] ?? 0),
       // As the client sends it: your party by name, the names of the others hidden.
       gameName: i === local ? "Hexcore" : i === 0 ? "Hextech" : "",
       tagLine: i === local ? "DEV" : i === 0 ? "TR1" : "",
