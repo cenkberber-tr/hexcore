@@ -10,12 +10,12 @@ and tells how things stood then.
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.4.2** (2027-01-01, tag `v0.4.2`): two small fixes, a switch and the endless champion grid (below). Before it 0.4.1 and 0.4.0 (2026-12-31).
+- Published: **0.4.3** (2027-01-01, tag `v0.4.3`): missing pictures from the client, Ctrl+Up / Ctrl+Down (below). Before it 0.4.2 (the same day), 0.4.1 and 0.4.0 (2026-12-31).
 - All work is on `main`, and only there: no other branch or worktree.
 
 **Next**
-1. What players say about 0.4.2; it goes into 0.4.3 or 0.5.0, at the maintainer's word. If they are content, a break.
-   Done since 0.4.2, not released (2027-01-01):
+1. What players say about 0.4.3; it goes into 0.4.4 or 0.5.0, at the maintainer's word. If they are content, a break.
+   What 0.4.3 brought (the build was tried inside the client: shortcut and pictures; the flicker scan was skipped at the maintainer's word):
    - **Ctrl+Up / Ctrl+Down** (`lib/windowStep.ts`): one window size up or down. Inside the client it saves the client's `ZoomScale`; tried against the real client, 1600 to 1280 to 1024 and back. In Hexcore's own window only its
      unit test has run.
    - **Missing pictures** (a friend's screenshots: no splash in champion select, no champions or augments on the scoreboard). All of them come from CommunityDragon, and stayed blank when it didn't answer. `/art/` (bridge.rs, `or_copy`
