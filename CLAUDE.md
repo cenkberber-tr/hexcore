@@ -75,9 +75,9 @@ Windows, PowerShell 5.1: no `&&` / `||`; chain with `;` and check `$LASTEXITCODE
 | Translations | `pnpm i18n:check` (`node scripts/check-i18n.mjs --prune` deletes unused keys) |
 | Bundle | `pnpm build` |
 | Rust check | `cargo check --no-default-features` in `src-tauri/` |
-| Flicker check | `node scripts/check-flicker.mjs [screen…]`: films every screen inside the client in the hardest case. The client open and in front, a few minutes |
+| Flicker check | `node scripts/check-flicker.mjs [screen…]`: films every screen inside the client in the hardest case. The client open and in front, a few minutes. Only when the maintainer reports a flicker, no longer before releases (their word, 2027-01-01) |
 | Signed release | `pnpm release` (see `scripts/release.mjs`) |
-| Try a release build | `pnpm tauri build --no-bundle`, then `src-tauri/target/release/hexcore.exe`, own window and inside the client. **Before every release:** the page rules (CSP) hold only there, the dev app has none; and the flicker check must come out clean on it. No release with a flickering screen (the maintainer's rule, 2026-12-31) |
+| Try a release build | `pnpm tauri build --no-bundle`, then `src-tauri/target/release/hexcore.exe`, own window and inside the client. **Before every release:** the page rules (CSP) hold only there, the dev app has none |
 
 Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm build` (plus
 `cargo check` after Rust changes), and report what each run actually returned.
@@ -197,4 +197,4 @@ What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx
     `toSorted`, `Object.groupBy`) doesn't exist there either.
     `backdrop-filter` is there but leaves rectangles behind when something moves under it: never use it (`BarBlur.tsx` blurs a still copy).
     Never an SVG filter (`filter: url(#…)`) over a playing film: parts of the window go black. CSS's own filters are fine (`filmTint`; a small film with two colours: `ColouredFilm`). The same for a
-    canvas drawn anew all the while: colour it while drawing (`PlayHex.tsx`). After work on films, filters or layers run the flicker check.
+    canvas drawn anew all the while: colour it while drawing (`PlayHex.tsx`).

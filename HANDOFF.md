@@ -29,7 +29,7 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 friends by rank, purchase history; the client's art kept on the computer; far less work while standing still. The details stand under "0.4.0".
 
 **Last checks** (2027-01-01, for 0.4.2): type check, build and translations clean, 1042 UI tests, `cargo check`; the published files are the local ones and their signature holds. **The signed build was not opened inside the client and the
-flicker check was not run on it**, at the maintainer's word (the films and filters are as in 0.4.1, which was clean); run it again before the next release. Not tried: the installer itself. The update inside the app worked from 0.4.0 to 0.4.1.
+flicker check was not run on it**, at the maintainer's word (the films and filters are as in 0.4.1, which was clean). Since 2027-01-01 it is no longer part of a release: the maintainer reports a flicker if one comes. Not tried: the installer itself. The update inside the app worked from 0.4.0 to 0.4.1.
 
 **Not seen for real yet** (what to ask about when something is reported)
 1. The live game panel in a real Arena and ARAM: Mayhem; "Queued together" on the right players.

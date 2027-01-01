@@ -164,5 +164,5 @@ fs.writeFileSync(path.join(out, "latest.json"), JSON.stringify(manifest, null, 2
 console.log(
   testServer
     ? `\nTest release in ${out}: serve latest.json and ${name} at ${testServer}.`
-    : `\nRelease files in ${out}. Before anyone gets them: open this build inside the client and run node scripts/check-flicker.mjs. Only when it is clean, create GitHub release v${version} in ${repo} and upload all three.`,
+    : `\nRelease files in ${out}. Create GitHub release v${version} in ${repo} as a draft, upload all three, compare them, then publish.`,
 );
