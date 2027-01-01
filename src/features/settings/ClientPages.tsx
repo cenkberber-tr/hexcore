@@ -170,6 +170,7 @@ function ClientWindowSize({ zoom, onChange }: { zoom: number; onChange: (zoom: n
     <Drop
       id="clientWindow"
       label={t("Window Size")}
+      note={t("Ctrl+Up and Ctrl+Down change it too, while Hexcore is in the client.")}
       value={String(zoom)}
       options={zooms.map((z) => ({ value: String(z), label: size(z, " x "), disabled: z !== zoom && fits[size(z, "x")] === false }))}
       onChange={(z) => onChange(Number(z))}

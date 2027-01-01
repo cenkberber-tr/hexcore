@@ -432,6 +432,22 @@ fn client_picture(target: &str) -> Option<(String, &'static str)> {
     Some((format!("/lol-game-data/assets/{name}"), kind))
 }
 
+/// A picture of CommunityDragon's out of the client's own files, whole; `None` without the client or
+/// where it hasn't it.
+async fn client_copy(app: &AppHandle, name: &str) -> Option<(Vec<u8>, &'static str)> {
+    use crate::art::Copy;
+    let client = app.state::<std::sync::Arc<crate::lcu::manager::LcuManager>>().client()?;
+    let file = match crate::art::in_client(name)? {
+        Copy::File(file) => file,
+        Copy::Splash { champion, skin, centered } => {
+            let record = client.request("GET", &format!("/lol-game-data/assets/v1/champions/{champion}.json"), None).await.ok()?;
+            crate::art::splash_path(&record.body, skin, centered)?.strip_prefix("/lol-game-data/assets/")?.to_string()
+        }
+    };
+    let (path, kind) = client_picture(&format!("/client/{file}"))?;
+    Some((client.picture(&path).await.ok().flatten()?, kind))
+}
+
 /// The app's own pages, which may also draw what is served here onto a canvas.
 fn own_page(origin: &str) -> bool {
     origin == "http://tauri.localhost" || (tauri::is_dev() && origin == "http://localhost:1420")
@@ -516,12 +532,19 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
     if let Some(rest) = target.strip_prefix("/art/").filter(|_| method == "GET" && host_ok) {
         let (name, query) = rest.split_once('?').unwrap_or((rest, ""));
         let part = query.strip_prefix("bytes=").map(|p| format!("bytes={p}"));
+        let allow = header("origin").filter(|o| own_page(o)).map(|o| format!("Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\n")).unwrap_or_default();
         let status = match crate::art::wanted(name) {
             None => "501 Not Implemented",
-            Some(art) => match crate::art::file(art).await {
-                Ok(path) => {
+            Some(art) => match crate::art::or_copy(crate::art::file(art), client_copy(&app, name)).await {
+                Ok(crate::art::Shown::Kept(path)) => {
                     let kind = crate::art::kind(&path);
                     let _ = serve_file(&mut stream, path, kind, part.as_deref().or(header("range")), header("origin"), "max-age=86400").await;
+                    let _ = stream.shutdown().await;
+                    return;
+                }
+                Ok(crate::art::Shown::Copied((body, kind))) => {
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: max-age=3600\r\n{allow}Connection: close\r\n\r\n", body.len());
+                    let _ = stream.write_all(&[head.as_bytes(), &body].concat()).await;
                     let _ = stream.shutdown().await;
                     return;
                 }
@@ -530,7 +553,6 @@ async fn serve_ui(app: AppHandle, mut stream: TcpStream) {
                 Err(crate::art::Miss::NotKept) => "501 Not Implemented",
             },
         };
-        let allow = header("origin").filter(|o| own_page(o)).map(|o| format!("Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\n")).unwrap_or_default();
         let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nCache-Control: no-store\r\n{allow}Connection: close\r\n\r\n").as_bytes()).await;
         let _ = stream.shutdown().await;
         return;

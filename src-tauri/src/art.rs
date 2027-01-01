@@ -4,6 +4,7 @@
 //! kept once it was seen. Served as `/art/raw/<path>` and `/art/cdn/<path>` (bridge.rs); the pages ask
 //! through `public/art-keeper.js`, which sends CommunityDragon's addresses here.
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -53,6 +54,78 @@ pub fn wanted(target: &str) -> Option<Art> {
         "raw" if ok => Some(Art { url: format!("https://raw.communitydragon.org/{path}"), file: format!("raw/{path}") }),
         // Its addresses have no endings, and one can be the beginning of another: a file needs a name of its own.
         "cdn" if ok || ext.is_none() => Some(Art { url: format!("https://cdn.communitydragon.org/{path}"), file: format!("cdn/{path}.pic") }),
+        _ => None,
+    }
+}
+
+/// How long a picture's server may take before the client is asked for its copy.
+const PATIENCE: Duration = Duration::from_millis(1500);
+
+/// What there is to show: the file kept here, or the client's copy.
+#[derive(Debug, PartialEq)]
+pub enum Shown<C> {
+    Kept(PathBuf),
+    Copied(C),
+}
+
+/// The download, or `copy` when it fails or takes long. It goes on by itself then, to be kept for the next time.
+pub async fn or_copy<C>(download: impl Future<Output = Result<PathBuf, Miss>> + Send + 'static, copy: impl Future<Output = Option<C>>) -> Result<Shown<C>, Miss> {
+    let mut download = tokio::spawn(download);
+    let soon = tokio::time::timeout(PATIENCE, &mut download).await;
+    if let Ok(Ok(Ok(path))) = soon {
+        return Ok(Shown::Kept(path));
+    }
+    if let Some(copy) = copy.await {
+        return Ok(Shown::Copied(copy));
+    }
+    let done = match soon {
+        Ok(done) => done,
+        Err(_) => download.await,
+    };
+    done.unwrap_or(Err(Miss::NoAnswer)).map(Shown::Kept)
+}
+
+/// A picture as the client has it: a file of its game data, or a skin's splash, whose file the champion's record names.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Copy {
+    File(String),
+    Splash { champion: u32, skin: u64, centered: bool },
+}
+
+/// A skin's splash in the champion's record (`/lol-game-data/assets/v1/champions/<id>.json`), also of a skin within a skin.
+pub fn splash_path(record: &serde_json::Value, skin: u64, centered: bool) -> Option<&str> {
+    use serde_json::Value;
+    match record {
+        Value::Object(o) => {
+            let own = (o.get("id").and_then(Value::as_u64) == Some(skin)).then(|| o.get(if centered { "splashPath" } else { "uncenteredSplashPath" })?.as_str()).flatten();
+            own.or_else(|| o.values().find_map(|v| splash_path(v, skin, centered)))
+        }
+        Value::Array(a) => a.iter().find_map(|v| splash_path(v, skin, centered)),
+        _ => None,
+    }
+}
+
+/// Where the client has the same picture in its game data: what the server mirrors from there, and the
+/// cdn's champion squares, profile icons and splashes. None for the interface art, which it doesn't hand out.
+pub fn in_client(target: &str) -> Option<Copy> {
+    if let Some(path) = target.strip_prefix("raw/latest/plugins/rcp-be-lol-game-data/global/default/") {
+        return Some(Copy::File(path.to_string()));
+    }
+    let parts: Vec<&str> = target.strip_prefix("cdn/latest/")?.split('/').collect();
+    let number = |s: &str| s.parse::<u32>().ok();
+    match parts[..] {
+        ["profile-icon", icon] => Some(Copy::File(format!("v1/profile-icons/{}.jpg", number(icon)?))),
+        ["champion", id, "square"] => Some(Copy::File(format!("v1/champion-icons/{}.png", number(id)?))),
+        ["champion", id, "splash-art", ref rest @ ..] => {
+            let champion = number(id)?;
+            let (centered, rest) = if let ["centered", rest @ ..] = rest { (true, rest) } else { (false, rest) };
+            let skin = match rest {
+                [] => 0,
+                ["skin", n] => number(n).filter(|n| *n < 1000)?,
+                _ => return None,
+            };
+            Some(Copy::Splash { champion, skin: u64::from(champion) * 1000 + u64::from(skin), centered })
+        }
         _ => None,
     }
 }
@@ -326,6 +399,47 @@ mod tests {
         for bad in ["raw/latest/a.json", "raw/latest/a", "raw/../a.png", "raw/latest/../../a.png", "raw//a.png", "raw/a%2f.png", "raw/c:/a.png", "raw/a\\b.png", "raw/a./b.png", "raw/.../b.png", "evil.example/a.png", "raw/", "a.png", "raw/a.png?x"] {
             assert_eq!(wanted(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_client_has_the_game_pictures_too() {
+        let file = |f: &str| Some(Copy::File(f.into()));
+        let splash = |skin, centered| Some(Copy::Splash { champion: 82, skin, centered });
+        assert_eq!(in_client("raw/latest/plugins/rcp-be-lol-game-data/global/default/assets/ux/cherry/a_small.png"), file("assets/ux/cherry/a_small.png"));
+        assert_eq!(in_client("cdn/latest/champion/82/splash-art/centered/skin/3"), splash(82003, true));
+        assert_eq!(in_client("cdn/latest/champion/82/splash-art/centered"), splash(82000, true));
+        assert_eq!(in_client("cdn/latest/champion/82/splash-art/skin/3"), splash(82003, false));
+        assert_eq!(in_client("cdn/latest/champion/82/square"), file("v1/champion-icons/82.png"));
+        assert_eq!(in_client("cdn/latest/profile-icon/29"), file("v1/profile-icons/29.jpg"));
+        for no in ["raw/latest/plugins/rcp-fe-lol-postgame/global/default/a.png", "cdn/latest/champion/x/square", "cdn/latest/champion/82/splash-art/centered/skin/x", "cdn/latest/champion/82/tile"] {
+            assert_eq!(in_client(no), None, "{no}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_clients_copy_stands_in_for_a_download_that_fails_or_takes_long() {
+        let path = PathBuf::from("a");
+        let (quick, slow) = (path.clone(), path.clone());
+        assert_eq!(or_copy(async { Ok(quick) }, async { Some(1) }).await, Ok(Shown::Kept(path.clone())));
+        assert_eq!(or_copy(async { Err(Miss::Gone) }, async { Some(1) }).await, Ok(Shown::Copied(1)));
+        assert_eq!(or_copy(async { Err(Miss::Gone) }, async { None::<u8> }).await, Err(Miss::Gone));
+        assert_eq!(or_copy(std::future::pending(), async { Some(1) }).await, Ok(Shown::Copied(1)));
+        // The client hasn't it either: the download is waited for.
+        let late = async {
+            tokio::time::sleep(PATIENCE + Duration::from_millis(100)).await;
+            Ok(slow)
+        };
+        assert_eq!(or_copy(late, async { None::<u8> }).await, Ok(Shown::Kept(path)));
+    }
+
+    #[test]
+    fn a_splash_is_found_in_the_champions_record() {
+        let record = serde_json::json!({ "id": 82, "skins": [
+            { "id": 82000, "splashPath": "a", "uncenteredSplashPath": "b" },
+            { "id": 82001, "splashPath": null, "questSkinInfo": { "tiers": [{ "id": 82002, "splashPath": "c" }] } },
+        ] });
+        assert_eq!((splash_path(&record, 82000, true), splash_path(&record, 82000, false)), (Some("a"), Some("b")));
+        assert_eq!((splash_path(&record, 82002, true), splash_path(&record, 82001, true)), (Some("c"), None));
     }
 
     #[test]

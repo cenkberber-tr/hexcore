@@ -17,6 +17,7 @@ import { isTauri } from "@/lib/lcu";
 import { forgetHistories } from "@/lib/liveHistory";
 import { artSize, clearArt } from "@/host/artKeeper";
 import { clearHistories } from "@/lib/liveHistoryStore";
+import { setOwnWindowSize } from "@/lib/windowStep";
 import { clearSeasons, savedSeasonCount } from "@/lib/matchStore";
 import { clearAnswers, hasAnswers } from "@/lib/answerStore";
 import { clearProfiles, pruneProfiles, savedProfileCount } from "@/lib/profileStore";
@@ -103,22 +104,13 @@ function WindowSizeRow() {
       .then((list) => setFits(Object.fromEntries(list.map((o) => [o.size, o.fits]))))
       .catch(() => undefined);
   }, []);
-  async function change(next: WindowSize) {
-    try {
-      // The window may fall back to a smaller size that fits the screen: keep what was used.
-      const used = isTauri() ? await invoke<WindowSize>("window_set_size", { size: next }) : next;
-      useSettings.getState().set("windowSize", used);
-    } catch (e) {
-      notify.error(t("Could not change the window size"), errorMessage(e));
-    }
-  }
   return (
-    <Row title={t("Window size")} detail={t("Sizes that don't fit on this screen can't be picked.")}>
+    <Row title={t("Window size")} detail={t("Ctrl+Up and Ctrl+Down change it too. Sizes that don't fit on this screen can't be picked.")}>
       <Select
         size="sm"
         className="w-36"
         value={size}
-        onChange={(v) => void change(v as WindowSize)}
+        onChange={(v) => void setOwnWindowSize(v as WindowSize)}
         options={WINDOW_SIZES.map((v) => ({ value: v, label: v.replace("x", " x "), disabled: fits[v] === false }))}
       />
     </Row>

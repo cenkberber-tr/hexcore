@@ -15,8 +15,14 @@ signing in and for when it is detached. Wholly free since 0.3.0, public repo, be
 
 **Next**
 1. What players say about 0.4.2; it goes into 0.4.3 or 0.5.0, at the maintainer's word. If they are content, a break.
-   Asked for on 2027-01-01, for the next version: Ctrl+Up and Ctrl+Down make Hexcore larger and smaller. The maintainer thinks it was there once; no trace of it in the git history (0.1.0 on). Look at the three window sizes
-   (`window_set_size`) and at what should happen inside the client, whose window gives the size there.
+   Done since 0.4.2, not released (2027-01-01):
+   - **Ctrl+Up / Ctrl+Down** (`lib/windowStep.ts`): one window size up or down. Inside the client it saves the client's `ZoomScale`; tried against the real client, 1600 to 1280 to 1024 and back. In Hexcore's own window only its
+     unit test has run.
+   - **Missing pictures** (a friend's screenshots: no splash in champion select, no champions or augments on the scoreboard). All of them come from CommunityDragon, and stayed blank when it didn't answer. `/art/` (bridge.rs, `or_copy`
+     and `in_client` in art.rs) now gives the client's own copy after 1.5 s or an error, and goes on downloading. CommunityDragon stays first for splashes, as the maintainer wanted. It also fills splashes CommunityDragon lacks (103086, 147002, 18080…).
+     The client has no `v1/champion-splashes/`: the path comes from its champion record. Tried with CommunityDragon held back by a local proxy: 1.5 s for the first pictures, then at once.
+   - **Windows Defender** quarantined a friend's hexcore.exe (`Behavior:Win32/DefenseEvasion.A!ml`, 2027-01-01 04:48). Likely, not proven: the unsigned exe sets Pengu's Image File Execution Options hook through a hidden elevated reg.exe.
+     The honest ways out are a false positive report to Microsoft and a code signing certificate; never change the app to slip past the detection.
 2. 0.5.0: the Scenario Builder (below).
 
 **What 0.4.0 brought:** Clash; every screen compared with the client's own files; Profile Analysis, settings, automation, items and the champion's card laid out anew; the event pass; Arena's season journey; setting profiles, automatic replays,

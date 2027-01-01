@@ -7,6 +7,7 @@ import { followClientPengu } from "@/lib/clientIntegration";
 import { CLIENT_HOST } from "@/host/clientHost";
 import { installInterfaceSounds } from "@/lib/interfaceSounds";
 import { loadSounds } from "@/lib/sounds";
+import { sizeStep, stepWindowSize } from "@/lib/windowStep";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { PageCoverSlot } from "@/components/PageCover";
 import { TOP_H } from "@/shell/metrics";
@@ -323,8 +324,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Two key shortcuts (the rest are in the dev app's Debug window). F2, or what was chosen instead: out of the client and back in; a
-    // key held down counts once. F5: window back to its
+    // Three key shortcuts (the rest are in the dev app's Debug window). F2, or what was chosen instead: out of the client and back in; a
+    // key held down counts once. Ctrl+Up and Ctrl+Down: one size larger or smaller. F5: window back to its
     // default size and centered, then the UI is reloaded. Inside the client only the UI there
     // reloads: Hexcore's own window stays in the tray. Ctrl+R does nothing (the webview's own
     // reload is blocked too).
@@ -332,6 +333,14 @@ export default function App() {
       if (useAttachment.getState().choosing) return;
       if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r") {
         e.preventDefault();
+        return;
+      }
+      const size = sizeStep(e);
+      if (size) {
+        // Nothing else on the page (a list, the champion grid) takes the arrow too.
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) stepWindowSize(size);
         return;
       }
       if (shortcutOf(e) === useSettings.getState().attachKeys) {
@@ -367,7 +376,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Back: the mouse's back button (no key: F5 and the two in Settings are the only ones).
+    // Back: the mouse's back button (no key: F5, Ctrl+Up and Down and the two in Settings are the only ones).
     const onMouse = (e: MouseEvent) => {
       if (e.button === 3) {
         e.preventDefault();

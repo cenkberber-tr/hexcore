@@ -146,6 +146,7 @@ export function Slide({
 export function Drop({
   id,
   label,
+  note,
   value,
   options,
   onChange,
@@ -154,6 +155,7 @@ export function Drop({
 }: {
   id?: string;
   label: string;
+  note?: string;
   value: string;
   options: { value: string; label: string; disabled?: boolean }[];
   onChange: (v: string) => void;
@@ -164,6 +166,7 @@ export function Drop({
     <Line id={id} className={className}>
       <div className="mb-[8px] text-[12px] leading-[16px] text-grey-1">{label}</div>
       <Select size="sm" className="w-[234px]" value={value} onChange={onChange} options={options} disabled={disabled} aria-label={label} />
+      {note && <div className="mt-[6px] text-[11px] leading-[14px] text-grey-muted">{note}</div>}
     </Line>
   );
 }

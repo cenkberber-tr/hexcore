@@ -44,6 +44,7 @@ Aşağıdaki bölümler özellikleri anlatır; bazı başlıklar eski sayfa adla
 - **Rose:** özel modlar ve Rose'un kendi ayarları.
 - **İstemciden ayır / İstemciye bağla:** sol altta, her sekmede durur; **F2** de aynı işi yapar; altındaki **Kısayolu değiştir** başka bir tuş seçmene götürür. Windows yönetici onayı isteyebilir.
 - **İstemciyi hemen göster (F1):** Hexcore'u anında kenara alır, istemcinin kendisi görünür; bir daha basınca Hexcore kaldığı yerden geri gelir. Hexcore takılsa da çalışır. Tuşu Ayarlar › Uygulama ve veri'den değiştirebilirsin.
+- **Boyut (Ctrl+Yukarı / Ctrl+Aşağı):** Hexcore'u bir boy büyütür veya küçültür. Hexcore istemcinin içindeyken istemcinin penceresi değişir.
 - **Uygulama ve Veri:** dil, Windows ile başlatma, tepsiye küçültme, pencere boyutu, Hexcore'u istemciye bağlama veya ayırma, önbellek modu, saklanan veriler ve klasörler.
 - **Güncellemeler:** Hexcore'un güncel olup olmadığı, son ve sıradaki denetim. Hexcore açılışta ve saatte bir kendisi denetler; yeni sürüm çıkınca çarkta küçük bir işaret belirir.
 - **Hata Bildir:** bir sorunu GitHub'da bildirmek için rapor hazırlar (aşağıda **Hata bildirme**).
