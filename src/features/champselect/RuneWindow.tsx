@@ -276,9 +276,24 @@ function Body({
     void keep({ primaryStyleId: p.primaryStyleId, subStyleId: p.subStyleId, perkIds: p.selectedPerkIds }, null).catch((e) => notify.error(t("Could not apply runes"), errorMessage(e)));
   };
 
+  // The editor's row starts after the tab, as wide as its word is in the app's language ("Öneriler", "Recommended").
+  const [tabWidth, setTabWidth] = useState(0);
+  const tabWatch = useRef<ResizeObserver | null>(null);
+  const tabRef = useCallback((el: HTMLDivElement | null) => {
+    tabWatch.current?.disconnect();
+    if (!el) return;
+    setTabWidth(el.offsetWidth);
+    tabWatch.current = new ResizeObserver(() => setTabWidth(el.offsetWidth));
+    tabWatch.current.observe(el);
+  }, []);
+
   const header = (
     <div className="absolute left-[35px] top-[38px] z-10 flex h-[30px] items-center">
-      {!(keep && tab === "editor") && <Tab on={tab === "recommended"} icon={`${ART}/runes-recommender-icon.png`} label={t("Recommended")} onClick={() => tab !== "recommended" && leave(() => onTab("recommended"))} />}
+      {!(keep && tab === "editor") && (
+        <div ref={tabRef} className="shrink-0">
+          <Tab on={tab === "recommended"} icon={`${ART}/runes-recommender-icon.png`} label={t("Recommended")} onClick={() => tab !== "recommended" && leave(() => onTab("recommended"))} />
+        </div>
+      )}
       {tab === "recommended" && <Tab on={false} icon={`${ART}/edit-page-icon.svg`} label={t("Editor")} onClick={() => onTab("editor")} className="ml-[24px]" />}
     </div>
   );
@@ -358,7 +373,7 @@ function Body({
               setPicked(null);
             }}
             refetch={async () => void (await refetch())}
-            inWindow={{ guard, locked: false, save: keep ? undefined : byHand, chosen, seed: current, newName: keep ? t("New rune page") : APP_RUNE_PAGE, create: canAdd ? undefined : create, keep: keep ? undefined : create, after: keep && ((d) => keep({ primaryStyleId: d.primaryStyleId, subStyleId: d.subStyleId, perkIds: d.selectedPerkIds }, null)) }}
+            inWindow={{ guard, left: keep ? undefined : 35 + tabWidth + 20, locked: false, save: keep ? undefined : byHand, chosen, seed: current, newName: keep ? t("New rune page") : APP_RUNE_PAGE, create: canAdd ? undefined : create, keep: keep ? undefined : create, after: keep && ((d) => keep({ primaryStyleId: d.primaryStyleId, subStyleId: d.subStyleId, perkIds: d.selectedPerkIds }, null)) }}
           />
         )}
       </FadeSwitch>

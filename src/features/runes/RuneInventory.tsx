@@ -440,6 +440,8 @@ export type LeaveGuard = MutableRefObject<((go: () => void) => void) | null>;
 /** The editor inside champion select's rune window, which has its own tabs, close button and bottom row. */
 interface InWindow {
   guard: LeaveGuard;
+  /** Where the page's name starts: after the window's own tab, as wide as its word is in the app's language. */
+  left?: number;
   /** A new page starts from this one's runes. */
   seed?: RunePage;
   newName: string;
@@ -451,7 +453,7 @@ interface InWindow {
   keep?: (draft: Draft) => Promise<void>;
   /** Runes just chosen outside the editor (a new `n` each time): shown at once, before the client has them. */
   chosen?: { n: number } & Pick<Draft, "primaryStyleId" | "subStyleId" | "selectedPerkIds">;
-  /** The runes are for a Swiftplay pick: after a page is saved, they go there too. No active page to choose, and no tab beside the name. */
+  /** The runes are for a Swiftplay pick: after a page is saved, they go there too. No active page to choose. */
   after?: (draft: Draft) => Promise<void>;
   /** Goes around every other save: champion select notes that the runes are the player's own. */
   save?: <T>(write: () => Promise<T>) => Promise<T>;
@@ -773,7 +775,7 @@ export function RuneEditor({
         </div>
 
         {/* Header (.perks-body-content: 32 from the top, 35 in). */}
-        <div className={`absolute top-[38px] flex h-[30px] items-center ${inWindow && !inWindow.after ? "left-[150px]" : "left-[35px]"}`}>
+        <div className="absolute top-[38px] flex h-[30px] items-center" style={{ left: inWindow?.left ?? 35 }}>
           <button
             type="button"
             disabled={locked}
