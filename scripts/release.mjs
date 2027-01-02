@@ -18,6 +18,14 @@
 // installer, its length (8 bytes, little endian), "HXSETUP1". setup/src/steps.rs unpacks it.
 // Usage: node scripts/release.mjs ["release notes"] [--skip-build]
 //
+// The maintainer's own copy (Hexcore is no longer published since 2027-01; it never looks for updates):
+//   node scripts/release.mjs --local
+// writes only the installer, to release/local/<version>/.
+//
+// The farewell version (src/farewell/: one page, then it removes Hexcore), one PATCH step up:
+//   node scripts/release.mjs --farewell
+// writes the three files to release/farewell/<version>/. Nothing is published by this script.
+//
 // Update test (installs side by side as "Hexcore Test", never touches the real app):
 //   node scripts/release.mjs "notes" --test-server=http://127.0.0.1:8787 --version=0.1.1
 // builds with the updater pointed at that server and writes release/test/<version>/;
@@ -32,6 +40,12 @@ const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const extraNote = args.find((a) => !a.startsWith("--")) ?? "";
 const testServer = flag("test-server")?.replace(/\/$/, "");
+const farewell = args.includes("--farewell");
+const local = args.includes("--local");
+if (local && (farewell || testServer)) {
+  console.error("--local stands alone.");
+  process.exit(1);
+}
 
 const conf = JSON.parse(fs.readFileSync(path.join(root, "src-tauri/tauri.conf.json"), "utf8"));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -41,8 +55,10 @@ if (pkg.version !== conf.version || cargoVersion !== conf.version) {
   console.error(`Version mismatch: tauri.conf.json=${conf.version}, package.json=${pkg.version}, Cargo.toml=${cargoVersion}`);
   process.exit(1);
 }
-// A test build may override the version; a real one must use the files' version.
-const version = (testServer && flag("version")) || conf.version;
+// A test build may override the version; a real one must use the files' version, and the farewell
+// version is the step after it: the files keep the version the maintainer goes on with.
+const nextPatch = conf.version.replace(/\d+$/, (n) => String(Number(n) + 1));
+const version = (testServer && flag("version")) || (farewell ? nextPatch : conf.version);
 
 const parse = (v) => v.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number) ?? null;
 const isNext = (prev, next) => {
@@ -57,7 +73,7 @@ if (!parse(version)) {
   console.error(`${version} is not MAJOR.MINOR.PATCH`);
   process.exit(1);
 }
-if (!testServer) {
+if (!testServer && !farewell) {
   const changelog = fs.readFileSync(path.join(root, "src/lib/changelog.ts"), "utf8");
   const listed = [...changelog.matchAll(/version:\s*"([^"]+)"/g)].map((m) => m[1]);
   if (listed[0] !== version) {
@@ -75,7 +91,7 @@ if (!testServer) {
 function releaseNotes() {
   const changelog = fs.readFileSync(path.join(root, "src/lib/changelog.ts"), "utf8");
   const at = changelog.indexOf(`version: "${version}"`);
-  const block = at < 0 ? "" : changelog.slice(at, changelog.indexOf("],", at));
+  const block = farewell ? fs.readFileSync(path.join(root, "src/farewell/notes.ts"), "utf8") : at < 0 ? "" : changelog.slice(at, changelog.indexOf("],", at));
   const en = [...block.matchAll(/tk\("((?:[^"\\]|\\.)*)"\)/g)].map((m) => JSON.parse(`"${m[1]}"`));
   if (extraNote) en.push(extraNote);
   const tr = JSON.parse(fs.readFileSync(path.join(root, "src/i18n/tr.json"), "utf8"));
@@ -93,6 +109,9 @@ const repo = repoMatch?.[1];
 
 const signing = () => ({
   ...process.env,
+  // What the build is (src/lib/edition.ts, src/main.tsx).
+  VITE_UPDATES: local || farewell ? "" : "1",
+  VITE_FAREWELL: farewell ? "1" : "",
   TAURI_SIGNING_PRIVATE_KEY: fs.readFileSync(keyPath, "utf8"),
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
 });
@@ -119,10 +138,12 @@ if (!args.includes("--skip-build")) {
         version,
         plugins: { updater: { endpoints: [`${testServer}/latest.json`], dangerousInsecureTransportProtocol: true } },
       })
-    : null;
-  const configPath = path.join(os.tmpdir(), "hexcore-test-config.json");
+    : farewell
+      ? JSON.stringify({ version })
+      : null;
+  const configPath = path.join(os.tmpdir(), "hexcore-build-config.json");
   if (override) fs.writeFileSync(configPath, override);
-  execSync(override ? `pnpm tauri build --config "${configPath}"` : "pnpm tauri build", {
+  execSync(["pnpm tauri build", override && `--config "${configPath}"`, farewell && "--features farewell"].filter(Boolean).join(" "), {
     cwd: root,
     stdio: "inherit",
     env: signing(),
@@ -140,12 +161,16 @@ if (!exe || !fs.existsSync(setupWindow)) {
 
 // GitHub mangles spaces and curly quotes in asset names, so publish a plain name.
 const name = `${testServer ? "HexcoreTest" : "Hexcore"}_${version}_x64-setup.exe`;
-const out = path.join(root, "release", ...(testServer ? ["test", version] : [version]));
+const out = path.join(root, "release", ...(testServer ? ["test", version] : local ? ["local", version] : farewell ? ["farewell", version] : [version]));
 fs.mkdirSync(out, { recursive: true });
 const inner = fs.readFileSync(path.join(nsisDir, exe));
 const length = Buffer.alloc(8);
 length.writeBigUInt64LE(BigInt(inner.length));
 fs.writeFileSync(path.join(out, name), Buffer.concat([fs.readFileSync(setupWindow), inner, length, Buffer.from("HXSETUP1")]));
+if (local) {
+  console.log(`\nYour own copy is in ${out}: ${name}. It goes over the installed one and never looks for updates.`);
+  process.exit(0);
+}
 fs.rmSync(path.join(out, `${name}.sig`), { force: true });
 execSync(`pnpm tauri signer sign "${path.join(out, name)}"`, { cwd: root, stdio: ["ignore", "ignore", "inherit"], env: signing() });
 

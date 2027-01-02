@@ -76,7 +76,9 @@ Windows, PowerShell 5.1: no `&&` / `||`; chain with `;` and check `$LASTEXITCODE
 | Bundle | `pnpm build` |
 | Rust check | `cargo check --no-default-features` in `src-tauri/` |
 | Flicker check | `node scripts/check-flicker.mjs [screen…]`: films every screen inside the client in the hardest case. The client open and in front, a few minutes. Only when the maintainer reports a flicker, no longer before releases (their word, 2027-01-01) |
-| Signed release | `pnpm release` (see `scripts/release.mjs`) |
+| The maintainer's own copy | `node scripts/release.mjs --local` (an installer that never looks for updates) |
+| The farewell version | `node scripts/release.mjs --farewell` (one page, then it removes Hexcore: `src/farewell/`, `src-tauri/src/farewell.rs`) |
+| Signed release | `pnpm release` (see `scripts/release.mjs`); none since 2027-01, only if the maintainer opens Hexcore to everyone again |
 | Try a release build | `pnpm tauri build --no-bundle`, then `src-tauri/target/release/hexcore.exe`, own window and inside the client. **Before every release:** the page rules (CSP) hold only there, the dev app has none |
 
 Before reporting work as done: `pnpm typecheck; pnpm test; pnpm i18n:check; pnpm build` (plus
@@ -135,6 +137,8 @@ What a page shares with its parts goes in a file of its own (`play/queueInfo.tsx
   Before starting, `git fetch` and check that you are on the newest `main`: work once went on from the published 0.3.4
   because 0.4.0 hadn't been pushed. When `main` has commits GitHub doesn't, say so, as other sessions start from GitHub.
 - Commit only when asked, push only when asked.
+- **Hexcore goes on only on the maintainer's computer** (their word, 2027-01-02). Builds don't look for updates unless made as a public release (`src/lib/edition.ts`).
+  The farewell version removes Hexcore ten seconds after it opens, without asking again: its update note says so first, and must. What the player saved stays unless they tick the box.
 - Changes apply instantly where possible (no Apply/Reset-all footers); a Reset button only where it
   restores the real value.
 - Smooth, short animations; no jumps, flicker or empty gaps.

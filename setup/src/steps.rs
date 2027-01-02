@@ -157,7 +157,20 @@ pub fn update(args: String, shared: Shared) {
     set(&shared, if run_inner(&args) == 0 { Stage::Installed { attached: None } } else { Stage::Failed });
 }
 
-pub fn remove(dir: PathBuf, data: bool, shared: Shared) {
+/// Deletes what NSIS could not: the browser parts of a Hexcore just closed hold their files a moment longer.
+fn gone(data: &Path) -> bool {
+    for _ in 0..40 {
+        if !data.exists() || fs::remove_dir_all(data).is_ok() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    false
+}
+
+/// `last`: no Hexcore comes after this one (the farewell version), so what it only downloaded or made
+/// for itself goes even when the player's own things (accounts, settings, media) stay.
+pub fn remove(dir: PathBuf, data: bool, last: bool, shared: Shared) {
     set(&shared, Stage::Removing);
     // Out of the client first, while Hexcore is there to do it: without Pengu's files the client
     // could not start.
@@ -166,14 +179,17 @@ pub fn remove(dir: PathBuf, data: bool, shared: Shared) {
         return set(&shared, Stage::Kept);
     }
     let old = dir.join("uninstall.exe");
-    // `_?=`: runs in place, so its end can be waited for.
-    let ok = Command::new(&old)
-        .raw_arg(format!("/S{} _?={}", if data { " /DELETEAPPDATA" } else { "" }, dir.display()))
-        .creation_flags(NO_WINDOW)
-        .status()
-        .is_ok_and(|s| s.success());
-    if !ok || exe.is_file() {
-        return set(&shared, Stage::Failed);
+    // Tried again after only the data was left: the program is gone already.
+    if exe.is_file() || old.is_file() {
+        // `_?=`: runs in place, so its end can be waited for.
+        let ok = Command::new(&old)
+            .raw_arg(format!("/S{} _?={}", if data { " /DELETEAPPDATA" } else { "" }, dir.display()))
+            .creation_flags(NO_WINDOW)
+            .status()
+            .is_ok_and(|s| s.success());
+        if !ok || exe.is_file() {
+            return set(&shared, Stage::Failed);
+        }
     }
     // In place, NSIS's uninstaller can't delete itself.
     for _ in 0..20 {
@@ -183,16 +199,47 @@ pub fn remove(dir: PathBuf, data: bool, shared: Shared) {
         }
         std::thread::sleep(std::time::Duration::from_millis(150));
     }
+    let rest: &[&str] = match (data, last) {
+        (true, _) => &["data"],
+        (_, true) => &["data/art", "data/cache", "data/logs", "data/pengu"],
+        _ => &[],
+    };
+    if !rest.iter().all(|r| gone(&dir.join(r))) {
+        return set(&shared, Stage::Failed);
+    }
     let _ = fs::remove_dir(&dir);
     set(&shared, Stage::Removed);
 }
 
 /// The uninstaller's window runs from a copy, so that the install folder can go.
-pub fn from_a_copy(dir: &Path) -> bool {
+pub fn from_a_copy(dir: &Path, how: &str) -> bool {
     let to = temp_dir();
     let copy = to.join(INSTALLED_AS);
     let Ok(me) = std::env::current_exe() else { return false };
     fs::create_dir_all(&to).is_ok()
         && fs::copy(me, &copy).is_ok()
-        && Command::new(copy).arg("--uninstall-from").arg(dir).current_dir(&to).spawn().is_ok()
+        && Command::new(copy).arg(how).arg(dir).current_dir(&to).spawn().is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_held_for_a_moment_still_goes() {
+        let data = std::env::temp_dir().join(format!("hexcore-gone-test-{}", std::process::id())).join("data");
+        fs::create_dir_all(data.join("webview")).unwrap();
+        // Opened without sharing, as the browser does.
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = fs::OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(data.join("webview/lock")).unwrap();
+        let later = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            drop(held);
+        });
+        assert!(gone(&data));
+        later.join().unwrap();
+        assert!(!data.exists());
+        assert!(gone(&data), "gone already is fine");
+        let _ = fs::remove_dir(data.parent().unwrap());
+    }
 }

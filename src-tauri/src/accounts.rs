@@ -167,6 +167,11 @@ fn kill_processes(names: &[&str]) {
 /// How often Hexcore closed the Riot Client: one it closed itself is not started again.
 static CLOSED: AtomicU64 = AtomicU64::new(0);
 
+/// The client or a game is open.
+pub(crate) fn client_open() -> bool {
+    running(&["LeagueClientUxRender.exe", "LeagueClientUx.exe", "LeagueClient.exe", GAME_PROCESS])
+}
+
 pub(crate) fn game_running() -> bool {
     running(&[GAME_PROCESS])
 }

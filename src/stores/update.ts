@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { UPDATES } from "@/lib/edition";
 import { errorMessage } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { notify } from "./notifications";
@@ -54,7 +55,7 @@ export const useUpdate = create<UpdateStore>((set, get) => ({
   prompt: false,
   dismissPrompt: () => set({ prompt: false }),
   checkNow: async (opts) => {
-    if (!isTauri() || get().status === "checking" || get().status === "downloading") return true;
+    if (!UPDATES || !isTauri() || get().status === "checking" || get().status === "downloading") return true;
     set({ status: "checking", error: null });
     try {
       const update = await check({ timeout: 30_000 });
@@ -105,7 +106,7 @@ export const useUpdateReady = () => useUpdate((s) => !!s.update && (s.status ===
  * cleanup function.
  */
 export function startAutoUpdateChecks(): () => void {
-  if (!isTauri()) return () => undefined;
+  if (!UPDATES || !isTauri()) return () => undefined;
   const look = () => {
     const { status, nextAt, checkNow } = useUpdate.getState();
     if (status === "available" || status === "downloading" || (nextAt && Date.now() < nextAt)) return;

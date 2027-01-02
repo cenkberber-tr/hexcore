@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui";
 import { FadeSwitch } from "@/components/motion";
 import { Group } from "@/features/panel/ui";
 import { CHANGELOG } from "@/lib/changelog";
+import { UPDATES } from "@/lib/edition";
 import { timeAgo } from "@/lib/format";
 import { isTauri } from "@/lib/lcu";
 import { parseNotes } from "@/lib/updateNotes";
@@ -39,7 +40,9 @@ export function UpdatesSection() {
   const ready = !!update && (status === "available" || downloading);
   const pct = progress === null ? null : Math.round(progress * 100);
   const notes = ready ? parseNotes(update.body, lang) : CHANGELOG[0]!.notes.map((n) => t(n));
-  const [icon, title, detail] = ready
+  const [icon, title, detail] = !UPDATES
+    ? [<CheckCircle2 key="i" size={34} strokeWidth={1.4} className="text-gold-2" />, t("Your own copy of Hexcore"), t("Installed version: {version}", { version: version || "—" })]
+    : ready
     ? [<Download key="i" size={34} strokeWidth={1.4} className="text-gold-2" />, downloading ? t("Downloading version {version}", { version: update.version }) : t("Version {version} is ready", { version: update.version }), t("Installed version: {version}", { version: version || "—" })]
     : status === "checking"
       ? [<Spinner key="i" size={32} />, t("Checking for updates…"), t("Installed version: {version}", { version: version || "—" })]
@@ -57,7 +60,9 @@ export function UpdatesSection() {
             <p className="mt-[2px] text-[13px] leading-[18px] text-grey-1">{detail}</p>
           </FadeSwitch>
           <div className="mt-[16px] flex h-[38px] w-[300px] items-center justify-center">
-            {downloading ? (
+            {!UPDATES ? (
+              <p className="text-[13px] leading-[18px] text-grey-1">{t("It doesn't look for updates.")}</p>
+            ) : downloading ? (
               <div className="w-full" role="progressbar" aria-valuenow={pct ?? undefined} aria-label={t("Downloading…")}>
                 <div className="h-[4px] w-full bg-hex-line">
                   <div className="h-full bg-gold-2 transition-[width] duration-300" style={{ width: `${pct ?? 15}%` }} />
@@ -74,7 +79,7 @@ export function UpdatesSection() {
               </button>
             )}
           </div>
-          <div className="mt-[14px]">{ready ? <p className="h-[17px] text-[12px] leading-[17px] text-grey-faint">{t("Hexcore restarts after installing. Your settings and accounts are kept.")}</p> : <Clock />}</div>
+          <div className="mt-[14px]">{ready ? <p className="h-[17px] text-[12px] leading-[17px] text-grey-faint">{t("Hexcore restarts after installing. Your settings and accounts are kept.")}</p> : UPDATES && <Clock />}</div>
         </div>
       </Item>
       <Item id="about" flush>

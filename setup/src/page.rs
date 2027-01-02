@@ -61,6 +61,8 @@ pub struct App {
     pub stage: steps::Shared,
     removing: bool,
     pub updating: bool,
+    /// The farewell version removes itself, no question here: whether what the player saved goes too.
+    pub farewell: Option<bool>,
     pub old: Option<String>,
     pub dir: PathBuf,
     pub inside: bool,
@@ -95,7 +97,7 @@ fn area(page: Page, h: Hit) -> (f32, f32, f32, f32) {
 }
 
 impl App {
-    pub fn new(fonts: Fonts, dir: PathBuf, removing: bool, updating: bool, still: bool) -> Self {
+    pub fn new(fonts: Fonts, dir: PathBuf, removing: bool, updating: bool, farewell: Option<bool>, still: bool) -> Self {
         let png = |b: &[u8]| Pixmap::decode_png(b).expect("picture");
         let page = if removing { Page::AskRemove } else { Page::Start };
         let now = Instant::now();
@@ -114,17 +116,18 @@ impl App {
             stage: Arc::new(Mutex::new(Stage::Copying)),
             removing,
             updating,
+            farewell,
             old: steps::installed_version(&dir),
             dir,
             inside: true,
             desktop: true,
-            data: false,
+            data: farewell == Some(true),
             attached: None,
             hover: None,
             down: None,
             focus: None,
             lit: [0.0; 8],
-            ticked: [1.0, 1.0, 0.0],
+            ticked: [1.0, 1.0, (farewell == Some(true)) as u8 as f32],
             bar: 0.0,
             work_since: now,
             still,
@@ -231,9 +234,12 @@ impl App {
         self.bar = 0.0;
         self.work_since = Instant::now();
         self.go(Page::Working);
-        let (dir, data) = (self.dir.clone(), self.data);
+        let (dir, data, last) = (self.dir.clone(), self.data, self.farewell.is_some());
+        if self.farewell.is_some() && self.before == Page::AskRemove {
+            self.before = Page::Working;
+        }
         if self.removing {
-            std::thread::spawn(move || steps::remove(dir, data, shared));
+            std::thread::spawn(move || steps::remove(dir, data, last, shared));
         } else if self.updating {
             self.before = Page::Working;
             std::thread::spawn(move || steps::update(crate::update_args(), shared));

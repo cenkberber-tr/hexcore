@@ -1,4 +1,4 @@
-# HANDOFF — where Hexcore stands (2027-01-01)
+# HANDOFF — where Hexcore stands (2027-01-02)
 
 Read `CLAUDE.md` first (commands, layout, motion, invariants, the 1:1 client goal). "At a glance" is the
 whole project in short, "Start here" the details of the latest versions; everything below is the record of earlier work
@@ -10,10 +10,18 @@ and tells how things stood then.
 signing in and for when it is detached. Wholly free since 0.3.0, public repo, beta.
 
 **Versions and git**
-- Published: **0.4.3** (2027-01-01, tag `v0.4.3`): missing pictures from the client, Ctrl+Up / Ctrl+Down (below). Before it 0.4.2 (the same day), 0.4.1 and 0.4.0 (2026-12-31).
+- Published: **0.4.4** (2027-01-02, tag `v0.4.4`), which removes Hexcore. The last one with features: **0.4.3** (2027-01-01, tag `v0.4.3`): missing pictures from the client, Ctrl+Up / Ctrl+Down (below). Before it 0.4.2 (the same day), 0.4.1 and 0.4.0 (2026-12-31).
 - All work is on `main`, and only there: no other branch or worktree.
 
-**Next**
+**Now (2027-01-02): Hexcore is withdrawn from the public** and goes on only on the maintainer's computer:
+- **Their own copy** (`scripts/release.mjs --local`): goes over the installed one, keeps its data, never looks for updates. Installed on theirs on 2027-01-02, before the farewell version went out.
+- **The farewell version** (`--farewell`), published as **0.4.4** on 2027-01-02; the files here stay at 0.4.3, so a later public release has to be above 0.4.4: one page, nothing else runs. After ten seconds (it waits while the client is open) the setup window (`--farewell`, `--farewell-keep`) takes Hexcore out of the client (Windows asks) and deletes it; accounts, settings and media only if the box is ticked.
+  Not silent, on purpose: its update note says first that it removes Hexcore (the player's only chance to say no), and older versions' update window promises that settings and accounts stay. Without the unhooking first, the client would no longer start.
+- **Not tried:** removing a Hexcore attached to the client (Windows' approval), closing the window during the count, the update from an older version's own window.
+- **Still open, each at the maintainer's word:** delete the installers of the older releases, and make the repo private once players have moved over (private, `latest.json` can't be reached any more).
+  Copies already downloaded can't be taken back, and the code was given out under MIT.
+
+**Before that, next was**
 1. What players say about 0.4.3; it goes into 0.4.4 or 0.5.0, at the maintainer's word. If they are content, a break.
    What 0.4.3 brought (the build was tried inside the client: shortcut and pictures; the flicker scan was skipped at the maintainer's word):
    - **Ctrl+Up / Ctrl+Down** (`lib/windowStep.ts`): one window size up or down. Inside the client it saves the client's `ZoomScale`; tried against the real client, 1600 to 1280 to 1024 and back. In Hexcore's own window only its

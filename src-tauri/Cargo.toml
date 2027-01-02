@@ -9,6 +9,10 @@ license = "MIT"
 name = "hexcore_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# The farewell version: one page that removes Hexcore (src/farewell.rs; scripts/release.mjs --farewell).
+farewell = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

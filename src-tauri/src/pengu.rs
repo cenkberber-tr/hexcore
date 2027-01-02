@@ -65,6 +65,12 @@ fn same_dir(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// A Pengu in the data folder of another installed Hexcore (a test build beside the real one): not
+/// ours to touch when this one is removed.
+fn another_hexcores(dir: &Path) -> bool {
+    !same_dir(dir, &bundled_dir()) && dir.ends_with("data/pengu") && dir.ancestors().nth(2).is_some_and(|d| d.join("hexcore.exe").is_file())
+}
+
 fn write_if_changed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if std::fs::read(path).is_ok_and(|old| old == bytes) {
         return Ok(());
@@ -329,6 +335,7 @@ pub fn run_setup() -> Option<i32> {
         }
         "--setup-remove" => match hooked_dir() {
             Some(dir) if same_dir(&dir, &bundled_dir()) => tauri::async_runtime::block_on(detach()),
+            Some(dir) if another_hexcores(&dir) => Ok(()),
             Some(dir) => {
                 remove_plugin(&dir.join("plugins").join(PLUGIN_DIR));
                 Ok(())
@@ -352,6 +359,18 @@ mod tests {
             assert!(source.contains(&format!("const OWN_PENGU = {own};")));
         }
         assert!(PLUGIN_SOURCE.contains("build: BUILD"));
+    }
+
+    #[test]
+    fn another_hexcores_pengu_is_left_alone() {
+        let root = std::env::temp_dir().join(format!("hexcore-other-test-{}", std::process::id()));
+        let pengu = root.join("data").join("pengu");
+        std::fs::create_dir_all(&pengu).unwrap();
+        assert!(!another_hexcores(&pengu), "no Hexcore beside it");
+        std::fs::write(root.join("hexcore.exe"), b"").unwrap();
+        assert!(another_hexcores(&pengu));
+        assert!(!another_hexcores(&root.join("pengu")), "another app's Pengu");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

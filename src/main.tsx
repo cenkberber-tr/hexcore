@@ -3,4 +3,5 @@
 // the app is imported only after that.
 import { clientReady } from "./host/clientHost";
 
-void clientReady.then(() => import("./boot"));
+if (import.meta.env.VITE_FAREWELL === "1") void import("./farewell/main");
+else void clientReady.then(() => import("./boot"));

@@ -6,6 +6,7 @@ mod discord;
 mod display;
 mod drawing;
 mod error;
+mod farewell;
 mod lcu;
 mod login;
 mod mythic;
@@ -41,6 +42,10 @@ pub fn run() {
         std::process::exit(code);
     }
     report::log_crashes();
+    let context = tauri::generate_context!();
+    if cfg!(feature = "farewell") {
+        return farewell::run(context);
+    }
     let manager = Arc::new(LcuManager::new());
 
     tauri::Builder::default()
@@ -215,7 +220,7 @@ pub fn run() {
             riotclient::riot_alias_lookup,
             riotclient::riot_champ_select_participants,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running Hexcore")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {

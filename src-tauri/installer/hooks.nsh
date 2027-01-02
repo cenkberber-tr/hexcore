@@ -28,7 +28,12 @@ Var StillAttached
   ; "Start with Windows" is a shortcut in the Startup folder (src/startup.rs). A real
   ; uninstall removes it; an update keeps it (the app rewrites it on its next start).
   ${If} $UpdateMode <> 1
-    Delete "$SMSTARTUP\Hexcore.lnk"
+    ; Only its own: a test build beside the real Hexcore leaves that one's shortcut.
+    !insertmacro IsShortcutTarget "$SMSTARTUP\Hexcore.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Pop $ShortcutTargetMatches
+    ${If} $ShortcutTargetMatches = 1
+      Delete "$SMSTARTUP\Hexcore.lnk"
+    ${EndIf}
   ${EndIf}
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1

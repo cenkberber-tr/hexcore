@@ -263,13 +263,16 @@ fn main() {
     }
     let mut dir = steps::default_dir();
     let mut removing = false;
+    // The farewell version removes itself: at once, its page said so. With what the player saved, or without.
+    let mut farewell = None;
     match std::env::args().nth(1).as_deref() {
-        Some("--uninstall") => {
+        Some(a @ ("--uninstall" | "--farewell" | "--farewell-keep")) => {
             let here = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)).unwrap_or(dir);
-            std::process::exit(!steps::from_a_copy(&here) as i32);
+            std::process::exit(!steps::from_a_copy(&here, &format!("{a}-from")) as i32);
         }
-        Some("--uninstall-from") => {
+        Some(a @ ("--uninstall-from" | "--farewell-from" | "--farewell-keep-from")) => {
             removing = true;
+            farewell = (a != "--uninstall-from").then_some(a == "--farewell-from");
             if let Some(d) = std::env::args_os().nth(2) {
                 dir = PathBuf::from(d);
             }
@@ -282,7 +285,7 @@ fn main() {
         CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32);
         let mut anim: i32 = 1;
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut anim as *mut i32).cast(), 0);
-        let app = App::new(Fonts::load(), dir, removing, updating, anim == 0);
+        let app = App::new(Fonts::load(), dir, removing, updating, farewell, anim == 0);
         APP.with(|a| *a.borrow_mut() = Some(app));
 
         let module = GetModuleHandleW(std::ptr::null());
@@ -316,7 +319,7 @@ fn main() {
         let (x, y, w, h) = middle(scale);
         with(|a| {
             a.fit(scale);
-            if a.updating {
+            if a.updating || a.farewell.is_some() {
                 a.work();
             }
         });

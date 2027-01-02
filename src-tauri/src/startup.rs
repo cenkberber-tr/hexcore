@@ -141,6 +141,15 @@ pub fn startup_set(enabled: bool) -> AppResult<bool> {
     startup_enabled()
 }
 
+/// The farewell version: this Hexcore no longer starts with Windows. Another one's shortcut stays.
+pub fn stop_own() {
+    if let Ok(lnk) = shortcut() {
+        if shortcut_matches_current_exe(&lnk) {
+            let _ = std::fs::remove_file(lnk);
+        }
+    }
+}
+
 /// At launch: move a pre-1.4.2 Run value to the shortcut, and point an existing
 /// shortcut at this exe (after an update or a move). Errors are only logged.
 pub fn sync_on_launch() {
